@@ -12,6 +12,9 @@
 // POST {action:'alerts', since?}  what is new for this key since that moment: {now, items} (cloud/group-alerts.sql)
 // POST {action:'push_key'} | {action:'push_sub', endpoint, kinds, old?} | {action:'push_state'|'push_take', endpoint}
 //      alerts on the phone (cloud/group-push.sql, push.js): a phone keeps its push address, then fetches what waits
+// POST {action:'quest_remind', remind, days, times, tz} | {action:'quest_ticked', day, count}   Training Reminders
+//      (cloud/quest-remind.sql): a phone keeps its days and times; a STOP Training tick skips that time's reminder
+// POST {action:'remind_tick'}   the database's own every-minute call (quest-remind-cron.sql): sends what is due
 // POST {action:'picture_put', jpeg: <base64>}   a picture the app already shrank; returns {path}
 // POST {action:'quest_weeks', group?} | {action:'quest_transcript', number, group?} | {action:'quest_publish', group, number, week}
 //      | {action:'quest_links', group?} | {action:'quest_link_set', student, url}   the Sovran Quest shelf (cloud/quest.sql)
@@ -86,6 +89,20 @@ async function pushRun(force: boolean) {
     }
   } catch { /* the next call tries again */ }
 }
+// Training Reminders whose time has come (cloud/quest-remind.sql). Before that file is run, there is nothing to do.
+async function remindRun() {
+  try {
+    const keys = await vapid();
+    const due = await sql`SELECT sub_id, endpoint FROM group_feed.quest_remind_run()`;
+    for (const { sub_id, endpoint } of due) {
+      const how = await wake(endpoint, keys, SUBJECT);
+      await sql`SELECT group_feed.push_result(${sub_id}, ${how === 'sent' ? null : how === 'gone'})`;
+    }
+  } catch { /* the next minute tries again */ }
+}
+const DAYS = (x: unknown) => (Array.isArray(x) ? x.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).slice(0, 7) : []);
+const TIMES = (x: unknown) => (Array.isArray(x) ? x.filter((t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)).slice(0, 5) : []);
+const ZONE = (x: unknown) => (typeof x === 'string' && /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(x) && x.length <= 60 ? x : 'Europe/Athens');
 const later = (work: Promise<unknown>) => { const rt = (globalThis as any).EdgeRuntime; if (rt?.waitUntil) rt.waitUntil(work); };
 const endpoint = (x: unknown) => (typeof x === 'string' && x.startsWith('https://') && x.length <= 1000 ? x : null);
 
@@ -115,6 +132,7 @@ Deno.serve(async (req) => {
     let msg: any;
     try { msg = JSON.parse(await req.text()); } catch { return json(400, { error: 'Not valid JSON' }); }
     if (typeof msg !== 'object' || msg === null) return json(400, { error: 'Not valid JSON' });
+    if (msg.action === 'remind_tick') { await remindRun(); return json(200, { ok: true }); }
     const res = await act(h, msg);
     later(pushRun(WRITES.has(msg.action) && res.ok));
     return res;
@@ -192,6 +210,9 @@ async function act(h: string, msg: any): Promise<Response> {
       case 'push_sub': return one(sql`SELECT group_feed.push_sub(${h}, ${endpoint(msg.endpoint)}, ${Array.isArray(msg.kinds) ? msg.kinds.filter((k: unknown) => typeof k === 'string').slice(0, 10) : []}::text[], ${endpoint(msg.old)}) AS r`);
       case 'push_state': return one(sql`SELECT group_feed.push_state(${h}, ${endpoint(msg.endpoint) ?? ''}) AS r`);
       case 'push_take': return one(sql`SELECT group_feed.push_take(${h}, ${endpoint(msg.endpoint) ?? ''}) AS r`);
+      // Training Reminders (cloud/quest-remind.sql)
+      case 'quest_remind': return one(sql`SELECT group_feed.quest_remind_set(${h}, ${msg.remind !== false}, ${DAYS(msg.days)}::int[], ${TIMES(msg.times)}::text[], ${ZONE(msg.tz)}) AS r`);
+      case 'quest_ticked': return one(sql`SELECT group_feed.quest_ticked(${h}, ${day(msg.day)}::date, ${Number.isInteger(msg.count) ? msg.count : -1}) AS r`);
       default: return json(400, { error: `Unknown action: ${msg.action}` });
     }
 }

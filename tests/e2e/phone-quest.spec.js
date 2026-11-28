@@ -393,3 +393,63 @@ test('the preview page: the weeks come by message and show on the new Quest scre
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });
+
+// Training Reminders (2026-11-28, sketch screen 6): three times, Monday to Friday, to begin with and sent to the cloud
+// once; days and a 4th training are picked on the phone; each extra training and reminded weekend day gets its rings on
+// Every day; a STOP Training tick is said to the cloud (so that time isn't reminded); a reminder's tap opens Every day.
+// Last week, Monday to Sunday: the call was on the Monday.
+const lastMonday = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+const REMIND_WEEKS = [{ ...NEW_WEEKS[0], call_on: lastMonday }, NEW_WEEKS[1]];
+test('Training Reminders: the times go to the cloud, a 4th training and the weekend add rings, a tick is said, a reminder opens Every day', async ({ browser }, testInfo) => {
+  const { page, context, cloud, errors } = await phone(browser, testInfo, { weeks: REMIND_WEEKS, query: '?quest=new' });
+  try {
+    const mine = () => [...cloud.state.reminders.values()][0];
+    await context.grantPermissions(['notifications'], { origin }); // alerts may be asked for, but none kept on this phone yet
+    await expect.poll(mine).toMatchObject({ remind: true, days: [1, 2, 3, 4, 5], times: ['08:00', '13:00', '20:00'] });
+    await page.locator('#quest-tile').click();
+    await page.getByRole('tab', { name: /Every day/ }).click();
+    await expect(page.locator('.qn-d')).toHaveCount(5);
+    await expect(page.locator('.qn-remrow')).toContainText('8 AM · 1 PM · 8 PM');
+    await page.locator('.qn-remrow').click();
+    await expect(page.locator('.qn-remh')).toHaveText('Training Reminders');
+    await expect(page.getByRole('switch', { name: 'Remind me' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('.qn-time')).toHaveCount(3);
+    await expect(page.getByRole('button', { name: 'Allow alerts' })).toBeVisible(); // alerts not yet allowed on this phone
+
+    // A 4th training, a later 2nd, and the weekend.
+    await page.getByRole('button', { name: /Add a training/ }).click();
+    await expect(page.locator('.qn-time')).toHaveCount(4);
+    await page.getByLabel('2nd training').fill('14:30');
+    await page.getByLabel('2nd training').dispatchEvent('change');
+    await page.getByRole('button', { name: 'Saturday' }).click();
+    await page.getByRole('button', { name: 'Sunday' }).click();
+    await expect.poll(mine).toMatchObject({ remind: true, days: [0, 1, 2, 3, 4, 5, 6], times: ['08:00', '14:30', '20:00', '21:00'] });
+    // The extra one can be taken away again, and put back.
+    await page.getByRole('button', { name: 'Take away the 4th training' }).click();
+    await expect(page.locator('.qn-time')).toHaveCount(3);
+    await page.getByRole('button', { name: /Add a training/ }).click();
+
+    // Back on Every day: the week's seven days, four rings a day.
+    await page.getByRole('button', { name: 'Back to Every day' }).click();
+    await expect(page.locator('.qn-d')).toHaveCount(7);
+    await page.locator('.qn-d').first().click();
+    await expect(page.locator('.qn-ring')).toHaveCount(4);
+    await page.getByRole('button', { name: 'STOP Training: time 1' }).click();
+    await expect.poll(() => cloud.state.ticked.at(-1)).toEqual({ day: lastMonday, count: 1 });
+    await expect(page.getByRole('tab', { name: /Every day/ })).toContainText('1/28');
+
+    // Switched off: no rings for the weekend, and Every day says Off.
+    await page.locator('.qn-remrow').click();
+    await page.getByRole('switch', { name: 'Remind me' }).click();
+    await expect.poll(() => mine().remind).toBe(false);
+    await page.getByRole('button', { name: 'Back to Every day' }).click();
+    await expect(page.locator('.qn-remrow')).toContainText('Off');
+    await expect(page.locator('.qn-d')).toHaveCount(5);
+
+    // A reminder's tap: go Sovran opens on this week's Every day.
+    await page.goto(`${origin}/?open=quest&tab=daily`);
+    await expect(page.getByRole('tab', { name: /Every day/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(`${origin}/`);
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});

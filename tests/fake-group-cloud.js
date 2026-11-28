@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran Quest', posts = [], guides = {}, groups = null, questWeeks = [], questLinks = {} } = {}) {
   // students: { <library key>: { id, name, group? } }; guides: { <guide key>: name }; groups: [{ code, title }] (default: just the one)
   const state = { posts: posts.map((p) => ({ comments: [], likes: [], done: [], flags: [], pictures: [], comments_on: true, group: p.tab === 'news' ? null : group, ...p })),
-    pictures: new Map(), nextId: 100, asked: [], tells: [], phones: new Map(), guidePhones: new Map(), pushes: new Map(), groups: (groups ?? [{ code: group, title }]).map((g) => ({ closed: false, ...g })),
+    pictures: new Map(), nextId: 100, asked: [], tells: [], phones: new Map(), guidePhones: new Map(), pushes: new Map(), reminders: new Map(), ticked: [], remindersOff: false, groups: (groups ?? [{ code: group, title }]).map((g) => ({ closed: false, ...g })),
     questWeeks: questWeeks.map((w) => ({ group, ...w })), // the Quest shelf (cloud/quest.sql): { group, number, ...week, transcript }
     questLinks: new Map(Object.entries(questLinks)) }; // each student's own practice link, by student id
   for (const s of Object.values(students)) { s.group ??= group; s.paused ??= false; }
@@ -87,6 +87,20 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
         const kinds = (msg.kinds ?? []).filter((k) => ['news', 'feed', 'reply', 'due', 'answer'].includes(k)).sort();
         state.pushes.set(msg.endpoint, { student: s.id, kinds, waiting: state.pushes.get(msg.endpoint)?.waiting ?? [] });
         return json(200, { on: true, kinds });
+      }
+      // Training Reminders (cloud/quest-remind.sql); remindersOff: the cloud before that file is run
+      case 'quest_remind': {
+        if (state.remindersOff) return json(400, { error: `Unknown action: ${msg.action}` });
+        const ok = typeof msg.remind === 'boolean' && Array.isArray(msg.days) && msg.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+          && Array.isArray(msg.times) && msg.times.length >= 1 && msg.times.length <= 5 && msg.times.every((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) && typeof msg.tz === 'string';
+        if (!ok) return err('bad', 400);
+        state.reminders.set(sha(keyOf(auth)), { remind: msg.remind, days: msg.days, times: msg.times, tz: msg.tz });
+        return json(200, { ok: true, remind: msg.remind, times: msg.times.length });
+      }
+      case 'quest_ticked': {
+        if (state.remindersOff) return json(400, { error: `Unknown action: ${msg.action}` });
+        state.ticked.push({ day: msg.day, count: msg.count });
+        return json(200, { ok: true });
       }
       case 'push_state': { const p = state.pushes.get(msg.endpoint); return json(200, { on: Boolean(p), kinds: p?.kinds ?? ['answer', 'due', 'news', 'reply'] }); }
       case 'push_take': {

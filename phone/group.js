@@ -319,5 +319,5 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
   document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && $('group').hidden) { await refreshShelf(); await check(); } });
 
   // ask and isGuide also serve Sovran Quest (quest.js), which reads the group's weeks with this same key.
-  return { check, open, ask, available: () => Boolean(access), isGuide: () => Boolean(me?.guide) };
+  return { check, open, ask, access: () => access, available: () => Boolean(access), isGuide: () => Boolean(me?.guide) };
 }

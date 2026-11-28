@@ -155,7 +155,7 @@ function start() {
   // The new Quest (quest-new.js, the owner's design of 28 Nov 2026): Daniel tries it on his own go Sovran first (the
   // guide's key, or ?quest=new on this phone); students keep the Quest above until he says it is really ready. With it,
   // Stuck? Ask Daniel moves to this first screen, apart from the Quest.
-  const questNew = setupQuestNew({ store, show, ask: group.ask, available: group.available, isGuide: group.isGuide, openShelf: reports.open, leave, ai, say: toast });
+  const questNew = setupQuestNew({ store, show, ask: group.ask, access: group.access, available: group.available, isGuide: group.isGuide, openShelf: reports.open, leave, ai, say: toast, ios, installed });
   const newQuest = () => group.isGuide() || store.get(QUEST_NEW) === '1';
   const checkQuest = async () => { await quest.check(); if (newQuest()) await questNew.check(); $('ask-daniel').hidden = !(newQuest() && group.available() && !group.isGuide()); };
   $('ask-daniel').addEventListener('click', () => questNew.openStuck());
@@ -164,9 +164,12 @@ function start() {
   // From an alert (sw.js): ?open=group&tab=…&post=… opens Group Circle at that post once the key is known.
   const asked = new URLSearchParams(location.search);
   const fromAlert = asked.get('open') === 'group' ? { tab: asked.get('tab'), post: asked.get('post') } : null;
-  if (fromAlert) history.replaceState(null, '', location.pathname);
+  // From a Training Reminder: ?open=quest&tab=daily opens this week's Every day on today (a tap never ticks anything).
+  let toToday = asked.get('open') === 'quest';
+  if (fromAlert || toToday) history.replaceState(null, '', location.pathname);
   const openFromAlert = () => { if (fromAlert && group.available() && $('group').hidden) { history.pushState({ view: 'group' }, ''); group.open(fromAlert); } };
-  group.check().then(async () => { openFromAlert(); await checkQuest(); if (await reports.refresh()) { await group.check(); openFromAlert(); await checkQuest(); } });
+  const openToday = async () => { if (toToday && newQuest() && questNew.has()) { toToday = false; await questNew.openToday(); } };
+  group.check().then(async () => { openFromAlert(); await checkQuest(); await openToday(); if (await reports.refresh()) { await group.check(); openFromAlert(); await checkQuest(); await openToday(); } });
   $('report-back').addEventListener('click', () => history.back());
 
   document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { pick(c.dataset.kind); text.focus(); }));

@@ -11,12 +11,15 @@
 //                        the next call at the foot,
 //                        and the red box from 15 minutes before the call until it ends
 //   11 How to do it      a practice's film or audio, then "Complete it", back to where the student came from
+//   6  Training Reminders the days and the 3 to 5 times go Sovran reminds the student to do STOP Training (from
+//                        Every day); kept on this phone and in the cloud, which sends the alerts (cloud/quest-remind.sql)
 //
 // What is kept where:
 //   the weeks          the Sovran cloud's Quest shelf, with the phone's own Group Circle key; only weeks that have opened
 //                      are ever there (APP Daniel sends each when it opens)
 //   films watched      this phone (where each film was left, how far it was watched)
-//   practice ticks     this phone, for now (the summary for Daniel comes with its own step)
+//   practice ticks     this phone, for now (the summary for Daniel comes with its own step); STOP Training's count
+//                      for the day also goes to the cloud, so a time already ticked is not reminded
 //   homework Done      as before: a sealed note to the student's computer, and the computer's word back on the shelf
 //   transcript marks   this phone, for now: highlights and comments on a call's transcript (the owner, 28 Nov: "highlight
 //                      something in the transcript and make a comment if they want, and add it to their inbox or ask
@@ -24,6 +27,7 @@
 
 import { richText, plainText, transcriptLines, standing, weekKey } from './quest.js';
 import { textIndex, offsetOf, locate, wrap, wholeWords } from './anchor.js';
+import { alertsHere, allowAlerts } from './push.js';
 
 const $ = (id) => document.getElementById(id);
 const WEEKS = 'sovran.phone.quest-weeks';
@@ -31,6 +35,10 @@ const PENDING = 'sovran.phone.quest-pending';
 const FILMS = 'sovran.phone.qn-films';   // { filmId: { at, max, done } } and last: { week, film }
 const TICKS = 'sovran.phone.qn-ticks';   // { weekKey: { day: { practiceId: count } } }
 const QMARKS = 'sovran.phone.qn-marks'; // { weekKey: [{ id, quote, prefix, suffix, comment, at }] }: transcript highlights
+const REMIND = 'sovran.phone.qn-remind'; // Training Reminders: { remind, days (0 Sunday to 6 Saturday), times ['08:00', …], sent }
+const REMIND_START = { remind: true, days: [1, 2, 3, 4, 5], times: ['08:00', '13:00', '20:00'] };
+const NTH = ['1st', '2nd', '3rd', '4th', '5th'];
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]; // the days' chips, Monday first
 const TRIED = 'sovran.phone.qn-tried';   // Daniel's own Done while he tries the screens: { 'SQ01-2#1': true }, never sent
 const HLS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -143,7 +151,7 @@ function sampleWeeks() {
 }
 
 // store, show, ask, available, isGuide, openShelf, leave, ai, say: as for quest.js (phone.js passes the same).
-export function setupQuestNew({ store, show, ask, available, isGuide, openShelf, leave, ai, say }) {
+export function setupQuestNew({ store, show, ask, access, available, isGuide, openShelf, leave, ai, say, ios, installed }) {
   const read = (key, fallback) => { try { return JSON.parse(store.get(key) ?? '') ?? fallback; } catch { return fallback; } };
   const write = (key, value) => store.set(key, JSON.stringify(value));
   let weeks = [];
@@ -154,6 +162,7 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
   let ticks = read(TICKS, {});
   let tried = read(TRIED, {});
   let qmarks = read(QMARKS, {});
+  let remind = { ...REMIND_START, ...read(REMIND, {}) };
   let where = { s: 'week' };   // the screen on show
   let dayChosen = null;        // the day picked on Every day
   let player = null;           // the film or audio playing, to stop when leaving
@@ -180,6 +189,7 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
     weeks = list.filter((w) => !w.opens_at || Date.parse(w.opens_at) <= Date.now()).sort((a, b) => a.number - b.number);
     sample = guide() && !weeks.some((w) => (w.films ?? []).length || (w.practices ?? []).length);
     if (sample) weeks = sampleWeeks();
+    if (!remind.sent && weeks.length) sendRemind(); // the reminders are on for everyone in a Quest group, to begin with
   }
 
   const current = () => weeks.at(-1);
@@ -190,7 +200,14 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
   // ---- Progress ----
   const filmState = (f) => films[f.id] ?? { at: 0, max: 0, done: false };
   const watched = (f) => filmState(f).done;
-  const weekDays = (w) => [0, 1, 2, 3, 4].map((n) => addDays(w.call_on || localDay(new Date()), n));
+  // Monday to Friday, and the weekend days the student is reminded on (Training Reminders), which have STOP Training only.
+  const weekDays = (w) => [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(w.call_on || localDay(new Date()), n))
+    .filter((d, n) => n < 5 || ([0, 6].includes(dateOf(d).getDay()) && remind.remind && remind.days.includes(dateOf(d).getDay()) && stopOf(w)));
+  const isWeekend = (w, d) => weekDays(w).indexOf(d) >= 5;
+  const stopOf = (w) => (w.practices ?? []).find((p) => p.picture === 'stop' || /^stop training$/i.test(p.name ?? ''));
+  const practicesOn = (w, d) => (isWeekend(w, d) ? [stopOf(w)] : (w.practices ?? []));
+  // A 4th or 5th training the student added has its own ring.
+  const perDay = (w, p) => (p === stopOf(w) ? Math.max(p.per_day, remind.times.length) : p.per_day);
   const today = () => localDay(new Date());
   const ticksOn = (w, day, p) => ticks[keyOf(w)]?.[day]?.[p.id] ?? 0;
   const homeworkDone = (w, i) => {
@@ -200,8 +217,8 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
   function counts(w) {
     const fl = w.films ?? [];
     const days = weekDays(w).filter((d) => d <= today());
-    const boxes = days.length * (w.practices ?? []).reduce((n, p) => n + p.per_day, 0);
-    const ticked = days.reduce((n, d) => n + (w.practices ?? []).reduce((m, p) => m + Math.min(p.per_day, ticksOn(w, d, p)), 0), 0);
+    const boxes = days.reduce((n, d) => n + practicesOn(w, d).reduce((m, p) => m + perDay(w, p), 0), 0);
+    const ticked = days.reduce((n, d) => n + practicesOn(w, d).reduce((m, p) => m + Math.min(perDay(w, p), ticksOn(w, d, p)), 0), 0);
     const hw = w.homework ?? [];
     return {
       lessons: [fl.filter(watched).length, fl.length], daily: [ticked, boxes], homework: [hw.filter((_, i) => homeworkDone(w, i)).length, hw.length],
@@ -221,9 +238,10 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
     if (state) { stopPlayer(); where = state; }
     show('qn');
     document.body.classList.add('in-qn');
-    const draw = { home: drawHome, week: drawWeek, lesson: drawLesson, calls: drawCalls, call: drawCall, how: drawHow, transcript: drawTranscript }[where.s] ?? drawWeek;
+    const draw = { home: drawHome, week: drawWeek, lesson: drawLesson, calls: drawCalls, call: drawCall, how: drawHow, transcript: drawTranscript, remind: drawRemind }[where.s] ?? drawWeek;
     hidePick();
-    $('qn').replaceChildren(...draw());
+    $('qn').replaceChildren(...draw().filter((x) => x != null)); // a part a screen leaves out is null, never the word
+    if (where.s === 'remind') fillAlerts();
     scrollTo(0, 0);
   }
   const back = (words) => el('button', { type: 'button', class: 'qn-back', 'aria-label': `Back${words ? ` to ${words}` : ''}`, onclick: () => history.back() }, '‹');
@@ -333,29 +351,40 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
     const before = weeks.find((x) => x.number === w.number - 1);
     const isNew = (p) => before && !(before.practices ?? []).some((q) => q.name === p.name);
     const chips = days.map((d) => {
-      const dots = practices.flatMap((p) => Array.from({ length: p.per_day }, (_, i) => el('i', { style: i < ticksOn(w, d, p) ? { background: p.colour || '#059e30' } : null })));
+      const dots = practicesOn(w, d).flatMap((p) => Array.from({ length: perDay(w, p) }, (_, i) => el('i', { style: i < ticksOn(w, d, p) ? { background: p.colour || '#059e30' } : null })));
       return el('button', { type: 'button', class: 'qn-d', 'aria-pressed': String(d === dayChosen), disabled: d > now ? true : null,
         onclick: () => { dayChosen = d; render(); } }, DAYS[dateOf(d).getDay()].slice(0, 3), el('span', { class: 'qn-dots' }, ...dots));
     });
     const key = el('div', { class: 'qn-key' }, ...practices.map((p) => el('span', {}, el('i', { style: { background: p.colour || '#fbfbfb' } }), p.name)));
-    const rows = practices.map((p) => {
+    const rows = practicesOn(w, dayChosen).map((p) => {
       const n = ticksOn(w, dayChosen, p);
-      const rings = Array.from({ length: p.per_day }, (_, i) => el('button', { type: 'button', class: 'qn-ring', 'aria-pressed': String(i < n), 'aria-label': `${p.name}: time ${i + 1}${i < n ? ', done' : ''}`,
-        onclick: () => tick(w, dayChosen, p, i + 1 <= n ? i : i + 1) }, i < n ? '✓' : p.per_day > 1 ? String(i + 1) : ''));
+      const many = perDay(w, p);
+      const rings = Array.from({ length: many }, (_, i) => el('button', { type: 'button', class: 'qn-ring', 'aria-pressed': String(i < n), 'aria-label': `${p.name}: time ${i + 1}${i < n ? ', done' : ''}`,
+        onclick: () => tick(w, dayChosen, p, i + 1 <= n ? i : i + 1) }, i < n ? '✓' : many > 1 ? String(i + 1) : ''));
       const how = p.how_film ? el('button', { type: 'button', class: 'qn-how', onclick: () => go({ s: 'how', week: w.number, practice: p.id, tab: 'daily' }) }, 'How to do it ›') : null;
       return el('div', { class: 'qn-prac', style: { '--k': p.colour || '#fbfbfb' } },
         p.picture ? el('img', { class: p.picture === 'stop' ? 'qn-ico' : 'qn-fig', src: pictureSrc(p.picture), alt: '' }) : null,
         el('div', { class: 'qn-prac-words' }, el('span', { class: 'qn-kl' }, titleCase(p.name)),
-          el('span', { class: 'qn-sub' }, practiceLine(p, true), isNew(p) ? el('span', { class: 'qn-new' }, 'New this week') : null), how),
+          el('span', { class: 'qn-sub' }, practiceLine({ ...p, per_day: perDay(w, p) }, true), isNew(p) ? el('span', { class: 'qn-new' }, 'New this week') : null), how),
         el('div', { class: 'qn-rings' }, ...rings));
     });
+    const last = DAYS[dateOf(days.at(-1)).getDay()].toUpperCase();
+    const stop = stopOf(w);
     return [
-      part('THE DAILY PRACTICE, MONDAY TO FRIDAY', 'Pick a day, then tick each time you do it.'),
+      part(`THE DAILY PRACTICE, MONDAY TO ${last}`, 'Pick a day, then tick each time you do it.'),
       el('div', { class: 'qn-days' }, ...chips), key,
       el('p', { class: 'qn-dayname' }, titleCase(DAYS[dateOf(dayChosen).getDay()])),
       ...rows,
+      stop ? part('TRAINING REMINDERS', 'When go Sovran reminds you to train.') : null,
+      stop ? el('button', { type: 'button', class: 'qn-wl qn-remrow', onclick: () => go({ s: 'remind' }) },
+        el('span', { class: 'qn-wl-words' }, el('b', {}, 'Training Reminders'), el('span', { class: 'qn-remwhen' }, remindWords())), el('span', { class: 'qn-st' }, '›')) : null,
       el('p', { class: 'qn-foot' }, guide() ? 'Your ticks stay on this phone.' : 'Your ticks stay on this phone. Only you see them.'),
     ];
+  }
+  // "8:00 AM · 1:00 PM · 8:00 PM", or Off.
+  function remindWords() {
+    if (!remind.remind || !remind.days.length) return 'Off';
+    return remind.times.map((t) => hourWords(new Date(`2000-01-01T${t}`))).join(' · ');
   }
   function practiceLine(p, today) {
     const mins = p.how_film?.duration ? `${Math.round(p.how_film.duration / 60)} minutes, ` : '';
@@ -366,9 +395,76 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
     if (day > today()) return;
     const k = keyOf(w);
     ticks[k] ??= {}; ticks[k][day] ??= {};
-    ticks[k][day][p.id] = Math.max(0, Math.min(p.per_day, count));
+    ticks[k][day][p.id] = Math.max(0, Math.min(perDay(w, p), count));
     write(TICKS, ticks);
+    // STOP Training's count for the day goes to the cloud, so a time already ticked is not reminded.
+    if (p === stopOf(w) && !sample && available()) ask({ action: 'quest_ticked', day, count: ticks[k][day][p.id] }).catch(() => {});
     render();
+  }
+
+  // ---- 6: Training Reminders ----
+  async function sendRemind() {
+    if (!available()) return false;
+    try {
+      await ask({ action: 'quest_remind', remind: remind.remind, days: remind.days, times: remind.times, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+      remind.sent = true;
+    } catch { remind.sent = false; } // no signal, or the cloud doesn't keep reminders yet: sent again next time
+    write(REMIND, remind);
+    return remind.sent;
+  }
+  function changeRemind(next) {
+    remind = { ...remind, ...next, sent: false };
+    write(REMIND, remind);
+    render();
+    sendRemind().then(() => { if (where.s === 'remind') fillAlerts(); });
+  }
+  function drawRemind() {
+    const row = (label, ...right) => el('div', { class: 'qn-setline' }, el('span', { class: 'qn-setlabel' }, label), ...right);
+    const toggle = el('button', { type: 'button', role: 'switch', class: 'qn-switch', 'aria-checked': String(remind.remind), 'aria-label': 'Remind me',
+      onclick: () => changeRemind({ remind: !remind.remind }) });
+    const chips = el('span', { class: 'qn-daychips' }, ...WEEK_ORDER.map((d) => el('button', { type: 'button', class: 'qn-daychip', 'aria-pressed': String(remind.days.includes(d)),
+      'aria-label': DAYS[d], onclick: () => changeRemind({ days: remind.days.includes(d) ? remind.days.filter((x) => x !== d) : [...remind.days, d].sort() }) }, DAYS[d][0])));
+    const times = remind.times.map((t, i) => {
+      const input = el('input', { type: 'time', class: 'qn-time', value: t, 'aria-label': `${NTH[i]} training`, required: true });
+      input.addEventListener('change', () => { if (/^\d{2}:\d{2}$/.test(input.value)) changeRemind({ times: remind.times.map((x, j) => (j === i ? input.value : x)) }); });
+      const away = i >= 3 ? el('button', { type: 'button', class: 'qn-away', 'aria-label': `Take away the ${NTH[i]} training`,
+        onclick: () => changeRemind({ times: remind.times.filter((_, j) => j !== i) }) }, '×') : null;
+      return row(`${NTH[i]} training`, el('span', { class: 'qn-timeplus' }, away, input));
+    });
+    const add = remind.times.length < 5 ? el('button', { type: 'button', class: 'qn-setline qn-addt', onclick: () => {
+      const lastAt = remind.times.at(-1) ?? '20:00';
+      const h = Math.min(23, Number(lastAt.slice(0, 2)) + 1);
+      changeRemind({ times: [...remind.times, `${two(h)}:${lastAt.slice(3)}`] });
+    } }, el('i', { 'aria-hidden': 'true' }, '+'), 'Add a training', el('small', {}, 'up to 5')) : null;
+    return [
+      top(back('Every day'), crumb('Sovran Quest')),
+      el('h1', { class: 'qn-stoph qn-remh' }, el('img', { src: pictureSrc('stop'), alt: '' }), 'Training Reminders'),
+      el('p', { class: 'qn-remhint' }, 'Choose which 3 times of the day you want to be reminded to do your STOP Training.', el('br'), 'Monday through Friday.'),
+      el('div', { class: `qn-setbox${remind.remind ? '' : ' qn-setoff'}` }, row('Remind me', toggle), row('Days', chips), ...times, add),
+      el('div', { id: 'qn-alerts', class: 'qn-alerts' }),
+    ];
+  }
+  // Under the times: what this phone still needs before reminders can come (nothing, once alerts are on).
+  async function fillAlerts() {
+    const here = document.getElementById('qn-alerts');
+    if (!here) return;
+    const state = await alertsHere();
+    const line = (...words) => el('p', { class: 'qn-remhint' }, ...words);
+    if (!remind.remind) { here.replaceChildren(); return; }
+    if (state === 'cannot') { here.replaceChildren(line(ios && !installed ? 'To get reminders, add go Sovran to your Home Screen, then open it from there.' : 'This phone’s browser can’t show reminders from go Sovran.')); return; }
+    if (state === 'denied') { here.replaceChildren(line('Alerts are switched off for go Sovran in this phone’s Settings. Switch them on there to get your reminders.')); return; }
+    if (state === 'off') {
+      const allow = el('button', { type: 'button', class: 'qn-backbtn qn-allow' }, 'Allow alerts');
+      allow.addEventListener('click', async () => {
+        allow.disabled = true;
+        try { await allowAlerts({ ask, access, kinds: guide() ? [] : undefined }); } catch { say('Alerts couldn’t be switched on. Try again in a minute.'); }
+        await sendRemind();
+        fillAlerts();
+      });
+      here.replaceChildren(line('Reminders come as alerts on this phone.'), allow);
+      return;
+    }
+    here.replaceChildren(remind.sent ? null : line('Your times are kept on this phone. The reminders start soon.'));
   }
 
   // This week: the homework, each card in the colour of what it uses, with the character it is about.
@@ -813,7 +909,15 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
   }
   function leaving() { stopPlayer(); hidePick(); document.body.classList.remove('in-qn'); }
   const has = () => weeks.length > 0;
+  // From a Training Reminder (sw.js, ?open=quest&tab=daily): this week's Every day, on today.
+  async function openToday() {
+    if (!weeks.length) await check();
+    if (!weeks.length) return;
+    dayChosen = today();
+    history.pushState({ view: 'qn', s: 'home' }, '');
+    go({ s: 'week', week: current().number, tab: 'daily' });
+  }
   document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && !$('qn').hidden && where.s !== 'lesson' && where.s !== 'how') { await check(); render(); } });
 
-  return { check, open, render, leaving, openStuck, has };
+  return { check, open, openToday, render, leaving, openStuck, has };
 }
