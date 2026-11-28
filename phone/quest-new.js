@@ -510,7 +510,8 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       here.replaceChildren(line('Reminders come as alerts on this phone.'), allow);
       return;
     }
-    here.replaceChildren(remind.sent ? null : line('Your times are kept on this phone. The reminders start soon.'));
+    // Alerts allowed (the owner, 28 Nov: say so, never a blank or a stray word).
+    here.replaceChildren(remind.sent ? line(el('b', { class: 'qn-alerts-on' }, '✓ Alerts on.'), ' Reminders come at your times.') : line('Your times are kept on this phone. The reminders start soon.'));
   }
 
   // This week: the homework, each card in the colour of what it uses, with the character it is about.

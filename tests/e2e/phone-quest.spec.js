@@ -415,6 +415,12 @@ test('Training Reminders: the times go to the cloud, a 4th training and the week
     await expect(page.getByRole('switch', { name: 'Remind me' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('.qn-time')).toHaveCount(3);
     await expect(page.getByRole('button', { name: 'Allow alerts' })).toBeVisible(); // alerts not yet allowed on this phone
+    // Once alerts are on, the screen says so (the owner, 28 Nov: a stray "null" stood there).
+    await page.evaluate(() => { navigator.serviceWorker.getRegistration = async () => ({ pushManager: { getSubscription: async () => ({ endpoint: 'https://push.example/x' }) } }); });
+    await page.getByRole('button', { name: 'Back to Every day' }).click();
+    await page.locator('.qn-remrow').click();
+    await expect(page.locator('#qn-alerts')).toHaveText('✓ Alerts on. Reminders come at your times.');
+    await expect(page.locator('#qn-alerts')).not.toContainText('null');
 
     // A 4th training, a later 2nd, and the weekend.
     await page.getByRole('button', { name: /Add a training/ }).click();
