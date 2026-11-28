@@ -21,7 +21,7 @@ const AROUND = 32; // letters kept before and after the words, to tell one place
 const short = (text, n = 140) => { const t = String(text).replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 
 // The words of one section as one string, with each text node's place in it.
-function textIndex(root) {
+export function textIndex(root) {
   const nodes = [];
   let text = '';
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -29,7 +29,7 @@ function textIndex(root) {
   return { text, nodes };
 }
 // A point in the page as a place in a section's text: the length of the words from the section's start up to it.
-function offsetOf(root, container, offset) {
+export function offsetOf(root, container, offset) {
   const range = document.createRange();
   range.setStart(root, 0);
   try { range.setEnd(container, offset); } catch { return null; }
@@ -51,7 +51,7 @@ export function locate(text, { quote, prefix = '', suffix = '' }) {
 }
 
 // Wraps text start..end of a section in <mark>s (one per text node it crosses).
-function wrap(index, start, end, attrs) {
+export function wrap(index, start, end, attrs) {
   const made = [];
   for (const { node, start: s } of index.nodes) {
     const e = s + node.data.length;

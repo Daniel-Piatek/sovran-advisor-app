@@ -95,3 +95,27 @@ test('a student’s own practice link, when Daniel added one, opens instead of t
   assert.equal((await cloudWeeks(db2, async () => ({ weeks: SHELF, practice_url: 'javascript:alert(1)' })))[0].practice_url, 'https://practice.example.com/sq01');
   assert.equal((await cloudWeeks(db2, async () => ({ weeks: SHELF })))[0].practice_url, 'https://practice.example.com/sq01');
 });
+
+// The new Quest on the computer (public/quest-new.js, 2026-11-28): the rings on Every day, where a lesson was left, and a
+// call's transcript highlights are kept on this computer and come back with the page.
+test('the new Quest keeps ticks, lessons and transcript highlights', async () => {
+  const { setTick, setFilm, setTranscriptMarks } = await import('../../quest.js');
+  const { db } = setup();
+  const today = new Date();
+  const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  assert.deepEqual(setTick(db, { week: 'SQ01-1', day, practice: 'p1', count: 2 }), { week: 'SQ01-1', day, practice: 'p1', count: 2 });
+  assert.throws(() => setTick(db, { week: 'SQ01-1', day: '2999-01-01', practice: 'p1', count: 1 }), /day to come/);
+  assert.throws(() => setTick(db, { week: 'SQ01-1', day, practice: 'p1', count: 12 }), /0 to 9/);
+  assert.throws(() => setTick(db, { week: 'no', day, practice: 'p1', count: 1 }), /Which practice/);
+  assert.deepEqual(setFilm(db, 'f2', { at: 80, max: 80, week: 'SQ01-1' }), { at: 80, max: 80, done: false });
+  assert.deepEqual(setFilm(db, 'f2', { at: 10 }), { at: 10, max: 80, done: false }); // the furthest point stays
+  assert.equal(setFilm(db, 'f2', { at: 590, done: true }).done, true);
+  assert.equal(setFilm(db, 'f2', { at: 0, done: false }).done, true); // watched once stays watched
+  const marks = setTranscriptMarks(db, 'SQ01-1', [{ id: 'm1', quote: 'notice the Tyrant', prefix: 'to ', suffix: '.', comment: 'Mine too' }, { id: '', quote: 'x' }]);
+  assert.deepEqual(marks.map((m) => m.id), ['m1']);
+  assert.throws(() => setTranscriptMarks(db, 'SQ01-1', 'nope'), /list of highlights/);
+  const page = await questPage(db);
+  assert.equal(page.kept.ticks['SQ01-1'][day].p1, 2);
+  assert.deepEqual(page.kept.films.last, { week: 'SQ01-1', film: 'f2' });
+  assert.equal(page.kept.tmarks['SQ01-1'][0].comment, 'Mine too');
+});

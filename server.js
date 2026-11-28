@@ -104,7 +104,7 @@ import { getCourse, setCourseUrl } from './course.js';
 import { listDocs, readDoc } from './docs.js';
 import { listReports, readReport, reportFile, useReports, reportsOn } from './reports.js';
 import * as group from './group-feed.js';
-import { useQuest, questOn, questPage, startWork, setDone, readTranscript, cloudWeeks } from './quest.js';
+import { useQuest, questOn, questPage, startWork, setDone, setTick, setFilm, setTranscriptMarks, readTranscript, cloudWeeks } from './quest.js';
 import { takeAlerts, alertSwitches, setAlertSwitch } from './alerts.js';
 import { tellDaniel, listTells, markTell, tellOn, appVersion, replyOnTell, myTells, unreadTells, seenTell, askClaude } from './tell-daniel.js';
 import { listMarksWithAsks, addMark, changeMark, removeMark, restoreMark, getMark, setMarkConversation, askNote } from './report-marks.js';
@@ -1750,6 +1750,9 @@ export function startServer({
     //   GET  /api/quest/weeks/:n/transcript?words=        { lines: [{ at, who, text }], found: [line index] }
     //   POST /api/quest/weeks/:n/homework/:p/start        { kind: entry | chat } → { kind, id, href, draft? }
     //   PUT  /api/quest/weeks/:n/homework/:p/done         { on }
+    //   PUT  /api/quest/ticks                             { week, day, practice, count }: a ring on Every day
+    //   PUT  /api/quest/films/:id                         { at, max, done, week }: where a lesson was left
+    //   PUT  /api/quest/marks/:weekKey                    { marks }: the highlights on that call's transcript
     if (url.pathname === '/api/quest' || url.pathname.startsWith('/api/quest/')) {
       if (!questOn(db)) return sendJson(res, 409, { error: 'Quest is switched off in Settings › Modules.' });
       try {
@@ -1760,6 +1763,12 @@ export function startServer({
         hit = m(/^\/api\/quest\/weeks\/(\d+)\/homework\/(\d+)\/(start|done)$/);
         if (hit && hit[3] === 'start' && req.method === 'POST') return sendJson(res, 201, await startWork(db, hit[1], hit[2], (await readJson(req)).kind, { dataDir }));
         if (hit && hit[3] === 'done' && req.method === 'PUT') return sendJson(res, 200, await setDone(db, hit[1], hit[2], Boolean((await readJson(req)).on)));
+        // The new Quest (public/quest-new.js): the rings, where a lesson was left, a call's transcript highlights.
+        if (url.pathname === '/api/quest/ticks' && req.method === 'PUT') return sendJson(res, 200, setTick(db, await readJson(req)));
+        hit = m(/^\/api\/quest\/films\/([A-Za-z0-9_.:-]{1,80})$/);
+        if (hit && req.method === 'PUT') return sendJson(res, 200, setFilm(db, hit[1], await readJson(req)));
+        hit = m(/^\/api\/quest\/marks\/([A-Za-z0-9_-]{1,20}-\d{1,3})$/);
+        if (hit && req.method === 'PUT') return sendJson(res, 200, { marks: setTranscriptMarks(db, hit[1], (await readJson(req)).marks) });
         return sendJson(res, 404, { error: 'Not found' });
       } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message, code: err.code }); throw err; }
     }
@@ -2473,6 +2482,17 @@ export function startServer({
       return fs.readFile(file, (err, body) => {
         if (err) return sendJson(res, 404, { error: 'Not found' });
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+        res.end(body);
+      });
+    }
+
+    // The Quest's pictures (the characters, the STOP sign, the Pattern) are kept once, with go Sovran in phone/brand/quest,
+    // and the computer's Quest (public/quest-new.js) shows the same files.
+    const questPicture = req.method === 'GET' && url.pathname.match(/^\/brand\/quest\/([a-z-]{1,30})\.png$/);
+    if (questPicture) {
+      return fs.readFile(path.join(appDir, 'phone', 'brand', 'quest', `${questPicture[1]}.png`), (err, body) => {
+        if (err) return sendJson(res, 404, { error: 'Not found' });
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400' });
         res.end(body);
       });
     }
