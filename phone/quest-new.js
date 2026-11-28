@@ -7,7 +7,8 @@
 //   1  a week            Week capsule, "WEEK 2 MISSIONS", its name, and three tabs on deep violet:
 //                        Lessons (its films), Every day (the practice boxes, Monday to Friday), This week (homework)
 //   2  a lesson          the film, "Carry on from 18:20", its chapters
-//   8  Group Calls       every call (tap one for its page: summary, replay, transcript, Ask), the next call at the foot,
+//   8  Group Calls       every call (tap one for its page: summary, replay, Ask, and the transcript folded under them),
+//                        the next call at the foot,
 //                        and the red box from 15 minutes before the call until it ends
 //   11 How to do it      a practice's film or audio, then "Complete it", back to where the student came from
 //
@@ -17,14 +18,19 @@
 //   films watched      this phone (where each film was left, how far it was watched)
 //   practice ticks     this phone, for now (the summary for Daniel comes with its own step)
 //   homework Done      as before: a sealed note to the student's computer, and the computer's word back on the shelf
+//   transcript marks   this phone, for now: highlights and comments on a call's transcript (the owner, 28 Nov: "highlight
+//                      something in the transcript and make a comment if they want, and add it to their inbox or ask
+//                      Sovran Advisor about it"). Save to my Inbox sends the words to the computer's Inbox as a note.
 
 import { richText, plainText, transcriptLines, standing, weekKey } from './quest.js';
+import { textIndex, offsetOf, locate, wrap, wholeWords } from './anchor.js';
 
 const $ = (id) => document.getElementById(id);
 const WEEKS = 'sovran.phone.quest-weeks';
 const PENDING = 'sovran.phone.quest-pending';
 const FILMS = 'sovran.phone.qn-films';   // { filmId: { at, max, done } } and last: { week, film }
 const TICKS = 'sovran.phone.qn-ticks';   // { weekKey: { day: { practiceId: count } } }
+const QMARKS = 'sovran.phone.qn-marks'; // { weekKey: [{ id, quote, prefix, suffix, comment, at }] }: transcript highlights
 const TRIED = 'sovran.phone.qn-tried';   // Daniel's own Done while he tries the screens: { 'SQ01-2#1': true }, never sent
 const HLS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -54,6 +60,8 @@ const clock = (s) => { const t = Math.max(0, Math.round(Number(s) || 0)); const 
 const minutes = (s) => { const m = Math.round((Number(s) || 0) / 60); return m < 1 ? 'Under a minute' : `${m} min`; };
 const longDay = (day) => dateOf(day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const hourWords = (date) => { const h = date.getHours(); const m = date.getMinutes(); return `${h % 12 || 12}${m ? `:${two(m)}` : ''} ${h < 12 ? 'AM' : 'PM'}`; };
+const short = (text, n = 140) => { const t = String(text).replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
 const titleCase = (s) => String(s ?? '').toUpperCase();
 const pictureSrc = (key) => (key ? `brand/quest/${key}.png` : '');
 const filmSrc = (f) => `https://stream.mux.com/${encodeURIComponent(f.playback_id)}.m3u8?token=${encodeURIComponent(f.token)}`;
@@ -98,6 +106,17 @@ export function liveState(call, now = Date.now()) {
   return { kind: 'live', start: next.start };
 }
 
+// A made-up transcript for the sample Week 2, so the transcript can be tried before a real one is there.
+export const SAMPLE_TRANSCRIPT = [
+  '## 40:48', '**Daniel Piatek:** Before we go on, let’s check in with the Journal homework from last week. Who wants to share one moment?',
+  '## 40:57', '**A student:** I wrote about the morning meeting. I could feel the pressure building before I even said anything.',
+  '## 41:05', '**Daniel Piatek:** Good. So this week I want you to notice the Tyrant. Not to fight it. Just see it arrive.',
+  '## 41:22', '**A student:** Mine came out at work on Tuesday.',
+  '## 41:40', '**Daniel Piatek:** Write that moment down. What did the Tyrant want from you? What was it protecting?',
+  '## 42:03', '**A student:** I think it wanted me to stay in control of the room.',
+  '## 42:15', '**Daniel Piatek:** Yes. And that is exactly where the STOP Training comes in.',
+].join('\n');
+
 // ---- Sample weeks, for Daniel's preview before the real weeks have films and practices ----
 function sampleWeeks() {
   const today = new Date();
@@ -111,7 +130,7 @@ function sampleWeeks() {
       practices: [{ id: 'sp1', name: 'STOP Training', how: '', per_day: 3, picture: 'stop', colour: '#C71F42' }] },
     {
       group: 'SAMPLE', number: 2, title: 'Meeting the Tyrant', call_on: day(0), call,
-      summary: 'Daniel introduced the Tyrant: where it comes from, how it sounds inside you, and how to meet it with STOP.', replay_url: '',
+      summary: 'Daniel introduced the Tyrant: where it comes from, how it sounds inside you, and how to meet it with STOP.', replay_url: '', has_transcript: true,
       films: [film('s1', 'Welcome to Week 2', 360), film('s2', 'Meeting the Tyrant', 2520, [{ at: 0, title: 'The War Inside' }, { at: 360, title: 'Where the Tyrant Comes From' }, { at: 780, title: 'How It Sounds in You' }, { at: 1320, title: 'Wholeness Was Never Lost' }, { at: 1770, title: 'Meeting It with STOP' }, { at: 2160, title: 'This Week’s Practice' }]),
         film('s3', 'The STOP Training, Step by Step', 720, [{ at: 0, title: 'Stop' }, { at: 240, title: 'Turn inward' }, { at: 480, title: 'Open' }])],
       practices: [{ id: 'sp1', name: 'STOP Training', how: 'Five minutes, three times a day.', per_day: 3, picture: 'stop', colour: '#C71F42', how_film: { id: 'sh', title: 'STOP Training with Daniel', duration: 305, sample: true } },
@@ -134,6 +153,7 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
   let films = read(FILMS, {});
   let ticks = read(TICKS, {});
   let tried = read(TRIED, {});
+  let qmarks = read(QMARKS, {});
   let where = { s: 'week' };   // the screen on show
   let dayChosen = null;        // the day picked on Every day
   let player = null;           // the film or audio playing, to stop when leaving
@@ -202,6 +222,7 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
     show('qn');
     document.body.classList.add('in-qn');
     const draw = { home: drawHome, week: drawWeek, lesson: drawLesson, calls: drawCalls, call: drawCall, how: drawHow, transcript: drawTranscript }[where.s] ?? drawWeek;
+    hidePick();
     $('qn').replaceChildren(...draw());
     scrollTo(0, 0);
   }
@@ -522,8 +543,10 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
       el('div', { class: 'qn-panel qn-flat' }, ...out)];
   }
 
-  // One call: its summary, the replay, the transcript, and Ask Sovran Advisor about it.
-  function drawCall() {
+  // One call: its summary, the replay, Ask Sovran Advisor about it, and the transcript folded shut under them (the owner,
+  // 28 Nov: "I want the whole transcript to be able to be seen ... hidden behind an accordion ... then there's a search
+  // function").
+  function drawCall(open = false) {
     const w = weekOf(where.week);
     const replay = safeUrl(w.replay_url);
     const words = `About the Week ${w.number} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}: `;
@@ -533,42 +556,68 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
       eyebrow(`WEEK ${w.number}${w.call_on ? ` · ${titleCase(longDay(w.call_on))}` : ''}`), heading(w.title || `Week ${w.number} call`),
       el('div', { class: 'qn-panel qn-flat' },
         w.summary ? part('THE SUMMARY') : null, w.summary ? el('div', { class: 'qn-rich qn-summary' }, ...richText(w.summary)) : null,
-        part('WATCH OR READ IT'),
+        part('THE REPLAY'),
         el('div', { class: 'qn-acts' },
-          replay ? el('a', { class: 'qn-pill', href: replay, target: '_blank', rel: 'noopener' }, 'Watch the replay ↗') : el('span', { class: 'qn-pill qn-pill-off' }, 'No replay yet'),
-          w.has_transcript ? el('button', { type: 'button', class: 'qn-pill', onclick: () => go({ s: 'transcript', week: w.number }) }, 'Read the transcript ›') : null),
+          replay ? el('a', { class: 'qn-pill', href: replay, target: '_blank', rel: 'noopener' }, 'Watch the replay ↗') : el('span', { class: 'qn-pill qn-pill-off' }, 'No replay yet')),
         part('ASK ABOUT IT', 'Your Sovran Advisor has read the call.'),
         el('a', { class: 'qn-pill qn-pill-solid', href: fills ? ai.fill + encodeURIComponent(words) : ai.href, target: '_blank', rel: 'noopener',
-          onclick: () => { try { navigator.clipboard?.writeText(words).catch(() => {}); } catch { /* the words are still on the page */ } } }, 'Ask my Sovran Advisor ↗')),
+          onclick: () => { try { navigator.clipboard?.writeText(words).catch(() => {}); } catch { /* the words are still on the page */ } } }, 'Ask my Sovran Advisor ↗'),
+        w.has_transcript ? transcriptFold(w, open) : null),
     ];
   }
+  // An older link to the transcript's own screen opens the call with the transcript unfolded.
+  const drawTranscript = () => drawCall(true);
 
-  // The transcript, asked for when it is opened, with search.
-  function drawTranscript() {
-    const w = weekOf(where.week);
+  // The transcript: shut until it is opened; then a search box and every line, and words can be selected.
+  function transcriptFold(w, startOpen) {
     const k = keyOf(w);
-    const lines = el('div', { class: 'qn-lines' }, el('p', { class: 'qn-foot' }, 'Opening the transcript…'));
+    const body = el('div', { class: 'qn-trbody', hidden: !startOpen });
+    const head = el('button', { type: 'button', class: 'qn-fold', 'aria-expanded': String(startOpen) },
+      el('span', { class: 'qn-ph' }, el('b', {}, 'THE TRANSCRIPT'), el('span', {}, 'The whole call in words.')),
+      el('span', { class: 'qn-fold-go' }, startOpen ? 'Close' : 'Open'));
+    let filled = false;
+    const openIt = (on) => {
+      body.hidden = !on; head.setAttribute('aria-expanded', String(on)); head.lastChild.textContent = on ? 'Close' : 'Open';
+      head.classList.toggle('qn-fold-open', on);
+      if (on && !filled) { filled = true; fillTranscript(w, k, body); }
+      if (!on) hidePick();
+    };
+    head.addEventListener('click', () => openIt(body.hidden));
+    const out = el('div', { class: 'qn-trfold' }, head, body);
+    if (startOpen) queueMicrotask(() => openIt(true));
+    return out;
+  }
+  function fillTranscript(w, k, body) {
+    const lines = el('div', { class: 'qn-lines', 'data-week': k }, el('p', { class: 'qn-foot' }, 'Opening the transcript…'));
     const search = el('input', { type: 'search', class: 'qn-search', placeholder: 'Search the call', 'aria-label': 'Search the call', autocomplete: 'off' });
     const found = el('p', { class: 'qn-found', role: 'status' });
+    body.replaceChildren(search, found, el('p', { class: 'qn-trhint' }, 'Select any words to highlight them, comment, save them to your Inbox or ask about them.'), lines);
     const fill = (list, look) => {
       const want = look.trim().toLowerCase();
       let hits = 0;
       lines.replaceChildren(...(list.length ? list.map((l) => {
-        const p = el('p', {}, el('b', {}, l.who || ' ', l.at ? el('span', { class: 'qn-at' }, l.at) : null));
+        const p = el('p', { 'data-who': l.who || '', 'data-at': l.at || '' }, el('b', {}, l.who || ' ', l.at ? el('span', { class: 'qn-at' }, l.at) : null));
+        const words = el('span', { class: 'qn-said' });
         if (want && l.text.toLowerCase().includes(want)) {
           hits += 1;
           let rest = l.text; let pos;
-          while ((pos = rest.toLowerCase().indexOf(want)) >= 0) { p.append(rest.slice(0, pos), el('mark', {}, rest.slice(pos, pos + want.length))); rest = rest.slice(pos + want.length); }
-          p.append(rest);
-        } else p.append(l.text);
+          while ((pos = rest.toLowerCase().indexOf(want)) >= 0) { words.append(rest.slice(0, pos), el('mark', { class: 'qn-hit' }, rest.slice(pos, pos + want.length))); rest = rest.slice(pos + want.length); }
+          words.append(rest);
+        } else words.append(l.text);
+        p.append(words);
         return p;
       }) : [el('p', { class: 'qn-foot' }, 'This call has no transcript.')]));
       found.textContent = want ? (hits ? `Found in ${hits} ${hits === 1 ? 'place' : 'places'}` : 'Not found') : '';
-      lines.querySelector('mark')?.scrollIntoView({ block: 'center' });
+      drawMarks(lines, k);
+      if (want) lines.querySelector('mark.qn-hit')?.scrollIntoView({ block: 'center' });
     };
+    lines.redraw = () => fill(transcripts.get(k) ?? [], search.value);
     (async () => {
       if (!transcripts.has(k)) {
-        try { transcripts.set(k, transcriptLines((await ask({ action: 'quest_transcript', number: w.number, ...(guide() ? { group: w.group } : {}) })).transcript ?? '')); } catch (err) {
+        try {
+          const text = w.group === 'SAMPLE' ? SAMPLE_TRANSCRIPT : (await ask({ action: 'quest_transcript', number: w.number, ...(guide() ? { group: w.group } : {}) })).transcript ?? '';
+          transcripts.set(k, transcriptLines(text));
+        } catch (err) {
           lines.replaceChildren(el('p', { class: 'qn-foot' }, err.message || 'The transcript could not be opened. Try again when you have signal.'));
           return;
         }
@@ -577,8 +626,151 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
     })();
     let typing = 0;
     search.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { if (transcripts.has(k)) fill(transcripts.get(k), search.value); }, 200); });
-    return [top(back(`Week ${w.number} call`), crumb('Group Calls')), eyebrow(`WEEK ${w.number} · TRANSCRIPT`), heading(w.title || `Week ${w.number} call`), search, found, lines];
   }
+
+  // ---- Selecting words in a transcript: Highlight, Comment, Save to my Inbox, Ask my Sovran Advisor ----
+  const marksOf = (k) => qmarks[k] ?? [];
+  const saveMarks = (k, list) => { qmarks = { ...qmarks, [k]: list }; write(QMARKS, qmarks); };
+  // The highlights drawn on their words, over what the search marked.
+  function drawMarks(lines, k) {
+    const index = textIndex(lines);
+    for (const m of marksOf(k)) {
+      const at = locate(index.text, m);
+      if (!at) continue;
+      wrap(textIndex(lines), at.start, at.end, { class: `qn-hl${m.comment ? ' qn-hl-note' : ''}`, 'data-qmark': m.id, tabindex: '0' });
+    }
+  }
+  let pick = null;
+  let chosen = null;
+  let barTouched = 0;
+  function pickBar() {
+    if (pick) return pick;
+    const robot = svg('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6v2.4"/><rect x="5.5" y="6" width="13" height="11.4" rx="2.8"/><path d="M9.4 10.8v.8M14.6 10.8v.8M9.6 14.4h4.8"/></svg>');
+    const askLink = el('a', { class: 'qn-pick-ask', href: ai.href, target: '_blank', rel: 'noopener' }, robot, el('span', {}, 'Ask my Sovran Advisor'));
+    pick = el('div', { class: 'pick qn-pick', role: 'toolbar', 'aria-label': 'The words you selected', hidden: true },
+      el('button', { type: 'button', onclick: () => keepMark('') }, 'Highlight'),
+      el('button', { type: 'button', onclick: () => { const held = chosen; if (held) markSheet({ quote: held.quote, save: (words) => { chosen = held; keepMark(words); } }); } }, 'Comment'),
+      el('button', { type: 'button', class: 'qn-pick-two', onclick: () => { const held = chosen; if (held) inboxSheet(held); } }, el('span', {}, 'Save to my Inbox')),
+      askLink);
+    pick.addEventListener('pointerdown', () => { barTouched = Date.now(); });
+    pick.addEventListener('mousedown', (e) => e.preventDefault()); // the words stay selected while the bar is pressed
+    askLink.addEventListener('click', () => {
+      if (!chosen) return;
+      const words = `${callWords(chosen)}: “${chosen.quote.replace(/\s+/g, ' ')}”\n\n${ai.ask ? `${ai.ask}\n\n` : ''}My question: `;
+      try { navigator.clipboard?.writeText(words).catch(() => {}); } catch { /* the words are still on the page */ }
+      const fills = Boolean(ai.fill) && words.length <= 1800;
+      askLink.href = fills ? ai.fill + encodeURIComponent(words) : ai.href;
+      say(fills ? `Opening ${ai.name ?? 'your AI'} with your words in the box. Add your question.` : `Copied. Paste it into ${ai.name ?? 'your AI'} and add your question.`);
+      window.getSelection()?.removeAllRanges();
+      hidePick();
+    });
+    document.body.append(pick);
+    return pick;
+  }
+  function hidePick() { if (pick) pick.hidden = true; chosen = null; }
+  // "From the Week 2 group call of my Sovran Quest (Meeting the Tyrant), Daniel Piatek at 41:40"
+  function callWords(c) {
+    const w = weekOf(where.week);
+    return `From the Week ${w.number} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}${c.who ? `, ${c.who}` : ''}${c.at ? ` at ${c.at}` : ''}`;
+  }
+  function selectionInfo() {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    const range = sel.getRangeAt(0);
+    const lines = document.querySelector('#qn .qn-lines[data-week]');
+    if (!lines || !lines.contains(range.startContainer) || !lines.contains(range.endContainer)) return null;
+    const index = textIndex(lines);
+    const start = offsetOf(lines, range.startContainer, range.startOffset);
+    const end = offsetOf(lines, range.endContainer, range.endOffset);
+    if (start == null || end == null || end <= start) return null;
+    const words = wholeWords(index.text, start, end);
+    if (!words) return null;
+    const line = (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement)?.closest('p');
+    return { lines, k: lines.dataset.week, who: line?.dataset.who ?? '', at: line?.dataset.at ?? '', ...words };
+  }
+  let settling = 0;
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(settling);
+    settling = setTimeout(() => {
+      if ($('qn').hidden || !$('sheet').hidden) return;
+      const info = selectionInfo();
+      if (info) {
+        chosen = info;
+        const bar = pickBar();
+        const box = window.getSelection().getRangeAt(0).getBoundingClientRect();
+        bar.classList.toggle('is-top', box.bottom > window.innerHeight - 230);
+        bar.hidden = false;
+      } else if (Date.now() - barTouched > 700) hidePick();
+    }, 200);
+  });
+  function keepMark(comment) {
+    if (!chosen) return;
+    const { k, quote, prefix, suffix, lines } = chosen;
+    saveMarks(k, [...marksOf(k), { id: newId(), quote, prefix, suffix, comment: comment.trim(), at: new Date().toISOString() }]);
+    window.getSelection()?.removeAllRanges();
+    closeSheet();
+    hidePick();
+    lines.redraw?.();
+  }
+  const closeSheet = () => { $('sheet').hidden = true; $('sheet').replaceChildren(); };
+  // The comment on a highlight: written when it is made, or changed (or the highlight removed) by tapping it.
+  function markSheet({ quote, comment = '', save, mark = null, k = null }) {
+    if (pick) pick.hidden = true;
+    const sheet = $('sheet');
+    const box = el('textarea', { class: 'sheet-text', rows: '4', placeholder: 'Your comment…', 'aria-label': 'Your comment', maxlength: '4000' });
+    box.value = comment;
+    let sure = false;
+    const remove = mark ? el('button', { type: 'button', class: 'sheet-quiet', onclick: () => {
+      if (!sure) { sure = true; remove.textContent = 'Tap again to remove'; return; }
+      saveMarks(k, marksOf(k).filter((m) => m.id !== mark.id));
+      closeSheet();
+      document.querySelector('#qn .qn-lines[data-week]')?.redraw?.();
+    } }, 'Remove highlight') : el('button', { type: 'button', class: 'sheet-quiet', onclick: () => { closeSheet(); hidePick(); } }, 'Cancel');
+    sheet.replaceChildren(
+      el('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Close', onclick: () => { closeSheet(); hidePick(); } }, '×'),
+      el('p', { class: 'sheet-quote' }, `“${short(quote, 160)}”`), box,
+      el('div', { class: 'sheet-actions' }, remove, el('button', { type: 'button', class: 'sheet-save', onclick: () => save(box.value) }, mark ? 'Save' : 'Save comment')));
+    sheet.hidden = false;
+    if (!mark) box.focus();
+  }
+  // Save to my Inbox: the words, where they were said, and a thought of the student's own if they add one.
+  function inboxSheet(held) {
+    if (pick) pick.hidden = true;
+    const sheet = $('sheet');
+    const box = el('textarea', { class: 'sheet-text', rows: '3', placeholder: 'Add a thought of your own (you can leave this empty)', 'aria-label': 'Your thought', maxlength: '4000' });
+    const status = el('p', { class: 'status', role: 'status' });
+    const send = el('button', { type: 'button', class: 'sheet-save' }, 'Save to my Inbox');
+    send.addEventListener('click', async () => {
+      send.disabled = true;
+      const thought = box.value.trim();
+      const body = `“${held.quote.replace(/\s+/g, ' ')}”\n\n${callWords(held)}.${thought ? `\n\n${thought}` : ''}`;
+      try {
+        await leave({ body, world: 'inner', at: new Date().toISOString() });
+        window.getSelection()?.removeAllRanges();
+        closeSheet(); hidePick();
+        say('Saved. It will be in your Inbox when your computer is on.');
+      } catch { status.textContent = 'That didn’t go. Try again in a minute.'; send.disabled = false; }
+    });
+    sheet.replaceChildren(
+      el('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Close', onclick: () => { closeSheet(); hidePick(); } }, '×'),
+      el('p', { class: 'sheet-quote' }, `“${short(held.quote, 160)}”`), box, status,
+      el('div', { class: 'sheet-actions' }, el('button', { type: 'button', class: 'sheet-quiet', onclick: () => { closeSheet(); hidePick(); } }, 'Cancel'), send));
+    sheet.hidden = false;
+  }
+  // Tapping a highlight opens its comment.
+  document.addEventListener('click', (event) => {
+    const hit = event.target.closest?.('#qn mark.qn-hl');
+    if (!hit) return;
+    const lines = hit.closest('.qn-lines[data-week]');
+    const k = lines?.dataset.week;
+    const m = marksOf(k).find((x) => x.id === hit.dataset.qmark);
+    if (!m) return;
+    markSheet({ quote: m.quote, comment: m.comment, mark: m, k, save: (words) => {
+      saveMarks(k, marksOf(k).map((x) => (x.id === m.id ? { ...x, comment: words.trim() } : x)));
+      closeSheet();
+      lines.redraw?.();
+    } });
+  });
 
   // ---- Stuck? Ask Daniel, from go Sovran's first screen (the owner, 28 Nov: separate from the Quest) ----
   function openStuck() {
@@ -612,7 +804,7 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
     history.pushState({ view: 'qn', s: 'home' }, '');
     go({ s: 'week', week: current().number, tab: 'lessons' });
   }
-  function leaving() { stopPlayer(); document.body.classList.remove('in-qn'); }
+  function leaving() { stopPlayer(); hidePick(); document.body.classList.remove('in-qn'); }
   const has = () => weeks.length > 0;
   document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && !$('qn').hidden && where.s !== 'lesson' && where.s !== 'how') { await check(); render(); } });
 
