@@ -583,3 +583,5 @@ body.in-qn .page { padding-bottom: 0; }
 /* Stuck? Ask Daniel, on the first screen: quiet, at the foot. */
 .ask-daniel { align-self: center; min-height: 44px; padding: 8px; border: 0; background: none; font-family: var(--ui); font-weight: 700; font-size: 0.875rem; color: var(--muted); text-decoration: underline; cursor: pointer; }
 .qn button:focus-visible, .qn a:focus-visible, .ask-daniel:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+/* Daniel's preview of a week (quest-preview.html, 2026-11-28): the line while the week comes from APP Daniel. */
+.qn-preview-wait { margin: 40px 16px; text-align: center; font-family: var(--ui); font-size: 0.875rem; line-height: 1.36; color: var(--muted); }

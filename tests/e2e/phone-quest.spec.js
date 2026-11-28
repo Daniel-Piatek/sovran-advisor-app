@@ -310,3 +310,45 @@ test('the student’s own practice link, which Daniel added for them, is what Op
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });
+
+// Daniel's preview of a week (quest-preview.html, 2026-11-28): APP Daniel sends the weeks by message; the new Quest's own
+// screens show them as a student sees them, to click through; nothing is sent anywhere.
+test('the preview page: the weeks come by message and show on the new Quest screens, to click through', async ({ browser }, testInfo) => {
+  const context = await browser.newContext({ ...(testInfo.project.name === 'phone' ? ANDROID : IPHONE) });
+  const page = await context.newPage();
+  const errors = [];
+  const out = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  page.on('request', (req) => { if (!req.url().startsWith(origin)) out.push(req.url()); });
+  try {
+    await page.goto(`${origin}/quest-preview.html`);
+    await expect(page.locator('#wait')).toHaveText('Opening the preview…');
+    const weeks = NEW_WEEKS.slice(0, 2).map(({ transcript, opens_at: _o, ...w }) => ({ group: 'SQ01', ...w, has_transcript: Boolean(transcript) }));
+    // A message of another kind is not taken.
+    await page.evaluate(() => postMessage({ kind: 'something-else', weeks: [] }, '*'));
+    await page.evaluate(([w, t]) => postMessage({ kind: 'sovran-quest-preview', weeks: w, transcripts: t }, '*'), [weeks, { 2: TRANSCRIPT }]);
+    await expect(page.locator('.qn-eyebrow')).toHaveText('WEEK 2 MISSIONS');
+    await expect(page.locator('#wait')).toBeHidden();
+    await expect(page.locator('.qn-film b')).toHaveText(['Welcome to Week 2', 'Meeting the Tyrant']);
+    await page.getByRole('tab', { name: /Every day/ }).click();
+    await page.getByRole('button', { name: 'STOP Training: time 1' }).click();
+    await expect(page.getByRole('tab', { name: /Every day/ })).toContainText(/1\/\d+/);
+    await page.getByRole('tab', { name: /This week/ }).click();
+    await page.locator('.qn-tk').first().click();
+    await expect(page.locator('.qn-tk').first()).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Group Calls ›' }).click();
+    await page.locator('.qn-call').click();
+    await page.getByRole('button', { name: 'Read the transcript ›' }).click();
+    await expect(page.locator('.qn-lines p')).toHaveCount(3);
+    // Back, past the list of weeks: the preview opens the week again and never leaves the Quest.
+    await page.goBack(); await page.goBack(); await page.goBack();
+    await expect(page.locator('.qn-eyebrow')).toHaveText('WEEK 2 MISSIONS');
+    await page.getByRole('button', { name: 'Back to Sovran Quest' }).click();
+    await expect(page.locator('.qn-wl b')).toHaveText(['Wholeness', 'Meeting the Tyrant', 'Group Calls']);
+    await page.getByRole('button', { name: 'Back to go Sovran' }).click();
+    await expect(page.locator('.qn-eyebrow')).toHaveText('WEEK 2 MISSIONS');
+    expect(await page.evaluate(() => localStorage.length)).toBe(0); // nothing kept
+    expect(out.filter((u) => !u.startsWith('https://cdn.jsdelivr.net/'))).toEqual([]); // nothing sent
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});
