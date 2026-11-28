@@ -38,17 +38,7 @@ body {
   scrollbar-width: thin;
 }
 
-/* Sovran Central's name at the top of the sidebar (2026-11-22, the owner's pick "D"):
-   the official crimson crown beside "Sovran" in Gloock, CENTRAL spaced out under it.
-   Crimson words in light; on dark, white with gold, never crimson. */
-.sidebar-brand { display: flex; align-items: center; gap: 10px; margin: -22px calc(var(--space-3) * -1) 0; padding: 22px calc(var(--space-3) + 4px) 22px calc(var(--space-3) + 6px);
-  position: sticky; top: -22px; z-index: 2; flex: none; background: var(--color-surface); }
-.sidebar-brand-crown { width: 40px; height: auto; flex: none; }
-.sidebar-brand-words { display: flex; flex-direction: column; }
-.sidebar-brand-name { font-family: var(--font-heading); font-weight: 400; font-size: 22px; line-height: 1; color: #302D2D; }
-.sidebar-brand-sub { font-family: var(--font-ui); font-weight: 700; font-size: 9.5px; line-height: 1.36; letter-spacing: 0.42em; text-transform: uppercase; margin-top: 4px; color: #C71F42; }
-html[data-theme="dark"] .sidebar-brand-name { color: #FBFBFB; }
-html[data-theme="dark"] .sidebar-brand-sub { color: #D9C14B; }
+/* Sovran Central's name at the top of the sidebar: its own file, public/brand/sidebar-brand.css (2026-11-28). */
 
 .sidebar-link {
   font-weight: var(--weight-medium);

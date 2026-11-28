@@ -9,6 +9,7 @@
    Neither theme uses pure black or pure white. */
 
 @font-face { font-family: "Gloock"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/gloock-400.ttf") format("truetype"); }
+@font-face { font-family: "Josefin Sans"; font-weight: 700; font-style: normal; font-display: swap; src: url("/fonts/josefin-sans-700.ttf") format("truetype"); } /* CENTRAL in the sidebar name (2026-11-28) */
 @font-face { font-family: "Inter"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/inter-400.ttf") format("truetype"); }
 @font-face { font-family: "Inter"; font-weight: 600; font-style: normal; font-display: swap; src: url("/fonts/inter-600.ttf") format("truetype"); }
 @font-face { font-family: "Plus Jakarta Sans"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/plus-jakarta-sans-400.ttf") format("truetype"); }
