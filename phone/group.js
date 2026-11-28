@@ -86,7 +86,7 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
       res = await fetch(access.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access.key}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
     } catch { throw new Error('No connection. Try again when you have signal.'); }
     const answer = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(answer.error || 'That didn’t work.'), { code: answer.code });
+    if (!res.ok) throw Object.assign(new Error(answer.error || 'That didn’t work.'), { code: answer.code, status: res.status });
     return answer;
   }
 

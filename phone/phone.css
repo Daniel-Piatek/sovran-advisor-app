@@ -627,6 +627,8 @@ body.in-qn .page { padding-bottom: 0; }
 .qn-remh { font-size: 1.625rem; margin: 4px 0 8px; }
 .qn-remh img { width: 44px; height: 44px; }
 .qn-remhint { margin: 0 0 12px; font-size: 0.8125rem; line-height: 1.36; color: var(--muted); }
+.qn-alerts-on { color: #047a25; font-weight: 700; } /* Alerts on: the brand Green, darkened to read as words */
+@media (prefers-color-scheme: dark) { .qn-alerts-on { color: #5fd17f; } }
 .qn-setbox { border: 1px solid var(--border); border-radius: 16px; padding: 2px 14px; margin: 0 0 12px; }
 .qn-setline { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; padding: 6px 0; font-family: var(--ui); font-weight: 500; font-size: 0.9375rem; color: var(--text); }
 .qn-setline + .qn-setline { border-top: 1px solid var(--border); }

@@ -36,6 +36,11 @@ function setup({ known = true, down = false } = {}) {
       ((cloud.rings[body.week] ??= {})[body.day] ??= {})[body.practice] = body.count;
       return reply(200, { ok: true });
     }
+    if (cloud.marks && body.action === 'quest_mark') {
+      if (cloud.marksOff) return reply(400, { error: 'Unknown action' });
+      cloud.marks.push({ week: body.week, kind: body.kind, item: body.item, done: body.done });
+      return reply(200, { ok: true });
+    }
     if (cloud.rings && body.action === 'quest_ticks') return cloud.ringsDown ? reply(400, { error: 'Unknown action' }) : reply(200, { ticks: cloud.rings });
     return reply(400, { error: 'Unknown action' });
   } });
@@ -150,6 +155,41 @@ test('the new Quest shares its rings with the phone through the cloud', async ()
   cloud.ringsDown = false;
   assert.equal(await syncTicks(db), true);
   assert.equal(cloud.rings['SQ01-1'][day].p1, 3);
+  assert.equal(db.prepare("SELECT value FROM settings WHERE key = 'quest.ticks-wait'").get().value, '[]');
+  useQuest({ cloud: null });
+});
+
+// Daniel's summary of each student (cloud/quest-summary.sql, 2026-11-28): a lesson watched to the end and a homework
+// marked Done (or not Done again) go to the cloud too, on the same line as the rings. Only the mark, never the words.
+// A Done from before the summary goes up once; a cloud that refuses marks never holds up the rings.
+test('lessons watched and homework Done reach the cloud for Daniel’s summary', async () => {
+  const { setDone, setFilm, setTick, syncTicks, takePhoneDone } = await import('../../quest.js');
+  const { askCloud } = await import('../../group-feed.js');
+  const { db, cloud } = setup();
+  await setDone(db, 1, 1, true); // ticked before this computer could send marks
+  cloud.rings = {}; cloud.marks = [];
+  useQuest({ cloud: (d, body) => askCloud(d, body) });
+  await syncTicks(db);
+  assert.deepEqual(cloud.marks, [{ week: 'SQ01-1', kind: 'homework', item: '1', done: true }], 'the earlier Done goes up once');
+  await syncTicks(db);
+  assert.equal(cloud.marks.length, 1, 'and only once');
+  setFilm(db, 'f1', { at: 100, max: 100, week: 'SQ01-1' });
+  setFilm(db, 'f1', { at: 590, max: 590, done: true, week: 'SQ01-1' });
+  setFilm(db, 'f1', { at: 10, week: 'SQ01-1' }); // watched again: no second mark
+  await setDone(db, 1, 1, false);
+  takePhoneDone(db, { group: 'SQ01', number: 1, piece: 1, on: true });
+  await syncTicks(db);
+  assert.deepEqual(cloud.marks.slice(1), [
+    { week: 'SQ01-1', kind: 'film', item: 'f1', done: true },
+    { week: 'SQ01-1', kind: 'homework', item: '1', done: true },
+  ], 'the lesson once, and the homework as it stands now');
+  cloud.marksOff = true; // a cloud that doesn't keep marks: the mark is let go, the ring behind it still goes
+  const today = new Date();
+  const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  await setDone(db, 1, 1, false);
+  setTick(db, { week: 'SQ01-1', day, practice: 'p1', count: 2 });
+  assert.equal(await syncTicks(db), true);
+  assert.equal(cloud.rings['SQ01-1'][day].p1, 2);
   assert.equal(db.prepare("SELECT value FROM settings WHERE key = 'quest.ticks-wait'").get().value, '[]');
   useQuest({ cloud: null });
 });

@@ -246,6 +246,8 @@ test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the c
     await done.nth(1).click();
     await expect(done.nth(1)).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => notes.find((n) => n.kind === 'quest_done')).toMatchObject({ group: 'SQ01', number: 2, piece: 2, on: true });
+    // and the mark (only the mark) goes to the cloud for Daniel's summary of each student
+    await expect.poll(() => [...(cloud.state.marks.values().next().value ?? new Map())]).toEqual([['SQ01-2|homework|2', true]]);
 
     // Group Calls: the list, then one call with its summary and transcript.
     await page.getByRole('button', { name: 'Group Calls ›' }).click();
@@ -415,6 +417,12 @@ test('Training Reminders: the times go to the cloud, a 4th training and the week
     await expect(page.getByRole('switch', { name: 'Remind me' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('.qn-time')).toHaveCount(3);
     await expect(page.getByRole('button', { name: 'Allow alerts' })).toBeVisible(); // alerts not yet allowed on this phone
+    // Once alerts are on, the screen says so (the owner, 28 Nov: a stray "null" stood there).
+    await page.evaluate(() => { navigator.serviceWorker.getRegistration = async () => ({ pushManager: { getSubscription: async () => ({ endpoint: 'https://push.example/x' }) } }); });
+    await page.getByRole('button', { name: 'Back to Every day' }).click();
+    await page.locator('.qn-remrow').click();
+    await expect(page.locator('#qn-alerts')).toHaveText('✓ Alerts on. Reminders come at your times.');
+    await expect(page.locator('#qn-alerts')).not.toContainText('null');
 
     // A 4th training, a later 2nd, and the weekend.
     await page.getByRole('button', { name: /Add a training/ }).click();

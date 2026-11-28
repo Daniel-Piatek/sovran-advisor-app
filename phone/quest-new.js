@@ -34,7 +34,8 @@ const WEEKS = 'sovran.phone.quest-weeks';
 const PENDING = 'sovran.phone.quest-pending';
 const FILMS = 'sovran.phone.qn-films';   // { filmId: { at, max, done } } and last: { week, film }
 const TICKS = 'sovran.phone.qn-ticks';   // { weekKey: { day: { practiceId: count } } }, shared with the computer (cloud/quest-ticks.sql)
-const TICK_WAIT = 'sovran.phone.qn-tick-wait'; // [{ week, day, practice, count, stop }]: rings not yet in the cloud, oldest first
+const TICK_WAIT = 'sovran.phone.qn-tick-wait'; // [{ week, day, practice, count, stop }]: rings not yet in the cloud, oldest first,
+                                               // and [{ action: 'quest_mark', week, kind, item, done }]: a lesson watched, a homework Done
 const TICKS_UP = 'sovran.phone.qn-ticks-up';   // the rings made before they were shared have been sent once
 const QMARKS = 'sovran.phone.qn-marks'; // { weekKey: [{ id, quote, prefix, suffix, comment, at }] }: transcript highlights
 const REMIND = 'sovran.phone.qn-remind'; // Training Reminders: { remind, days (0 Sunday to 6 Saturday), times ['08:00', …], sent }
@@ -201,19 +202,30 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   // ---- The rings, shared with the computer through the cloud (2026-11-28, the owner's wish) ----
   // A ring changed here waits in TICK_WAIT until the cloud has it; once nothing waits, the cloud's rings are read and
   // kept here, so a tick made on Sovran Central shows on the phone too. Rings made before they were shared go up once.
-  const sameRing = (a, b) => a.week === b.week && a.day === b.day && a.practice === b.practice;
+  // The same line carries a lesson watched to the end and a homework marked Done, for Daniel's summary of each student
+  // (cloud/quest-summary.sql): only the mark, never what the student wrote.
+  const sameRing = (a, b) => (a.action === 'quest_mark'
+    ? b.action === 'quest_mark' && a.week === b.week && a.kind === b.kind && a.item === b.item
+    : b.action !== 'quest_mark' && a.week === b.week && a.day === b.day && a.practice === b.practice);
   function waitTick(t) {
     tickWait = [...tickWait.filter((x) => !sameRing(x, t)), t].slice(-500);
     write(TICK_WAIT, tickWait);
   }
-  async function sendTicks() {
+  let sendingNow = null; // one sender at a time: a second ask waits for the one already on its way
+  function sendTicks() {
+    sendingNow ??= sendWaiting().finally(() => { sendingNow = null; });
+    return sendingNow;
+  }
+  async function sendWaiting() {
     while (tickWait.length) {
       if (!available()) return false;
       const t = tickWait[0];
       try { await ask({ action: 'quest_tick', ...t }); } catch (err) {
-        if (err.code !== 'bad') return false; // no signal, or a cloud that doesn't keep rings yet: tried again later
+        // no signal, or a cloud that doesn't keep rings yet: tried again later (a mark the cloud refuses is let go,
+        // so it never holds up the rings behind it)
+        if (err.code !== 'bad' && !(t.action === 'quest_mark' && err.status === 400)) return false;
       }
-      tickWait = tickWait.filter((x) => !(sameRing(x, t) && x.count === t.count)); // a newer count for the same ring stays
+      tickWait = tickWait.filter((x) => JSON.stringify(x) !== JSON.stringify(t)); // a newer count for the same ring stays
       write(TICK_WAIT, tickWait);
     }
     return true;
@@ -510,7 +522,8 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       here.replaceChildren(line('Reminders come as alerts on this phone.'), allow);
       return;
     }
-    here.replaceChildren(remind.sent ? null : line('Your times are kept on this phone. The reminders start soon.'));
+    // Alerts allowed (the owner, 28 Nov: say so, never a blank or a stray word).
+    here.replaceChildren(remind.sent ? line(el('b', { class: 'qn-alerts-on' }, '✓ Alerts on.'), ' Reminders come at your times.') : line('Your times are kept on this phone. The reminders start soon.'));
   }
 
   // This week: the homework, each card in the colour of what it uses, with the character it is about.
@@ -539,6 +552,8 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       pending.push({ week: keyOf(w), piece, done: on, at });
       keepPending();
       leave({ kind: 'quest_done', group: w.group, number: w.number, piece, on, at });
+      waitTick({ action: 'quest_mark', week: keyOf(w), kind: 'homework', item: String(piece), done: Boolean(on) });
+      sendTicks();
     }
     render();
   }
@@ -571,6 +586,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
         progress: (at, duration) => {
           const st = filmState(f);
           films[f.id] = { at, max: Math.max(st.max, at), done: st.done || (duration > 0 && at >= duration - 15) };
+          if (films[f.id].done && !st.done) { waitTick({ action: 'quest_mark', week: keyOf(w), kind: 'film', item: f.id, done: true }); sendTicks(); }
           films.last = { week: keyOf(w), film: f.id };
           write(FILMS, films);
           drawChapters(at);

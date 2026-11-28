@@ -16,6 +16,8 @@
 //      (cloud/quest-remind.sql): a phone keeps its days and times; a STOP Training tick skips that time's reminder
 // POST {action:'quest_tick', week, day, practice, count, stop?} | {action:'quest_ticks'}   the rings on Every day, shared by
 //      the student's phone and computer (cloud/quest-ticks.sql)
+// POST {action:'quest_mark', week, kind: 'film'|'homework', item, done}   a lesson watched to the end, a homework Done
+//      | {action:'quest_summary', group}   the guide's read of each student (cloud/quest-summary.sql)
 // POST {action:'remind_tick'}   the database's own every-minute call (quest-remind-cron.sql): sends what is due
 // POST {action:'picture_put', jpeg: <base64>}   a picture the app already shrank; returns {path}
 // POST {action:'quest_weeks', group?} | {action:'quest_transcript', number, group?} | {action:'quest_publish', group, number, week}
@@ -219,6 +221,10 @@ async function act(h: string, msg: any): Promise<Response> {
       case 'quest_tick': return one(sql`SELECT group_feed.quest_tick_set(${h}, ${text(msg.week, 40)}, ${day(msg.day)}::date, ${text(msg.practice, 80)},
         ${Number.isInteger(msg.count) ? msg.count : -1}, ${msg.stop === true}) AS r`);
       case 'quest_ticks': return one(sql`SELECT group_feed.quest_ticks_get(${h}) AS r`);
+      // Daniel's summary of each student (cloud/quest-summary.sql): lessons watched and homework Done, then the guide's read
+      case 'quest_mark': return one(sql`SELECT group_feed.quest_mark_set(${h}, ${text(msg.week, 40)}, ${text(msg.kind, 10)}, ${text(msg.item, 80)},
+        ${typeof msg.done === 'boolean' ? msg.done : null}) AS r`);
+      case 'quest_summary': return one(sql`SELECT group_feed.quest_summary(${h}, ${text(msg.group, 20)}) AS r`);
       default: return json(400, { error: `Unknown action: ${msg.action}` });
     }
 }
