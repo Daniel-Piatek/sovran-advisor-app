@@ -31,9 +31,15 @@ function setup({ known = true, down = false } = {}) {
     if (!cloud.known) return reply(400, { error: 'Unknown action' });
     if (body.action === 'quest_weeks') return reply(200, { weeks: SHELF });
     if (body.action === 'quest_transcript') return body.number === 1 ? reply(200, { transcript: T1 }) : reply(404, { error: 'gone', code: 'gone' });
+    if (cloud.rings && body.action === 'quest_tick') {
+      if (cloud.ringsDown) return reply(400, { error: 'Unknown action' });
+      ((cloud.rings[body.week] ??= {})[body.day] ??= {})[body.practice] = body.count;
+      return reply(200, { ok: true });
+    }
+    if (cloud.rings && body.action === 'quest_ticks') return cloud.ringsDown ? reply(400, { error: 'Unknown action' }) : reply(200, { ticks: cloud.rings });
     return reply(400, { error: 'Unknown action' });
   } });
-  useQuest({ weeks: (d) => cloudWeeks(d, (x) => questWeeks(x), { everyMs: 60_000 }), transcript: (d, w) => questTranscript(d, w.number), guide: false });
+  useQuest({ weeks: (d) => cloudWeeks(d, (x) => questWeeks(x), { everyMs: 60_000 }), transcript: (d, w) => questTranscript(d, w.number), guide: false, cloud: null });
   return { db, asked, cloud };
 }
 const kept = (db) => db.prepare("SELECT value FROM settings WHERE key = 'quest.weeks'").get()?.value ?? '';
@@ -118,4 +124,32 @@ test('the new Quest keeps ticks, lessons and transcript highlights', async () =>
   assert.equal(page.kept.ticks['SQ01-1'][day].p1, 2);
   assert.deepEqual(page.kept.films.last, { week: 'SQ01-1', film: 'f2' });
   assert.equal(page.kept.tmarks['SQ01-1'][0].comment, 'Mine too');
+});
+
+// The rings are shared with the phone through the cloud (cloud/quest-ticks.sql, 2026-11-28, the owner's wish): a tick
+// here reaches the cloud (with stop for STOP Training), the phone's ticks come back with the page, and a tick made while
+// the cloud can't take it waits and goes later.
+test('the new Quest shares its rings with the phone through the cloud', async () => {
+  const { setTick, syncTicks } = await import('../../quest.js');
+  const { askCloud } = await import('../../group-feed.js');
+  const { db, asked, cloud } = setup();
+  cloud.rings = {};
+  useQuest({ cloud: (d, body) => askCloud(d, body) });
+  const today = new Date();
+  const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  setTick(db, { week: 'SQ01-1', day, practice: 'p1', count: 1, stop: true });
+  await syncTicks(db);
+  assert.equal(cloud.rings['SQ01-1'][day].p1, 1);
+  assert.deepEqual(asked.find((b) => b.action === 'quest_tick'), { action: 'quest_tick', week: 'SQ01-1', day, practice: 'p1', count: 1, stop: true });
+  cloud.rings['SQ01-1'][day].p2 = 1; // ticked on the phone
+  assert.equal((await questPage(db)).kept.ticks['SQ01-1'][day].p2, 1);
+  cloud.ringsDown = true; // the cloud can't take rings for a while: the tick stays here and waits
+  setTick(db, { week: 'SQ01-1', day, practice: 'p1', count: 3 });
+  assert.equal(await syncTicks(db), false);
+  assert.equal((await questPage(db)).kept.ticks['SQ01-1'][day].p1, 3);
+  cloud.ringsDown = false;
+  assert.equal(await syncTicks(db), true);
+  assert.equal(cloud.rings['SQ01-1'][day].p1, 3);
+  assert.equal(db.prepare("SELECT value FROM settings WHERE key = 'quest.ticks-wait'").get().value, '[]');
+  useQuest({ cloud: null });
 });

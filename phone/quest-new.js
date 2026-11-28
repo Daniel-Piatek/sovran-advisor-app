@@ -33,7 +33,9 @@ const $ = (id) => document.getElementById(id);
 const WEEKS = 'sovran.phone.quest-weeks';
 const PENDING = 'sovran.phone.quest-pending';
 const FILMS = 'sovran.phone.qn-films';   // { filmId: { at, max, done } } and last: { week, film }
-const TICKS = 'sovran.phone.qn-ticks';   // { weekKey: { day: { practiceId: count } } }
+const TICKS = 'sovran.phone.qn-ticks';   // { weekKey: { day: { practiceId: count } } }, shared with the computer (cloud/quest-ticks.sql)
+const TICK_WAIT = 'sovran.phone.qn-tick-wait'; // [{ week, day, practice, count, stop }]: rings not yet in the cloud, oldest first
+const TICKS_UP = 'sovran.phone.qn-ticks-up';   // the rings made before they were shared have been sent once
 const QMARKS = 'sovran.phone.qn-marks'; // { weekKey: [{ id, quote, prefix, suffix, comment, at }] }: transcript highlights
 const REMIND = 'sovran.phone.qn-remind'; // Training Reminders: { remind, days (0 Sunday to 6 Saturday), times ['08:00', …], sent }
 const REMIND_START = { remind: true, days: [1, 2, 3, 4, 5], times: ['08:00', '13:00', '20:00'] };
@@ -160,6 +162,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   let pending = read(PENDING, []);
   let films = read(FILMS, {});
   let ticks = read(TICKS, {});
+  let tickWait = read(TICK_WAIT, []);
   let tried = read(TRIED, {});
   let qmarks = read(QMARKS, {});
   let remind = { ...REMIND_START, ...read(REMIND, {}) };
@@ -189,7 +192,47 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     weeks = list.filter((w) => !w.opens_at || Date.parse(w.opens_at) <= Date.now()).sort((a, b) => a.number - b.number);
     sample = guide() && !weeks.some((w) => (w.films ?? []).length || (w.practices ?? []).length);
     if (sample) weeks = sampleWeeks();
-    if (!remind.sent && weeks.length) sendRemind(); // the reminders are on for everyone in a Quest group, to begin with
+    // The reminders are on for everyone in a Quest group, to begin with. Sent again when the phone's clock moved to
+    // another time zone (a student travelling), so the times stay the phone's own.
+    if ((!remind.sent || remind.tz !== zone()) && weeks.length) sendRemind();
+    await syncTicks();
+  }
+
+  // ---- The rings, shared with the computer through the cloud (2026-11-28, the owner's wish) ----
+  // A ring changed here waits in TICK_WAIT until the cloud has it; once nothing waits, the cloud's rings are read and
+  // kept here, so a tick made on Sovran Central shows on the phone too. Rings made before they were shared go up once.
+  const sameRing = (a, b) => a.week === b.week && a.day === b.day && a.practice === b.practice;
+  function waitTick(t) {
+    tickWait = [...tickWait.filter((x) => !sameRing(x, t)), t].slice(-500);
+    write(TICK_WAIT, tickWait);
+  }
+  async function sendTicks() {
+    while (tickWait.length) {
+      if (!available()) return false;
+      const t = tickWait[0];
+      try { await ask({ action: 'quest_tick', ...t }); } catch (err) {
+        if (err.code !== 'bad') return false; // no signal, or a cloud that doesn't keep rings yet: tried again later
+      }
+      tickWait = tickWait.filter((x) => !(sameRing(x, t) && x.count === t.count)); // a newer count for the same ring stays
+      write(TICK_WAIT, tickWait);
+    }
+    return true;
+  }
+  async function syncTicks() {
+    if (!available() || !weeks.length) return;
+    if (!read(TICKS_UP, false)) {
+      const since = addDays(today(), -60);
+      for (const [week, days] of Object.entries(ticks)) for (const [day, prs] of Object.entries(days ?? {})) {
+        if (day < since || day > today()) continue;
+        for (const [practice, count] of Object.entries(prs ?? {})) if (Number.isInteger(count)) waitTick({ week, day, practice, count, stop: false });
+      }
+      write(TICKS_UP, true);
+    }
+    if (!(await sendTicks())) return;
+    try {
+      const got = await ask({ action: 'quest_ticks' });
+      if (got?.ticks && typeof got.ticks === 'object' && !Array.isArray(got.ticks)) { ticks = got.ticks; write(TICKS, ticks); }
+    } catch { /* no signal: the rings kept here */ }
   }
 
   const current = () => weeks.at(-1);
@@ -378,7 +421,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       stop ? part('TRAINING REMINDERS', 'When go Sovran reminds you to train.') : null,
       stop ? el('button', { type: 'button', class: 'qn-wl qn-remrow', onclick: () => go({ s: 'remind' }) },
         el('span', { class: 'qn-wl-words' }, el('b', {}, 'Training Reminders'), el('span', { class: 'qn-remwhen' }, remindWords())), el('span', { class: 'qn-st' }, '›')) : null,
-      el('p', { class: 'qn-foot' }, guide() ? 'Your ticks stay on this phone.' : 'Your ticks stay on this phone. Only you see them.'),
+      el('p', { class: 'qn-foot' }, 'Your ticks show on go Sovran and Sovran Central.'),
     ];
   }
   // "8:00 AM · 1:00 PM · 8:00 PM", or Off.
@@ -397,17 +440,20 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     ticks[k] ??= {}; ticks[k][day] ??= {};
     ticks[k][day][p.id] = Math.max(0, Math.min(perDay(w, p), count));
     write(TICKS, ticks);
-    // STOP Training's count for the day goes to the cloud, so a time already ticked is not reminded.
-    if (p === stopOf(w) && !sample && available()) ask({ action: 'quest_ticked', day, count: ticks[k][day][p.id] }).catch(() => {});
+    // To the cloud, for the computer; STOP Training's count also tells the reminders, so a time already ticked is not reminded.
+    waitTick({ week: k, day, practice: p.id, count: ticks[k][day][p.id], stop: p === stopOf(w) });
+    sendTicks();
     render();
   }
 
   // ---- 6: Training Reminders ----
+  const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
   async function sendRemind() {
     if (!available()) return false;
     try {
-      await ask({ action: 'quest_remind', remind: remind.remind, days: remind.days, times: remind.times, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
-      remind.sent = true;
+      const tz = zone();
+      await ask({ action: 'quest_remind', remind: remind.remind, days: remind.days, times: remind.times, tz });
+      remind.sent = true; remind.tz = tz;
     } catch { remind.sent = false; } // no signal, or the cloud doesn't keep reminders yet: sent again next time
     write(REMIND, remind);
     return remind.sent;

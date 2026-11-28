@@ -160,7 +160,8 @@ export function startServer({
   group.useGroup({ dir: path.join(dataDir, 'group-pictures') }); // Group Circle (group-feed.js): each picture kept here once fetched
   // The Sovran Quest (quest.js): the weeks Daniel published for your group, from the Quest shelf in the Sovran cloud
   // (group-feed.js questWeeks, with your library key), kept here for when this computer is offline.
-  useQuest({ weeks: (base) => cloudWeeks(base, (d) => group.questWeeks(d), { everyMs: questEvery }), transcript: (base, w) => group.questTranscript(base, w.number), guide: false });
+  useQuest({ weeks: (base) => cloudWeeks(base, (d) => group.questWeeks(d), { everyMs: questEvery }), transcript: (base, w) => group.questTranscript(base, w.number), guide: false,
+    cloud: (base, body) => group.askCloud(base, body) });
   useReports({ dir: path.join(dataDir, 'reports') }); // Reports (reports.js): made-up reports here only without a library key (tests, demo)
   settleAnswers(db);
   settleImports(db);

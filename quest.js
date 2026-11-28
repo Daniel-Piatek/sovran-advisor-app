@@ -24,7 +24,9 @@ const now = () => new Date().toISOString();
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 // transcript: one week's transcript, asked for only when it is read or searched (Sovran Central keeps no copy of it).
-const where = { weeks: async () => [], transcript: async (db, w) => w.transcript ?? '', guide: false };
+// cloud: the group's door in the Sovran cloud (group-feed.js askCloud), for the rings shared with the student's phone;
+// none in APP Daniel and in tests that don't give one.
+const where = { weeks: async () => [], transcript: async (db, w) => w.transcript ?? '', guide: false, cloud: null };
 export const useQuest = (options) => Object.assign(where, options);
 export const questOn = (db) => moduleOn(db, 'quest');
 
@@ -112,7 +114,7 @@ function standing(done, work) {
 
 // ---- The new Quest on the computer (2026-11-28, the owner's design: Lessons, Every day, This week, Group Calls) ----
 // What this student did is kept on this computer, in settings, like the phone keeps its own:
-//   quest.ticks   { weekKey: { day: { practiceId: count } } }      the rings on Every day
+//   quest.ticks   { weekKey: { day: { practiceId: count } } }      the rings on Every day (shared with the phone: syncTicks)
 //   quest.films   { filmId: { at, max, done }, last: { week, film } }  where each lesson was left, and which was last
 //   quest.tmarks  { weekKey: [{ id, quote, prefix, suffix, comment, at }] }  highlights on a call's transcript
 const readKept = (db, key, fallback) => {
@@ -131,8 +133,35 @@ const ID_RE = /^[A-Za-z0-9_.:-]{1,80}$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const questKept = (db) => ({ ticks: readKept(db, 'quest.ticks', {}), films: readKept(db, 'quest.films', {}), tmarks: readKept(db, 'quest.tmarks', {}) });
 
+// The rings are shared with the student's phone through the cloud (cloud/quest-ticks.sql, 2026-11-28, the owner's wish).
+// A ring changed here waits in quest.ticks-wait until the cloud has it (sent in order, oldest first); when nothing waits,
+// the cloud's rings are read and kept here, so a tick made on go Sovran shows on this computer too.
+const WAIT = 'quest.ticks-wait';
+export async function sendTicks(db) {
+  if (!where.cloud) return true;
+  const same = (a, b) => a.week === b.week && a.day === b.day && a.practice === b.practice && a.count === b.count;
+  for (let wait = readKept(db, WAIT, []); Array.isArray(wait) && wait.length; wait = readKept(db, WAIT, [])) {
+    const t = wait[0];
+    try { await where.cloud(db, { action: 'quest_tick', ...t }); } catch (err) {
+      // Offline, no key yet, or a cloud that doesn't keep rings yet: tried again later. Refused as wrong: let go.
+      if (!(err.status === 400 && err.code === 'bad')) return false;
+    }
+    writeKept(db, WAIT, readKept(db, WAIT, []).filter((x) => !same(x, t))); // a newer count for the same ring stays
+  }
+  return true;
+}
+export async function syncTicks(db) {
+  if (!where.cloud || !(await sendTicks(db))) return false;
+  try {
+    const got = await where.cloud(db, { action: 'quest_ticks' });
+    if (got && got.ticks && typeof got.ticks === 'object' && !Array.isArray(got.ticks)) { writeKept(db, 'quest.ticks', got.ticks); return true; }
+  } catch { /* offline: the rings kept here */ }
+  return false;
+}
+
 // A ring on Every day: how many times today's (or an earlier day's) practice was done. → { week, day, practice, count }
-export function setTick(db, { week, day, practice, count } = {}) {
+// stop: it is the week's STOP Training (so the phone's reminder for that time is skipped).
+export function setTick(db, { week, day, practice, count, stop } = {}) {
   if (!KEY_RE.test(String(week)) || !DAY_RE.test(String(day)) || !ID_RE.test(String(practice))) throw fail(400, 'Which practice, which day?');
   const n = Number(count);
   if (!Number.isInteger(n) || n < 0 || n > 9) throw fail(400, 'A count from 0 to 9.');
@@ -141,6 +170,11 @@ export function setTick(db, { week, day, practice, count } = {}) {
   const w = { ...(ticks[week] ?? {}) };
   w[day] = { ...(w[day] ?? {}), [practice]: n };
   writeKept(db, 'quest.ticks', { ...ticks, [week]: w });
+  if (where.cloud) {
+    const wait = readKept(db, WAIT, []).filter((t) => !(t.week === week && t.day === day && t.practice === practice));
+    writeKept(db, WAIT, [...wait, { week, day, practice, count: n, stop: stop === true }].slice(-500));
+    sendTicks(db).catch(() => {});
+  }
   return { week, day, practice, count: n };
 }
 // Where a lesson was left: the furthest point, and watched once nearly all of it was seen. → the film's state
@@ -168,6 +202,7 @@ export function setTranscriptMarks(db, week, marks) {
 
 // The page: every week, newest first, with this student's own marks and links. Never a week before it opens.
 export async function questPage(db) {
+  await Promise.race([syncTicks(db), new Promise((done) => setTimeout(done, 3000).unref?.())]); // never keeps the page waiting long
   const weeks = (await allWeeks(db)).filter((w) => !w.opens_at || Date.parse(w.opens_at) <= Date.now());
   return {
     guide: Boolean(where.guide),
