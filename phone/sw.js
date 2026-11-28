@@ -37,6 +37,11 @@ function words(item) {
       const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
       return { title: item.due_on === dayOf(today) ? 'Homework due today' : item.due_on === dayOf(tomorrow) ? 'Homework due tomorrow' : 'Homework due soon', body: short(item.text), open };
     }
+    // Training Reminders (cloud/quest-remind.sql): "Time for your STOP Training", "2nd of 3 today"; a tap opens today.
+    case 'training': {
+      const nth = ['1st', '2nd', '3rd', '4th', '5th'][(item.n ?? 1) - 1] ?? `${item.n}th`;
+      return { title: 'Sovran Quest', body: `Time for your STOP Training\n${nth} of ${item.of ?? 3} today`, open: './?open=quest&tab=daily' };
+    }
     case 'answer': return item.reply // Daniel's reply on something you told him (2026-11-24); read and answer it on your computer
       ? { title: 'Daniel replied', body: short(item.text), open: './' }
       : { title: 'Daniel has dealt with what you told him', body: short(item.text), open: './' };
@@ -56,7 +61,7 @@ async function arrived() {
       if (res.ok) items = (await res.json()).items ?? [];
     }
   } catch { /* no signal: say something new waits */ }
-  const said = items.map((it, i) => ({ ...words(it), tag: `group-${it.kind}-${it.post ?? it.report ?? i}` })).filter((w) => w.title);
+  const said = items.map((it, i) => ({ ...words(it), tag: it.kind === 'training' ? 'quest-training' : `group-${it.kind}-${it.post ?? it.report ?? i}` })).filter((w) => w.title);
   // A phone must show something for every wake.
   if (!said.length) return self.registration.showNotification('Group Circle', { body: 'Something new is waiting for you.', tag: 'group', data: { open: './?open=group' } });
   if (said.length > 3) return self.registration.showNotification('Group Circle', { body: `${said.length} new things are waiting for you.`, tag: 'group', data: { open: './?open=group' } });

@@ -36,6 +36,31 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+// Where alerts stand on this phone, for Training Reminders (quest-new.js): 'cannot' (this browser has none, or an
+// iPhone that hasn't added go Sovran to its Home Screen), 'denied' (switched off in the phone's settings), 'off' (not
+// yet allowed here) or 'on'.
+export async function alertsHere() {
+  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return 'cannot';
+  if (Notification.permission === 'denied') return 'denied';
+  if (Notification.permission !== 'granted') return 'off';
+  const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+  const sub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
+  return sub ? 'on' : 'off';
+}
+
+// Asks the person, and on their yes keeps this phone's push address with the cloud. kinds: the Group Circle alerts to
+// switch on with it. Returns true when alerts are on.
+export async function allowAlerts({ ask, access, kinds = KINDS.filter((k) => k.on).map((k) => k.id) }) {
+  if ((await Notification.requestPermission()) !== 'granted') return false;
+  const reg = await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  const { key } = await ask({ action: 'push_key' });
+  const sub = await reg.pushManager.getSubscription() ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64url(key) });
+  await keep('group', { ...access(), endpoint: sub.endpoint });
+  await ask({ action: 'push_sub', endpoint: sub.endpoint, kinds });
+  return true;
+}
+
 // ask(body): Group Circle with the phone's key (group.js). access(): { key, url } or null. ios, installed: phone.js.
 export function setupPush({ ask, access, ios, installed }) {
   const box = () => $('group-alerts');
@@ -98,12 +123,7 @@ export function setupPush({ ask, access, ios, installed }) {
   async function turnOn(button) {
     button.disabled = true;
     try {
-      if ((await Notification.requestPermission()) !== 'granted') { await draw(); return; }
-      const reg = await registration();
-      const { key } = await ask({ action: 'push_key' });
-      const sub = await reg.pushManager.getSubscription() ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64url(key) });
-      await keep('group', { ...access(), endpoint: sub.endpoint });
-      await ask({ action: 'push_sub', endpoint: sub.endpoint, kinds: KINDS.filter((k) => k.on).map((k) => k.id) });
+      if (!(await allowAlerts({ ask, access }))) { await draw(); return; }
       say('Alerts are on for this phone.');
     } catch (err) { say(err?.message && !/push service/i.test(err.message) ? err.message : 'Alerts couldn’t be switched on. Try again in a minute.'); }
     await draw();
