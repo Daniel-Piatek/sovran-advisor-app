@@ -102,8 +102,9 @@ test.describe('the new Quest on the computer', () => {
     await page.locator('.qd-call', { hasText: 'Meeting the Tyrant' }).click();
     await expect(page).toHaveURL(/\/quest\/calls\/week-1$/);
     await expect(page.locator('.qd-trbody')).toBeHidden();
-    await page.locator('.qd-fold').click();
+    await page.getByRole('button', { name: 'Open the transcript' }).click();
     await expect(page.locator('.qd-lines p')).toHaveCount(2);
+    await expect(page.locator('.qd-lines p.qd-guide')).toHaveCount(1); // Daniel's line, his name in its own colour
     await page.locator('.qd-search').fill('tyrant');
     await expect(page.locator('.qd-found')).toContainText('Found in 1 place · 1 of 1');
     await page.locator('.qd-search').fill('');
@@ -121,7 +122,7 @@ test.describe('the new Quest on the computer', () => {
     await page.locator('.qd-pick').getByRole('button', { name: 'Highlight' }).click();
     await expect(page.locator('mark.qd-hl')).toHaveText('notice the Tyrant');
     await page.reload();
-    await page.locator('.qd-fold').click();
+    await page.getByRole('button', { name: 'Open the transcript' }).click();
     await expect(page.locator('mark.qd-hl')).toHaveText('notice the Tyrant');
     // Save to my Inbox, with a thought.
     await page.locator('.qd-lines p').nth(1).locator('.qd-said').evaluate((node) => {

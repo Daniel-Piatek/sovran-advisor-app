@@ -354,10 +354,8 @@ function homeworkTab(w) {
       el('div', { class: 'qd-card-words' },
         kind ? el('span', { class: 'qd-kindl' }, kind.label) : null,
         el('div', { class: 'qd-rich' }, ...rich(h.text)),
-        (h.work ?? []).length ? el('p', { class: 'qd-work' }, 'Your work: ', ...h.work.flatMap((x, i) => [i ? ', ' : null, el('a', { href: x.href }, x.label)]).filter(Boolean)) : null,
         el('div', { class: 'qd-card-acts' }, done,
-          kind ? el('button', { type: 'button', class: 'qd-go', onclick: () => startHomework(w, h) }, `${kind.go} ›`) : null,
-          el('button', { type: 'button', class: 'qd-quiet', onclick: () => askDanielAbout(w, h) }, 'Stuck? Ask Daniel'))),
+          kind ? el('button', { type: 'button', class: 'qd-go', onclick: () => startHomework(w, h) }, `${kind.go} ›`) : null)),
       picture(pic) ? el('img', { class: 'qd-stand', src: picture(pic), alt: '' }) : null);
   }))];
 }
@@ -374,10 +372,6 @@ async function startHomework(w, h) {
   if (sample) { if (h.where === 'journal') navigate('/journal'); else openAssistantWith(`I'm working on this week's homework: “${short(h.text, 400)}”\n\n`); return; }
   const made = await request('POST', `/api/quest/weeks/${w.number}/homework/${h.piece}/start`, { kind: h.where === 'journal' ? 'entry' : 'chat' });
   if (made.kind === 'chat') openAssistantWith(made.draft, made.id); else navigate(made.href);
-}
-async function askDanielAbout(w, h) {
-  const { askDaniel } = await import('./quest.js');
-  askDaniel(w, { ...h, label: h.label ?? `Sovran Quest · Week ${w.number} · Homework ${h.piece}` }, { guide: page?.guide || sample });
 }
 
 // ---- A lesson: the film, carry on where it was left, its chapters, then the next lesson ----
@@ -555,20 +549,30 @@ function drawCall(w, open) {
 function transcriptFold(w, startOpen) {
   const k = keyOf(w);
   const body = el('div', { class: 'qd-trbody', hidden: !startOpen });
-  const go = el('span', { class: 'qd-fold-go' }, startOpen ? 'Close' : 'Open');
-  const head = el('button', { type: 'button', class: 'qd-fold', 'aria-expanded': String(startOpen) },
-    el('span', { class: 'qd-part' }, el('b', {}, 'THE TRANSCRIPT'), el('span', {}, 'The whole call in words.')), go);
+  // The bar: THE TRANSCRIPT and an arrow open and close it, like an accordion; once open, the search sits in the bar too
+  // (the owner, 28 Nov: "put it up in the title bar").
+  const tools = el('div', { class: 'qd-trtools', hidden: !startOpen });
+  const arrow = el('button', { type: 'button', class: 'qd-fold-go', 'aria-label': startOpen ? 'Close the transcript' : 'Open the transcript', 'aria-expanded': String(startOpen) }, chevron());
+  const name = el('button', { type: 'button', class: 'qd-fold-name' }, 'THE TRANSCRIPT');
+  const head = el('div', { class: 'qd-fold' }, name, tools, arrow);
   let filled = false;
   const openIt = (on) => {
-    body.hidden = !on; head.setAttribute('aria-expanded', String(on)); go.textContent = on ? 'Close' : 'Open';
-    if (on && !filled) { filled = true; fillTranscript(w, k, body); }
+    body.hidden = !on; tools.hidden = !on;
+    arrow.setAttribute('aria-expanded', String(on)); arrow.setAttribute('aria-label', on ? 'Close the transcript' : 'Open the transcript');
+    head.classList.toggle('qd-fold-open', on);
+    if (on && !filled) { filled = true; fillTranscript(w, k, body, tools); }
     if (!on) hidePick();
   };
-  head.addEventListener('click', () => openIt(body.hidden));
+  name.addEventListener('click', () => openIt(body.hidden));
+  head.addEventListener('click', (e) => { if (body.hidden && e.target === head) openIt(true); }); // shut, the whole bar opens it
+  arrow.addEventListener('click', () => openIt(body.hidden));
   if (startOpen) queueMicrotask(() => openIt(true));
   return el('div', { class: 'qd-trfold' }, head, body);
 }
-function fillTranscript(w, k, body) {
+function chevron() { const t = document.createElement('template'); t.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'; return t.content.firstChild; }
+// Daniel's own lines carry his name in a quiet colour of its own, so the back and forth is easy to follow (the owner, 28 Nov).
+const isGuide = (who) => /^daniel( piatek)?$/i.test(String(who ?? '').trim());
+function fillTranscript(w, k, body, tools) {
   const lines = el('div', { class: 'qd-lines', 'data-week': k }, el('p', { class: 'qd-foot' }, 'Opening the transcript…'));
   const search = el('input', { type: 'search', class: 'qd-search', placeholder: 'Search the call', 'aria-label': 'Search the call', autocomplete: 'off' });
   const found = el('span', { class: 'qd-found', role: 'status' });
@@ -576,7 +580,8 @@ function fillTranscript(w, k, body) {
   let at = 0;
   const show = (i) => { if (!hits.length) return; at = (i + hits.length) % hits.length; hits.forEach((h, j) => h.classList.toggle('qd-hit-now', j === at)); hits[at].scrollIntoView({ block: 'center' }); found.firstChild.textContent = `Found in ${hits.length} ${hits.length === 1 ? 'place' : 'places'} · ${at + 1} of ${hits.length}`; };
   const step = (n, words) => el('button', { type: 'button', class: 'qd-step', 'aria-label': words, onclick: () => show(at + n) }, n < 0 ? '↑' : '↓');
-  body.replaceChildren(el('div', { class: 'qd-searchrow' }, search, found),
+  tools.replaceChildren(search, found);
+  body.replaceChildren(
     el('p', { class: 'qd-trhint' }, 'Select any words to highlight them, comment, save them to your Inbox or ask about them.'), lines);
   const fill = (list, look) => {
     const want = look.trim().toLowerCase();
@@ -588,7 +593,7 @@ function fillTranscript(w, k, body) {
         words.append(rest);
       } else words.append(l.text);
       // A line break between the name and the words, and after them, so words chosen at a line's edge stay whole words.
-      return el('p', { 'data-who': l.who || '', 'data-at': l.at || '' }, el('b', {}, l.who || ' ', l.at ? el('span', { class: 'qd-at' }, ` ${l.at}`) : null), '\n', words, '\n');
+      return el('p', { 'data-who': l.who || '', 'data-at': l.at || '', class: isGuide(l.who) ? 'qd-guide' : null }, el('b', {}, l.who || ' ', l.at ? el('span', { class: 'qd-at' }, ` ${l.at}`) : null), '\n', words, '\n');
     }) : [el('p', { class: 'qd-foot' }, 'This call has no transcript.')]));
     drawMarks(lines, k);
     hits = [...lines.querySelectorAll('mark.qd-hit')];

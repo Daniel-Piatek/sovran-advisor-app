@@ -50,6 +50,8 @@
   --qd-on: #fbfbfb;            /* words on the violet */
   --qd-on-muted: #d8cdea;      /* a quieter line on the violet */
   --qd-on-faint: #a796c4;      /* a day to come, a hint */
+  --qd-heading: #e8cf5a;       /* a section's title on the violet (THE SUMMARY…): Gold, a touch lighter to read on the violet */
+  --qd-guide: #9fd9e6;         /* Daniel's name in a transcript: a quiet Turquoise, so his lines are easy to find */
   --qd-eyebrow: #d9661a;       /* WEEK 2 MISSIONS: the brand Orange, darkened to read as words on white */
   --qd-now: #c71f42;           /* the call's box from 15 minutes before; Continue where you left off */
   --qd-good: #5fd17f;          /* Watched, Done, a ticked ring on the violet */
