@@ -585,3 +585,31 @@ body.in-qn .page { padding-bottom: 0; }
 .qn button:focus-visible, .qn a:focus-visible, .ask-daniel:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 /* Daniel's preview of a week (quest-preview.html, 2026-11-28): the line while the week comes from APP Daniel. */
 .qn-preview-wait { margin: 40px 16px; text-align: center; font-family: var(--ui); font-size: 0.875rem; line-height: 1.36; color: var(--muted); }
+
+/* A call's transcript, folded shut under the call (the owner, 28 Nov): open it to read and search; select words for
+   Highlight, Comment, Save to my Inbox or Ask my Sovran Advisor. */
+.qn-trfold { border-top: 1px solid var(--qn-line); padding-top: 14px; margin-top: 10px; }
+.qn-fold { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; border-radius: 12px; padding: 10px 14px; min-height: 48px; background: var(--qn-soft); color: var(--qn-on); font: inherit; cursor: pointer; }
+.qn-fold .qn-ph { flex: 1; margin: 0; }
+.qn-fold-go { font-family: var(--ui); font-weight: 700; font-size: 0.8125rem; color: var(--qn-on); }
+.qn-fold-go::after { content: ' ⌄'; } .qn-fold-open .qn-fold-go::after { content: ' ⌃'; }
+.qn-fold.qn-fold-open { border-radius: 12px 12px 0 0; }
+.qn-trbody { background: rgba(0, 0, 0, 0.16); border-radius: 0 0 12px 12px; padding: 12px 14px 6px; }
+.qn-trbody .qn-search { background: rgba(255, 255, 255, 0.08); border-color: var(--qn-line); color: var(--qn-on); }
+.qn-trbody .qn-search::placeholder { color: var(--qn-quiet); }
+.qn-trbody .qn-found { color: var(--qn-quiet); }
+.qn-trhint { margin: 0 0 12px; font-size: 0.8125rem; line-height: 1.36; color: var(--qn-quiet); }
+.qn-trbody .qn-lines p { color: var(--qn-on); }
+.qn-trbody .qn-lines b { color: var(--qn-label); }
+.qn-trbody .qn-at { color: var(--qn-quiet); }
+.qn-trbody .qn-lines .qn-foot { border: 0; padding-top: 0; }
+.qn-lines mark.qn-hit { background: var(--qn-on); color: var(--qn-deep); font-weight: 600; }
+.qn-lines mark.qn-hl { background: rgba(255, 229, 0, 0.28); color: inherit; border-bottom: 2px solid #ffe500; border-radius: 2px; padding: 0; cursor: pointer; }
+.qn-lines mark.qn-hl.qn-hl-note { border-bottom-style: dotted; }
+.qn-lines mark.qn-hl mark.qn-hit, .qn-lines mark.qn-hit mark.qn-hl { background: var(--qn-on); }
+/* Four choices on a narrow phone: smaller words, the long ones on two short lines. */
+.qn-pick button, .qn-pick a { padding: 0 10px; font-size: 0.8125rem; }
+.qn-pick .qn-pick-two span, .qn-pick a span { white-space: normal; font-size: 0.8125rem; line-height: 1.15; text-align: left; }
+.qn-pick .qn-pick-two span { width: 4.6em; }
+.qn-pick a span { width: 6.6em; }
+.qn-pick a { border-left: 1px solid #555151; }

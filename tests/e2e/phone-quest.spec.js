@@ -254,13 +254,54 @@ test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the c
     await page.locator('.qn-call').click();
     await expect(page.locator('.qn-summary')).toContainText('met the Tyrant');
     await expect(page.getByRole('link', { name: 'Watch the replay ↗' })).toHaveAttribute('href', 'https://drive.example.com/replay2');
-    await page.getByRole('button', { name: 'Read the transcript ›' }).click();
+    // The transcript is folded shut under the call; opened, it reads and searches.
+    await expect(page.locator('.qn-trbody')).toBeHidden();
+    await page.locator('.qn-fold').click();
+    await expect(page.locator('.qn-fold')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('.qn-lines p')).toHaveCount(3);
     await page.locator('.qn-search').fill('tyrant');
     await expect(page.locator('.qn-found')).toHaveText('Found in 2 places');
+    await page.locator('.qn-search').fill('');
+    await expect(page.locator('.qn-found')).toHaveText('');
 
-    // Back, all the way: the call, Group Calls, the week, the weeks (no Week 3), go Sovran.
-    await page.goBack(); await page.goBack(); await page.goBack();
+    // Select words: Highlight keeps them marked; Comment adds a note to them; Save to my Inbox sends them to the computer.
+    const select = (line, words) => page.evaluate(([n, w]) => {
+      const said = document.querySelectorAll('.qn-lines .qn-said')[n];
+      const node = [...said.childNodes].find((c) => c.nodeType === 3 && c.data.includes(w));
+      const at = node.data.indexOf(w);
+      const range = document.createRange(); range.setStart(node, at); range.setEnd(node, at + w.length);
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    }, [line, words]);
+    const bar = page.getByRole('toolbar', { name: 'The words you selected' });
+    await select(0, 'notice the Tyrant');
+    await expect(bar).toBeVisible();
+    await bar.getByRole('button', { name: 'Highlight' }).click();
+    await expect(page.locator('mark.qn-hl')).toHaveText(['notice the Tyrant']);
+    await expect(bar).toBeHidden();
+    await select(1, 'came out at work');
+    await bar.getByRole('button', { name: 'Comment' }).click();
+    await page.getByRole('textbox', { name: 'Your comment' }).fill('Mine too, on Monday.');
+    await page.getByRole('button', { name: 'Save comment' }).click();
+    await expect(page.locator('mark.qn-hl-note')).toHaveText('came out at work');
+    await page.locator('mark.qn-hl-note').click(); // a highlight opens its comment again
+    await expect(page.getByRole('textbox', { name: 'Your comment' })).toHaveValue('Mine too, on Monday.');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await select(2, 'What did the Tyrant want from you?');
+    await bar.getByRole('button', { name: 'Save to my Inbox' }).click();
+    await page.getByRole('textbox', { name: 'Your thought' }).fill('Ask this every time.');
+    await page.locator('#sheet').getByRole('button', { name: 'Save to my Inbox' }).click();
+    await expect.poll(() => notes.find((n) => n.body?.includes('What did the Tyrant'))).toMatchObject({ world: 'inner',
+      body: '“What did the Tyrant want from you?”\n\nFrom the Week 2 group call of my Sovran Quest (Meeting the Tyrant), Daniel Piatek at 00:41:40.\n\nAsk this every time.' });
+    // Searching keeps the highlights; they are still there when the call is opened again.
+    await page.locator('.qn-search').fill('tyrant');
+    await expect(page.locator('mark.qn-hl')).toHaveCount(3); // "notice the " and "Tyrant" (split by the search mark), and the comment
+    await page.goBack();
+    await page.locator('.qn-call').click();
+    await page.locator('.qn-fold').click();
+    await expect(page.locator('mark.qn-hl')).toHaveText(['notice the Tyrant', 'came out at work']);
+
+    // Back, all the way: Group Calls, the week, the weeks (no Week 3), go Sovran.
+    await page.goBack(); await page.goBack();
     await expect(page.locator('.qn-eyebrow')).toHaveText('WEEK 2 MISSIONS');
     await page.getByRole('button', { name: 'Back to Sovran Quest' }).click();
     await expect(page.locator('.qn-wl b')).toHaveText(['Wholeness', 'Meeting the Tyrant', 'Group Calls']);
@@ -338,10 +379,10 @@ test('the preview page: the weeks come by message and show on the new Quest scre
     await expect(page.locator('.qn-tk').first()).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Group Calls ›' }).click();
     await page.locator('.qn-call').click();
-    await page.getByRole('button', { name: 'Read the transcript ›' }).click();
+    await page.locator('.qn-fold').click();
     await expect(page.locator('.qn-lines p')).toHaveCount(3);
     // Back, past the list of weeks: the preview opens the week again and never leaves the Quest.
-    await page.goBack(); await page.goBack(); await page.goBack();
+    await page.goBack(); await page.goBack();
     await expect(page.locator('.qn-eyebrow')).toHaveText('WEEK 2 MISSIONS');
     await page.getByRole('button', { name: 'Back to Sovran Quest' }).click();
     await expect(page.locator('.qn-wl b')).toHaveText(['Wholeness', 'Meeting the Tyrant', 'Group Calls']);
