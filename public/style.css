@@ -5379,6 +5379,8 @@ html[data-theme="dark"] .qd-crumbs a { color: var(--qd-advisor); }
 .qd-cal { width: 20px; height: 20px; flex: none; }
 /* One call, and its transcript */
 .qd-call-top { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(16rem, 1fr); gap: var(--space-6); }
+/* A thin upright line between the larger part on the left and the parts on the right (the owner, 28 Nov), as on a lesson. */
+.qd-call-acts, .qd-lesson-side { border-left: 1px solid var(--qd-line); padding-left: var(--space-6); }
 .qd-call-acts { display: flex; flex-direction: column; align-items: flex-start; }
 .qd-call-acts .qd-rule { align-self: stretch; }
 .qd-trfold { background: var(--qd-raised); border-radius: var(--radius-md); overflow: hidden; }
@@ -5409,6 +5411,7 @@ mark.qd-hl.qd-hl-note::after { content: "✎"; font-size: var(--text-xs); margin
 .qd-flash { position: fixed; z-index: 45; bottom: var(--space-6); left: 50%; transform: translateX(-50%); margin: 0; background: var(--color-text); color: var(--color-bg); border-radius: var(--radius-md); padding: var(--space-2) var(--space-4); font-size: var(--text-sm); }
 @media (max-width: 900px) {
   .qd-cols, .qd-lesson, .qd-call-top { grid-template-columns: minmax(0, 1fr); }
+  .qd-call-acts, .qd-lesson-side { border-left: 0; padding-left: 0; border-top: 1px solid var(--qd-line); padding-top: var(--space-4); }
   .qd-grid { overflow-x: auto; }
   .qd-grid-row { min-width: 44rem; }
 }
