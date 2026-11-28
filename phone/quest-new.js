@@ -673,12 +673,15 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
     const w = weekOf(where.week);
     return `From the Week ${w.number} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}${c.who ? `, ${c.who}` : ''}${c.at ? ` at ${c.at}` : ''}`;
   }
+  // The selected words, the part of them inside the transcript (a handle pulled past its edge keeps the words inside).
   function selectionInfo() {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
-    const range = sel.getRangeAt(0);
     const lines = document.querySelector('#qn .qn-lines[data-week]');
-    if (!lines || !lines.contains(range.startContainer) || !lines.contains(range.endContainer)) return null;
+    const range = sel.getRangeAt(0).cloneRange();
+    if (!lines || !range.intersectsNode(lines)) return null;
+    if (!lines.contains(range.startContainer)) range.setStart(lines, 0);
+    if (!lines.contains(range.endContainer)) range.setEnd(lines, lines.childNodes.length);
     const index = textIndex(lines);
     const start = offsetOf(lines, range.startContainer, range.startOffset);
     const end = offsetOf(lines, range.endContainer, range.endOffset);
@@ -688,6 +691,8 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
     const line = (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement)?.closest('p');
     return { lines, k: lines.dataset.week, who: line?.dataset.who ?? '', at: line?.dataset.at ?? '', ...words };
   }
+  // The bar stays while words are selected, also while the handles are pulled (the owner, 28 Nov: "how to make it so
+  // that it's reliable?"): it goes only when nothing is selected any more, and it keeps its place once shown.
   let settling = 0;
   document.addEventListener('selectionchange', () => {
     clearTimeout(settling);
@@ -697,11 +702,13 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
       if (info) {
         chosen = info;
         const bar = pickBar();
-        const box = window.getSelection().getRangeAt(0).getBoundingClientRect();
-        bar.classList.toggle('is-top', box.bottom > window.innerHeight - 230);
-        bar.hidden = false;
-      } else if (Date.now() - barTouched > 700) hidePick();
-    }, 200);
+        if (bar.hidden) {
+          const box = window.getSelection().getRangeAt(0).getBoundingClientRect();
+          bar.classList.toggle('is-top', box.bottom > window.innerHeight - 230);
+          bar.hidden = false;
+        }
+      } else if (window.getSelection()?.isCollapsed !== false && Date.now() - barTouched > 700) hidePick();
+    }, 150);
   });
   function keepMark(comment) {
     if (!chosen) return;
