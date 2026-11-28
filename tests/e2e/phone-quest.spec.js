@@ -246,6 +246,8 @@ test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the c
     await done.nth(1).click();
     await expect(done.nth(1)).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => notes.find((n) => n.kind === 'quest_done')).toMatchObject({ group: 'SQ01', number: 2, piece: 2, on: true });
+    // and the mark (only the mark) goes to the cloud for Daniel's summary of each student
+    await expect.poll(() => [...(cloud.state.marks.values().next().value ?? new Map())]).toEqual([['SQ01-2|homework|2', true]]);
 
     // Group Calls: the list, then one call with its summary and transcript.
     await page.getByRole('button', { name: 'Group Calls ›' }).click();
