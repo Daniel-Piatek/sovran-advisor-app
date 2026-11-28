@@ -55,7 +55,7 @@
   --qd-eyebrow: #d9661a;       /* WEEK 2 MISSIONS: the brand Orange, darkened to read as words on white */
   --qd-now: #c71f42;           /* the call's box from 15 minutes before; Continue where you left off */
   --qd-good: #5fd17f;          /* Watched, Done, a ticked ring on the violet */
-  --qd-journal: #ffe500; --qd-pattern: #d9c14b; --qd-advisor: #a98be0; /* a homework card's stripe and label */
+  --qd-journal: #ffe500; --qd-pattern: #d9c14b; --qd-advisor: #a98be0; --qd-life: #5fd17f; /* a homework card's stripe and label (In Real Life: the brand Green, lightened to read on violet; 2026-11-28) */
   --qd-hl: rgba(255, 229, 0, 0.30); --qd-hl-line: #ffe500; /* a highlight on a transcript */
   --qd-select: rgba(255, 255, 255, 0.32); /* selected words on the violet: a soft white, as on go Sovran */
   --qd-tyrant: #8a8290;        /* the sample weeks' Name the Tyrant practice (a real practice brings its own colour) */

@@ -24,7 +24,8 @@ const HLS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ORDINAL = ['', 'once', 'twice', 'three times', 'four times', 'five times'];
 // The label and colour of each kind of homework (the owner, 28 Nov: a stripe on the left and a bold label).
-const KINDS = { journal: { label: 'JOURNAL', colour: 'var(--qd-journal)', go: 'Write in my Journal' }, report: { label: 'SOVRAN PATTERN REPORT', colour: 'var(--qd-pattern)', go: 'Open my report' }, advisor: { label: 'SOVRAN ADVISOR', colour: 'var(--qd-advisor)', go: 'Ask Sovran Advisor' } };
+const KINDS = { journal: { label: 'JOURNAL', colour: 'var(--qd-journal)', go: 'Write in my Journal' }, report: { label: 'SOVRAN PATTERN REPORT', colour: 'var(--qd-pattern)', go: 'Open my report' }, advisor: { label: 'SOVRAN ADVISOR', colour: 'var(--qd-advisor)', go: 'Ask Sovran Advisor' },
+  life: { label: 'IN REAL LIFE', colour: 'var(--qd-life)', go: '' } }; // In Real Life (D, 2026-11-28): done out in their day, nothing to open
 
 // ---- Small helpers ----
 const two = (n) => String(n).padStart(2, '0');
@@ -356,7 +357,7 @@ function homeworkTab(w) {
         kind ? el('span', { class: 'qd-kindl' }, kind.label) : null,
         el('div', { class: 'qd-rich' }, ...rich(h.text)),
         el('div', { class: 'qd-card-acts' }, done,
-          kind ? el('button', { type: 'button', class: 'qd-go', onclick: () => startHomework(w, h) }, `${kind.go} ›`) : null)),
+          kind?.go ? el('button', { type: 'button', class: 'qd-go', onclick: () => startHomework(w, h) }, `${kind.go} ›`) : null)),
       picture(pic) ? el('img', { class: 'qd-stand', src: picture(pic), alt: '' }) : null);
   }))];
 }

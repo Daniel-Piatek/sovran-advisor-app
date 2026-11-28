@@ -193,3 +193,10 @@ test('lessons watched and homework Done reach the cloud for Daniel’s summary',
   assert.equal(db.prepare("SELECT value FROM settings WHERE key = 'quest.ticks-wait'").get().value, '[]');
   useQuest({ cloud: null });
 });
+
+test('a piece of homework done In Real Life keeps its kind (D, 2026-11-28)', async () => {
+  const { db } = setup();
+  useQuest({ weeks: async () => [{ group: 'SQ01', number: 2, title: '', call_on: '2026-11-23', homework: [{ text: 'Touch your fingers together.', where: 'life' }, { text: 'x', where: 'moon' }] }] });
+  const w = (await questPage(db)).weeks[0];
+  assert.deepEqual(w.homework.map((h) => h.where), ['life', 'elsewhere']);
+});
