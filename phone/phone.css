@@ -407,7 +407,7 @@ mark.report-mark.has-ask { text-decoration: underline solid var(--rule); text-de
 /* The new Sovran Quest (quest-new.js; the owner's phone design, sketch version 26, 28 Nov 2026). No logo inside the
    Quest. The top says where you are; each block has a small heading; the chosen tab's deep violet runs down as the
    ground of everything under it; thin lines between sections; colour comes in as a touch (a stripe, a label, a ring). */
-:root { --qn-deep: #4d2a85; --qn-on: #fbfbfb; --qn-soft: rgba(255, 255, 255, 0.13); --qn-line: rgba(255, 255, 255, 0.28); --qn-label: #d9c8f5; --qn-quiet: #e6dcf6; --qn-orange: #f07a21; --qn-tab: #eceaea; --qn-tab-text: #555151; }
+:root { --qn-deep: #4d2a85; --qn-on: #fbfbfb; --qn-soft: rgba(255, 255, 255, 0.13); --qn-line: rgba(255, 255, 255, 0.28); --qn-label: #d9c8f5; --qn-quiet: #e6dcf6; --qn-orange: #f07a21; --qn-heading: #e8cf5a; --qn-tab: #eceaea; --qn-tab-text: #555151; }
 @media (prefers-color-scheme: dark) { :root { --qn-tab: #2f2b33; --qn-tab-text: #cbc6d3; } }
 body.in-qn .band { display: none; }
 body.in-qn .page { padding-bottom: 0; }
@@ -439,7 +439,7 @@ body.in-qn .page { padding-bottom: 0; }
 .qn-panel { flex: 1; margin: 0 calc(-1 * max(14px, env(safe-area-inset-right))) 0 calc(-1 * max(14px, env(safe-area-inset-left))); padding: 14px max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: var(--qn-deep); color: var(--qn-on); display: flex; flex-direction: column; gap: 8px; }
 .qn-panel.qn-flat { margin-top: 6px; border-radius: 18px 18px 0 0; }
 .qn-ph { margin: 2px 0 2px; line-height: 1.36; }
-.qn-ph b { display: block; font-family: var(--ui); font-weight: 700; font-size: 0.6875rem; letter-spacing: 0.12em; color: var(--qn-label); }
+.qn-ph b { display: block; font-family: var(--ui); font-weight: 700; font-size: 0.8125rem; letter-spacing: 0.1em; color: var(--qn-heading); } /* the owner, 28 Nov: titles in Gold so the sections are seen first */
 .qn-ph span { font-size: 0.8125rem; color: #f1ebfb; }
 .qn-panel > .qn-ph:not(:first-child) { border-top: 1px solid var(--qn-line); padding-top: 16px; margin-top: 10px; }
 .qn-ph.qn-ph-line { border-bottom: 1px solid var(--qn-line); padding-bottom: 12px; margin-bottom: 6px; }
@@ -498,7 +498,7 @@ body.in-qn .page { padding-bottom: 0; }
 .qn-dots i { width: 6px; height: 6px; border-radius: 50%; background: #dcd6e6; }
 .qn-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.75rem; line-height: 1.36; color: var(--qn-quiet); margin: 2px 0 0; }
 .qn-key i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6); }
-.qn-dayname { margin: 6px 0 0; font-family: var(--ui); font-weight: 700; font-size: 0.6875rem; letter-spacing: 0.12em; color: var(--qn-label); }
+.qn-dayname { margin: 6px 0 0; font-family: var(--ui); font-weight: 700; font-size: 0.9375rem; letter-spacing: 0.02em; color: var(--qn-heading); }
 .qn-prac { display: flex; gap: 10px; align-items: center; border-radius: 16px; padding: 12px 14px 12px 18px; background: var(--qn-soft); box-shadow: inset 6px 0 0 var(--k); }
 .qn-prac .qn-ico { flex: none; width: 42px; height: 42px; object-fit: contain; }
 .qn-prac .qn-fig { flex: none; width: 44px; height: 56px; margin: -8px 0 -4px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.9)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35)); }

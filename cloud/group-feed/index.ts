@@ -14,6 +14,8 @@
 //      alerts on the phone (cloud/group-push.sql, push.js): a phone keeps its push address, then fetches what waits
 // POST {action:'quest_remind', remind, days, times, tz} | {action:'quest_ticked', day, count}   Training Reminders
 //      (cloud/quest-remind.sql): a phone keeps its days and times; a STOP Training tick skips that time's reminder
+// POST {action:'quest_tick', week, day, practice, count, stop?} | {action:'quest_ticks'}   the rings on Every day, shared by
+//      the student's phone and computer (cloud/quest-ticks.sql)
 // POST {action:'remind_tick'}   the database's own every-minute call (quest-remind-cron.sql): sends what is due
 // POST {action:'picture_put', jpeg: <base64>}   a picture the app already shrank; returns {path}
 // POST {action:'quest_weeks', group?} | {action:'quest_transcript', number, group?} | {action:'quest_publish', group, number, week}
@@ -213,6 +215,10 @@ async function act(h: string, msg: any): Promise<Response> {
       // Training Reminders (cloud/quest-remind.sql)
       case 'quest_remind': return one(sql`SELECT group_feed.quest_remind_set(${h}, ${msg.remind !== false}, ${DAYS(msg.days)}::int[], ${TIMES(msg.times)}::text[], ${ZONE(msg.tz)}) AS r`);
       case 'quest_ticked': return one(sql`SELECT group_feed.quest_ticked(${h}, ${day(msg.day)}::date, ${Number.isInteger(msg.count) ? msg.count : -1}) AS r`);
+      // Every day's rings, shared by phone and computer (cloud/quest-ticks.sql)
+      case 'quest_tick': return one(sql`SELECT group_feed.quest_tick_set(${h}, ${text(msg.week, 40)}, ${day(msg.day)}::date, ${text(msg.practice, 80)},
+        ${Number.isInteger(msg.count) ? msg.count : -1}, ${msg.stop === true}) AS r`);
+      case 'quest_ticks': return one(sql`SELECT group_feed.quest_ticks_get(${h}) AS r`);
       default: return json(400, { error: `Unknown action: ${msg.action}` });
     }
 }

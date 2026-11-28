@@ -453,3 +453,38 @@ test('Training Reminders: the times go to the cloud, a 4th training and the week
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });
+
+// The rings on Every day are shared with the computer through the cloud (2026-11-28, the owner's wish): a tick on the
+// phone reaches the cloud; a tick made on the computer shows on the phone; a tick made with no cloud waits and goes later.
+test('ticks are shared with the computer: a phone tick reaches the cloud, a computer tick shows here, one made offline waits', async ({ browser }, testInfo) => {
+  const { page, context, cloud, errors } = await phone(browser, testInfo, { weeks: REMIND_WEEKS, query: '?quest=new' });
+  try {
+    const rings = () => [...cloud.state.rings.values()][0];
+    const week = `${cloud.state.questWeeks[0].group}-${cloud.state.questWeeks[0].number}`;
+    await page.locator('#quest-tile').click();
+    await page.getByRole('tab', { name: /Every day/ }).click();
+    await page.locator('.qn-d').first().click();
+    await page.getByRole('button', { name: 'STOP Training: time 1' }).click();
+    await expect.poll(() => rings()?.[week]?.[lastMonday]).toMatchObject({ [REMIND_WEEKS[0].practices[0].id]: 1 });
+    await expect(page.locator('.qn-foot').last()).toHaveText('Your ticks show on go Sovran and Sovran Central.');
+
+    // Ticked twice more on the computer: the phone shows three when go Sovran opens again.
+    rings()[week][lastMonday][REMIND_WEEKS[0].practices[0].id] = 3;
+    await page.reload();
+    await page.locator('#quest-tile').click();
+    await page.getByRole('tab', { name: /Every day/ }).click();
+    await page.locator('.qn-d').first().click();
+    await expect(page.locator('.qn-ring[aria-pressed="true"]')).toHaveCount(3);
+
+    // No cloud for the rings for a while: the untick waits on the phone, and goes once the cloud is back.
+    cloud.state.ticksOff = true;
+    await page.getByRole('button', { name: /STOP Training: time 3/ }).click();
+    await expect(page.locator('.qn-ring[aria-pressed="true"]')).toHaveCount(2);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('sovran.phone.qn-tick-wait') ?? '[]').length)).toBe(1);
+    cloud.state.ticksOff = false;
+    await page.reload();
+    await expect.poll(() => rings()[week][lastMonday][REMIND_WEEKS[0].practices[0].id]).toBe(2);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('sovran.phone.qn-tick-wait') ?? '[]').length)).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});

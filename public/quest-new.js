@@ -135,7 +135,7 @@ function sampleWeeks() {
 let page = null;     // GET /api/quest
 let weeks = [];      // the weeks that have opened, Week 0 first
 let sample = false;  // the sample weeks are on show
-let kept = { ticks: {}, films: {}, tmarks: {} }; // what this student did (in memory only for the sample weeks)
+let kept = { ticks: {}, films: {}, tmarks: {} }; // what this student did (lessons and highlights in memory only for the sample weeks)
 let rich = (markdown) => [document.createTextNode(String(markdown ?? ''))];
 let player = null;   // the film playing, stopped when leaving
 let timer = 0;       // redraws the call's box as its time comes
@@ -166,6 +166,7 @@ async function load() {
   sample = !open.some((w) => (w.films ?? []).length || (w.practices ?? []).length);
   if (sample) {
     weeks = sampleWeeks();
+    sampleKept.ticks = page.kept?.ticks ?? {}; // the rings are kept and shared with the phone, the sample weeks' too
     kept = sampleKept;
   } else {
     weeks = open;
@@ -320,7 +321,7 @@ function dailyTab(w) {
           onclick: () => tick(w, d, p, i + 1 <= n ? i : i + 1),
         }, i < n ? '✓' : p.per_day > 1 ? String(i + 1) : '')));
       }))));
-  return [part('THE DAILY PRACTICE, MONDAY TO FRIDAY', 'Tick each time you do it.'), grid, rule(), el('p', { class: 'qd-foot' }, 'Your ticks stay on this computer. Only you see them.')];
+  return [part('THE DAILY PRACTICE, MONDAY TO FRIDAY', 'Tick each time you do it.'), grid, rule(), el('p', { class: 'qd-foot' }, 'Your ticks show on go Sovran and Sovran Central.')];
 }
 function practiceLine(p) {
   if (p.per_day === 1) return 'Once a day';
@@ -335,8 +336,8 @@ async function tick(w, day, p, count) {
   kept.ticks[k] ??= {}; kept.ticks[k][day] ??= {};
   kept.ticks[k][day][p.id] = value;
   drawWeek(w, 'daily');
-  if (sample) return;
-  try { await request('PUT', '/api/quest/ticks', { week: k, day, practice: p.id, count: value }); } catch { kept.ticks[k][day][p.id] = was; drawWeek(w, 'daily'); }
+  const stop = p.picture === 'stop' || /^stop training$/i.test(String(p.name ?? '').trim());
+  try { await request('PUT', '/api/quest/ticks', { week: k, day, practice: p.id, count: value, stop }); } catch { kept.ticks[k][day][p.id] = was; drawWeek(w, 'daily'); }
 }
 
 // This week: the homework, each card with the colour of what it uses and the character it is about.

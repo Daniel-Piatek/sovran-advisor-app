@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran Quest', posts = [], guides = {}, groups = null, questWeeks = [], questLinks = {} } = {}) {
   // students: { <library key>: { id, name, group? } }; guides: { <guide key>: name }; groups: [{ code, title }] (default: just the one)
   const state = { posts: posts.map((p) => ({ comments: [], likes: [], done: [], flags: [], pictures: [], comments_on: true, group: p.tab === 'news' ? null : group, ...p })),
-    pictures: new Map(), nextId: 100, asked: [], tells: [], phones: new Map(), guidePhones: new Map(), pushes: new Map(), reminders: new Map(), ticked: [], remindersOff: false, groups: (groups ?? [{ code: group, title }]).map((g) => ({ closed: false, ...g })),
+    pictures: new Map(), nextId: 100, asked: [], tells: [], phones: new Map(), guidePhones: new Map(), pushes: new Map(), reminders: new Map(), ticked: [], rings: new Map(), ticksOff: false, remindersOff: false, groups: (groups ?? [{ code: group, title }]).map((g) => ({ closed: false, ...g })),
     questWeeks: questWeeks.map((w) => ({ group, ...w })), // the Quest shelf (cloud/quest.sql): { group, number, ...week, transcript }
     questLinks: new Map(Object.entries(questLinks)) }; // each student's own practice link, by student id
   for (const s of Object.values(students)) { s.group ??= group; s.paused ??= false; }
@@ -101,6 +101,22 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
         if (state.remindersOff) return json(400, { error: `Unknown action: ${msg.action}` });
         state.ticked.push({ day: msg.day, count: msg.count });
         return json(200, { ok: true });
+      }
+      // The rings on Every day, shared by phone and computer (cloud/quest-ticks.sql); ticksOff: the cloud before that file
+      case 'quest_tick': {
+        if (state.ticksOff) return json(400, { error: `Unknown action: ${msg.action}` });
+        const ok = /^[A-Za-z0-9_-]{1,20}-\d{1,3}$/.test(msg.week ?? '') && /^\d{4}-\d{2}-\d{2}$/.test(msg.day ?? '') && /^[A-Za-z0-9_.:-]{1,80}$/.test(msg.practice ?? '')
+          && Number.isInteger(msg.count) && msg.count >= 0 && msg.count <= 9;
+        if (!ok) return err('bad', 400);
+        const mine = state.rings.get(s.id) ?? {};
+        mine[msg.week] ??= {}; mine[msg.week][msg.day] ??= {}; mine[msg.week][msg.day][msg.practice] = msg.count;
+        state.rings.set(s.id, mine);
+        if (msg.stop === true) state.ticked.push({ day: msg.day, count: msg.count });
+        return json(200, { ok: true });
+      }
+      case 'quest_ticks': {
+        if (state.ticksOff) return json(400, { error: `Unknown action: ${msg.action}` });
+        return json(200, { ticks: state.rings.get(s.id) ?? {} });
       }
       case 'push_state': { const p = state.pushes.get(msg.endpoint); return json(200, { on: Boolean(p), kinds: p?.kinds ?? ['answer', 'due', 'news', 'reply'] }); }
       case 'push_take': {
