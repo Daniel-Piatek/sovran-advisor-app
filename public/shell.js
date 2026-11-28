@@ -106,7 +106,7 @@ const tuckButton = null; // (APP Daniel's More fold; none here)
 const tuckBox = null;
 // Sovran Central's name at the top of the column. 2026-11-28, the owner's pick: the open-circle crown
 // (supplied artwork, unchanged) floating above SOVRAN in the heading face and CENTRAL in Josefin Sans.
-// A glint of light passes over the mark once when the app opens, and again when pointed at (style.css).
+// A glint of light passes over the mark once when the app opens, and again when pointed at (public/brand/sidebar-brand.css).
 const brand = el('div', { class: 'sidebar-brand', role: 'img', 'aria-label': 'Sovran Central' },
   el('span', { class: 'sidebar-brand-mark', 'aria-hidden': 'true' },
     el('img', { class: 'sidebar-brand-crown', src: '/brand/sovran-central-open-circle.png', alt: '' })),
