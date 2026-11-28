@@ -1,0 +1,153 @@
+// The new Sovran Quest on the computer (public/quest-new.js, 2026-11-28): shown only where it is switched on (?new=1),
+// a week's three tabs (Lessons, Every day, This week), a lesson with its chapters, Group Calls, and a call's transcript
+// folded shut, searchable, where selected words can be highlighted and saved to the Inbox. The weeks come from a
+// stand-in (useQuest), as the group's cloud shelf would give them.
+
+import { test, expect } from '@playwright/test';
+import { startServer } from '../../server.js';
+import { useQuest } from '../../quest.js';
+
+const two = (n) => String(n).padStart(2, '0');
+const dayOf = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+// The week began two days ago: today is its third day, and its last two are still to come.
+const START = dayOf(plus(-2));
+const CALL = { weekday: plus(3).getDay(), time: '18:00', tz: 'Europe/Athens', meet_url: 'https://meet.google.com/wrw-iwzo-fzy' };
+const TRANSCRIPT = ['## 41:05', '**Daniel Piatek:** So this week I want you to notice the Tyrant. Not to fight it.', '## 41:40', '**A student:** Mine came out at work on Tuesday.'].join('\n');
+const WEEKS = [
+  { group: 'SQ01', number: 0, title: 'Beginning the Quest', call_on: dayOf(plus(-16)), call: CALL, summary: 'We began.', homework: [], films: [], practices: [], transcript: '' },
+  {
+    group: 'SQ01', number: 1, title: 'Meeting the Tyrant', call_on: START, call: CALL, summary: 'We met the *Tyrant*.', replay_url: 'https://drive.google.com/x', transcript: TRANSCRIPT,
+    films: [{ id: 'f1', title: 'Center of the Head', duration: 180, chapters: [{ at: 0, title: 'Start' }] },
+      { id: 'f2', title: 'Anchoring', duration: 600, chapters: [{ at: 0, title: 'Finding your anchor' }, { at: 65, title: 'Coming back to it' }] }],
+    practices: [{ id: 'p1', name: 'STOP Training', per_day: 3, picture: 'stop', colour: '#C71F42', how_film: { id: 'h1', title: 'STOP Training with Daniel', duration: 300 } }],
+    homework: [{ text: 'Write about one moment the Tyrant showed up.', where: 'journal', picture: 'tyrant' }, { text: 'Walk twenty minutes.', where: 'elsewhere' }],
+  },
+];
+
+test.describe('the new Quest on the computer', () => {
+  let app;
+  test.beforeEach(async ({}, testInfo) => {
+    app = await startServer({ dataDir: testInfo.outputPath('data'), port: 0, readCaptures: false, writeTitles: false, readCalendarsEvery: 0, googleCalendarEvery: 0, googleCalendarSendEvery: 0, mailSyncEvery: 0, phoneDropEvery: 0 });
+    useQuest({ weeks: async () => WEEKS, guide: false });
+  });
+  test.afterEach(async () => { await app.close(); });
+  const errorsOf = (page) => { const errors = []; page.on('pageerror', (err) => errors.push(err.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); return errors; };
+
+  test('stays off until switched on, and a week has its three tabs', async ({ page }) => {
+    const errors = errorsOf(page);
+    await page.goto(`${app.url}/quest`);
+    await expect(page.locator('.quest-cols')).toBeVisible(); // the Quest students have now
+    await page.goto(`${app.url}/quest?new=1`);
+    await expect(page.locator('.qd-eyebrow')).toHaveText('WEEK 1 MISSIONS');
+    await expect(page.locator('.qd-title')).toHaveText('Meeting the Tyrant');
+    await expect(page.locator('.qd-wl small')).toHaveText(['WEEK 0', 'WEEK 1 · THIS WEEK']);
+    await expect(page.getByRole('tab')).toHaveText(['Lessons 0/2', 'Every day 0/9', 'This week 0/2']);
+    // Kept in this browser: /quest is the new one until it is switched off.
+    await page.goto(`${app.url}/quest`);
+    await expect(page.locator('.qd-tabs')).toBeVisible();
+    await page.getByRole('link', { name: 'Back to the current Quest' }).click();
+    await expect(page.locator('.quest-cols')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('lessons: a lesson, its chapters, and Continue where you left off', async ({ page }) => {
+    const errors = errorsOf(page);
+    await page.goto(`${app.url}/quest?new=1`);
+    await page.getByRole('link', { name: /Anchoring/ }).click();
+    await expect(page).toHaveURL(/\/quest\/week-1\/lesson\/f2$/);
+    await expect(page.locator('.qd-eyebrow')).toHaveText('LESSON 2 OF 2');
+    await expect(page.locator('.qd-ch-name')).toHaveText(['Finding your anchor', 'Coming back to it']);
+    await expect(page.locator('.qd-crumbs')).toContainText('Sovran Quest · Week 1 · Lessons');
+    // Where a lesson was left is kept on this computer.
+    expect((await page.request.put(`${app.url}/api/quest/films/f2`, { data: { at: 80, max: 80, week: 'SQ01-1' } })).ok()).toBe(true);
+    await page.goto(`${app.url}/quest/week-1`);
+    await expect(page.locator('.qd-cont')).toContainText('Lesson 2 · Chapter 2 · at 1:20');
+    expect(errors).toEqual([]);
+  });
+
+  test('every day: a ring is ticked and kept, and a day to come cannot be', async ({ page }) => {
+    const errors = errorsOf(page);
+    await page.goto(`${app.url}/quest/week-1/daily?new=1`);
+    await expect(page.locator('.qd-day').nth(2)).toContainText('Today');
+    const today = page.locator('.qd-cell').nth(2).locator('.qd-ring');
+    await today.nth(0).click();
+    await expect(today.nth(0)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.qd-cell').nth(4).locator('.qd-ring').first()).toBeDisabled();
+    await page.reload();
+    await expect(page.locator('.qd-cell').nth(2).locator('.qd-ring').nth(0)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('tab', { name: /Every day/ })).toHaveText('Every day 1/9');
+    // How to do it, and back to tick it.
+    await page.getByRole('link', { name: 'How to do it ›' }).click();
+    await expect(page.locator('.qd-howh')).toHaveText('STOP Training');
+    await page.getByRole('link', { name: '‹ Complete it' }).click();
+    await expect(page).toHaveURL(/\/quest\/week-1\/daily$/);
+    expect(errors).toEqual([]);
+  });
+
+  test('this week: Done is kept', async ({ page }) => {
+    const errors = errorsOf(page);
+    await page.goto(`${app.url}/quest/week-1/homework?new=1`);
+    await expect(page.locator('.qd-kindl')).toHaveText(['JOURNAL']);
+    await page.locator('.qd-card').nth(1).getByRole('button', { name: 'Done' }).click();
+    await page.reload();
+    await expect(page.locator('.qd-card').nth(1).getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'true');
+    expect(errors).toEqual([]);
+  });
+
+  test('a call: the transcript opens, is searched, and selected words are highlighted and saved to the Inbox', async ({ page }) => {
+    const errors = errorsOf(page);
+    await page.goto(`${app.url}/quest/calls?new=1`);
+    await expect(page.locator('.qd-nextq')).toContainText('Join opens here 15 minutes before');
+    await page.locator('.qd-call', { hasText: 'Meeting the Tyrant' }).click();
+    await expect(page).toHaveURL(/\/quest\/calls\/week-1$/);
+    await expect(page.locator('.qd-trbody')).toBeHidden();
+    await page.locator('.qd-fold').click();
+    await expect(page.locator('.qd-lines p')).toHaveCount(2);
+    await page.locator('.qd-search').fill('tyrant');
+    await expect(page.locator('.qd-found')).toContainText('Found in 1 place · 1 of 1');
+    await page.locator('.qd-search').fill('');
+    await expect(page.locator('mark.qd-hit')).toHaveCount(0);
+    // Select "notice the Tyrant" with the mouse, as a person does.
+    const said = page.locator('.qd-lines p').first().locator('.qd-said');
+    await said.evaluate((node) => {
+      const text = node.firstChild;
+      const start = text.data.indexOf('notice');
+      const range = document.createRange();
+      range.setStart(text, start); range.setEnd(text, start + 'notice the Tyrant'.length);
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    });
+    await page.locator('.qd-pick').getByRole('button', { name: 'Highlight' }).click();
+    await expect(page.locator('mark.qd-hl')).toHaveText('notice the Tyrant');
+    await page.reload();
+    await page.locator('.qd-fold').click();
+    await expect(page.locator('mark.qd-hl')).toHaveText('notice the Tyrant');
+    // Save to my Inbox, with a thought.
+    await page.locator('.qd-lines p').nth(1).locator('.qd-said').evaluate((node) => {
+      const range = document.createRange(); range.selectNodeContents(node);
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    });
+    await page.locator('.qd-pick').getByRole('button', { name: 'Save to my Inbox' }).click();
+    await page.getByRole('textbox', { name: 'Your thought' }).fill('Mine too.');
+    await page.getByRole('dialog').getByRole('button', { name: 'Save to my Inbox' }).click();
+    await expect(page.locator('.qd-flash')).toHaveText('Saved to your Inbox.');
+    const captures = await (await page.request.get(`${app.url}/api/captures`)).json();
+    expect(captures.map((c) => c.body)).toContain('“Mine came out at work on Tuesday.”\n\nFrom the Week 1 group call of my Sovran Quest (Meeting the Tyrant), A student at 41:40.\n\nMine too.');
+    // Clicking the highlight opens its comment box.
+    await page.locator('mark.qd-hl').click();
+    await expect(page.getByRole('dialog', { name: 'Your highlight' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('sample weeks show while no week has films or practices', async ({ page }) => {
+    useQuest({ weeks: async () => WEEKS.map((w) => ({ ...w, films: [], practices: [] })), guide: false });
+    const errors = errorsOf(page);
+    await page.goto(`${app.url}/quest?new=1`);
+    await expect(page.locator('.qd-preview')).toContainText('sample weeks');
+    await expect(page.locator('.qd-title')).toHaveText('Meeting the Tyrant');
+    await expect(page.locator('.qd-film')).toHaveCount(3);
+    expect(errors).toEqual([]);
+  });
+});

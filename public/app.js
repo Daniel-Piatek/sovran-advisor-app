@@ -79,7 +79,7 @@ startRouter([
   { path: /^\/tour$/, show: showTour },
   { path: /^\/reports(?:\/([a-z0-9-]+))?$/, show: showReports },
   { path: /^\/group(?:\/(announcements|circle|flags|people))?$/, show: showGroup }, // flags, people: the guide's (APP Daniel)
-  { path: /^\/quest(?:\/(week-\d+(?:\/transcript)?))?$/, show: showQuest },
+  { path: /^\/quest(?:\/(week-\d+(?:\/(?:transcript|daily|homework|lesson\/[\w.:-]+|how\/[\w.:-]+))?|calls(?:\/week-\d+)?))?$/, show: showQuest },
   { path: /^\/told-daniel$/, show: showToldDaniel },
   { path: /^\/help(?:\/([a-z0-9-]+))?$/, show: showHelp },
   { path: /^\/welcome$/, show: showWelcome },

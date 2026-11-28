@@ -110,20 +110,80 @@ function standing(done, work) {
   return { state: 'progress', words: `In progress · ${parts.join(', ')}` };
 }
 
-// The page: every week, newest first, with this student's own marks and links.
+// ---- The new Quest on the computer (2026-11-28, the owner's design: Lessons, Every day, This week, Group Calls) ----
+// What this student did is kept on this computer, in settings, like the phone keeps its own:
+//   quest.ticks   { weekKey: { day: { practiceId: count } } }      the rings on Every day
+//   quest.films   { filmId: { at, max, done }, last: { week, film } }  where each lesson was left, and which was last
+//   quest.tmarks  { weekKey: [{ id, quote, prefix, suffix, comment, at }] }  highlights on a call's transcript
+const readKept = (db, key, fallback) => {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ? AND deleted_at IS NULL').get(key);
+  try { const v = row ? JSON.parse(row.value) : null; return v && typeof v === 'object' ? v : fallback; } catch { return fallback; }
+};
+const writeKept = (db, key, value) => {
+  const time = now();
+  db.prepare(`INSERT INTO settings (id, created_at, updated_at, key, value) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, deleted_at = NULL`)
+    .run(randomUUID(), time, time, key, JSON.stringify(value));
+  return value;
+};
+const KEY_RE = /^[A-Za-z0-9_-]{1,20}-\d{1,3}$/;
+const ID_RE = /^[A-Za-z0-9_.:-]{1,80}$/;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const questKept = (db) => ({ ticks: readKept(db, 'quest.ticks', {}), films: readKept(db, 'quest.films', {}), tmarks: readKept(db, 'quest.tmarks', {}) });
+
+// A ring on Every day: how many times today's (or an earlier day's) practice was done. → { week, day, practice, count }
+export function setTick(db, { week, day, practice, count } = {}) {
+  if (!KEY_RE.test(String(week)) || !DAY_RE.test(String(day)) || !ID_RE.test(String(practice))) throw fail(400, 'Which practice, which day?');
+  const n = Number(count);
+  if (!Number.isInteger(n) || n < 0 || n > 9) throw fail(400, 'A count from 0 to 9.');
+  if (day > localDay()) throw fail(400, 'A day to come can’t be ticked yet.');
+  const ticks = readKept(db, 'quest.ticks', {});
+  const w = { ...(ticks[week] ?? {}) };
+  w[day] = { ...(w[day] ?? {}), [practice]: n };
+  writeKept(db, 'quest.ticks', { ...ticks, [week]: w });
+  return { week, day, practice, count: n };
+}
+// Where a lesson was left: the furthest point, and watched once nearly all of it was seen. → the film's state
+export function setFilm(db, id, { at, max, done, week } = {}) {
+  if (!ID_RE.test(String(id))) throw fail(400, 'Which lesson?');
+  const films = readKept(db, 'quest.films', {});
+  const was = films[id] ?? { at: 0, max: 0, done: false };
+  const num = (x, d) => (Number.isFinite(Number(x)) && Number(x) >= 0 ? Math.min(Number(x), 36000) : d);
+  const next = { at: num(at, was.at), max: Math.max(was.max, num(max, 0), num(at, 0)), done: Boolean(was.done || done) };
+  writeKept(db, 'quest.films', { ...films, [id]: next, ...(KEY_RE.test(String(week)) ? { last: { week, film: id } } : {}) });
+  return next;
+}
+// The highlights on one call's transcript, all at once (they are few). → the list kept
+export function setTranscriptMarks(db, week, marks) {
+  if (!KEY_RE.test(String(week))) throw fail(400, 'Which call?');
+  if (!Array.isArray(marks) || marks.length > 500) throw fail(400, 'A list of highlights.');
+  const clean = marks.map((m) => ({
+    id: String(m?.id ?? '').slice(0, 80), quote: String(m?.quote ?? '').slice(0, 2000), prefix: String(m?.prefix ?? '').slice(0, 64),
+    suffix: String(m?.suffix ?? '').slice(0, 64), comment: String(m?.comment ?? '').slice(0, 4000), at: String(m?.at ?? now()).slice(0, 40),
+  })).filter((m) => m.id && m.quote);
+  const all = readKept(db, 'quest.tmarks', {});
+  writeKept(db, 'quest.tmarks', { ...all, [week]: clean });
+  return clean;
+}
+
+// The page: every week, newest first, with this student's own marks and links. Never a week before it opens.
 export async function questPage(db) {
-  const weeks = await allWeeks(db);
+  const weeks = (await allWeeks(db)).filter((w) => !w.opens_at || Date.parse(w.opens_at) <= Date.now());
   return {
     guide: Boolean(where.guide),
+    kept: questKept(db),
     weeks: weeks.map((w) => {
       const key = weekKey(w.group, w.number);
       return {
         group: w.group, number: w.number, title: w.title || '', call_on: w.call_on || '',
         practice_url: w.practice_url || '', replay_url: w.replay_url || '', has_transcript: Boolean(w.transcript || w.has_transcript), summary: w.summary || '',
+        // The new Quest's parts, as APP Daniel sends them with the week (quest-plan.js there): the lessons on Mux, the
+        // practices for Every day, and the group's call (day, time, place, Google Meet link).
+        films: Array.isArray(w.films) ? w.films : [], practices: Array.isArray(w.practices) ? w.practices : [], call: w.call && typeof w.call === 'object' ? w.call : null,
         homework: (w.homework ?? []).map((h, i) => {
           const work = workOf(db, key, i + 1);
           const done = isDone(db, key, i + 1);
-          return { piece: i + 1, text: h.text, plain: plainWords(String(h.text ?? '')), where: WHERE.includes(h.where) ? h.where : 'elsewhere', label: labelOf(w.number, i + 1), done, work, ...standing(done, work) };
+          return { piece: i + 1, text: h.text, plain: plainWords(String(h.text ?? '')), where: [...WHERE, 'report'].includes(h.where) ? h.where : 'elsewhere', picture: typeof h.picture === 'string' ? h.picture : '', label: labelOf(w.number, i + 1), done, work, ...standing(done, work) };
         }),
       };
     }),

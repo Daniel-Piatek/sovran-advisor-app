@@ -18,7 +18,19 @@ const weekName = (w) => `Week ${w.number}${w.title ? ` · ${w.title}` : ''}`;
 let rich = (markdown) => [markdown];
 const outside = (href, ...children) => el('a', { class: 'button quest-button', href, target: '_blank', rel: 'noopener' }, ...children, el('span', { 'aria-hidden': 'true' }, ' ↗'));
 
+// The new Quest (public/quest-new.js), switched on in this browser only until everyone is switched over in one go:
+// /quest?new=1 turns it on here, /quest?new=0 turns it off.
+export function newQuestOn() {
+  const asked = new URLSearchParams(location.search).get('new');
+  try {
+    if (asked === '1') localStorage.setItem('sovran.quest-new', 'on');
+    if (asked === '0') localStorage.removeItem('sovran.quest-new');
+    return localStorage.getItem('sovran.quest-new') === 'on';
+  } catch { return asked === '1'; }
+}
+
 export async function showQuest(sub) {
+  if (sub !== 'weeks' && newQuestOn()) { const { showQuestNew } = await import('./quest-new.js'); return showQuestNew(sub); }
   app.className = 'page page-wide quest-page';
   document.title = 'Sovran Quest';
   if (sub === 'weeks') { const { showQuestWeeks } = await import('./quest-weeks.js'); return showQuestWeeks(); }
@@ -113,7 +125,7 @@ function homeworkCard(week, page) {
 }
 
 // Stuck? Ask Daniel: their question goes with the week and the piece it's about, through Tell Daniel.
-function askDaniel(week, h, page) {
+export function askDaniel(week, h, page) {
   const label = h.label;
   const words = el('textarea', { class: 'quest-ask-words', rows: 4, 'aria-label': 'Your question', placeholder: 'What would you like to ask?' });
   const note = el('p', { class: 'quest-faint', role: 'status' });

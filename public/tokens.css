@@ -40,6 +40,24 @@
   --status-watch: #c27a12; --status-watch-text: #8f5400;
   --quest-title: #733bc4; /* the Sovran Quest page's title: the Sovran Quest's own Violet (the owner, 2026-11-23) */
   --quest-done-surface: #e6f5ea; --quest-progress-surface: #fdefe3;
+  /* The new Sovran Quest on the computer (public/quest-new.js, 2026-11-28, the owner's design: the desktop sketch after go
+     Sovran's). The chosen tab's deep violet flows down as the background of all that belongs to it; the same on both themes. */
+  --qd-ground: #4d2a85;        /* the panel under the tabs, the week chosen, the Week capsule */
+  --qd-raised: #603f93;        /* a box on the violet (a lesson, a card, a call) */
+  --qd-raised-strong: #6e509c; /* the same box under the pointer, the transcript's fold */
+  --qd-deep: #331b5c;          /* a film's picture before it plays */
+  --qd-line: #7e65a6;          /* a divider on the violet */
+  --qd-on: #fbfbfb;            /* words on the violet */
+  --qd-on-muted: #d8cdea;      /* a quieter line on the violet */
+  --qd-on-faint: #a796c4;      /* a day to come, a hint */
+  --qd-eyebrow: #d9661a;       /* WEEK 2 MISSIONS: the brand Orange, darkened to read as words on white */
+  --qd-now: #c71f42;           /* the call's box from 15 minutes before; Continue where you left off */
+  --qd-good: #5fd17f;          /* Watched, Done, a ticked ring on the violet */
+  --qd-journal: #ffe500; --qd-pattern: #d9c14b; --qd-advisor: #a98be0; /* a homework card's stripe and label */
+  --qd-hl: rgba(255, 229, 0, 0.30); --qd-hl-line: #ffe500; /* a highlight on a transcript */
+  --qd-select: rgba(255, 255, 255, 0.32); /* selected words on the violet: a soft white, as on go Sovran */
+  --qd-tyrant: #8a8290;        /* the sample weeks' Name the Tyrant practice (a real practice brings its own colour) */
+  --k: var(--qd-good); --days: 5; /* set on each practice and grid by public/quest-new.js: its colour, and the days of the week shown */
   /* Calendars (time/1): each subscribed calendar's line and dot, never anything else. */
   /* Calendars (2026-11-11, the owner's wish): a calendar's colour is one of the kinds' brand colours, lighter, so the
      Calendar and the Planner sit with the rest of the app. 1 Turquoise (events), 2 Orange, 3 Violet, 4 Gold, 5 Cobalt, 6 Green. */
@@ -229,6 +247,7 @@
   --fc-brown: #c8946a;   --hl-brown: #3d2d20;
   --fc-grey: #aaa6a6;    --hl-grey: #3a3737;
   --quest-done-surface: #1f3326; --quest-progress-surface: #3a2b1a;
+  --qd-eyebrow: #f39a4d; /* Orange, lighter to read on the dark page */
   --kind-timeline: #d4d1d1;  --kind-timeline-ink: #1f1d1d; /* Charcoal would vanish on the dark page: a light stone instead */
 }
 

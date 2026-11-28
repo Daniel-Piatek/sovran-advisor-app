@@ -604,7 +604,7 @@ export function setupQuestNew({ store, show, ask, available, isGuide, openShelf,
           while ((pos = rest.toLowerCase().indexOf(want)) >= 0) { words.append(rest.slice(0, pos), el('mark', { class: 'qn-hit' }, rest.slice(pos, pos + want.length))); rest = rest.slice(pos + want.length); }
           words.append(rest);
         } else words.append(l.text);
-        p.append(words);
+        p.append('\n', words, '\n'); // a line break around the words, so words chosen at a line's edge stay whole words (not "40Mine")
         return p;
       }) : [el('p', { class: 'qn-foot' }, 'This call has no transcript.')]));
       found.textContent = want ? (hits ? `Found in ${hits} ${hits === 1 ? 'place' : 'places'}` : 'Not found') : '';
