@@ -1,6 +1,7 @@
 -- Training Reminders (2026-11-28, the owner's design, screen 6 of the phone sketch): go Sovran reminds a student to do
 -- their STOP Training at the times they pick (3 to begin with, up to 5), on the days they pick (Monday to Friday to
--- begin with). Run after group-push.sql (and again whenever that is run again: this file takes over its push_sub). Safe to
+-- begin with). Run after group-push.sql (and again whenever that is run again: this file takes over its push_sub, push_take,
+-- push_result and push_state). Safe to
 -- run again. The every-minute check is in quest-remind-cron.sql.
 --
 -- How it goes:
@@ -28,28 +29,54 @@ CREATE TABLE IF NOT EXISTS group_feed.quest_reminders (
 ALTER TABLE group_feed.quest_reminders ENABLE ROW LEVEL SECURITY; -- no policies: only the function's owner role gets in
 
 -- Daniel's own phone (a guide key made for a phone, group_feed.guides.phone_of) may keep a push address too, so he gets
--- the reminders as a student does. A push address was tied to group_feed.phone_keys; it is now tied to either kind of
--- phone key, and goes with it when that key is switched off or replaced (the triggers below).
-ALTER TABLE group_feed.push_subs DROP CONSTRAINT IF EXISTS push_subs_key_hash_fkey;
-CREATE OR REPLACE FUNCTION group_feed.push_is_phone(p_key_hash text) RETURNS boolean LANGUAGE sql STABLE AS $$
-  SELECT EXISTS (SELECT 1 FROM group_feed.phone_keys pk WHERE pk.key_hash = p_key_hash)
-      OR EXISTS (SELECT 1 FROM group_feed.guides g WHERE g.key_hash = p_key_hash AND g.phone_of IS NOT NULL) $$;
-CREATE OR REPLACE FUNCTION group_feed.push_key_gone() RETURNS trigger LANGUAGE plpgsql AS $$
+-- the reminders as a student does. push_subs is tied to students' phone keys (group_feed.phone_keys), so his is kept
+-- beside it in guide_push_subs, with ids from the same sequence (an id names one address in either table). It goes
+-- when his phone key is switched off or replaced. Nothing in push_subs changes. He gets the reminders only: Group
+-- Circle's other alerts (push_run) stay for students' phones.
+CREATE TABLE IF NOT EXISTS group_feed.guide_push_subs (
+  id        bigint PRIMARY KEY DEFAULT nextval('group_feed.push_subs_id_seq'),
+  key_hash  text NOT NULL REFERENCES group_feed.guides(key_hash) ON DELETE CASCADE,
+  endpoint  text NOT NULL UNIQUE CHECK (length(endpoint) <= 1000),
+  waiting   jsonb NOT NULL DEFAULT '[]',
+  fails     int NOT NULL DEFAULT 0,
+  made_at   timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE group_feed.guide_push_subs ENABLE ROW LEVEL SECURITY; -- no policies: only the function's owner role gets in
+
+-- Every push address, a student's phone or Daniel's.
+CREATE OR REPLACE VIEW group_feed.all_push_subs AS
+  SELECT id, key_hash, endpoint, waiting FROM group_feed.push_subs
+  UNION ALL SELECT id, key_hash, endpoint, waiting FROM group_feed.guide_push_subs;
+
+CREATE OR REPLACE FUNCTION group_feed.guide_phone(p_key_hash text) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM group_feed.guides g WHERE g.key_hash = p_key_hash AND g.phone_of IS NOT NULL) $$;
+
+-- A phone's reminders go with its key.
+CREATE OR REPLACE FUNCTION group_feed.quest_remind_gone() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  DELETE FROM group_feed.push_subs WHERE key_hash = OLD.key_hash;
   DELETE FROM group_feed.quest_reminders WHERE key_hash = OLD.key_hash;
   RETURN OLD;
 END $$;
-DROP TRIGGER IF EXISTS push_key_gone ON group_feed.phone_keys;
-CREATE TRIGGER push_key_gone AFTER DELETE ON group_feed.phone_keys FOR EACH ROW EXECUTE FUNCTION group_feed.push_key_gone();
-DROP TRIGGER IF EXISTS push_key_gone ON group_feed.guides;
-CREATE TRIGGER push_key_gone AFTER DELETE ON group_feed.guides FOR EACH ROW EXECUTE FUNCTION group_feed.push_key_gone();
+CREATE OR REPLACE TRIGGER quest_remind_gone AFTER DELETE ON group_feed.phone_keys FOR EACH ROW EXECUTE FUNCTION group_feed.quest_remind_gone();
+CREATE OR REPLACE TRIGGER quest_remind_gone AFTER DELETE ON group_feed.guides FOR EACH ROW EXECUTE FUNCTION group_feed.quest_remind_gone();
 
--- As in group-push.sql, with either kind of phone key.
+-- As in group-push.sql, and Daniel's phone's address in guide_push_subs.
 CREATE OR REPLACE FUNCTION group_feed.push_sub(p_key_hash text, p_endpoint text, p_kinds text[], p_old text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql AS $$
 BEGIN
-  IF NOT group_feed.push_is_phone(p_key_hash) OR group_feed.who(p_key_hash) IS NULL THEN
+  IF group_feed.guide_phone(p_key_hash) THEN
+    IF p_old IS NOT NULL AND p_old IS DISTINCT FROM p_endpoint THEN
+      DELETE FROM group_feed.guide_push_subs WHERE key_hash = p_key_hash AND endpoint = p_old;
+    END IF;
+    IF p_endpoint IS NULL THEN RETURN jsonb_build_object('on', false); END IF;
+    IF NOT group_feed.push_endpoint_ok(p_endpoint) THEN RETURN jsonb_build_object('error', 'bad'); END IF;
+    DELETE FROM group_feed.push_subs WHERE endpoint = p_endpoint;
+    INSERT INTO group_feed.guide_push_subs (key_hash, endpoint) VALUES (p_key_hash, p_endpoint)
+      ON CONFLICT (endpoint) DO UPDATE SET key_hash = EXCLUDED.key_hash, fails = 0;
+    DELETE FROM group_feed.guide_push_subs WHERE key_hash = p_key_hash AND endpoint <> p_endpoint; -- one phone, one address
+    RETURN jsonb_build_object('on', true, 'kinds', '[]'::jsonb);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM group_feed.phone_keys pk WHERE pk.key_hash = p_key_hash) OR group_feed.who(p_key_hash) IS NULL THEN
     RETURN jsonb_build_object('error', 'nokey');
   END IF;
   IF p_old IS NOT NULL AND p_old IS DISTINCT FROM p_endpoint THEN
@@ -57,11 +84,49 @@ BEGIN
   END IF;
   IF p_endpoint IS NULL THEN RETURN jsonb_build_object('on', false); END IF;
   IF NOT group_feed.push_endpoint_ok(p_endpoint) THEN RETURN jsonb_build_object('error', 'bad'); END IF;
+  DELETE FROM group_feed.guide_push_subs WHERE endpoint = p_endpoint;
   INSERT INTO group_feed.push_subs (key_hash, endpoint, kinds) VALUES (p_key_hash, p_endpoint, group_feed.push_kinds(p_kinds))
     ON CONFLICT (endpoint) DO UPDATE SET key_hash = EXCLUDED.key_hash, kinds = EXCLUDED.kinds, fails = 0;
   DELETE FROM group_feed.push_subs WHERE key_hash = p_key_hash AND endpoint <> p_endpoint; -- one phone, one address
   RETURN jsonb_build_object('on', true, 'kinds', to_jsonb(group_feed.push_kinds(p_kinds)));
 END $$;
+
+-- As in group-push.sql, reading either table.
+CREATE OR REPLACE FUNCTION group_feed.push_take(p_key_hash text, p_endpoint text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE got jsonb;
+BEGIN
+  IF group_feed.who(p_key_hash) IS NULL THEN RETURN jsonb_build_object('error', 'nokey'); END IF;
+  IF group_feed.guide_phone(p_key_hash) THEN
+    SELECT waiting INTO got FROM group_feed.guide_push_subs WHERE key_hash = p_key_hash AND endpoint = p_endpoint FOR UPDATE;
+    UPDATE group_feed.guide_push_subs SET waiting = '[]' WHERE key_hash = p_key_hash AND endpoint = p_endpoint;
+  ELSE
+    SELECT waiting INTO got FROM group_feed.push_subs WHERE key_hash = p_key_hash AND endpoint = p_endpoint FOR UPDATE;
+    UPDATE group_feed.push_subs SET waiting = '[]' WHERE key_hash = p_key_hash AND endpoint = p_endpoint;
+  END IF;
+  RETURN jsonb_build_object('items', (SELECT coalesce(jsonb_agg(w ORDER BY w->>'at' DESC), '[]') FROM jsonb_array_elements(coalesce(got, '[]')) w));
+END $$;
+
+CREATE OR REPLACE FUNCTION group_feed.push_result(p_sub bigint, p_gone boolean) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF p_gone IS NULL THEN
+    UPDATE group_feed.push_subs SET fails = 0 WHERE id = p_sub;
+    UPDATE group_feed.guide_push_subs SET fails = 0 WHERE id = p_sub;
+    RETURN;
+  END IF;
+  DELETE FROM group_feed.push_subs WHERE id = p_sub AND (p_gone OR fails >= 19);
+  UPDATE group_feed.push_subs SET fails = fails + 1 WHERE id = p_sub;
+  DELETE FROM group_feed.guide_push_subs WHERE id = p_sub AND (p_gone OR fails >= 19);
+  UPDATE group_feed.guide_push_subs SET fails = fails + 1 WHERE id = p_sub;
+END $$;
+
+CREATE OR REPLACE FUNCTION group_feed.push_state(p_key_hash text, p_endpoint text) RETURNS jsonb LANGUAGE sql STABLE AS $$
+  SELECT CASE WHEN group_feed.who(p_key_hash) IS NULL THEN jsonb_build_object('error', 'nokey')
+    WHEN group_feed.guide_phone(p_key_hash) THEN jsonb_build_object('on', EXISTS (SELECT 1 FROM group_feed.guide_push_subs g
+      WHERE g.key_hash = p_key_hash AND g.endpoint = p_endpoint), 'kinds', '[]'::jsonb)
+    ELSE jsonb_build_object('on', s.id IS NOT NULL, 'kinds', to_jsonb(coalesce(s.kinds, '{news,reply,due,answer}'::text[]))) END
+  FROM (SELECT 1) one LEFT JOIN group_feed.push_subs s ON s.key_hash = p_key_hash AND s.endpoint = p_endpoint $$;
 
 -- The days and times, checked: days 0 to 6, 1 to 5 times of the form HH:MM, a real time zone.
 CREATE OR REPLACE FUNCTION group_feed.quest_remind_ok(p_days int[], p_times text[], p_tz text) RETURNS boolean
@@ -116,7 +181,13 @@ LANGUAGE sql STABLE AS $$
 CREATE OR REPLACE FUNCTION group_feed.quest_remind_due(p_at timestamptz DEFAULT now()) RETURNS boolean
 LANGUAGE sql STABLE AS $$
   SELECT EXISTS (SELECT 1 FROM group_feed.quest_reminders r, group_feed.quest_remind_now(r, p_at) x
-    WHERE EXISTS (SELECT 1 FROM group_feed.push_subs s WHERE s.key_hash = r.key_hash)) $$;
+    WHERE EXISTS (SELECT 1 FROM group_feed.all_push_subs s WHERE s.key_hash = r.key_hash)) $$;
+
+-- A phone's waiting alerts with a reminder added: an older reminder not yet fetched gives way to it; at most 10.
+CREATE OR REPLACE FUNCTION group_feed.quest_remind_add(p_waiting jsonb, p_item jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
+  SELECT coalesce(jsonb_agg(w), '[]') FROM (SELECT w FROM jsonb_array_elements(
+    (SELECT coalesce(jsonb_agg(o), '[]') FROM jsonb_array_elements(p_waiting) o WHERE o->>'kind' <> 'training') || jsonb_build_array(p_item))
+    WITH ORDINALITY t(w, n) ORDER BY n DESC LIMIT 10) z $$;
 
 -- Puts each due reminder into its phone's `waiting` (one alert, for the latest time due) and marks the times said.
 -- Returns the phones to wake. A key switched off gets nothing.
@@ -131,11 +202,9 @@ BEGIN
       || jsonb_build_object(d::text, coalesce(q.said -> d::text, '[]') || to_jsonb(ns)) WHERE q.key_hash = r.key_hash;
     IF group_feed.who(r.key_hash) IS NULL THEN CONTINUE; END IF;
     item := jsonb_build_object('kind', 'training', 'n', ns[cardinality(ns)], 'of', cardinality(r.times), 'day', d, 'at', p_at);
-    FOR s IN SELECT ps.id, ps.endpoint FROM group_feed.push_subs ps WHERE ps.key_hash = r.key_hash LOOP
-      UPDATE group_feed.push_subs ps SET waiting = (SELECT coalesce(jsonb_agg(w), '[]') FROM (SELECT w FROM jsonb_array_elements(
-          (SELECT coalesce(jsonb_agg(o), '[]') FROM jsonb_array_elements(ps.waiting) o WHERE o->>'kind' <> 'training') || jsonb_build_array(item))
-          WITH ORDINALITY t(w, n) ORDER BY n DESC LIMIT 10) z)
-        WHERE ps.id = s.id;
+    FOR s IN SELECT ps.id, ps.endpoint FROM group_feed.all_push_subs ps WHERE ps.key_hash = r.key_hash LOOP
+      UPDATE group_feed.push_subs ps SET waiting = group_feed.quest_remind_add(ps.waiting, item) WHERE ps.id = s.id;
+      UPDATE group_feed.guide_push_subs ps SET waiting = group_feed.quest_remind_add(ps.waiting, item) WHERE ps.id = s.id;
       sub_id := s.id; endpoint := s.endpoint; RETURN NEXT;
     END LOOP;
   END LOOP;
@@ -144,7 +213,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['push_is_phone(text)', 'push_key_gone()', 'push_sub(text,text,text[],text)', 'quest_remind_ok(int[],text[],text)', 'quest_remind_set(text,boolean,int[],text[],text)', 'quest_ticked(text,date,int)',
+  FOREACH f IN ARRAY ARRAY['guide_phone(text)', 'quest_remind_gone()', 'push_sub(text,text,text[],text)', 'push_take(text,text)', 'push_result(bigint,boolean)', 'push_state(text,text)', 'quest_remind_add(jsonb,jsonb)', 'quest_remind_ok(int[],text[],text)', 'quest_remind_set(text,boolean,int[],text[],text)', 'quest_ticked(text,date,int)',
     'quest_remind_now(group_feed.quest_reminders,timestamptz)', 'quest_remind_due(timestamptz)', 'quest_remind_run(timestamptz)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION group_feed.%s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN

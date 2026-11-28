@@ -76,8 +76,11 @@ BEGIN
   PERFORM pg_temp.ok((group_feed.push_sub(repeat('6', 64), 'https://web.push.apple.com/daniel-phone', '{}')->>'on')::boolean, 'Daniel''s phone keeps a push address');
   PERFORM pg_temp.ok((group_feed.quest_remind_set(repeat('6', 64), true, '{0,1,2,3,4,5,6}', '{13:00}', tz)->>'ok')::boolean, 'and its reminders');
   PERFORM pg_temp.ok(EXISTS (SELECT 1 FROM group_feed.quest_remind_run(at1305) x WHERE x.endpoint = 'https://web.push.apple.com/daniel-phone'), 'Daniel''s phone is woken');
+  r := group_feed.push_take(repeat('6', 64), 'https://web.push.apple.com/daniel-phone');
+  PERFORM pg_temp.ok(r->'items'->0->>'kind' = 'training', 'Daniel''s phone fetches its reminder');
+  PERFORM pg_temp.ok((group_feed.push_state(repeat('6', 64), 'https://web.push.apple.com/daniel-phone')->>'on')::boolean, 'and its alerts show as on');
   PERFORM group_feed.phone_key(repeat('f', 64), NULL);
-  PERFORM pg_temp.ok(NOT EXISTS (SELECT 1 FROM group_feed.push_subs WHERE key_hash = repeat('6', 64)) AND NOT EXISTS (SELECT 1 FROM group_feed.quest_reminders WHERE key_hash = repeat('6', 64)),
+  PERFORM pg_temp.ok(NOT EXISTS (SELECT 1 FROM group_feed.all_push_subs WHERE key_hash = repeat('6', 64)) AND NOT EXISTS (SELECT 1 FROM group_feed.quest_reminders WHERE key_hash = repeat('6', 64)),
     'his phone switched off: its address and reminders go with it');
 
   -- A phone with no alerts switched on is never woken.
