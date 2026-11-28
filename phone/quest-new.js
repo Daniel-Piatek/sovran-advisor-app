@@ -47,7 +47,7 @@ const HLS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ORDINAL = ['', 'once', 'twice', 'three times', 'four times', 'five times'];
 // The colour and label of each kind of homework (the owner's choice, 28 Nov: a stripe on the left and a bold label).
-const KINDS = { journal: { label: 'JOURNAL', colour: '#ffe500' }, report: { label: 'SOVRAN PATTERN REPORT', colour: '#d9c14b' }, advisor: { label: 'SOVRAN ADVISOR', colour: '#a98be0' } };
+const KINDS = { journal: { label: 'JOURNAL', colour: '#ffe500' }, report: { label: 'SOVRAN PATTERN REPORT', colour: '#d9c14b' }, advisor: { label: 'SOVRAN ADVISOR', colour: '#a98be0' }, life: { label: 'IN REAL LIFE', colour: '#5fd17f' } }; // In Real Life: D, 2026-11-28
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
