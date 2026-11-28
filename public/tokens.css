@@ -168,7 +168,8 @@
   --space-8: 32px;
   --space-12: 48px;
 
-  /* Lines: surfaces are flat and separated by a thin line, never by a shadow */
+  /* Lines: surfaces are flat and separated by a thin line, never by a shadow.
+     One exception, the owner's choice on 28 Nov 2026: the sidebar logo may float with a shadow (public/brand/sidebar-brand.css). */
   --border-width: 1px;
   --line: var(--border-width) solid var(--color-border);
 
