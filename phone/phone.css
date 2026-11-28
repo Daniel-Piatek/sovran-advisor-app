@@ -613,3 +613,12 @@ body.in-qn .page { padding-bottom: 0; }
 .qn-pick .qn-pick-two span { width: 4.6em; }
 .qn-pick a span { width: 6.6em; }
 .qn-pick a { border-left: 1px solid #555151; }
+/* The owner (28 Nov): the bar reversed out, white with dark words, to stand out on the violet; and the selected words
+   in a soft white wash instead of the phone's blue, where the phone lets a page choose it (some phones keep their own). */
+.qn-pick { background: #fbfbfb; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35); border: 1px solid #d4d1d1; }
+.qn-pick button, .qn-pick a { color: #302d2d; }
+.qn-pick button + button, .qn-pick a { border-left-color: #d4d1d1; }
+.qn-pick button:active, .qn-pick a:active { background: #eceaea; }
+.qn-pick svg { stroke: #4d2a85; }
+.qn-lines ::selection { background: rgba(255, 255, 255, 0.32); color: #fbfbfb; }
+.qn-lines mark.qn-hit::selection { background: rgba(77, 42, 133, 0.25); color: #4d2a85; }
