@@ -1,5 +1,5 @@
 // The Sovran Quest page (module quest, quest.js; 2026-11-23, the owner's wish and the sketch they approved). The weeks on
-// the left, newest on top; on the right the week: Daily practice (a plain link to Xperiencify), This week's homework (each
+// the left, in order (Week 0 first); on the right the week: Daily practice (a plain link to Xperiencify), This week's homework (each
 // piece calm in two columns: what it is with one bar of Start, Stuck? Ask Daniel and Done; "Your work" on the right with
 // where it stands and the links to the entries and chats started from it), and Weekly group call (the transcript to read
 // and search, Sovran Advisor about it, and the replay in Google Drive).
@@ -48,10 +48,12 @@ export function guideTabs(on) {
     el('a', { class: 'group-tab', href: '/quest/weeks', 'aria-current': on === 'weeks' ? 'page' : 'false' }, 'Quest weeks'));
 }
 
+// In order, Week 0 first (the owner, 28 Nov 2026: "in ascending numerical order"); the newest is "This week".
 function weekList(weeks, on) {
-  return el('nav', { class: 'quest-weeks', 'aria-label': 'Weeks' }, ...weeks.map((w, i) => el('a', {
+  const newest = Math.max(...weeks.map((w) => w.number));
+  return el('nav', { class: 'quest-weeks', 'aria-label': 'Weeks' }, ...[...weeks].sort((a, b) => a.number - b.number).map((w) => el('a', {
     class: 'quest-week-link', href: `/quest/week-${w.number}`, 'aria-current': w.number === on.number ? 'page' : 'false',
-  }, el('span', { class: 'quest-week-name' }, `Week ${w.number}`), el('small', {}, i === 0 ? 'This week' : w.call_on ? `Call ${shortDay(w.call_on).replace(/^\w+ /, '')}` : ''))));
+  }, el('span', { class: 'quest-week-name' }, `Week ${w.number}`), el('small', {}, w.number === newest ? 'This week' : w.call_on ? `Call ${shortDay(w.call_on).replace(/^\w+ /, '')}` : ''))));
 }
 
 function drawWeek(week, page) {
