@@ -3,7 +3,7 @@ import fs from 'node:fs';
 // switch on, in the owner's order, each with its own short film and "Switch it on".
 import { test, expect } from './fixtures.js';
 
-const ORDER = ['Group Circle', 'go Sovran', 'Tasks', 'Planner', 'Calendar', 'Boards', 'My Life', 'Your Sidebar'];
+const ORDER = ['Sovran Quest', 'Group Circle', 'go Sovran', 'Tasks', 'Planner', 'Calendar', 'Boards', 'My Life', 'Your Sidebar'];
 
 test('Tour sits just above Help and Settings, and opens the films', async ({ page, app }) => {
   await page.goto(`${app.url}/journal`);
@@ -46,7 +46,7 @@ test('a film plays inside the app, without its own title, and All Videos and Bac
   await expect(film.locator('.wrap > h1')).toBeHidden();
   await expect(page.getByRole('link', { name: 'All Videos', exact: true })).toBeVisible();
   await film.getByRole('link', { name: '← Back to All Videos' }).click();
-  await expect(page.locator('.tour-card')).toHaveCount(8);
+  await expect(page.locator('.tour-card')).toHaveCount(9);
 });
 
 test('the basics film and its voice are served by the app', async ({ page, app }) => {
@@ -145,7 +145,7 @@ test('the go Sovran card plays the go Sovran film, and its Back to All Videos co
   expect(voice.status()).toBe(200);
   expect(voice.headers()['content-type']).toBe('audio/mpeg');
   await film.getByRole('link', { name: '← Back to All Videos' }).click();
-  await expect(page.locator('.tour-card')).toHaveCount(8);
+  await expect(page.locator('.tour-card')).toHaveCount(9);
 });
 
 test('Your Sidebar has its own film, with the owner’s voice, and its card goes to Settings', async ({ page, app }) => {
@@ -160,13 +160,20 @@ test('Your Sidebar has its own film, with the owner’s voice, and its card goes
   expect(voice.status()).toBe(200);
 });
 
-test('the Sovran Quest film from before the new Quest is out of the Tour, and the Quest page offers no film, until a new one is made (29 Nov 2026)', async ({ page, app }) => {
+test('the new Sovran Quest has its own film, in your voice, and the Quest page links to it (29 Nov 2026)', async ({ page, app }) => {
   await page.goto(`${app.url}/tour`);
-  await expect(page.locator('.tour-card[data-film="quest"]')).toHaveCount(0);
+  const card = page.locator('.tour-card[data-film="quest"]');
+  await expect(card).toContainText('Sovran Quest');
+  await card.getByRole('link', { name: 'Watch' }).click();
+  await expect(page).toHaveURL(/\/tour\?film=quest$/);
+  const film = page.frameLocator('.tour-frame');
+  await expect(film.locator('#caph')).toHaveText('Your Sovran Quest');
+  await expect(film.locator('#scenes .scene')).toHaveCount(6);
+  await expect(film.locator('#scenes .scene').last()).toHaveText('Phone');
+  for (const f of ['q01-00', 'q06-04']) expect((await page.request.get(`${app.url}/tour/voice/quest-tour/${f}.mp3`)).status()).toBe(200);
   await page.goto(`${app.url}/quest`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Sovran Quest' })).toBeVisible();
-  await expect(page.locator('.page-video')).toHaveCount(0);
-  expect(fs.readFileSync(new URL('../../docs/quest.md', import.meta.url), 'utf8')).not.toContain('(/tour?film=quest)');
+  await expect(page.locator('.page-video-line > .page-video')).toHaveText('How Sovran Quest works');
+  expect(fs.readFileSync(new URL('../../docs/quest.md', import.meta.url), 'utf8')).toContain('(/tour?film=quest)');
 });
 
 // "How <the page> works" (public/page-video.js, 2026-11-24, the owner's wish): the page's own film, from the page itself,
