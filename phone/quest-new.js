@@ -604,7 +604,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     ];
   }
 
-  // A signed Mux film in a video element: Safari plays it as it is, other browsers through hls.js (loaded only then).
+  // A signed Mux film in a video element: an iPhone plays it as it is, every other browser through hls.js (loaded only then).
   function attach(video, f, { start = 0, progress }) {
     let hls = null;
     let last = 0;
@@ -613,7 +613,9 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     video.addEventListener('loadedmetadata', begin, { once: true });
     video.addEventListener('timeupdate', () => { const now = Date.now(); if (now - last > 4000) { last = now; progress(video.currentTime, video.duration || f.duration); } });
     for (const e of ['pause', 'ended', 'seeked', 'play']) video.addEventListener(e, () => progress(video.currentTime, video.duration || f.duration));
-    if (video.canPlayType('application/vnd.apple.mpegurl')) video.src = src;
+    // The phone's own player only where there is no other way (an iPhone: no MediaSource). An Android phone says it can play
+    // HLS but shows a broken film for a signed Mux stream (the owner's phone, 29 Nov 2026), so it goes through hls.js too.
+    if (!window.MediaSource && video.canPlayType('application/vnd.apple.mpegurl')) video.src = src;
     else {
       loadHls().then((Hls) => {
         if (!Hls?.isSupported()) { video.src = src; return; }
