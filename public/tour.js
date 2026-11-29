@@ -17,8 +17,10 @@ import { PAGE_FILMS } from './page-video.js';
 // The owner's order (2026-11-16): Phone capture, Tasks, Planner; then Calendar, Boards, My Life. Group Circle (2026-11-22) comes
 // first: it is on in a new install, and has its own film page (group.html), which Daniel can also share as a web page.
 const EXTRAS = [
-  // Sovran Quest: its film (quest.html, build-quest-film.py) showed the Quest from before everyone moved to the new one
-  // (29 Nov 2026), so it is out of the Tour until a film of the new Quest is made. The file is kept.
+  // Sovran Quest (29 Nov 2026, the owner's "good"): the film of the new Quest, quest-tour.html (build-quest-tour-film.py),
+  // on the computer and on go Sovran. The film of the Quest from before (quest.html) is kept, out of the Tour.
+  { id: 'quest', module: 'quest', title: 'Sovran Quest', kind: 'people', open: '/quest', openLabel: 'Open Sovran Quest', src: '/tour/quest-tour.html',
+    text: 'Your Quest group’s course: each week’s lessons, the practice for every day, the homework, and the group calls.' },
   { id: 'group', module: 'group', title: 'Group Circle', kind: 'people', open: '/group', openLabel: 'Open Group Circle', src: '/tour/group.html',
     text: 'Your Quest group’s own space: announcements from Daniel, and a Circle to share with each other.' },
   // go Sovran (2026-11-22, the owner's choice): the name everywhere, and one film, the go Sovran film of the setup guides

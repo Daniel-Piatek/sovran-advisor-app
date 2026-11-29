@@ -5,6 +5,8 @@ paths: ^/quest(/(week-\d+(/(transcript|daily|homework|lesson/[\w.:-]+|how/[\w.:-
 ---
 The Sovran Quest page shows your Quest group's weeks, Week 0 first: each week's lessons, the practice for every day, this week's homework, and the weekly group calls with their transcripts and replays. Daniel opens each week for the group.
 
+**Watch the film:** [Sovran Quest in the Tour](/tour?film=quest) shows all of this in about two minutes, on your computer and on your phone.
+
 ## How you use it
 
 - Open **Quest** in the sidebar, in its own part at the bottom with Group Circle. It shows while you are in a Quest group. The weeks are on the left; the newest is **This week** and opens first.
