@@ -282,6 +282,32 @@ test('the homework and the summary show as Daniel formatted them', async ({ brow
 
 // Daniel's preview of a week (quest-preview.html, 2026-11-28): APP Daniel sends the weeks by message; the new Quest's own
 // screens show them as a student sees them, to click through; nothing is sent anywhere.
+// A lesson plays through hls.js wherever the browser has MediaSource (an Android phone said it could play the stream itself,
+// then showed a broken film: the owner's phone, 29 Nov 2026); only a phone without it (an iPhone) uses its own player.
+test('a lesson plays through hls.js on Android, and with the phone’s own player only where there is no MediaSource', async ({ browser }, testInfo) => {
+  const weeks = [{ ...NEW_WEEKS[0], films: [{ id: 'f1', title: 'Welcome to Week 2', duration: 360, chapters: [], playback_id: 'pid123', token: 'tok', thumb: '' }] }];
+  for (const noMse of [false, true]) {
+    const { page, context, errors } = await phone(browser, testInfo, { weeks });
+    try {
+      await page.route('https://cdn.jsdelivr.net/npm/hls.js@*/dist/hls.min.js', (route) => route.fulfill({ contentType: 'text/javascript',
+        body: 'window.Hls = class { static isSupported() { return true; } loadSource(s) { window.hlsSource = s; } attachMedia() {} destroy() {} };' }));
+      await page.route('https://stream.mux.com/**', (route) => route.fulfill({ status: 404, body: '' }));
+      if (noMse) await page.evaluate(() => { delete window.MediaSource; HTMLMediaElement.prototype.canPlayType = () => 'maybe'; });
+      else await page.evaluate(() => { HTMLMediaElement.prototype.canPlayType = () => 'maybe'; }); // as Chrome on Android answers
+      await page.locator('#quest-tile').click();
+      await page.locator('.qn-film').first().click();
+      if (noMse) {
+        await expect(page.locator('video.qn-video')).toHaveAttribute('src', 'https://stream.mux.com/pid123.m3u8?token=tok');
+        expect(await page.evaluate(() => window.hlsSource ?? null)).toBeNull();
+      } else {
+        await expect.poll(() => page.evaluate(() => window.hlsSource ?? null)).toBe('https://stream.mux.com/pid123.m3u8?token=tok');
+        await expect(page.locator('video.qn-video')).not.toHaveAttribute('src', /m3u8/);
+      }
+      expect(errors).toEqual([]);
+    } finally { await context.close(); }
+  }
+});
+
 test('the preview page: the weeks come by message and show on the new Quest screens, to click through', async ({ browser }, testInfo) => {
   const context = await browser.newContext({ ...(testInfo.project.name === 'phone' ? ANDROID : IPHONE) });
   const page = await context.newPage();
