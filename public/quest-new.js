@@ -334,7 +334,8 @@ function dailyTab(w) {
           onclick: () => tick(w, d, p, i + 1 <= n ? i : i + 1),
         }, i < n ? '✓' : p.per_day > 1 ? String(i + 1) : '')));
       }))));
-  return [part('THE DAILY PRACTICE, MONDAY TO FRIDAY', 'Tick each time you do it.'), grid, rule(), el('p', { class: 'qd-foot' }, 'Your ticks show on go Sovran and Sovran Central.')];
+  const range = `${DAYS[dateOf(days[0]).getDay()]} to ${DAYS[dateOf(days.at(-1)).getDay()]}`.toUpperCase(); // the days shown, as go Sovran's heading (29 Nov 2026)
+  return [part(`THE DAILY PRACTICE, ${range}`, 'Tick each time you do it.'), grid, rule(), el('p', { class: 'qd-foot' }, 'Your ticks show on go Sovran and Sovran Central.')];
 }
 function practiceLine(p) {
   if (p.per_day === 1) return 'Once a day';
