@@ -45,6 +45,12 @@ function words(item) {
     case 'answer': return item.reply // Daniel's reply on something you told him (2026-11-24); read and answer it on your computer
       ? { title: 'Daniel replied', body: short(item.text), open: './' }
       : { title: 'Daniel has dealt with what you told him', body: short(item.text), open: './' };
+    // Daniel's own phone (29 Nov 2026): what his computer tells him as the guide (alerts.js), opening his tabs here.
+    case 'report': return item.followup
+      ? { title: `${by} answered you`, body: short(item.text), open: './?open=group&tab=reports' }
+      : { title: `${by} sent you a report`, body: short(item.text), open: './?open=group&tab=reports' };
+    case 'claude': return { title: `Claude answered about ${by}’s report`, body: short(item.text), open: './?open=group&tab=reports' };
+    case 'flag': return { title: `Something ${by} wrote was flagged`, body: short(item.text), open: './?open=group&tab=flags' };
     default: return null;
   }
 }

@@ -81,10 +81,11 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
       // alerts on the phone (cloud/group-push.sql): a phone's address and switches; what waits for it is put in `waiting`
       case 'push_key': return json(200, { key: 'BPkQ1ozOsbX1H0Lb3n7qY8n6S0p0bW7j2rS0vYqJcQ0eYvK8m4v5mV9l8dYgk3vK5o8n2q1w6eJ8tC3yR7uZ0aU' });
       case 'push_sub': {
-        if (!phoneOf(keyOf(auth))) return err('nokey', 401);
+        const guidePhone = state.guidePhones.has(sha(keyOf(auth))); // Daniel's phone (cloud/quest-remind.sql), with its own switches
+        if (!phoneOf(keyOf(auth)) && !guidePhone) return err('nokey', 401);
         if (msg.old) state.pushes.delete(msg.old);
         if (!msg.endpoint) return json(200, { on: false });
-        const kinds = (msg.kinds ?? []).filter((k) => ['news', 'feed', 'reply', 'due', 'answer'].includes(k)).sort();
+        const kinds = (msg.kinds ?? []).filter((k) => (guidePhone ? ['news', 'feed', 'reply', 'report', 'claude', 'flag'] : ['news', 'feed', 'reply', 'due', 'answer']).includes(k)).sort();
         state.pushes.set(msg.endpoint, { student: s.id, kinds, waiting: state.pushes.get(msg.endpoint)?.waiting ?? [] });
         return json(200, { on: true, kinds });
       }
@@ -149,7 +150,7 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
           return { student_id: m.id, name: m.name ?? null, ticks: rings, films: list(m.id, 'film'), homework: list(m.id, 'homework'), last_tick: state.lastTick?.[m.id] ?? null };
         }) });
       }
-      case 'push_state': { const p = state.pushes.get(msg.endpoint); return json(200, { on: Boolean(p), kinds: p?.kinds ?? ['answer', 'due', 'news', 'reply'] }); }
+      case 'push_state': { const p = state.pushes.get(msg.endpoint); return json(200, { on: Boolean(p), kinds: p?.kinds ?? (s.guide ? ['claude', 'feed', 'flag', 'news', 'reply', 'report'] : ['answer', 'due', 'news', 'reply']) }); }
       case 'push_take': {
         const p = state.pushes.get(msg.endpoint);
         if (!p || p.student !== s.id) return json(200, { items: [] });

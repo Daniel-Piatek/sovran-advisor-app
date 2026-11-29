@@ -27,7 +27,7 @@
 
 import { richText, plainText, transcriptLines, standing, weekKey } from './quest.js';
 import { textIndex, offsetOf, locate, wrap, wholeWords } from './anchor.js';
-import { alertsHere, allowAlerts } from './push.js';
+import { alertsHere, allowAlerts, firstKinds } from './push.js';
 
 const $ = (id) => document.getElementById(id);
 const WEEKS = 'sovran.phone.quest-weeks';
@@ -533,7 +533,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       const allow = el('button', { type: 'button', class: 'qn-backbtn qn-allow' }, 'Allow alerts');
       allow.addEventListener('click', async () => {
         allow.disabled = true;
-        try { await allowAlerts({ ask, access, kinds: guide() ? [] : undefined }); } catch { say('Alerts couldn’t be switched on. Try again in a minute.'); }
+        try { await allowAlerts({ ask, access, kinds: firstKinds(guide()) }); } catch { say('Alerts couldn’t be switched on. Try again in a minute.'); }
         await sendRemind();
         fillAlerts();
       });
@@ -967,6 +967,8 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     words.addEventListener('input', () => { send.disabled = !words.value.trim(); });
     send.addEventListener('click', async () => {
       send.disabled = true; status.textContent = '';
+      // Daniel's own phone shows the same box, to see what students see; his question would come to himself, so it stays here.
+      if (guide()) { sheet.hidden = true; say('This is what a student sees. Yours wasn’t sent: it would come to you.'); return; }
       try {
         const w = current();
         const answer = await ask({ action: 'tell', kind: 'question', why: words.value.trim(), place: 'app', context: { from: 'go Sovran', ...(w ? { quest: `Sovran Quest · Week ${w.number}` } : {}) } });
@@ -997,7 +999,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     if (!weeks.length) return '';
     const w = current();
     const hw = w.homework ?? [];
-    if (guide() || sample || !hw.length) return `Week ${w.number}`;
+    if (sample || !hw.length) return `Week ${w.number}`; // Daniel's phone too, from his own Done (29 Nov 2026)
     return `Week ${w.number} · ${hw.filter((_, i) => homeworkDone(w, i)).length} of ${hw.length} done`;
   };
   // From a Training Reminder (sw.js, ?open=quest&tab=daily): this week's Every day, on today.

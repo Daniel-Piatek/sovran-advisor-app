@@ -141,7 +141,7 @@ test('Daniel’s go Sovran is the guide: homework with a due day, a Circle post,
     await expect(page.getByText('Only Daniel posts here.')).toHaveCount(0);
     await expect(page.locator('.g-post[data-post="1"]')).toContainText('0 done'); // the guide sees how many, no tick box
     await expect(page.getByLabel('Mark as done')).toHaveCount(0);
-    await expect(page.locator('#group-alerts')).toBeEmpty(); // phone alerts are for students' phones for now
+    await expect(page.getByRole('heading', { name: 'Alerts on this phone' })).toBeVisible(); // his phone too (29 Nov 2026)
 
     const first = page.locator('.g-post[data-post="1"]');
     await first.getByRole('button', { name: 'Reply' }).click();
@@ -283,6 +283,39 @@ test('alerts on the phone: allow them, choose which, a wake shows what waits, an
     await page.getByRole('button', { name: 'Stop alerts on this phone' }).click();
     await expect(page.getByRole('button', { name: 'Allow alerts' })).toBeVisible();
     expect(cloud.state.pushes.size).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});
+
+// Daniel's own phone (29 Nov 2026, the owner: "have mine mirror the students' experience... including Group Circle
+// alerts"): a student's alerts and his alerts as the guide, with switches of its own; a report opens his Reports tab.
+test('Daniel’s go Sovran gets Group Circle alerts too: a student’s and the guide’s, and a report opens Reports', async ({ browser }, testInfo) => {
+  const { page, context, cloud, errors } = await phone(browser, testInfo, { guide: true, before: standInPush });
+  await context.grantPermissions(['notifications'], { origin });
+  try {
+    await page.locator('#group-circle').click();
+    await page.getByRole('button', { name: 'Allow alerts' }).click();
+    await expect(page.getByText('Alerts are on. Choose which:')).toBeVisible();
+    await expect(page.getByLabel('A new announcement (yours too, as students get it)')).toBeChecked();
+    await expect(page.getByLabel('Any new post in the Circle')).toBeChecked();
+    await expect(page.getByLabel('A student sent you a report, or answered your reply')).toBeChecked();
+    await expect(page.getByLabel('Homework is due tomorrow (if not ticked done)')).toHaveCount(0);
+    expect(cloud.state.pushes.get(ENDPOINT).kinds).toEqual(['claude', 'feed', 'flag', 'news', 'reply', 'report']);
+    await page.getByLabel('A student flagged a post or comment').uncheck();
+    await expect.poll(() => cloud.state.pushes.get(ENDPOINT).kinds).toEqual(['claude', 'feed', 'news', 'reply', 'report']);
+
+    cloud.state.pushes.get(ENDPOINT).waiting = [{ kind: 'report', report: 7, report_kind: 'question', author: 'Jon', text: 'Where is Week 3?', at: ago(1) }];
+    const cdp = await context.newCDPSession(page);
+    const found = new Promise((resolve) => cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
+      const r = registrations.find((x) => x.scopeURL.startsWith(origin) && !x.isDeleted); if (r) resolve(r.registrationId);
+    }));
+    await cdp.send('ServiceWorker.enable');
+    await cdp.send('ServiceWorker.deliverPushMessage', { origin, registrationId: await found, data: '' });
+    await expect.poll(() => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.body, n.data.open])))
+      .toEqual([['Jon sent you a report', 'Where is Week 3?', './?open=group&tab=reports']]);
+
+    await page.goto(`${origin}/?open=group&tab=reports`);
+    await expect(page.locator('#group-tabs [data-tab="reports"]')).toHaveAttribute('aria-pressed', 'true');
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });

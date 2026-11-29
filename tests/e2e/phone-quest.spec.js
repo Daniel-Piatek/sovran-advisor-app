@@ -116,7 +116,11 @@ test('no Quest weeks for the group: no Sovran Quest square; Daniel’s own phone
   const { page, context, errors } = await phone(browser, testInfo, { guide: true });
   try {
     await expect(page.locator('#quest-line')).toHaveText('Week 2');
-    await expect(page.locator('#ask-daniel')).toBeHidden(); // Daniel doesn't ask himself
+    // Daniel sees Stuck? Ask Daniel as students do (29 Nov 2026); his own question isn't sent, as it would come to him.
+    await page.locator('#ask-daniel').click();
+    await page.getByLabel('Your question for Daniel').fill('Where do I start?');
+    await page.getByRole('button', { name: 'Send to Daniel' }).click();
+    await expect(page.locator('#toast')).toContainText('This is what a student sees.');
     await page.locator('#quest-tile').click();
     await expect(page.locator('.qn-title')).toHaveText('Meeting the Tyrant');
     await expect(page.locator('.qn-sample')).toBeVisible();
@@ -141,6 +145,24 @@ const NEW_WEEKS = [
   { ...WEEKS[1], call_on: dayAgo(14), call: CALL, practices: [{ id: 'p1', name: 'STOP Training', how: '', per_day: 3, picture: 'stop', colour: '#C71F42' }] },
   { number: 3, title: 'Not yet', call_on: dayAgo(-7), opens_at: new Date(Date.now() + 7 * 86_400_000).toISOString(), homework: [] }, // never shown before it opens
 ];
+
+// Daniel's own phone with real weeks (29 Nov 2026, the owner: "have mine mirror the students' experience"): the square
+// counts his Done as a student's does. His Done stays on his phone (his computer keeps no Done of his own).
+test('Daniel’s phone counts his Done under the Sovran Quest square, as a student’s does', async ({ browser }, testInfo) => {
+  const { page, context, errors } = await phone(browser, testInfo, { guide: true, weeks: NEW_WEEKS });
+  try {
+    await expect(page.locator('#quest-line')).toHaveText('Week 2 · 0 of 3 done');
+    await page.locator('#quest-tile').click();
+    await expect(page.locator('.qn-sample')).toHaveCount(0);
+    await page.getByRole('tab', { name: /This week/ }).click();
+    await page.locator('.qn-tk').nth(1).click();
+    await expect(page.locator('.qn-tk').nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Back to Sovran Quest' }).click();
+    await page.getByRole('button', { name: 'Back to go Sovran' }).click();
+    await expect(page.locator('#quest-line')).toHaveText('Week 2 · 1 of 3 done');
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});
 
 test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the computer, Group Calls, Stuck? Ask Daniel on the first screen', async ({ browser }, testInfo) => {
   const { page, context, cloud, errors, notes } = await phone(browser, testInfo, { weeks: NEW_WEEKS });
