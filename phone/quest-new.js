@@ -1,6 +1,6 @@
 // The new Sovran Quest on go Sovran (2026-11-28, the owner's phone design, sketch version 26 in the course-lessons
-// project files, and his answers on the Quest Build Plan). Shown to Daniel first, as a preview on his own go Sovran;
-// students keep the Quest they have (quest.js) until he says it is really ready.
+// project files, and his answers on the Quest Build Plan). The only Quest since everyone was switched over in one go
+// (his launch rule of 28 Nov 2026).
 //
 // The screens (each says where you are, and each block what it is):
 //   0  Sovran Quest      the weeks that have opened (never one ahead), and Group Calls
@@ -971,6 +971,14 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   }
   function leaving() { stopPlayer(); hidePick(); document.body.classList.remove('in-qn'); }
   const has = () => weeks.length > 0;
+  // The line under Sovran Quest on the first screen: this week, and how much of its homework is Done.
+  const line = () => {
+    if (!weeks.length) return '';
+    const w = current();
+    const hw = w.homework ?? [];
+    if (guide() || sample || !hw.length) return `Week ${w.number}`;
+    return `Week ${w.number} · ${hw.filter((_, i) => homeworkDone(w, i)).length} of ${hw.length} done`;
+  };
   // From a Training Reminder (sw.js, ?open=quest&tab=daily): this week's Every day, on today.
   async function openToday() {
     if (!weeks.length) await check();
@@ -981,5 +989,5 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   }
   document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && !$('qn').hidden && where.s !== 'lesson' && where.s !== 'how') { await check(); render(); } });
 
-  return { check, open, openToday, render, leaving, openStuck, has };
+  return { check, open, openToday, render, leaving, openStuck, has, line };
 }
