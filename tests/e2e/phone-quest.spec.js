@@ -116,7 +116,11 @@ test('no Quest weeks for the group: no Sovran Quest square; Daniel’s own phone
   const { page, context, errors } = await phone(browser, testInfo, { guide: true });
   try {
     await expect(page.locator('#quest-line')).toHaveText('Week 2');
-    await expect(page.locator('#ask-daniel')).toBeHidden(); // Daniel doesn't ask himself
+    // Daniel sees Stuck? Ask Daniel as students do (29 Nov 2026); his own question isn't sent, as it would come to him.
+    await page.locator('#ask-daniel').click();
+    await page.getByLabel('Your question for Daniel').fill('Where do I start?');
+    await page.getByRole('button', { name: 'Send to Daniel' }).click();
+    await expect(page.locator('#toast')).toContainText('This is what a student sees.');
     await page.locator('#quest-tile').click();
     await expect(page.locator('.qn-title')).toHaveText('Meeting the Tyrant');
     await expect(page.locator('.qn-sample')).toBeVisible();

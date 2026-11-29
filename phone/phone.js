@@ -157,7 +157,7 @@ function start() {
     const has = group.available() && questNew.has();
     $('quest-tile').hidden = !has;
     if (has) $('quest-line').textContent = questNew.line();
-    $('ask-daniel').hidden = !(group.available() && !group.isGuide());
+    $('ask-daniel').hidden = !group.available(); // Daniel's phone too, to see what students see (29 Nov 2026)
   };
   $('ask-daniel').addEventListener('click', () => questNew.openStuck());
   $('quest-tile').addEventListener('click', () => questNew.open());

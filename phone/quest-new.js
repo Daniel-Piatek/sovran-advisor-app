@@ -967,6 +967,8 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     words.addEventListener('input', () => { send.disabled = !words.value.trim(); });
     send.addEventListener('click', async () => {
       send.disabled = true; status.textContent = '';
+      // Daniel's own phone shows the same box, to see what students see; his question would come to himself, so it stays here.
+      if (guide()) { sheet.hidden = true; say('This is what a student sees. Yours wasn’t sent: it would come to you.'); return; }
       try {
         const w = current();
         const answer = await ask({ action: 'tell', kind: 'question', why: words.value.trim(), place: 'app', context: { from: 'go Sovran', ...(w ? { quest: `Sovran Quest · Week ${w.number}` } : {}) } });
