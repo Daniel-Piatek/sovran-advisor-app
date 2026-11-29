@@ -7,6 +7,7 @@
 @font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("fonts/inter-400.ttf") format("truetype"); }
 @font-face { font-family: "Plus Jakarta Sans"; font-weight: 500; font-display: swap; src: url("fonts/plus-jakarta-sans-500.ttf") format("truetype"); }
 @font-face { font-family: "Plus Jakarta Sans"; font-weight: 700; font-display: swap; src: url("fonts/plus-jakarta-sans-700.ttf") format("truetype"); }
+@font-face { font-family: "Josefin Sans"; font-weight: 700; font-display: swap; src: url("fonts/josefin-sans-700.ttf") format("truetype"); }
 
 :root {
   --white: #fbfbfb; --charcoal: #302d2d; --crimson: #c71f42; --gold: #d9c14b;
@@ -38,15 +39,16 @@ body { min-height: 100dvh; display: flex; flex-direction: column; }
   flex: none; display: flex; justify-content: center;
   padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
 }
-.band-logo { height: 56px; width: auto; max-width: 100%; object-fit: contain; display: block; }
-/* Under the logo (the owner, 22 Nov 2026): "Living your Sovran life" in a gold-outlined pill, so the logo sits on
-   something. It runs from the left edge of the o in "go" to where A meets N (11.7% to 85.8% of the logo's width), and
-   sits close under SOVRAN: the g dips lower than the other letters, so the gap is measured from SOVRAN, not the g. */
+.band-logo { height: 46px; width: auto; max-width: 100%; object-fit: contain; display: block; }
+/* Under the logo (the owner, 30 Nov 2026, his own picture): the six words "Love fully. Lead freely. Live Sovran." in
+   capitals in a gold-outlined pill, in Josefin Sans Bold (the letters of LIVE in the Live Sovran wordmark). The pill
+   is a little narrower than the logo, which now starts with three ribbons left of "go". It took the place of
+   "Living your Sovran life" (22 Nov 2026). */
 .band { flex-direction: column; align-items: center; }
 .band-line {
-  width: 220px; max-width: 74%; box-sizing: border-box; margin: 3px 0 0; transform: translateX(-4px); padding: 4.5px 0; text-align: center;
-  border: 1.5px solid var(--gold); border-radius: 999px; font-family: var(--ui); font-weight: 700; font-size: 0.625rem; line-height: 1.36;
-  letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; color: var(--text);
+  width: 254px; max-width: 86%; box-sizing: border-box; margin: 7px 0 0; transform: translateX(-3px); padding: 5.5px 0 3.5px 0.06em; text-align: center;
+  border: 1.5px solid var(--gold); border-radius: 999px; font-family: "Josefin Sans", var(--ui); font-weight: 700; font-size: 0.5625rem; line-height: 1.36;
+  letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: var(--text);
 }
 body.reading .band-line { color: var(--ink); }
 
