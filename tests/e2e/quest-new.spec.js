@@ -3,6 +3,8 @@
 // folded shut, searchable, where selected words can be highlighted and saved to the Inbox. The weeks come from a
 // stand-in (useQuest), as the group's cloud shelf would give them.
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { startServer } from '../../server.js';
 import { useQuest } from '../../quest.js';
@@ -49,6 +51,31 @@ test.describe('the new Quest on the computer', () => {
     // The old switch does nothing now.
     await page.goto(`${app.url}/quest?new=0`);
     await expect(page.locator('.qd-tabs')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('a lesson shows its own cover, on the list and before it plays; Mux’s frame only without one (2026-11-29)', async ({ page }, testInfo) => {
+    const errors = errorsOf(page);
+    const cover = 'SQ01/AbCdEfGhIjKlMnOpQrStUv.jpg';
+    const jpeg = fs.readFileSync('public/tour/sovran-go/cover.jpg');
+    fs.mkdirSync(testInfo.outputPath('data', 'group-pictures', 'SQ01'), { recursive: true });
+    fs.writeFileSync(testInfo.outputPath('data', 'group-pictures', ...cover.split('/')), jpeg); // as if fetched from the cloud before
+    const films = [{ ...WEEKS[1].films[0], playback_id: 'pb1', token: 't', thumb: 'th1', cover }, { ...WEEKS[1].films[1], playback_id: 'pb2', token: 't', thumb: 'th2' }];
+    useQuest({ weeks: async () => [WEEKS[0], { ...WEEKS[1], films }], guide: false });
+    await page.route('https://image.mux.com/**', (route) => route.fulfill({ body: jpeg, contentType: 'image/jpeg' }));
+    await page.route('https://stream.mux.com/**', (route) => route.fulfill({ status: 200, contentType: 'application/vnd.apple.mpegurl', body: '#EXTM3U' }));
+    await page.route('https://cdn.jsdelivr.net/**', (route) => route.fulfill({ contentType: 'text/javascript', body: 'window.Hls = class { static isSupported() { return false; } };' }));
+    await page.goto(`${app.url}/quest`);
+    const thumbs = page.locator('.qd-thumb');
+    await expect(thumbs.nth(0)).toHaveAttribute('style', `background-image: url("/api/quest/covers/${cover}"), url("https://image.mux.com/pb1/thumbnail.jpg?token=th1")`);
+    await expect(thumbs.nth(1)).toHaveAttribute('style', 'background-image: url("https://image.mux.com/pb2/thumbnail.jpg?token=th2")');
+    expect((await page.request.get(`${app.url}/api/quest/covers/${cover}`)).headers()['content-type']).toBe('image/jpeg');
+    expect((await page.request.get(`${app.url}/api/quest/covers/SQ01/zzzzzzzzzzzzzzzzzzzzzz.jpg`)).status()).not.toBe(200);
+    await page.getByRole('link', { name: /Center of the Head/ }).click();
+    await expect(page.locator('video.qd-video')).toHaveAttribute('poster', `/api/quest/covers/${cover}`);
+    await page.goBack();
+    await page.getByRole('link', { name: /Anchoring/ }).click();
+    await expect(page.locator('video.qd-video')).toHaveAttribute('poster', 'https://image.mux.com/pb2/thumbnail.jpg?token=th2');
     expect(errors).toEqual([]);
   });
 

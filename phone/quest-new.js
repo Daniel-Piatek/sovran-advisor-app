@@ -77,6 +77,22 @@ const titleCase = (s) => String(s ?? '').toUpperCase();
 const pictureSrc = (key) => (key ? `brand/quest/${key}.png` : '');
 const filmSrc = (f) => `https://stream.mux.com/${encodeURIComponent(f.playback_id)}.m3u8?token=${encodeURIComponent(f.token)}`;
 const thumbSrc = (f) => (f?.playback_id && f.thumb ? `https://image.mux.com/${encodeURIComponent(f.playback_id)}/thumbnail.jpg?token=${encodeURIComponent(f.thumb)}` : '');
+// A lesson's own cover picture (2026-11-29, the owner's wish: "each Quest film should show its own cover picture ... Mux's
+// own frame is used only when a film has no cover"). Daniel puts it in the cloud's private picture store with the week
+// (APP Daniel, Quest weeks); the phone fetches it once with its key. Daniel's preview hands it over as cover_src.
+const COVER = /^[A-Z0-9-]{2,20}\/[A-Za-z0-9_-]{22}\.jpg$/;
+const covers = new Map(); // path → a promise of the picture's object URL ('' when it can't be had)
+function coverOf(f, access) {
+  if (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(String(f?.cover_src ?? ''))) return Promise.resolve(f.cover_src);
+  const path = String(f?.cover ?? '');
+  const to = typeof access === 'function' ? access() : access;
+  if (!COVER.test(path) || !to?.url || !to?.key) return Promise.resolve('');
+  if (!covers.has(path)) {
+    covers.set(path, fetch(`${to.url}/picture/${path}`, { headers: { Authorization: `Bearer ${to.key}` } })
+      .then((r) => (r.ok ? r.blob() : null)).then((b) => (b ? URL.createObjectURL(b) : '')).catch(() => ''));
+  }
+  return covers.get(path).then((url) => { if (!url) covers.delete(path); return url; });
+}
 
 // ---- Time in the group's place (the call is "Monday, 6 PM" in Athens; a student elsewhere sees their own time) ----
 function offsetAt(ms, tz) {
@@ -382,8 +398,10 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       const s = filmState(f);
       const chapters = (f.chapters ?? []).length > 1 ? ` · ${f.chapters.length} chapters` : '';
       const thumb = thumbSrc(f);
+      const pic = el('span', { class: 'qn-thumb', style: thumb ? { backgroundImage: `url("${thumb}")` } : null }, el('span', { class: 'qn-thumb-n' }, String(i + 1)), el('span', { 'aria-hidden': 'true' }, '▶'));
+      coverOf(f, access).then((url) => { if (url) pic.style.backgroundImage = `url("${url}")`; });
       out.push(el('button', { type: 'button', class: 'qn-film', onclick: () => go({ s: 'lesson', week: w.number, film: f.id }) },
-        el('span', { class: 'qn-thumb', style: thumb ? { backgroundImage: `url("${thumb}")` } : null }, el('span', { class: 'qn-thumb-n' }, String(i + 1)), el('span', { 'aria-hidden': 'true' }, '▶')),
+        pic,
         el('span', { class: 'qn-film-words' }, el('b', {}, f.title), el('small', {}, `${minutes(f.duration)}${chapters}`),
           s.done ? el('span', { class: 'qn-ok' }, '✓ Watched') : s.max > 0 ? el('span', { class: 'qn-mini' }, el('i', { style: { width: `${Math.min(100, Math.round((s.max / (f.duration || 1)) * 100))}%` } })) : null)));
     });
@@ -567,6 +585,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     const s = filmState(f);
     const n = list.indexOf(f) + 1;
     const video = el('video', { class: 'qn-video', controls: true, playsinline: true, preload: 'metadata', poster: thumbSrc(f) || null });
+    coverOf(f, access).then((url) => { if (url) video.poster = url; });
     const chapters = el('div', { class: 'qn-chapters' });
     const drawChapters = (at) => {
       const list2 = f.chapters ?? [];
