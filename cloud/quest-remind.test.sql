@@ -79,6 +79,21 @@ BEGIN
   r := group_feed.push_take(repeat('6', 64), 'https://web.push.apple.com/daniel-phone');
   PERFORM pg_temp.ok(r->'items'->0->>'kind' = 'training', 'Daniel''s phone fetches its reminder');
   PERFORM pg_temp.ok((group_feed.push_state(repeat('6', 64), 'https://web.push.apple.com/daniel-phone')->>'on')::boolean, 'and its alerts show as on');
+  -- Group Circle's alerts on Daniel's phone too (29 Nov 2026), with its own switches.
+  PERFORM pg_temp.ok(group_feed.push_sub(repeat('6', 64), 'https://web.push.apple.com/daniel-phone', '{news,feed,report,due}')->'kinds' = '["feed","news","report"]',
+    'Daniel''s phone keeps its own switches (a student''s "due" is not one of them)');
+  PERFORM pg_temp.ok(group_feed.push_state(repeat('6', 64), 'https://web.push.apple.com/daniel-phone')->'kinds' = '["feed","news","report"]', 'and shows them');
+  UPDATE group_feed.guide_push_subs SET last_at = now() - interval '1 minute', waiting = '[]' WHERE key_hash = repeat('6', 64);
+  INSERT INTO group_feed.posts (group_code, tab, kind, guide_name, body) VALUES (NULL, 'news', 'announcement', 'Daniel', 'A word for everyone');
+  INSERT INTO group_feed.posts (group_code, tab, kind, student_id, body)
+    SELECT m.group_code, 'feed', 'post', m.student_id, 'My first post' FROM group_feed.members m LIMIT 1;
+  PERFORM pg_temp.ok(EXISTS (SELECT 1 FROM group_feed.push_run(true) x WHERE x.endpoint = 'https://web.push.apple.com/daniel-phone'), 'a new announcement and a Circle post wake Daniel''s phone');
+  r := group_feed.push_take(repeat('6', 64), 'https://web.push.apple.com/daniel-phone');
+  PERFORM pg_temp.ok(EXISTS (SELECT 1 FROM jsonb_array_elements(r->'items') i WHERE i->>'kind' = 'news' AND i->>'text' = 'A word for everyone')
+    AND EXISTS (SELECT 1 FROM jsonb_array_elements(r->'items') i WHERE i->>'kind' = 'feed' AND i->>'text' = 'My first post'), 'it fetches both, as a student''s phone would');
+  PERFORM group_feed.push_sub(repeat('6', 64), 'https://web.push.apple.com/daniel-phone', '{report}');
+  UPDATE group_feed.guide_push_subs SET last_at = now() - interval '1 minute' WHERE key_hash = repeat('6', 64);
+  PERFORM pg_temp.ok(NOT EXISTS (SELECT 1 FROM group_feed.push_run(true) x WHERE x.endpoint = 'https://web.push.apple.com/daniel-phone'), 'with those switches off, nothing wakes it');
   PERFORM group_feed.phone_key(repeat('f', 64), NULL);
   PERFORM pg_temp.ok(NOT EXISTS (SELECT 1 FROM group_feed.all_push_subs WHERE key_hash = repeat('6', 64)) AND NOT EXISTS (SELECT 1 FROM group_feed.quest_reminders WHERE key_hash = repeat('6', 64)),
     'his phone switched off: its address and reminders go with it');
