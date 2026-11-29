@@ -10,7 +10,6 @@
 import { seal, readLinkPart } from './seal.js';
 import { setupReports } from './reports.js';
 import { setupGroup } from './group.js';
-import { setupQuest } from './quest.js';
 import { setupQuestNew } from './quest-new.js';
 
 export const DROP_URL = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/phone-drop';
@@ -18,11 +17,13 @@ const LINK = 'sovran.phone.link';
 const WAITING = 'sovran.phone.waiting';
 const SEEN_SETUP = 'sovran.phone.setup-seen';
 const AI = 'sovran.phone.ai';
-const QUEST_NEW = 'sovran.phone.quest-new'; // this phone shows the new Quest (quest-new.js) before everyone does
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private browsing: nothing kept */ } },
 };
+// What the first Quest screens and the switch to the new Quest kept on this phone: not needed since everyone has the
+// new Quest (the owner's launch rule of 28 Nov 2026). Only these three; nothing a student wrote is in them.
+for (const k of ['sovran.phone.quest-new', 'sovran.phone.quest-weeks', 'sovran.phone.quest-pending']) { try { localStorage.removeItem(k); } catch { /* nothing kept */ } }
 const $ = (id) => document.getElementById(id);
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -53,8 +54,6 @@ const localDay = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.get
 // "#" part (its manifest starts at ./) and finds it here; an iPhone keeps the whole address on the home screen.
 let link = readLinkPart(location.hash);
 if (link) store.set(LINK, location.hash.replace(/^#/, ''));
-// ?quest=new: this phone shows the new Quest (read before the address is tidied below).
-if (new URLSearchParams(location.search).get('quest') === 'new') store.set(QUEST_NEW, '1');
 else link = readLinkPart(store.get(LINK));
 // The key leaves the address bar, except in Safari before Add to Home Screen: an iPhone's home-screen icon keeps its
 // own storage, so it needs the whole address to find its box.
@@ -73,7 +72,7 @@ const say = (words) => { $('status').textContent = words; };
 const waits = (n) => `${n} ${n === 1 ? 'waits' : 'wait'} on this phone for signal.`;
 
 function show(name) {
-  for (const id of ['choose', 'done', 'setup', 'nolink', 'reports', 'report', 'group', 'quest', 'quest-write', 'quest-transcript', 'qn']) $(id).hidden = id !== name;
+  for (const id of ['choose', 'done', 'setup', 'nolink', 'reports', 'report', 'group', 'qn']) $(id).hidden = id !== name;
   if (name !== 'qn') document.body.classList.remove('in-qn');
   document.body.classList.toggle('choosing', name === 'choose');
   document.body.classList.toggle('with-foot', name === 'setup' || name === 'nolink'); // the privacy line is read once, while linking
@@ -148,19 +147,20 @@ function start() {
   const group = setupGroup({ store, show, openShelf: reports.open, refreshShelf: reports.refresh, ios, installed });
   $('group-circle').addEventListener('click', () => { history.pushState({ view: 'group' }, ''); group.open(); });
   $('group-back').addEventListener('click', () => history.back());
-  // Sovran Quest (quest.js): the group's weeks with the same key as Group Circle; Done and journal entries go to the computer.
+  // Sovran Quest (quest-new.js, the owner's design of 28 Nov 2026): the group's weeks with the same key as Group Circle.
+  // Since everyone was switched over in one go it is the only Quest; Stuck? Ask Daniel is on this first screen.
   let saying = 0;
   const toast = (words) => { $('toast').textContent = words; $('toast').hidden = false; clearTimeout(saying); saying = setTimeout(() => { $('toast').hidden = true; }, 6000); };
-  const quest = setupQuest({ store, show, ask: group.ask, available: group.available, isGuide: group.isGuide, openShelf: reports.open, leave, ai, say: toast });
-  // The new Quest (quest-new.js, the owner's design of 28 Nov 2026): Daniel tries it on his own go Sovran first (the
-  // guide's key, or ?quest=new on this phone); students keep the Quest above until he says it is really ready. With it,
-  // Stuck? Ask Daniel moves to this first screen, apart from the Quest.
   const questNew = setupQuestNew({ store, show, ask: group.ask, access: group.access, available: group.available, isGuide: group.isGuide, openShelf: reports.open, leave, ai, say: toast, ios, installed });
-  const newQuest = () => group.isGuide() || store.get(QUEST_NEW) === '1';
-  const checkQuest = async () => { await quest.check(); if (newQuest()) await questNew.check(); $('ask-daniel').hidden = !(newQuest() && group.available() && !group.isGuide()); };
+  const checkQuest = async () => {
+    if (group.available()) await questNew.check();
+    const has = group.available() && questNew.has();
+    $('quest-tile').hidden = !has;
+    if (has) $('quest-line').textContent = questNew.line();
+    $('ask-daniel').hidden = !(group.available() && !group.isGuide());
+  };
   $('ask-daniel').addEventListener('click', () => questNew.openStuck());
-  $('quest-tile').addEventListener('click', () => { if (newQuest()) { questNew.open(); return; } history.pushState({ view: 'quest' }, ''); quest.open(); });
-  for (const id of ['quest-back', 'quest-write-back', 'quest-tr-back']) $(id).addEventListener('click', () => history.back());
+  $('quest-tile').addEventListener('click', () => questNew.open());
   // From an alert (sw.js): ?open=group&tab=…&post=… opens Group Circle at that post once the key is known.
   const asked = new URLSearchParams(location.search);
   const fromAlert = asked.get('open') === 'group' ? { tab: asked.get('tab'), post: asked.get('post') } : null;
@@ -168,7 +168,7 @@ function start() {
   let toToday = asked.get('open') === 'quest';
   if (fromAlert || toToday) history.replaceState(null, '', location.pathname);
   const openFromAlert = () => { if (fromAlert && group.available() && $('group').hidden) { history.pushState({ view: 'group' }, ''); group.open(fromAlert); } };
-  const openToday = async () => { if (toToday && newQuest() && questNew.has()) { toToday = false; await questNew.openToday(); } };
+  const openToday = async () => { if (toToday && questNew.has()) { toToday = false; await questNew.openToday(); } };
   group.check().then(async () => { openFromAlert(); await checkQuest(); await openToday(); if (await reports.refresh()) { await group.check(); openFromAlert(); await checkQuest(); await openToday(); } });
   $('report-back').addEventListener('click', () => history.back());
 
@@ -179,9 +179,6 @@ function start() {
     if (to?.view !== 'qn') questNew.leaving();
     if (to?.view === 'qn') questNew.render(to);
     else if (to?.view === 'group') group.open();
-    else if (to?.view === 'quest') quest.open();
-    else if (to?.view === 'quest-write') quest.drawWriting();
-    else if (to?.view === 'quest-transcript') quest.drawTranscript(to.week);
     else if (to?.view === 'report') reports.showReport(to.report);
     else if (to?.view === 'reports') reports.showList();
     else { reports.leaveReports(); choose(); group.check().then(() => checkQuest()); }

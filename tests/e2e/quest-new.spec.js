@@ -1,4 +1,4 @@
-// The new Sovran Quest on the computer (public/quest-new.js, 2026-11-28): shown only where it is switched on (?new=1),
+// The Sovran Quest on the computer (public/quest-new.js, 2026-11-28; everyone's only Quest since 29 Nov 2026):
 // a week's three tabs (Lessons, Every day, This week), a lesson with its chapters, Group Calls, and a call's transcript
 // folded shut, searchable, where selected words can be highlighted and saved to the Inbox. The weeks come from a
 // stand-in (useQuest), as the group's cloud shelf would give them.
@@ -34,26 +34,27 @@ test.describe('the new Quest on the computer', () => {
   test.afterEach(async () => { await app.close(); });
   const errorsOf = (page) => { const errors = []; page.on('pageerror', (err) => errors.push(err.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); return errors; };
 
-  test('stays off until switched on, and a week has its three tabs', async ({ page }) => {
+  test('is the only Quest: /quest opens it for everyone, with no way back to the old one, and a week has its three tabs', async ({ page }) => {
     const errors = errorsOf(page);
     await page.goto(`${app.url}/quest`);
-    await expect(page.locator('.quest-cols')).toBeVisible(); // the Quest students have now
-    await page.goto(`${app.url}/quest?new=1`);
+    await expect(page.locator('.quest-cols')).toHaveCount(0); // the Quest before it is gone (29 Nov 2026)
     await expect(page.locator('.qd-eyebrow')).toHaveText('WEEK 1 MISSIONS');
     await expect(page.locator('.qd-title')).toHaveText('Meeting the Tyrant');
     await expect(page.locator('.qd-wl small')).toHaveText(['WEEK 0', 'WEEK 1 · THIS WEEK']);
     await expect(page.getByRole('tab')).toHaveText(['Lessons 0/2', 'Every day 0/9', 'This week 0/2']);
-    // Kept in this browser: /quest is the new one until it is switched off.
-    await page.goto(`${app.url}/quest`);
+    await expect(page.locator('.qd-preview')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Back to the current Quest' })).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText(/\bnull\b|\bundefined\b/);
+    await expect(page.locator('body')).not.toContainText(/Xperiencify|Open today’s practice/);
+    // The old switch does nothing now.
+    await page.goto(`${app.url}/quest?new=0`);
     await expect(page.locator('.qd-tabs')).toBeVisible();
-    await page.getByRole('link', { name: 'Back to the current Quest' }).click();
-    await expect(page.locator('.quest-cols')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
   test('lessons: a lesson, its chapters, and Continue where you left off', async ({ page }) => {
     const errors = errorsOf(page);
-    await page.goto(`${app.url}/quest?new=1`);
+    await page.goto(`${app.url}/quest`);
     await page.getByRole('link', { name: /Anchoring/ }).click();
     await expect(page).toHaveURL(/\/quest\/week-1\/lesson\/f2$/);
     await expect(page.locator('.qd-eyebrow')).toHaveText('LESSON 2 OF 2');
@@ -68,7 +69,7 @@ test.describe('the new Quest on the computer', () => {
 
   test('every day: a ring is ticked and kept, and a day to come cannot be', async ({ page }) => {
     const errors = errorsOf(page);
-    await page.goto(`${app.url}/quest/week-1/daily?new=1`);
+    await page.goto(`${app.url}/quest/week-1/daily`);
     await expect(page.locator('.qd-day').nth(2)).toContainText('Today');
     const today = page.locator('.qd-cell').nth(2).locator('.qd-ring');
     await today.nth(0).click();
@@ -87,7 +88,7 @@ test.describe('the new Quest on the computer', () => {
 
   test('this week: Done is kept', async ({ page }) => {
     const errors = errorsOf(page);
-    await page.goto(`${app.url}/quest/week-1/homework?new=1`);
+    await page.goto(`${app.url}/quest/week-1/homework`);
     await expect(page.locator('.qd-kindl')).toHaveText(['JOURNAL']);
     await page.locator('.qd-card').nth(1).getByRole('button', { name: 'Done' }).click();
     await page.reload();
@@ -97,7 +98,7 @@ test.describe('the new Quest on the computer', () => {
 
   test('a call: the transcript opens, is searched, and selected words are highlighted and saved to the Inbox', async ({ page }) => {
     const errors = errorsOf(page);
-    await page.goto(`${app.url}/quest/calls?new=1`);
+    await page.goto(`${app.url}/quest/calls`);
     await expect(page.locator('.qd-nextq')).toContainText('Join opens here 15 minutes before');
     await page.locator('.qd-call', { hasText: 'Meeting the Tyrant' }).click();
     await expect(page).toHaveURL(/\/quest\/calls\/week-1$/);
@@ -142,13 +143,18 @@ test.describe('the new Quest on the computer', () => {
     expect(errors).toEqual([]);
   });
 
-  test('sample weeks show while no week has films or practices', async ({ page }) => {
-    useQuest({ weeks: async () => WEEKS.map((w) => ({ ...w, films: [], practices: [] })), guide: false });
+  test('sample weeks show on Daniel’s own copy while no week has films or practices; a student sees the real weeks', async ({ page }) => {
+    useQuest({ weeks: async () => WEEKS.map((w) => ({ ...w, films: [], practices: [] })), guide: true });
     const errors = errorsOf(page);
-    await page.goto(`${app.url}/quest?new=1`);
-    await expect(page.locator('.qd-preview')).toContainText('sample weeks');
+    await page.goto(`${app.url}/quest`);
+    await expect(page.locator('.qd-preview')).toContainText('Sample weeks');
     await expect(page.locator('.qd-title')).toHaveText('Meeting the Tyrant');
     await expect(page.locator('.qd-film')).toHaveCount(3);
+    useQuest({ weeks: async () => WEEKS.map((w) => ({ ...w, films: [], practices: [] })), guide: false });
+    await page.reload();
+    await expect(page.locator('.qd-preview')).toHaveCount(0);
+    await expect(page.locator('.qd-title')).toHaveText('Meeting the Tyrant');
+    await expect(page.locator('.qd-film')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

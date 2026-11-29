@@ -1,4 +1,4 @@
-// Sovran Quest on go Sovran (phone/quest.js, 2026-11-23, the owner's design): the student's Quest weeks read with the
+// Sovran Quest on go Sovran (phone/quest-new.js; the first Quest screens of 2026-11-23 went on 29 Nov 2026): the student's Quest weeks read with the
 // phone's own Group Circle key; their Done and journal entries from the computer's sealed shelf; a Done or an entry made
 // on the phone goes back sealed through the drop box; the transcript is read and searched; Stuck? Ask Daniel. The folder
 // is served as it is; the drop box and the Sovran cloud are stood in for. Each test runs at an iPhone's size and on an
@@ -103,75 +103,6 @@ test('the first screen: My Reports as wide as Ask my Sovran Advisor, then Sovran
   } finally { await context.close(); }
 });
 
-test('a week on the phone: Done goes to the computer, Start in my Journal writes an entry for the piece, the transcript searches', async ({ browser }, testInfo) => {
-  const { page, context, cloud, errors, notes } = await phone(browser, testInfo);
-  try {
-    await page.locator('#quest-tile').click();
-    await expect(page.getByRole('heading', { name: 'Sovran Quest' })).toBeVisible();
-    await expect(page.locator('#quest-weeks button')).toHaveText(['Week 2', 'Week 1']);
-    await expect(page.locator('#quest-weeks button[aria-pressed="true"]')).toHaveText('Week 2');
-    await expect(page.locator('.q-name')).toHaveText('Meeting the Tyrant');
-    await expect(page.locator('.q-when')).toHaveText(/^Call Monday,? (23 November|November 23)$/);
-    await expect(page.getByRole('link', { name: /Open today’s practice/ })).toHaveAttribute('href', 'https://q.example.com/practice');
-    const pieces = page.locator('.q-piece');
-    await expect(pieces).toHaveCount(3);
-    await expect(pieces.nth(0).locator('.q-done')).toHaveText('✓ Done');
-    await expect(pieces.nth(0).locator('.q-work')).toContainText('1 Journal entry');
-    await expect(pieces.nth(1).getByRole('link', { name: 'Ask my Sovran Advisor' })).toHaveAttribute('href', /^https:\/\/claude\.ai\/new\?q=I'm%20working/);
-    await expect(pieces.nth(2).locator('.q-start')).toHaveCount(0); // done elsewhere: only Done
-
-    // Done on piece 3: sealed for the computer, and shown at once.
-    await pieces.nth(2).getByRole('button', { name: 'Done' }).click();
-    await expect(pieces.nth(2).locator('.q-done')).toHaveText('✓ Done');
-    await expect.poll(() => notes.find((n) => n.kind === 'quest_done')).toMatchObject({ group: 'SQ01', number: 2, piece: 3, on: true });
-
-    // The summary, then all of it.
-    await expect(page.locator('.q-sum')).toHaveText(/…$/);
-    await page.getByRole('button', { name: 'Read the whole summary' }).click();
-    await expect(page.locator('.q-sum')).toHaveText(SUMMARY);
-    await expect(page.getByRole('link', { name: /Watch the replay/ })).toHaveAttribute('href', 'https://drive.example.com/replay2');
-
-    // Start in my Journal: write on the phone; it goes to the computer named for the piece.
-    await pieces.nth(0).getByRole('button', { name: 'Start in my Journal' }).click();
-    await expect(page.getByRole('heading', { name: 'Homework 1' })).toBeVisible();
-    await expect(page.locator('#quest-write-label')).toHaveText('Sovran Quest · Week 2 · Homework 1');
-    await page.getByLabel('Your journal entry').fill('At work on Tuesday the old voice said I had to fix it all myself.');
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('heading', { name: 'Sovran Quest' })).toBeVisible();
-    await expect(page.locator('#toast')).toContainText('in your Journal when your computer is on');
-    const entry = notes.find((n) => n.kind === 'journal');
-    expect(entry).toMatchObject({ body: 'At work on Tuesday the old voice said I had to fix it all myself.', quest: { group: 'SQ01', number: 2, piece: 1, text: WEEKS[0].homework[0].text } });
-    await expect(page.locator('.q-piece').nth(0).locator('.q-work')).toContainText('2 Journal entries');
-
-    // The transcript, asked for when opened, with search.
-    await page.getByRole('button', { name: 'Read the transcript ›' }).click();
-    await expect(page.getByRole('heading', { name: 'Week 2 transcript' })).toBeVisible();
-    await expect(page.locator('#quest-tr-lines p')).toHaveCount(3);
-    await page.getByLabel('Search the call').fill('tyrant');
-    await expect(page.locator('#quest-tr-found-words')).toHaveText('2 places · 1 of 2');
-    await expect(page.locator('#quest-tr-lines mark')).toHaveCount(2);
-    await page.getByRole('button', { name: 'Next place' }).click();
-    await expect(page.locator('#quest-tr-found-words')).toHaveText('2 places · 2 of 2');
-    expect(cloud.state.asked.filter((a) => a.action === 'quest_transcript')).toHaveLength(1);
-    await page.locator('#quest-tr-back').click();
-
-    // Stuck? Ask Daniel: a question with the week, through Tell Daniel, as Maya.
-    await page.getByRole('button', { name: 'Stuck? Ask Daniel' }).click();
-    await page.getByLabel('Your question for Daniel').fill('What counts as the Tyrant showing up?');
-    await page.getByRole('button', { name: 'Send to Daniel' }).click();
-    await expect(page.locator('#toast')).toContainText('Sent to Daniel');
-    expect(cloud.state.tells.at(-1)).toMatchObject({ student_id: 'client-aaaaaaaaaaaa', kind: 'question', why: 'What counts as the Tyrant showing up?', context: { quest: 'Sovran Quest · Week 2', from: 'go Sovran' } });
-
-    // Week 1, then back to the first screen: the tile counts the Done.
-    await page.getByRole('button', { name: 'Week 1' }).click();
-    await expect(page.locator('.q-name')).toHaveText('Wholeness');
-    await page.locator('#quest-back').click();
-    await expect(page.locator('#quest-line')).toHaveText('Week 2 · 2 of 3 done');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    expect(errors).toEqual([]);
-  } finally { await context.close(); }
-});
-
 test('no Quest weeks for the group: no Sovran Quest square; Daniel’s own phone sees the weeks without Done or the starts', async ({ browser }, testInfo) => {
   const none = await phone(browser, testInfo, { weeks: [] });
   try {
@@ -198,7 +129,7 @@ test('no Quest weeks for the group: no Sovran Quest square; Daniel’s own phone
   } finally { await context.close(); }
 });
 
-// The new Quest as a student sees it (?quest=new): a week with its films, its daily practice and its homework.
+// The Quest as a student sees it (the only Quest since 29 Nov 2026): a week with its films, its daily practice and its homework.
 const dayAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 const CALL = { weekday: 1, day: 'Monday', time: '18:00', tz: 'Europe/Athens', meet_url: 'https://meet.google.com/abc-defg-hij' };
 const NEW_WEEKS = [
@@ -211,7 +142,7 @@ const NEW_WEEKS = [
 ];
 
 test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the computer, Group Calls, Stuck? Ask Daniel on the first screen', async ({ browser }, testInfo) => {
-  const { page, context, cloud, errors, notes } = await phone(browser, testInfo, { weeks: NEW_WEEKS, query: '?quest=new' });
+  const { page, context, cloud, errors, notes } = await phone(browser, testInfo, { weeks: NEW_WEEKS });
   try {
     // Stuck? Ask Daniel sits on go Sovran's first screen.
     await expect(page.locator('#ask-daniel')).toBeVisible();
@@ -309,13 +240,17 @@ test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the c
     await expect(page.locator('.qn-wl b')).toHaveText(['Wholeness', 'Meeting the Tyrant', 'Group Calls']);
     await page.getByRole('button', { name: 'Back to go Sovran' }).click();
     await expect(page.locator('#quest-tile')).toBeVisible();
+    await expect(page.locator('#quest-line')).toHaveText('Week 2 · 2 of 3 done'); // the square counts the Done
+    // Nothing of the Quest before it: no old screens, no practice link.
+    await expect(page.locator('#quest, #quest-write, #quest-transcript')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText(/Open today’s practice|Xperiencify/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });
 
-test('the homework and the summary show as Daniel formatted them, and the AI gets the words alone', async ({ browser }, testInfo) => {
-  const weeks = [{ ...WEEKS[0],
+test('the homework and the summary show as Daniel formatted them', async ({ browser }, testInfo) => {
+  const weeks = [{ ...NEW_WEEKS[0],
     summary: 'We met the *Tyrant*.\n\n- Notice it\n- [Name it]{.underline}',
     homework: [{ text: 'Write about **[one moment]{.c-violet}** the Tyrant [showed up]{.hl-yellow}.', where: 'journal' },
       { text: 'Ask about ~~it~~ [your pattern](https://example.com/p) and <b>this</b>.', where: 'advisor' },
@@ -323,33 +258,24 @@ test('the homework and the summary show as Daniel formatted them, and the AI get
   const { page, context, errors } = await phone(browser, testInfo, { weeks });
   try {
     await page.locator('#quest-tile').click();
-    const pieces = page.locator('.q-piece');
-    await expect(pieces.nth(0).locator('.q-rich')).toHaveText('Write about one moment the Tyrant showed up.');
+    await page.getByRole('tab', { name: /This week/ }).click();
+    const pieces = page.locator('.qn-card .qn-rich');
+    await expect(pieces.nth(0)).toHaveText('Write about one moment the Tyrant showed up.');
     await expect(pieces.nth(0).locator('strong .fc-violet')).toHaveText('one moment');
     await expect(pieces.nth(0).locator('mark.hl-yellow')).toHaveText('showed up');
     await expect(pieces.nth(1).locator('s')).toHaveText('it');
     await expect(pieces.nth(1).getByRole('link', { name: 'your pattern' })).toHaveAttribute('href', 'https://example.com/p');
-    await expect(pieces.nth(1).locator('.q-rich')).toContainText('<b>this</b>'); // shown as words, never as HTML
-    await expect(pieces.nth(1).getByRole('link', { name: 'Ask my Sovran Advisor' })).toHaveAttribute('href', /Ask%20about%20it%20your%20pattern%20and%20%3Cb%3Ethis%3C%2Fb%3E\.%E2%80%9D/);
+    await expect(pieces.nth(1)).toContainText('<b>this</b>'); // shown as words, never as HTML
     // A line break after a heading (Shift-Enter on the computer) is a line break, never a "\\" (2026-11-24, the owner's wish).
-    await expect(pieces.nth(2).locator('.q-rich')).not.toContainText('\\');
-    await expect(pieces.nth(2).locator('.q-rich p').first()).toHaveText('SELF-COMMANDNotice one moment.');
-    await expect(pieces.nth(2).locator('.q-rich p br')).toHaveCount(1);
-    await expect(pieces.nth(2).locator('.q-rich li')).toHaveText('Breatheand wait');
-    await expect(page.locator('.q-sum em')).toHaveText('Tyrant');
-    await expect(page.locator('.q-sum li')).toHaveText(['Notice it', 'Name it']);
-    await expect(page.locator('.q-sum li u')).toHaveText('Name it');
-    await pieces.nth(0).getByRole('button', { name: 'Start in my Journal' }).click();
-    await expect(page.locator('#quest-write-quote .fc-violet')).toHaveText('one moment');
-    expect(errors).toEqual([]);
-  } finally { await context.close(); }
-});
-
-test('the student’s own practice link, which Daniel added for them, is what Open today’s practice opens (2026-11-24)', async ({ browser }, testInfo) => {
-  const { page, context, errors } = await phone(browser, testInfo, { questLinks: { 'client-aaaaaaaaaaaa': 'https://x.example/magic/maya' } });
-  try {
-    await page.locator('#quest-tile').click();
-    await expect(page.getByRole('link', { name: /Open today’s practice/ })).toHaveAttribute('href', 'https://x.example/magic/maya');
+    await expect(pieces.nth(2)).not.toContainText('\\');
+    await expect(pieces.nth(2).locator('p').first()).toHaveText('SELF-COMMANDNotice one moment.');
+    await expect(pieces.nth(2).locator('p br')).toHaveCount(1);
+    await expect(pieces.nth(2).locator('li')).toHaveText('Breatheand wait');
+    await page.getByRole('button', { name: 'Group Calls ›' }).click();
+    await page.locator('.qn-call').click();
+    await expect(page.locator('.qn-summary em')).toHaveText('Tyrant');
+    await expect(page.locator('.qn-summary li')).toHaveText(['Notice it', 'Name it']);
+    await expect(page.locator('.qn-summary li u')).toHaveText('Name it');
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });

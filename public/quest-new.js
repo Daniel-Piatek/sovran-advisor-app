@@ -4,8 +4,8 @@
 // homework). Group Calls has every call: summary, replay, Ask, and the whole transcript folded under them, searchable,
 // where words can be selected to highlight, comment on, save to the Inbox or ask Sovran Advisor about.
 //
-// Shown only where it has been switched on (/quest?new=1, kept in this browser; /quest?new=0 goes back) until the owner
-// switches everyone over in one go. Students keep the Quest they have (public/quest.js) until then.
+// The only Quest since the owner switched everyone over in one go (his launch rule of 28 Nov 2026); the Quest before it,
+// with its link to Xperiencify, is gone.
 //
 //   /quest                          this week, Lessons           /quest/week-<n>[/daily|/homework]  a week and its tab
 //   /quest/week-<n>/lesson/<film>   a lesson                     /quest/week-<n>/how/<practice>     How to do it
@@ -19,7 +19,6 @@ import { el, icon, request } from './ui.js';
 import { screen, app, navigate, openAssistantWith, onLeave } from './shell.js';
 import { textIndex, offsetOf, locate, wrap } from './report-marks.js';
 
-const FLAG = 'sovran.quest-new'; // switched on and off by public/quest.js (newQuestOn)
 const HLS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ORDINAL = ['', 'once', 'twice', 'three times', 'four times', 'five times'];
@@ -164,7 +163,8 @@ async function load() {
   ({ renderMarkdown: rich } = await import('./editor.js'));
   page = await request('GET', '/api/quest');
   const open = page.weeks.filter((w) => !w.opens_at || Date.parse(w.opens_at) <= Date.now()).sort((a, b) => a.number - b.number);
-  sample = !open.some((w) => (w.films ?? []).length || (w.practices ?? []).length);
+  // Sample weeks only on Daniel's own copy, while no week has films or practices yet: a student always sees the real weeks.
+  sample = Boolean(page.guide) && !open.some((w) => (w.films ?? []).length || (w.practices ?? []).length);
   if (sample) {
     weeks = sampleWeeks();
     sampleKept.ticks = page.kept?.ticks ?? {}; // the rings are kept and shared with the phone, the sample weeks' too
@@ -206,11 +206,9 @@ function draw(sub) {
 }
 
 const title = () => el('header', { class: 'top-bar' }, el('h1', { class: 'top-bar-title quest-title' }, 'Sovran Quest'));
-// Only where it was switched on: says so, with the way back, and that the weeks are samples while they are.
+// Only while the sample weeks are on show (Daniel's own copy): says they are samples.
 function preview() {
-  return el('div', { class: 'qd-preview' },
-    el('span', {}, sample ? 'Preview of the new Quest, with sample weeks: your real weeks show once their films and practices are in.' : 'Preview of the new Quest, on this computer only.'),
-    el('a', { href: '/quest?new=0', class: 'qd-preview-off', onclick: (e) => { e.preventDefault(); try { localStorage.removeItem(FLAG); } catch { /* nothing kept */ } navigate('/quest'); } }, 'Back to the current Quest'));
+  return sample ? el('div', { class: 'qd-preview' }, el('span', {}, 'Sample weeks: your real weeks show once their films and practices are in.')) : document.createTextNode(''); // never "null" on the page
 }
 const part = (label, line) => el('p', { class: 'qd-part' }, el('b', {}, label), line ? el('span', {}, line) : null);
 const rule = () => el('hr', { class: 'qd-rule' });
