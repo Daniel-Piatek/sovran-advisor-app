@@ -43,6 +43,21 @@ const safeColour = (c) => (/^#[0-9a-f]{3,8}$/i.test(String(c ?? '')) || /^var\(-
 const picture = (key) => (/^[a-z-]{1,30}$/.test(String(key ?? '')) ? `/brand/quest/${key}.png` : '');
 const filmSrc = (f) => `https://stream.mux.com/${encodeURIComponent(f.playback_id)}.m3u8?token=${encodeURIComponent(f.token)}`;
 const thumbSrc = (f) => (f?.playback_id && f.thumb ? `https://image.mux.com/${encodeURIComponent(f.playback_id)}/thumbnail.jpg?token=${encodeURIComponent(f.thumb)}` : '');
+// A lesson's own cover picture (2026-11-29, the owner's wish: "each Quest film should show its own cover picture ... Mux's
+// own frame is used only when a film has no cover"): from the cloud's private picture store, through this computer, which
+// keeps it once fetched (server.js /api/quest/covers). Shown over Mux's frame, which stays underneath until it comes.
+const coverSrc = (f) => (/^[A-Z0-9-]{2,20}\/[A-Za-z0-9_-]{22}\.jpg$/.test(String(f?.cover ?? '')) ? `/api/quest/covers/${f.cover}` : '');
+const thumbStyle = (f) => {
+  const layers = [coverSrc(f), thumbSrc(f)].filter(Boolean).map((u) => `url("${u}")`);
+  return layers.length ? `background-image: ${layers.join(', ')}` : null;
+};
+function coverPoster(video, f) {
+  const src = coverSrc(f);
+  if (!src) return;
+  const probe = new Image();
+  probe.onload = () => { video.poster = src; };
+  probe.src = src;
+}
 const keyOf = (w) => `${w.group}-${w.number}`;
 const calendarIcon = () => { const t = document.createElement('template'); t.innerHTML = '<svg class="qd-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'; return t.content.firstChild; };
 
@@ -280,10 +295,9 @@ function lessonsTab(w) {
   out.push(part(`THE LESSONS FOR WEEK ${w.number}`, 'Watch them in order.'));
   out.push(el('div', { class: 'qd-films' }, ...list.map((f, i) => {
     const s = filmState(f);
-    const thumb = thumbSrc(f);
     const chapters = (f.chapters ?? []).length > 1 ? ` · ${f.chapters.length} chapters` : '';
     return el('a', { class: 'qd-film', href: `/quest/week-${w.number}/lesson/${encodeURIComponent(f.id)}` },
-      el('span', { class: 'qd-thumb', style: thumb ? `background-image: url("${thumb}")` : null }, el('span', { class: 'qd-thumb-n' }, String(i + 1)), el('span', { class: 'qd-thumb-play', 'aria-hidden': 'true' }, '▶')),
+      el('span', { class: 'qd-thumb', style: thumbStyle(f) }, el('span', { class: 'qd-thumb-n' }, String(i + 1)), el('span', { class: 'qd-thumb-play', 'aria-hidden': 'true' }, '▶')),
       el('span', { class: 'qd-film-words' }, el('b', {}, f.title), el('small', {}, `${minutes(f.duration)}${chapters}`),
         s.done ? el('span', { class: 'qd-ok' }, '✓ Watched') : s.max > 0 ? el('span', { class: 'qd-mini' }, el('i', { style: `width: ${Math.min(100, Math.round((s.max / (f.duration || 1)) * 100))}%` })) : null));
   })));
@@ -383,6 +397,7 @@ function drawLesson(w, id) {
   const n = list.indexOf(f) + 1;
   const s = filmState(f);
   const video = el('video', { class: 'qd-video', controls: true, playsinline: true, preload: 'metadata', poster: thumbSrc(f) || null });
+  coverPoster(video, f);
   const chapters = el('div', { class: 'qd-chapters' });
   const drawChapters = (at) => {
     const cs = f.chapters ?? [];

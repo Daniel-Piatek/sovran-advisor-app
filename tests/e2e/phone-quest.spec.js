@@ -78,7 +78,8 @@ async function phone(browser, testInfo, { guide = false, weeks = WEEKS, questLin
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     const answer = await cloud.fetcher(req.url(), { method: req.method(), headers: { authorization: req.headers().authorization }, body: req.postData() });
-    return route.fulfill({ status: answer.status, headers: { ...CORS, 'content-type': 'application/json' }, body: await answer.text() });
+    const picture = req.url().includes('/picture/');
+    return route.fulfill({ status: answer.status, headers: { ...CORS, 'content-type': picture ? 'image/jpeg' : 'application/json' }, body: picture ? Buffer.from(await answer.arrayBuffer()) : await answer.text() });
   });
   await context.addInitScript(() => { try { localStorage.setItem('sovran.phone.setup-seen', '1'); } catch { /* not yet */ } });
   await page.goto(`${origin}/${query}#v1.${link.box}.${link.drop}.${link.key}`);
@@ -306,6 +307,28 @@ test('a lesson plays through hls.js on Android, and with the phone’s own playe
       expect(errors).toEqual([]);
     } finally { await context.close(); }
   }
+});
+
+// A lesson's own cover (2026-11-29, the owner's wish): fetched once with the phone's key from the cloud's picture store, on
+// the list and as the player's picture; Mux's frame only for a film without one.
+test('a lesson shows its own cover on the list and before it plays; Mux’s frame only without one', async ({ browser }, testInfo) => {
+  const cover = 'SQ01/AbCdEfGhIjKlMnOpQrStUv.jpg';
+  const weeks = [{ ...NEW_WEEKS[0], films: [{ id: 'f1', title: 'Welcome to Week 2', duration: 360, chapters: [], playback_id: 'pid1', token: 'tok', thumb: 'th1', cover },
+    { id: 'f2', title: 'Meeting the Tyrant', duration: 600, chapters: [], playback_id: 'pid2', token: 'tok', thumb: 'th2' }] }];
+  const { page, context, cloud, errors } = await phone(browser, testInfo, { weeks });
+  cloud.state.pictures.set(cover, fs.readFileSync('public/tour/sovran-go/cover.jpg'));
+  try {
+    await page.route('https://image.mux.com/**', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.route('https://stream.mux.com/**', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.route('https://cdn.jsdelivr.net/**', (route) => route.fulfill({ contentType: 'text/javascript', body: 'window.Hls = class { static isSupported() { return false; } };' }));
+    await page.locator('#quest-tile').click();
+    const thumbs = page.locator('.qn-thumb');
+    await expect.poll(() => thumbs.nth(0).evaluate((t) => t.style.backgroundImage)).toMatch(/^url\("blob:/);
+    expect(await thumbs.nth(1).evaluate((t) => t.style.backgroundImage)).toBe('url("https://image.mux.com/pid2/thumbnail.jpg?token=th2")');
+    await page.locator('.qn-film').first().click();
+    await expect(page.locator('video.qn-video')).toHaveAttribute('poster', /^blob:/);
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
 });
 
 test('the preview page: the weeks come by message and show on the new Quest screens, to click through', async ({ browser }, testInfo) => {

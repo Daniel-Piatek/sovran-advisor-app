@@ -229,16 +229,23 @@ BEGIN
     'news_new_ids', (SELECT coalesce(jsonb_agg(id), '[]') FROM (SELECT id FROM group_feed.posts WHERE tab = 'news' AND (group_code IS NULL OR group_code = w->>'group') AND deleted_at IS NULL AND hidden_at IS NULL ORDER BY id DESC LIMIT 50) a));
 END $$;
 
--- A picture's path if the asker may see it (it belongs to a post they can see, or they uploaded it).
+-- A picture's path if the asker may see it (it belongs to a post they can see, or they uploaded it, or it is the cover
+-- of a lesson in a Quest week of their group: the owner's wish of 29 Nov 2026, "each Quest film should show its own
+-- cover picture"; the guide uploads it and names it as films[].cover, or a practice's how_film.cover, in the week).
 CREATE OR REPLACE FUNCTION group_feed.picture_ok(p_key_hash text, p_path text) RETURNS boolean
 LANGUAGE plpgsql STABLE AS $$
 DECLARE w jsonb := group_feed.who(p_key_hash);
 BEGIN
   IF w IS NULL THEN RETURN false; END IF;
   IF (w->>'guide')::boolean THEN RETURN EXISTS (SELECT 1 FROM group_feed.pictures WHERE path = p_path); END IF;
-  RETURN EXISTS (SELECT 1 FROM group_feed.pictures WHERE path = p_path AND uploader = w->>'student')
+  IF EXISTS (SELECT 1 FROM group_feed.pictures WHERE path = p_path AND uploader = w->>'student')
     OR EXISTS (SELECT 1 FROM group_feed.posts p WHERE p_path = ANY (p.pictures) AND p.deleted_at IS NULL AND p.hidden_at IS NULL
-               AND (p.group_code IS NULL OR p.group_code = w->>'group'));
+               AND (p.group_code IS NULL OR p.group_code = w->>'group')) THEN RETURN true; END IF;
+  IF to_regclass('group_feed.quest_weeks') IS NULL OR w->>'group' IS NULL THEN RETURN false; END IF; -- cloud/quest.sql not run yet
+  RETURN EXISTS (SELECT 1 FROM group_feed.pictures WHERE path = p_path AND uploader = 'guide')
+    AND EXISTS (SELECT 1 FROM group_feed.quest_weeks q WHERE q.group_code = w->>'group'
+                AND (jsonb_path_exists(q.week, '$.films[*].cover ? (@ == $p)', jsonb_build_object('p', p_path))
+                  OR jsonb_path_exists(q.week, '$.practices[*].how_film.cover ? (@ == $p)', jsonb_build_object('p', p_path))));
 END $$;
 
 -- ---------- writing ----------

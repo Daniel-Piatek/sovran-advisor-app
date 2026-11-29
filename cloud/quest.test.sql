@@ -66,4 +66,13 @@ BEGIN
   PERFORM pg_temp.ok(jsonb_array_length(group_feed.quest_links(G)->'students') = 2, 'or every group');
   PERFORM group_feed.quest_link_set(G, 'client-aaaaaaaaaaaa', '');
   PERFORM pg_temp.ok(group_feed.quest_weeks(A)->>'practice_url' IS NULL, 'an empty address takes it away');
+  -- A lesson's cover picture (2026-11-29): the guide's upload, seen by the group whose week names it, by no one else.
+  INSERT INTO group_feed.pictures (path, uploader, bytes) VALUES ('SQ01/cccccccccccccccccccccc.jpg', 'guide', 1000), ('SQ01/dddddddddddddddddddddd.jpg', 'guide', 1000) ON CONFLICT DO NOTHING;
+  PERFORM pg_temp.ok(NOT group_feed.picture_ok(A, 'SQ01/cccccccccccccccccccccc.jpg'), 'a cover no week names yet: hidden');
+  PERFORM group_feed.quest_publish(G, 'SQ01', 7, '{"title":"Covers","films":[{"id":"f1","cover":"SQ01/cccccccccccccccccccccc.jpg"}],"practices":[{"id":"p1","how_film":{"id":"f2","cover":"SQ01/dddddddddddddddddddddd.jpg"}}]}');
+  PERFORM pg_temp.ok(group_feed.picture_ok(A, 'SQ01/cccccccccccccccccccccc.jpg'), 'the group sees a lesson''s cover');
+  PERFORM pg_temp.ok(group_feed.picture_ok(A, 'SQ01/dddddddddddddddddddddd.jpg'), 'and the cover of a practice''s film');
+  PERFORM pg_temp.ok(NOT group_feed.picture_ok(C, 'SQ01/cccccccccccccccccccccc.jpg'), 'another group does not');
+  PERFORM pg_temp.ok(NOT group_feed.picture_ok(E, 'SQ01/cccccccccccccccccccccc.jpg'), 'nor a key in no group');
+  PERFORM pg_temp.ok(group_feed.picture_ok(G, 'SQ01/cccccccccccccccccccccc.jpg'), 'the guide sees it');
 END $$;
