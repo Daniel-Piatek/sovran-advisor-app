@@ -98,6 +98,9 @@ test.describe('the new Quest on the computer', () => {
     const errors = errorsOf(page);
     await page.goto(`${app.url}/quest/week-1/daily`);
     await expect(page.locator('.qd-day').nth(2)).toContainText('Today');
+    // The heading names the first and last day shown, whatever day the week began on (29 Nov 2026).
+    const name = (n) => ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][plus(n).getDay()];
+    await expect(page.locator('.qd-part').filter({ hasText: 'THE DAILY PRACTICE' }).locator('b')).toHaveText(`THE DAILY PRACTICE, ${name(-2)} TO ${name(2)}`);
     const today = page.locator('.qd-cell').nth(2).locator('.qd-ring');
     await today.nth(0).click();
     await expect(today.nth(0)).toHaveAttribute('aria-pressed', 'true');
