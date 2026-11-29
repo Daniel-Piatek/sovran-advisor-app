@@ -11,6 +11,19 @@ const KINDS = [
   { id: 'answer', label: 'Daniel replied to, or dealt with, something you told him', on: true },
   { id: 'feed', label: 'Any new post in the Circle', on: false },
 ];
+// Daniel's own phone (29 Nov 2026, the owner: "have mine mirror the students' experience... including Group Circle
+// alerts"): what a student gets, and what his computer tells him as the guide (cloud/quest-remind.sql guide_alerts).
+const GUIDE_KINDS = [
+  { id: 'news', label: 'A new announcement (yours too, as students get it)', on: true },
+  { id: 'feed', label: 'Any new post in the Circle', on: true },
+  { id: 'reply', label: 'A student commented on your post', on: true },
+  { id: 'report', label: 'A student sent you a report, or answered your reply', on: true },
+  { id: 'claude', label: 'Claude answered your question about a report', on: true },
+  { id: 'flag', label: 'A student flagged a post or comment', on: true },
+];
+const kindsOf = (guide) => (guide ? GUIDE_KINDS : KINDS);
+// The switches that are on to begin with.
+export const firstKinds = (guide) => kindsOf(guide).filter((k) => k.on).map((k) => k.id);
 const $ = (id) => document.getElementById(id);
 
 function keep(name, value) {
@@ -50,7 +63,7 @@ export async function alertsHere() {
 
 // Asks the person, and on their yes keeps this phone's push address with the cloud. kinds: the Group Circle alerts to
 // switch on with it. Returns true when alerts are on.
-export async function allowAlerts({ ask, access, kinds = KINDS.filter((k) => k.on).map((k) => k.id) }) {
+export async function allowAlerts({ ask, access, kinds = firstKinds(false) }) {
   if ((await Notification.requestPermission()) !== 'granted') return false;
   const reg = await navigator.serviceWorker.register('sw.js');
   await navigator.serviceWorker.ready;
@@ -62,7 +75,8 @@ export async function allowAlerts({ ask, access, kinds = KINDS.filter((k) => k.o
 }
 
 // ask(body): Group Circle with the phone's key (group.js). access(): { key, url } or null. ios, installed: phone.js.
-export function setupPush({ ask, access, ios, installed }) {
+// guide(): true on Daniel's own phone.
+export function setupPush({ ask, access, ios, installed, guide = () => false }) {
   const box = () => $('group-alerts');
   const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
@@ -98,9 +112,10 @@ export function setupPush({ ask, access, ios, installed }) {
     await keep('group', { ...access(), endpoint: sub.endpoint }); // the key can change: the service worker always has the latest
     let state;
     try { state = await ask({ action: 'push_state', endpoint: sub.endpoint }); } catch { state = null; }
-    if (state && !state.on) { try { state = await ask({ action: 'push_sub', endpoint: sub.endpoint, kinds: KINDS.filter((k) => k.on).map((k) => k.id) }); } catch { /* next time */ } }
-    const on = new Set(state?.kinds ?? KINDS.filter((k) => k.on).map((k) => k.id));
-    const rows = KINDS.map((k) => {
+    const list = kindsOf(guide());
+    if (state && !state.on) { try { state = await ask({ action: 'push_sub', endpoint: sub.endpoint, kinds: firstKinds(guide()) }); } catch { /* next time */ } }
+    const on = new Set(state?.kinds ?? firstKinds(guide()));
+    const rows = list.map((k) => {
       const input = el('input', { type: 'checkbox', id: `g-alert-${k.id}`, checked: on.has(k.id) });
       input.addEventListener('change', async () => {
         if (input.checked) on.add(k.id); else on.delete(k.id);
@@ -123,7 +138,7 @@ export function setupPush({ ask, access, ios, installed }) {
   async function turnOn(button) {
     button.disabled = true;
     try {
-      if (!(await allowAlerts({ ask, access }))) { await draw(); return; }
+      if (!(await allowAlerts({ ask, access, kinds: firstKinds(guide()) }))) { await draw(); return; }
       say('Alerts are on for this phone.');
     } catch (err) { say(err?.message && !/push service/i.test(err.message) ? err.message : 'Alerts couldn’t be switched on. Try again in a minute.'); }
     await draw();

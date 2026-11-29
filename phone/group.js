@@ -86,7 +86,7 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
       res = await fetch(access.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access.key}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
     } catch { throw new Error('No connection. Try again when you have signal.'); }
     const answer = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(answer.error || 'That didn’t work.'), { code: answer.code });
+    if (!res.ok) throw Object.assign(new Error(answer.error || 'That didn’t work.'), { code: answer.code, status: res.status });
     return answer;
   }
 
@@ -266,6 +266,7 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
 
   async function draw() {
     say('');
+    if (me?.guide) addGuideTabs(); // also when an alert opens one of his tabs straight away
     document.querySelectorAll('#group-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
     if (GUIDE_TABS.some(([id]) => id === tab)) {
       if (me?.guide) {
@@ -304,16 +305,15 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
   async function open({ tab: wanted, post } = {}) {
     show('group');
     $('group-title').textContent = 'Group Circle';
-    if (wanted === 'news' || wanted === 'feed') tab = wanted;
+    if (wanted === 'news' || wanted === 'feed' || (me?.guide && GUIDE_TABS.some(([id]) => id === wanted))) tab = wanted;
     await draw();
     if (post) {
       const card = document.querySelector(`#group-list [data-post="${Number(post)}"]`);
       if (card) { card.classList.add('g-asked'); card.scrollIntoView({ block: 'start' }); }
     }
-    if (me?.guide) $('group-alerts').replaceChildren(); // alerts on the phone are for students' phones for now
-    else await push.draw();
+    await push.draw(); // Daniel's phone too, with his own switches (29 Nov 2026)
   }
-  const push = setupPush({ ask, access: () => access, ios, installed });
+  const push = setupPush({ ask, access: () => access, ios, installed, guide: () => Boolean(me?.guide) });
 
   document.querySelectorAll('#group-tabs button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; draw(); }));
   document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && $('group').hidden) { await refreshShelf(); await check(); } });

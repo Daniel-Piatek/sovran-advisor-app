@@ -136,22 +136,51 @@ export const questKept = (db) => ({ ticks: readKept(db, 'quest.ticks', {}), film
 // The rings are shared with the student's phone through the cloud (cloud/quest-ticks.sql, 2026-11-28, the owner's wish).
 // A ring changed here waits in quest.ticks-wait until the cloud has it (sent in order, oldest first); when nothing waits,
 // the cloud's rings are read and kept here, so a tick made on go Sovran shows on this computer too.
+// The same line carries a lesson watched to the end and a homework marked Done (or not Done again), for Daniel's
+// summary of each student (cloud/quest-summary.sql): only the mark, never what the student wrote.
 const WAIT = 'quest.ticks-wait';
-export async function sendTicks(db) {
+const MARKS_UP = 'quest.marks-up'; // the homework Done before the summary was there has been sent once
+const sameThing = (a, b) => (a.action === 'quest_mark'
+  ? b.action === 'quest_mark' && a.week === b.week && a.kind === b.kind && a.item === b.item
+  : b.action !== 'quest_mark' && a.week === b.week && a.day === b.day && a.practice === b.practice);
+function waitFor(db, item) {
+  const wait = readKept(db, WAIT, []);
+  writeKept(db, WAIT, [...(Array.isArray(wait) ? wait : []).filter((x) => !sameThing(x, item)), item].slice(-500));
+}
+const sending = new WeakMap(); // one sender at a time: a second ask waits for the one already on its way
+export function sendTicks(db) {
+  if (!sending.has(db)) sending.set(db, sendWaiting(db).finally(() => sending.delete(db)));
+  return sending.get(db);
+}
+async function sendWaiting(db) {
   if (!where.cloud) return true;
-  const same = (a, b) => a.week === b.week && a.day === b.day && a.practice === b.practice && a.count === b.count;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   for (let wait = readKept(db, WAIT, []); Array.isArray(wait) && wait.length; wait = readKept(db, WAIT, [])) {
     const t = wait[0];
     try { await where.cloud(db, { action: 'quest_tick', ...t }); } catch (err) {
-      // Offline, no key yet, or a cloud that doesn't keep rings yet: tried again later. Refused as wrong: let go.
-      if (!(err.status === 400 && err.code === 'bad')) return false;
+      // Offline, no key yet, or a cloud that doesn't keep rings yet: tried again later. Refused as wrong: let go
+      // (and a mark the cloud refuses for any reason, so it never holds up the rings behind it).
+      if (!(err.status === 400 && (err.code === 'bad' || t.action === 'quest_mark'))) return false;
     }
     writeKept(db, WAIT, readKept(db, WAIT, []).filter((x) => !same(x, t))); // a newer count for the same ring stays
   }
   return true;
 }
+// A lesson watched or a homework Done, on its way to the cloud.
+function waitMark(db, week, kind, item, done) {
+  if (!where.cloud || !KEY_RE.test(String(week))) return;
+  waitFor(db, { action: 'quest_mark', week, kind, item: String(item), done: Boolean(done) });
+  sendTicks(db).catch(() => {});
+}
 export async function syncTicks(db) {
-  if (!where.cloud || !(await sendTicks(db))) return false;
+  if (!where.cloud) return false;
+  if (!readKept(db, MARKS_UP, null)) {
+    for (const m of db.prepare('SELECT week_key, piece FROM quest_marks WHERE deleted_at IS NULL').all()) {
+      if (KEY_RE.test(m.week_key)) waitFor(db, { action: 'quest_mark', week: m.week_key, kind: 'homework', item: String(m.piece), done: true });
+    }
+    writeKept(db, MARKS_UP, { at: now() });
+  }
+  if (!(await sendTicks(db))) return false;
   try {
     const got = await where.cloud(db, { action: 'quest_ticks' });
     if (got && got.ticks && typeof got.ticks === 'object' && !Array.isArray(got.ticks)) { writeKept(db, 'quest.ticks', got.ticks); return true; }
@@ -171,8 +200,7 @@ export function setTick(db, { week, day, practice, count, stop } = {}) {
   w[day] = { ...(w[day] ?? {}), [practice]: n };
   writeKept(db, 'quest.ticks', { ...ticks, [week]: w });
   if (where.cloud) {
-    const wait = readKept(db, WAIT, []).filter((t) => !(t.week === week && t.day === day && t.practice === practice));
-    writeKept(db, WAIT, [...wait, { week, day, practice, count: n, stop: stop === true }].slice(-500));
+    waitFor(db, { week, day, practice, count: n, stop: stop === true });
     sendTicks(db).catch(() => {});
   }
   return { week, day, practice, count: n };
@@ -185,6 +213,7 @@ export function setFilm(db, id, { at, max, done, week } = {}) {
   const num = (x, d) => (Number.isFinite(Number(x)) && Number(x) >= 0 ? Math.min(Number(x), 36000) : d);
   const next = { at: num(at, was.at), max: Math.max(was.max, num(max, 0), num(at, 0)), done: Boolean(was.done || done) };
   writeKept(db, 'quest.films', { ...films, [id]: next, ...(KEY_RE.test(String(week)) ? { last: { week, film: id } } : {}) });
+  if (next.done && !was.done) waitMark(db, week, 'film', id, true); // watched to the end: Daniel sees it on his summary
   return next;
 }
 // The highlights on one call's transcript, all at once (they are few). → the list kept
@@ -218,7 +247,7 @@ export async function questPage(db) {
         homework: (w.homework ?? []).map((h, i) => {
           const work = workOf(db, key, i + 1);
           const done = isDone(db, key, i + 1);
-          return { piece: i + 1, text: h.text, plain: plainWords(String(h.text ?? '')), where: [...WHERE, 'report'].includes(h.where) ? h.where : 'elsewhere', picture: typeof h.picture === 'string' ? h.picture : '', label: labelOf(w.number, i + 1), done, work, ...standing(done, work) };
+          return { piece: i + 1, text: h.text, plain: plainWords(String(h.text ?? '')), where: [...WHERE, 'report', 'life'].includes(h.where) ? h.where : 'elsewhere', picture: typeof h.picture === 'string' ? h.picture : '', label: labelOf(w.number, i + 1), done, work, ...standing(done, work) };
         }),
       };
     }),
@@ -259,6 +288,7 @@ export async function setDone(db, number, piece, on) {
   } else {
     db.prepare('UPDATE quest_marks SET deleted_at = ?, updated_at = ? WHERE week_key = ? AND piece = ? AND deleted_at IS NULL').run(time, time, key, n);
   }
+  waitMark(db, key, 'homework', n, on);
   return { piece: n, done: Boolean(on) };
 }
 
@@ -356,6 +386,7 @@ export function takePhoneDone(db, note) {
   } else if (!isDone(db, w.key, w.piece)) {
     db.prepare('INSERT INTO quest_marks (id, created_at, updated_at, week_key, piece) VALUES (?, ?, ?, ?, ?)').run(randomUUID(), time, time, w.key, w.piece);
   }
+  waitMark(db, w.key, 'homework', w.piece, note.on !== false);
   return true;
 }
 

@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran Quest', posts = [], guides = {}, groups = null, questWeeks = [], questLinks = {} } = {}) {
   // students: { <library key>: { id, name, group? } }; guides: { <guide key>: name }; groups: [{ code, title }] (default: just the one)
   const state = { posts: posts.map((p) => ({ comments: [], likes: [], done: [], flags: [], pictures: [], comments_on: true, group: p.tab === 'news' ? null : group, ...p })),
-    pictures: new Map(), nextId: 100, asked: [], tells: [], phones: new Map(), guidePhones: new Map(), pushes: new Map(), reminders: new Map(), ticked: [], rings: new Map(), ticksOff: false, remindersOff: false, groups: (groups ?? [{ code: group, title }]).map((g) => ({ closed: false, ...g })),
+    pictures: new Map(), nextId: 100, asked: [], tells: [], phones: new Map(), guidePhones: new Map(), pushes: new Map(), reminders: new Map(), ticked: [], rings: new Map(), marks: new Map(), ticksOff: false, summaryOff: false, remindersOff: false, groups: (groups ?? [{ code: group, title }]).map((g) => ({ closed: false, ...g })),
     questWeeks: questWeeks.map((w) => ({ group, ...w })), // the Quest shelf (cloud/quest.sql): { group, number, ...week, transcript }
     questLinks: new Map(Object.entries(questLinks)) }; // each student's own practice link, by student id
   for (const s of Object.values(students)) { s.group ??= group; s.paused ??= false; }
@@ -81,10 +81,11 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
       // alerts on the phone (cloud/group-push.sql): a phone's address and switches; what waits for it is put in `waiting`
       case 'push_key': return json(200, { key: 'BPkQ1ozOsbX1H0Lb3n7qY8n6S0p0bW7j2rS0vYqJcQ0eYvK8m4v5mV9l8dYgk3vK5o8n2q1w6eJ8tC3yR7uZ0aU' });
       case 'push_sub': {
-        if (!phoneOf(keyOf(auth))) return err('nokey', 401);
+        const guidePhone = state.guidePhones.has(sha(keyOf(auth))); // Daniel's phone (cloud/quest-remind.sql), with its own switches
+        if (!phoneOf(keyOf(auth)) && !guidePhone) return err('nokey', 401);
         if (msg.old) state.pushes.delete(msg.old);
         if (!msg.endpoint) return json(200, { on: false });
-        const kinds = (msg.kinds ?? []).filter((k) => ['news', 'feed', 'reply', 'due', 'answer'].includes(k)).sort();
+        const kinds = (msg.kinds ?? []).filter((k) => (guidePhone ? ['news', 'feed', 'reply', 'report', 'claude', 'flag'] : ['news', 'feed', 'reply', 'due', 'answer']).includes(k)).sort();
         state.pushes.set(msg.endpoint, { student: s.id, kinds, waiting: state.pushes.get(msg.endpoint)?.waiting ?? [] });
         return json(200, { on: true, kinds });
       }
@@ -111,6 +112,7 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
         const mine = state.rings.get(s.id) ?? {};
         mine[msg.week] ??= {}; mine[msg.week][msg.day] ??= {}; mine[msg.week][msg.day][msg.practice] = msg.count;
         state.rings.set(s.id, mine);
+        if (msg.count > 0) (state.lastTick ??= {})[s.id] = new Date().toISOString();
         if (msg.stop === true) state.ticked.push({ day: msg.day, count: msg.count });
         return json(200, { ok: true });
       }
@@ -118,7 +120,37 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
         if (state.ticksOff) return json(400, { error: `Unknown action: ${msg.action}` });
         return json(200, { ticks: state.rings.get(s.id) ?? {} });
       }
-      case 'push_state': { const p = state.pushes.get(msg.endpoint); return json(200, { on: Boolean(p), kinds: p?.kinds ?? ['answer', 'due', 'news', 'reply'] }); }
+      // Lessons watched and homework Done, and Daniel's read of each student (cloud/quest-summary.sql); summaryOff: before that file
+      case 'quest_mark': {
+        if (state.summaryOff) return json(400, { error: `Unknown action: ${msg.action}` });
+        const ok = /^[A-Za-z0-9_-]{1,20}-\d{1,3}$/.test(msg.week ?? '') && ['film', 'homework'].includes(msg.kind) && /^[A-Za-z0-9_.:-]{1,80}$/.test(msg.item ?? '')
+          && typeof msg.done === 'boolean';
+        if (!ok) return err('bad', 400);
+        const mine = state.marks.get(s.id) ?? new Map();
+        mine.set(`${msg.week}|${msg.kind}|${msg.item}`, msg.done);
+        state.marks.set(s.id, mine);
+        return json(200, { ok: true });
+      }
+      case 'quest_summary': {
+        if (state.summaryOff) return json(400, { error: `Unknown action: ${msg.action}` });
+        if (!s.guide) return err('guideonly', 403);
+        if (!groupOf(msg.group)) return err('group', 400);
+        const inGroup = (w) => w.startsWith(`${msg.group}-`);
+        const list = (id, kind) => {
+          const out = {};
+          for (const [k, done] of state.marks.get(id) ?? []) {
+            const [week, kd, item] = k.split('|');
+            if (done && kd === kind && inGroup(week)) (out[week] ??= []).push(item);
+          }
+          for (const w of Object.keys(out)) out[w].sort();
+          return out;
+        };
+        return json(200, { students: Object.values(students).filter((m) => m.group === msg.group).map((m) => {
+          const rings = Object.fromEntries(Object.entries(state.rings.get(m.id) ?? {}).filter(([w]) => inGroup(w)));
+          return { student_id: m.id, name: m.name ?? null, ticks: rings, films: list(m.id, 'film'), homework: list(m.id, 'homework'), last_tick: state.lastTick?.[m.id] ?? null };
+        }) });
+      }
+      case 'push_state': { const p = state.pushes.get(msg.endpoint); return json(200, { on: Boolean(p), kinds: p?.kinds ?? (s.guide ? ['claude', 'feed', 'flag', 'news', 'reply', 'report'] : ['answer', 'due', 'news', 'reply']) }); }
       case 'push_take': {
         const p = state.pushes.get(msg.endpoint);
         if (!p || p.student !== s.id) return json(200, { items: [] });

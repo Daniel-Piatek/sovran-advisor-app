@@ -1,6 +1,6 @@
 // The new Sovran Quest on go Sovran (2026-11-28, the owner's phone design, sketch version 26 in the course-lessons
-// project files, and his answers on the Quest Build Plan). Shown to Daniel first, as a preview on his own go Sovran;
-// students keep the Quest they have (quest.js) until he says it is really ready.
+// project files, and his answers on the Quest Build Plan). The only Quest since everyone was switched over in one go
+// (his launch rule of 28 Nov 2026).
 //
 // The screens (each says where you are, and each block what it is):
 //   0  Sovran Quest      the weeks that have opened (never one ahead), and Group Calls
@@ -27,14 +27,15 @@
 
 import { richText, plainText, transcriptLines, standing, weekKey } from './quest.js';
 import { textIndex, offsetOf, locate, wrap, wholeWords } from './anchor.js';
-import { alertsHere, allowAlerts } from './push.js';
+import { alertsHere, allowAlerts, firstKinds } from './push.js';
 
 const $ = (id) => document.getElementById(id);
 const WEEKS = 'sovran.phone.quest-weeks';
 const PENDING = 'sovran.phone.quest-pending';
 const FILMS = 'sovran.phone.qn-films';   // { filmId: { at, max, done } } and last: { week, film }
 const TICKS = 'sovran.phone.qn-ticks';   // { weekKey: { day: { practiceId: count } } }, shared with the computer (cloud/quest-ticks.sql)
-const TICK_WAIT = 'sovran.phone.qn-tick-wait'; // [{ week, day, practice, count, stop }]: rings not yet in the cloud, oldest first
+const TICK_WAIT = 'sovran.phone.qn-tick-wait'; // [{ week, day, practice, count, stop }]: rings not yet in the cloud, oldest first,
+                                               // and [{ action: 'quest_mark', week, kind, item, done }]: a lesson watched, a homework Done
 const TICKS_UP = 'sovran.phone.qn-ticks-up';   // the rings made before they were shared have been sent once
 const QMARKS = 'sovran.phone.qn-marks'; // { weekKey: [{ id, quote, prefix, suffix, comment, at }] }: transcript highlights
 const REMIND = 'sovran.phone.qn-remind'; // Training Reminders: { remind, days (0 Sunday to 6 Saturday), times ['08:00', …], sent }
@@ -46,7 +47,7 @@ const HLS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ORDINAL = ['', 'once', 'twice', 'three times', 'four times', 'five times'];
 // The colour and label of each kind of homework (the owner's choice, 28 Nov: a stripe on the left and a bold label).
-const KINDS = { journal: { label: 'JOURNAL', colour: '#ffe500' }, report: { label: 'SOVRAN PATTERN REPORT', colour: '#d9c14b' }, advisor: { label: 'SOVRAN ADVISOR', colour: '#a98be0' } };
+const KINDS = { journal: { label: 'JOURNAL', colour: '#ffe500' }, report: { label: 'SOVRAN PATTERN REPORT', colour: '#d9c14b' }, advisor: { label: 'SOVRAN ADVISOR', colour: '#a98be0' }, life: { label: 'IN REAL LIFE', colour: '#5fd17f' } }; // In Real Life: D, 2026-11-28
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -76,6 +77,22 @@ const titleCase = (s) => String(s ?? '').toUpperCase();
 const pictureSrc = (key) => (key ? `brand/quest/${key}.png` : '');
 const filmSrc = (f) => `https://stream.mux.com/${encodeURIComponent(f.playback_id)}.m3u8?token=${encodeURIComponent(f.token)}`;
 const thumbSrc = (f) => (f?.playback_id && f.thumb ? `https://image.mux.com/${encodeURIComponent(f.playback_id)}/thumbnail.jpg?token=${encodeURIComponent(f.thumb)}` : '');
+// A lesson's own cover picture (2026-11-29, the owner's wish: "each Quest film should show its own cover picture ... Mux's
+// own frame is used only when a film has no cover"). Daniel puts it in the cloud's private picture store with the week
+// (APP Daniel, Quest weeks); the phone fetches it once with its key. Daniel's preview hands it over as cover_src.
+const COVER = /^[A-Z0-9-]{2,20}\/[A-Za-z0-9_-]{22}\.jpg$/;
+const covers = new Map(); // path → a promise of the picture's object URL ('' when it can't be had)
+function coverOf(f, access) {
+  if (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(String(f?.cover_src ?? ''))) return Promise.resolve(f.cover_src);
+  const path = String(f?.cover ?? '');
+  const to = typeof access === 'function' ? access() : access;
+  if (!COVER.test(path) || !to?.url || !to?.key) return Promise.resolve('');
+  if (!covers.has(path)) {
+    covers.set(path, fetch(`${to.url}/picture/${path}`, { headers: { Authorization: `Bearer ${to.key}` } })
+      .then((r) => (r.ok ? r.blob() : null)).then((b) => (b ? URL.createObjectURL(b) : '')).catch(() => ''));
+  }
+  return covers.get(path).then((url) => { if (!url) covers.delete(path); return url; });
+}
 
 // ---- Time in the group's place (the call is "Monday, 6 PM" in Athens; a student elsewhere sees their own time) ----
 function offsetAt(ms, tz) {
@@ -201,19 +218,30 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   // ---- The rings, shared with the computer through the cloud (2026-11-28, the owner's wish) ----
   // A ring changed here waits in TICK_WAIT until the cloud has it; once nothing waits, the cloud's rings are read and
   // kept here, so a tick made on Sovran Central shows on the phone too. Rings made before they were shared go up once.
-  const sameRing = (a, b) => a.week === b.week && a.day === b.day && a.practice === b.practice;
+  // The same line carries a lesson watched to the end and a homework marked Done, for Daniel's summary of each student
+  // (cloud/quest-summary.sql): only the mark, never what the student wrote.
+  const sameRing = (a, b) => (a.action === 'quest_mark'
+    ? b.action === 'quest_mark' && a.week === b.week && a.kind === b.kind && a.item === b.item
+    : b.action !== 'quest_mark' && a.week === b.week && a.day === b.day && a.practice === b.practice);
   function waitTick(t) {
     tickWait = [...tickWait.filter((x) => !sameRing(x, t)), t].slice(-500);
     write(TICK_WAIT, tickWait);
   }
-  async function sendTicks() {
+  let sendingNow = null; // one sender at a time: a second ask waits for the one already on its way
+  function sendTicks() {
+    sendingNow ??= sendWaiting().finally(() => { sendingNow = null; });
+    return sendingNow;
+  }
+  async function sendWaiting() {
     while (tickWait.length) {
       if (!available()) return false;
       const t = tickWait[0];
       try { await ask({ action: 'quest_tick', ...t }); } catch (err) {
-        if (err.code !== 'bad') return false; // no signal, or a cloud that doesn't keep rings yet: tried again later
+        // no signal, or a cloud that doesn't keep rings yet: tried again later (a mark the cloud refuses is let go,
+        // so it never holds up the rings behind it)
+        if (err.code !== 'bad' && !(t.action === 'quest_mark' && err.status === 400)) return false;
       }
-      tickWait = tickWait.filter((x) => !(sameRing(x, t) && x.count === t.count)); // a newer count for the same ring stays
+      tickWait = tickWait.filter((x) => JSON.stringify(x) !== JSON.stringify(t)); // a newer count for the same ring stays
       write(TICK_WAIT, tickWait);
     }
     return true;
@@ -370,8 +398,10 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       const s = filmState(f);
       const chapters = (f.chapters ?? []).length > 1 ? ` · ${f.chapters.length} chapters` : '';
       const thumb = thumbSrc(f);
+      const pic = el('span', { class: 'qn-thumb', style: thumb ? { backgroundImage: `url("${thumb}")` } : null }, el('span', { class: 'qn-thumb-n' }, String(i + 1)), el('span', { 'aria-hidden': 'true' }, '▶'));
+      coverOf(f, access).then((url) => { if (url) pic.style.backgroundImage = `url("${url}")`; });
       out.push(el('button', { type: 'button', class: 'qn-film', onclick: () => go({ s: 'lesson', week: w.number, film: f.id }) },
-        el('span', { class: 'qn-thumb', style: thumb ? { backgroundImage: `url("${thumb}")` } : null }, el('span', { class: 'qn-thumb-n' }, String(i + 1)), el('span', { 'aria-hidden': 'true' }, '▶')),
+        pic,
         el('span', { class: 'qn-film-words' }, el('b', {}, f.title), el('small', {}, `${minutes(f.duration)}${chapters}`),
           s.done ? el('span', { class: 'qn-ok' }, '✓ Watched') : s.max > 0 ? el('span', { class: 'qn-mini' }, el('i', { style: { width: `${Math.min(100, Math.round((s.max / (f.duration || 1)) * 100))}%` } })) : null)));
     });
@@ -411,10 +441,11 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
           el('span', { class: 'qn-sub' }, practiceLine({ ...p, per_day: perDay(w, p) }, true), isNew(p) ? el('span', { class: 'qn-new' }, 'New this week') : null), how),
         el('div', { class: 'qn-rings' }, ...rings));
     });
-    const last = DAYS[dateOf(days.at(-1)).getDay()].toUpperCase();
+    // The heading names the first and the last day shown, as the computer's does (29 Nov 2026).
+    const first = DAYS[dateOf(days[0]).getDay()].toUpperCase(), last = DAYS[dateOf(days.at(-1)).getDay()].toUpperCase();
     const stop = stopOf(w);
     return [
-      part(`THE DAILY PRACTICE, MONDAY TO ${last}`, 'Pick a day, then tick each time you do it.'),
+      part(`THE DAILY PRACTICE, ${first} TO ${last}`, 'Pick a day, then tick each time you do it.'),
       el('div', { class: 'qn-days' }, ...chips), key,
       el('p', { class: 'qn-dayname' }, titleCase(DAYS[dateOf(dayChosen).getDay()])),
       ...rows,
@@ -503,14 +534,15 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       const allow = el('button', { type: 'button', class: 'qn-backbtn qn-allow' }, 'Allow alerts');
       allow.addEventListener('click', async () => {
         allow.disabled = true;
-        try { await allowAlerts({ ask, access, kinds: guide() ? [] : undefined }); } catch { say('Alerts couldn’t be switched on. Try again in a minute.'); }
+        try { await allowAlerts({ ask, access, kinds: firstKinds(guide()) }); } catch { say('Alerts couldn’t be switched on. Try again in a minute.'); }
         await sendRemind();
         fillAlerts();
       });
       here.replaceChildren(line('Reminders come as alerts on this phone.'), allow);
       return;
     }
-    here.replaceChildren(remind.sent ? null : line('Your times are kept on this phone. The reminders start soon.'));
+    // Alerts allowed (the owner, 28 Nov: say so, never a blank or a stray word).
+    here.replaceChildren(remind.sent ? line(el('b', { class: 'qn-alerts-on' }, '✓ Alerts on.'), ' Reminders come at your times.') : line('Your times are kept on this phone. The reminders start soon.'));
   }
 
   // This week: the homework, each card in the colour of what it uses, with the character it is about.
@@ -539,6 +571,8 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       pending.push({ week: keyOf(w), piece, done: on, at });
       keepPending();
       leave({ kind: 'quest_done', group: w.group, number: w.number, piece, on, at });
+      waitTick({ action: 'quest_mark', week: keyOf(w), kind: 'homework', item: String(piece), done: Boolean(on) });
+      sendTicks();
     }
     render();
   }
@@ -552,6 +586,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     const s = filmState(f);
     const n = list.indexOf(f) + 1;
     const video = el('video', { class: 'qn-video', controls: true, playsinline: true, preload: 'metadata', poster: thumbSrc(f) || null });
+    coverOf(f, access).then((url) => { if (url) video.poster = url; });
     const chapters = el('div', { class: 'qn-chapters' });
     const drawChapters = (at) => {
       const list2 = f.chapters ?? [];
@@ -571,6 +606,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
         progress: (at, duration) => {
           const st = filmState(f);
           films[f.id] = { at, max: Math.max(st.max, at), done: st.done || (duration > 0 && at >= duration - 15) };
+          if (films[f.id].done && !st.done) { waitTick({ action: 'quest_mark', week: keyOf(w), kind: 'film', item: f.id, done: true }); sendTicks(); }
           films.last = { week: keyOf(w), film: f.id };
           write(FILMS, films);
           drawChapters(at);
@@ -588,7 +624,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     ];
   }
 
-  // A signed Mux film in a video element: Safari plays it as it is, other browsers through hls.js (loaded only then).
+  // A signed Mux film in a video element: an iPhone plays it as it is, every other browser through hls.js (loaded only then).
   function attach(video, f, { start = 0, progress }) {
     let hls = null;
     let last = 0;
@@ -597,7 +633,9 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     video.addEventListener('loadedmetadata', begin, { once: true });
     video.addEventListener('timeupdate', () => { const now = Date.now(); if (now - last > 4000) { last = now; progress(video.currentTime, video.duration || f.duration); } });
     for (const e of ['pause', 'ended', 'seeked', 'play']) video.addEventListener(e, () => progress(video.currentTime, video.duration || f.duration));
-    if (video.canPlayType('application/vnd.apple.mpegurl')) video.src = src;
+    // The phone's own player only where there is no other way (an iPhone: no MediaSource). An Android phone says it can play
+    // HLS but shows a broken film for a signed Mux stream (the owner's phone, 29 Nov 2026), so it goes through hls.js too.
+    if (!window.MediaSource && video.canPlayType('application/vnd.apple.mpegurl')) video.src = src;
     else {
       loadHls().then((Hls) => {
         if (!Hls?.isSupported()) { video.src = src; return; }
@@ -930,6 +968,8 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     words.addEventListener('input', () => { send.disabled = !words.value.trim(); });
     send.addEventListener('click', async () => {
       send.disabled = true; status.textContent = '';
+      // Daniel's own phone shows the same box, to see what students see; his question would come to himself, so it stays here.
+      if (guide()) { sheet.hidden = true; say('This is what a student sees. Yours wasn’t sent: it would come to you.'); return; }
       try {
         const w = current();
         const answer = await ask({ action: 'tell', kind: 'question', why: words.value.trim(), place: 'app', context: { from: 'go Sovran', ...(w ? { quest: `Sovran Quest · Week ${w.number}` } : {}) } });
@@ -955,6 +995,14 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   }
   function leaving() { stopPlayer(); hidePick(); document.body.classList.remove('in-qn'); }
   const has = () => weeks.length > 0;
+  // The line under Sovran Quest on the first screen: this week, and how much of its homework is Done.
+  const line = () => {
+    if (!weeks.length) return '';
+    const w = current();
+    const hw = w.homework ?? [];
+    if (sample || !hw.length) return `Week ${w.number}`; // Daniel's phone too, from his own Done (29 Nov 2026)
+    return `Week ${w.number} · ${hw.filter((_, i) => homeworkDone(w, i)).length} of ${hw.length} done`;
+  };
   // From a Training Reminder (sw.js, ?open=quest&tab=daily): this week's Every day, on today.
   async function openToday() {
     if (!weeks.length) await check();
@@ -965,5 +1013,5 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   }
   document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && !$('qn').hidden && where.s !== 'lesson' && where.s !== 'how') { await check(); render(); } });
 
-  return { check, open, openToday, render, leaving, openStuck, has };
+  return { check, open, openToday, render, leaving, openStuck, has, line };
 }

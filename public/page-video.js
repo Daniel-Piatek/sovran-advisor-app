@@ -8,7 +8,7 @@ import { el, icon } from './ui.js';
 
 // Which page has which film; name: the page in "How … works"; module: the small button back, "← <module> Module".
 export const PAGE_FILMS = [
-  { path: /^\/quest(\/|$)/, film: 'quest', name: 'Sovran Quest', module: 'Sovran Quest' },
+  { path: /^\/quest(\/|$)/, film: 'quest', name: 'Sovran Quest', module: 'Sovran Quest' }, // the new Quest's film (29 Nov 2026)
   { path: /^\/group(\/|$)/, film: 'group', name: 'Group Circle', module: 'Group Circle' },
   { path: /^\/tasks(\/|$)/, film: 'tasks', name: 'Tasks', module: 'Tasks' },
   { path: /^\/planner(\/|$)/, film: 'planner', name: 'the Planner', module: 'Planner' },

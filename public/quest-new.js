@@ -4,8 +4,8 @@
 // homework). Group Calls has every call: summary, replay, Ask, and the whole transcript folded under them, searchable,
 // where words can be selected to highlight, comment on, save to the Inbox or ask Sovran Advisor about.
 //
-// Shown only where it has been switched on (/quest?new=1, kept in this browser; /quest?new=0 goes back) until the owner
-// switches everyone over in one go. Students keep the Quest they have (public/quest.js) until then.
+// The only Quest since the owner switched everyone over in one go (his launch rule of 28 Nov 2026); the Quest before it,
+// with its link to Xperiencify, is gone.
 //
 //   /quest                          this week, Lessons           /quest/week-<n>[/daily|/homework]  a week and its tab
 //   /quest/week-<n>/lesson/<film>   a lesson                     /quest/week-<n>/how/<practice>     How to do it
@@ -19,12 +19,12 @@ import { el, icon, request } from './ui.js';
 import { screen, app, navigate, openAssistantWith, onLeave } from './shell.js';
 import { textIndex, offsetOf, locate, wrap } from './report-marks.js';
 
-const FLAG = 'sovran.quest-new'; // switched on and off by public/quest.js (newQuestOn)
 const HLS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ORDINAL = ['', 'once', 'twice', 'three times', 'four times', 'five times'];
 // The label and colour of each kind of homework (the owner, 28 Nov: a stripe on the left and a bold label).
-const KINDS = { journal: { label: 'JOURNAL', colour: 'var(--qd-journal)', go: 'Write in my Journal' }, report: { label: 'SOVRAN PATTERN REPORT', colour: 'var(--qd-pattern)', go: 'Open my report' }, advisor: { label: 'SOVRAN ADVISOR', colour: 'var(--qd-advisor)', go: 'Ask Sovran Advisor' } };
+const KINDS = { journal: { label: 'JOURNAL', colour: 'var(--qd-journal)', go: 'Write in my Journal' }, report: { label: 'SOVRAN PATTERN REPORT', colour: 'var(--qd-pattern)', go: 'Open my report' }, advisor: { label: 'SOVRAN ADVISOR', colour: 'var(--qd-advisor)', go: 'Ask Sovran Advisor' },
+  life: { label: 'IN REAL LIFE', colour: 'var(--qd-life)', go: '' } }; // In Real Life (D, 2026-11-28): done out in their day, nothing to open
 
 // ---- Small helpers ----
 const two = (n) => String(n).padStart(2, '0');
@@ -43,6 +43,21 @@ const safeColour = (c) => (/^#[0-9a-f]{3,8}$/i.test(String(c ?? '')) || /^var\(-
 const picture = (key) => (/^[a-z-]{1,30}$/.test(String(key ?? '')) ? `/brand/quest/${key}.png` : '');
 const filmSrc = (f) => `https://stream.mux.com/${encodeURIComponent(f.playback_id)}.m3u8?token=${encodeURIComponent(f.token)}`;
 const thumbSrc = (f) => (f?.playback_id && f.thumb ? `https://image.mux.com/${encodeURIComponent(f.playback_id)}/thumbnail.jpg?token=${encodeURIComponent(f.thumb)}` : '');
+// A lesson's own cover picture (2026-11-29, the owner's wish: "each Quest film should show its own cover picture ... Mux's
+// own frame is used only when a film has no cover"): from the cloud's private picture store, through this computer, which
+// keeps it once fetched (server.js /api/quest/covers). Shown over Mux's frame, which stays underneath until it comes.
+const coverSrc = (f) => (/^[A-Z0-9-]{2,20}\/[A-Za-z0-9_-]{22}\.jpg$/.test(String(f?.cover ?? '')) ? `/api/quest/covers/${f.cover}` : '');
+const thumbStyle = (f) => {
+  const layers = [coverSrc(f), thumbSrc(f)].filter(Boolean).map((u) => `url("${u}")`);
+  return layers.length ? `background-image: ${layers.join(', ')}` : null;
+};
+function coverPoster(video, f) {
+  const src = coverSrc(f);
+  if (!src) return;
+  const probe = new Image();
+  probe.onload = () => { video.poster = src; };
+  probe.src = src;
+}
 const keyOf = (w) => `${w.group}-${w.number}`;
 const calendarIcon = () => { const t = document.createElement('template'); t.innerHTML = '<svg class="qd-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'; return t.content.firstChild; };
 
@@ -163,7 +178,8 @@ async function load() {
   ({ renderMarkdown: rich } = await import('./editor.js'));
   page = await request('GET', '/api/quest');
   const open = page.weeks.filter((w) => !w.opens_at || Date.parse(w.opens_at) <= Date.now()).sort((a, b) => a.number - b.number);
-  sample = !open.some((w) => (w.films ?? []).length || (w.practices ?? []).length);
+  // Sample weeks only on Daniel's own copy, while no week has films or practices yet: a student always sees the real weeks.
+  sample = Boolean(page.guide) && !open.some((w) => (w.films ?? []).length || (w.practices ?? []).length);
   if (sample) {
     weeks = sampleWeeks();
     sampleKept.ticks = page.kept?.ticks ?? {}; // the rings are kept and shared with the phone, the sample weeks' too
@@ -205,11 +221,9 @@ function draw(sub) {
 }
 
 const title = () => el('header', { class: 'top-bar' }, el('h1', { class: 'top-bar-title quest-title' }, 'Sovran Quest'));
-// Only where it was switched on: says so, with the way back, and that the weeks are samples while they are.
+// Only while the sample weeks are on show (Daniel's own copy): says they are samples.
 function preview() {
-  return el('div', { class: 'qd-preview' },
-    el('span', {}, sample ? 'Preview of the new Quest, with sample weeks: your real weeks show once their films and practices are in.' : 'Preview of the new Quest, on this computer only.'),
-    el('a', { href: '/quest?new=0', class: 'qd-preview-off', onclick: (e) => { e.preventDefault(); try { localStorage.removeItem(FLAG); } catch { /* nothing kept */ } navigate('/quest'); } }, 'Back to the current Quest'));
+  return sample ? el('div', { class: 'qd-preview' }, el('span', {}, 'Sample weeks: your real weeks show once their films and practices are in.')) : document.createTextNode(''); // never "null" on the page
 }
 const part = (label, line) => el('p', { class: 'qd-part' }, el('b', {}, label), line ? el('span', {}, line) : null);
 const rule = () => el('hr', { class: 'qd-rule' });
@@ -281,10 +295,9 @@ function lessonsTab(w) {
   out.push(part(`THE LESSONS FOR WEEK ${w.number}`, 'Watch them in order.'));
   out.push(el('div', { class: 'qd-films' }, ...list.map((f, i) => {
     const s = filmState(f);
-    const thumb = thumbSrc(f);
     const chapters = (f.chapters ?? []).length > 1 ? ` · ${f.chapters.length} chapters` : '';
     return el('a', { class: 'qd-film', href: `/quest/week-${w.number}/lesson/${encodeURIComponent(f.id)}` },
-      el('span', { class: 'qd-thumb', style: thumb ? `background-image: url("${thumb}")` : null }, el('span', { class: 'qd-thumb-n' }, String(i + 1)), el('span', { class: 'qd-thumb-play', 'aria-hidden': 'true' }, '▶')),
+      el('span', { class: 'qd-thumb', style: thumbStyle(f) }, el('span', { class: 'qd-thumb-n' }, String(i + 1)), el('span', { class: 'qd-thumb-play', 'aria-hidden': 'true' }, '▶')),
       el('span', { class: 'qd-film-words' }, el('b', {}, f.title), el('small', {}, `${minutes(f.duration)}${chapters}`),
         s.done ? el('span', { class: 'qd-ok' }, '✓ Watched') : s.max > 0 ? el('span', { class: 'qd-mini' }, el('i', { style: `width: ${Math.min(100, Math.round((s.max / (f.duration || 1)) * 100))}%` })) : null));
   })));
@@ -321,7 +334,8 @@ function dailyTab(w) {
           onclick: () => tick(w, d, p, i + 1 <= n ? i : i + 1),
         }, i < n ? '✓' : p.per_day > 1 ? String(i + 1) : '')));
       }))));
-  return [part('THE DAILY PRACTICE, MONDAY TO FRIDAY', 'Tick each time you do it.'), grid, rule(), el('p', { class: 'qd-foot' }, 'Your ticks show on go Sovran and Sovran Central.')];
+  const range = `${DAYS[dateOf(days[0]).getDay()]} to ${DAYS[dateOf(days.at(-1)).getDay()]}`.toUpperCase(); // the days shown, as go Sovran's heading (29 Nov 2026)
+  return [part(`THE DAILY PRACTICE, ${range}`, 'Tick each time you do it.'), grid, rule(), el('p', { class: 'qd-foot' }, 'Your ticks show on go Sovran and Sovran Central.')];
 }
 function practiceLine(p) {
   if (p.per_day === 1) return 'Once a day';
@@ -356,7 +370,7 @@ function homeworkTab(w) {
         kind ? el('span', { class: 'qd-kindl' }, kind.label) : null,
         el('div', { class: 'qd-rich' }, ...rich(h.text)),
         el('div', { class: 'qd-card-acts' }, done,
-          kind ? el('button', { type: 'button', class: 'qd-go', onclick: () => startHomework(w, h) }, `${kind.go} ›`) : null)),
+          kind?.go ? el('button', { type: 'button', class: 'qd-go', onclick: () => startHomework(w, h) }, `${kind.go} ›`) : null)),
       picture(pic) ? el('img', { class: 'qd-stand', src: picture(pic), alt: '' }) : null);
   }))];
 }
@@ -384,6 +398,7 @@ function drawLesson(w, id) {
   const n = list.indexOf(f) + 1;
   const s = filmState(f);
   const video = el('video', { class: 'qd-video', controls: true, playsinline: true, preload: 'metadata', poster: thumbSrc(f) || null });
+  coverPoster(video, f);
   const chapters = el('div', { class: 'qd-chapters' });
   const drawChapters = (at) => {
     const cs = f.chapters ?? [];
@@ -426,7 +441,7 @@ async function keepFilm(w, f, at, duration) {
   kept.films = { ...kept.films, [f.id]: next, last: { week: keyOf(w), film: f.id } };
   if (!sample) request('PUT', `/api/quest/films/${encodeURIComponent(f.id)}`, { ...next, week: keyOf(w) }).catch(() => { /* kept again at the next moment */ });
 }
-// A signed Mux film: Safari plays it as it is, other browsers through hls.js (loaded only then).
+// A signed Mux film: an iPhone plays it as it is, every other browser through hls.js (loaded only then).
 function attach(video, f, { start = 0, progress }) {
   let hls = null;
   let last = 0;
@@ -434,7 +449,9 @@ function attach(video, f, { start = 0, progress }) {
   video.addEventListener('loadedmetadata', () => { if (start > 0) { try { video.currentTime = start; } catch { /* set once it can be */ } } }, { once: true });
   video.addEventListener('timeupdate', () => { const now = Date.now(); if (now - last > 4000) { last = now; progress(video.currentTime, video.duration || f.duration); } });
   for (const e of ['pause', 'ended', 'seeked', 'play']) video.addEventListener(e, () => progress(video.currentTime, video.duration || f.duration));
-  if (video.canPlayType('application/vnd.apple.mpegurl')) video.src = src;
+  // The phone's own player only where there is no other way (an iPhone: no MediaSource). An Android phone says it can play
+  // HLS but shows a broken film for a signed Mux stream (the owner's phone, 29 Nov 2026), so it goes through hls.js too.
+  if (!window.MediaSource && video.canPlayType('application/vnd.apple.mpegurl')) video.src = src;
   else {
     loadHls().then((Hls) => {
       if (!Hls?.isSupported()) { video.src = src; return; }

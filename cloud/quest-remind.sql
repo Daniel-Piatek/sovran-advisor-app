@@ -1,6 +1,6 @@
 -- Training Reminders (2026-11-28, the owner's design, screen 6 of the phone sketch): go Sovran reminds a student to do
 -- their STOP Training at the times they pick (3 to begin with, up to 5), on the days they pick (Monday to Friday to
--- begin with). Run after group-push.sql (and again whenever that is run again: this file takes over its push_sub, push_take,
+-- begin with). Run after group-push.sql (and again whenever that is run again: this file takes over its push_sub, push_take, push_run,
 -- push_result and push_state). Safe to
 -- run again. The every-minute check is in quest-remind-cron.sql.
 --
@@ -31,8 +31,11 @@ ALTER TABLE group_feed.quest_reminders ENABLE ROW LEVEL SECURITY; -- no policies
 -- Daniel's own phone (a guide key made for a phone, group_feed.guides.phone_of) may keep a push address too, so he gets
 -- the reminders as a student does. push_subs is tied to students' phone keys (group_feed.phone_keys), so his is kept
 -- beside it in guide_push_subs, with ids from the same sequence (an id names one address in either table). It goes
--- when his phone key is switched off or replaced. Nothing in push_subs changes. He gets the reminders only: Group
--- Circle's other alerts (push_run) stay for students' phones.
+-- when his phone key is switched off or replaced. Nothing in push_subs changes.
+-- Since 29 Nov 2026 (the owner: "have mine mirror the students' experience... including Group Circle alerts") his
+-- phone also gets Group Circle's alerts, with switches of its own (kinds): what a student gets (news: a new
+-- announcement, his own included, as students see it; feed: a new post in the Circle) and what he gets on his computer
+-- as the guide (reply, report, claude, flag; group-alerts.sql). push_run below looks at his phone too.
 CREATE TABLE IF NOT EXISTS group_feed.guide_push_subs (
   id        bigint PRIMARY KEY DEFAULT nextval('group_feed.push_subs_id_seq'),
   key_hash  text NOT NULL REFERENCES group_feed.guides(key_hash) ON DELETE CASCADE,
@@ -42,6 +45,34 @@ CREATE TABLE IF NOT EXISTS group_feed.guide_push_subs (
   made_at   timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE group_feed.guide_push_subs ENABLE ROW LEVEL SECURITY; -- no policies: only the function's owner role gets in
+ALTER TABLE group_feed.guide_push_subs ADD COLUMN IF NOT EXISTS kinds text[] NOT NULL DEFAULT '{news,feed,reply,report,claude,flag}';
+ALTER TABLE group_feed.guide_push_subs ADD COLUMN IF NOT EXISTS last_at timestamptz NOT NULL DEFAULT now(); -- as in push_subs
+
+-- The switches Daniel's phone can have.
+CREATE OR REPLACE FUNCTION group_feed.guide_push_kinds(p text[]) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
+  SELECT coalesce(array_agg(DISTINCT k ORDER BY k), '{}') FROM unnest(p) k WHERE k IN ('news', 'feed', 'reply', 'report', 'claude', 'flag') $$;
+
+-- What is new for Daniel's phone: his computer's alerts as the guide (group_feed.alerts), and, as a student's phone
+-- gets them, every new announcement and every new post in a Circle, in all his groups.
+CREATE OR REPLACE FUNCTION group_feed.guide_alerts(p_key_hash text, p_since timestamptz) RETURNS jsonb
+LANGUAGE plpgsql STABLE AS $$
+DECLARE r jsonb := group_feed.alerts(p_key_hash, p_since); since timestamptz; items jsonb;
+BEGIN
+  IF r ? 'error' OR NOT group_feed.guide_phone(p_key_hash) THEN RETURN r; END IF;
+  since := greatest(coalesce(p_since, now()), now() - interval '7 days');
+  SELECT coalesce(jsonb_agg(x ORDER BY (x->>'at') DESC), '[]') INTO items FROM (
+    SELECT x FROM (
+      SELECT jsonb_array_elements(r->'items') x
+      UNION ALL
+      SELECT jsonb_build_object('kind', CASE WHEN p.tab = 'news' THEN 'news' ELSE 'feed' END, 'post', p.id, 'tab', p.tab, 'group', p.group_code,
+        'post_kind', p.kind, 'author', group_feed.author_name(p.student_id, p.guide_name),
+        'text', left(p.body, 160), 'pictures', cardinality(p.pictures), 'at', p.created_at)
+        FROM group_feed.posts p
+        WHERE p.created_at > since AND p.deleted_at IS NULL AND p.hidden_at IS NULL
+          AND (p.tab = 'news' OR p.student_id IS NOT NULL)
+    ) a ORDER BY (x->>'at') DESC LIMIT 30) b;
+  RETURN jsonb_build_object('now', r->'now', 'items', items);
+END $$;
 
 -- Every push address, a student's phone or Daniel's.
 CREATE OR REPLACE VIEW group_feed.all_push_subs AS
@@ -71,10 +102,10 @@ BEGIN
     IF p_endpoint IS NULL THEN RETURN jsonb_build_object('on', false); END IF;
     IF NOT group_feed.push_endpoint_ok(p_endpoint) THEN RETURN jsonb_build_object('error', 'bad'); END IF;
     DELETE FROM group_feed.push_subs WHERE endpoint = p_endpoint;
-    INSERT INTO group_feed.guide_push_subs (key_hash, endpoint) VALUES (p_key_hash, p_endpoint)
-      ON CONFLICT (endpoint) DO UPDATE SET key_hash = EXCLUDED.key_hash, fails = 0;
+    INSERT INTO group_feed.guide_push_subs (key_hash, endpoint, kinds) VALUES (p_key_hash, p_endpoint, group_feed.guide_push_kinds(coalesce(p_kinds, '{}')))
+      ON CONFLICT (endpoint) DO UPDATE SET key_hash = EXCLUDED.key_hash, kinds = EXCLUDED.kinds, fails = 0;
     DELETE FROM group_feed.guide_push_subs WHERE key_hash = p_key_hash AND endpoint <> p_endpoint; -- one phone, one address
-    RETURN jsonb_build_object('on', true, 'kinds', '[]'::jsonb);
+    RETURN jsonb_build_object('on', true, 'kinds', to_jsonb(group_feed.guide_push_kinds(coalesce(p_kinds, '{}'))));
   END IF;
   IF NOT EXISTS (SELECT 1 FROM group_feed.phone_keys pk WHERE pk.key_hash = p_key_hash) OR group_feed.who(p_key_hash) IS NULL THEN
     RETURN jsonb_build_object('error', 'nokey');
@@ -123,10 +154,46 @@ END $$;
 
 CREATE OR REPLACE FUNCTION group_feed.push_state(p_key_hash text, p_endpoint text) RETURNS jsonb LANGUAGE sql STABLE AS $$
   SELECT CASE WHEN group_feed.who(p_key_hash) IS NULL THEN jsonb_build_object('error', 'nokey')
-    WHEN group_feed.guide_phone(p_key_hash) THEN jsonb_build_object('on', EXISTS (SELECT 1 FROM group_feed.guide_push_subs g
-      WHERE g.key_hash = p_key_hash AND g.endpoint = p_endpoint), 'kinds', '[]'::jsonb)
+    WHEN group_feed.guide_phone(p_key_hash) THEN (SELECT jsonb_build_object('on', g.id IS NOT NULL,
+      'kinds', to_jsonb(coalesce(g.kinds, '{news,feed,reply,report,claude,flag}'::text[])))
+      FROM (SELECT 1) one LEFT JOIN group_feed.guide_push_subs g ON g.key_hash = p_key_hash AND g.endpoint = p_endpoint)
     ELSE jsonb_build_object('on', s.id IS NOT NULL, 'kinds', to_jsonb(coalesce(s.kinds, '{news,reply,due,answer}'::text[]))) END
   FROM (SELECT 1) one LEFT JOIN group_feed.push_subs s ON s.key_hash = p_key_hash AND s.endpoint = p_endpoint $$;
+
+-- As in group-push.sql, and Daniel's phone (guide_alerts, his own switches).
+CREATE OR REPLACE FUNCTION group_feed.push_run(p_force boolean) RETURNS TABLE (sub_id bigint, endpoint text)
+LANGUAGE plpgsql AS $$
+DECLARE s record; r jsonb; fresh jsonb; dues bigint[];
+BEGIN
+  IF NOT p_force AND EXISTS (SELECT 1 FROM group_feed.push_vapid v WHERE v.last_run > now() - interval '10 minutes') THEN RETURN; END IF;
+  UPDATE group_feed.push_vapid SET last_run = now();
+  FOR s IN SELECT * FROM group_feed.push_subs FOR UPDATE SKIP LOCKED LOOP
+    r := group_feed.alerts(s.key_hash, s.last_at);
+    IF r ? 'error' THEN CONTINUE; END IF;
+    SELECT coalesce(jsonb_agg(x ORDER BY x->>'at'), '[]'),
+           coalesce(array_agg((x->>'post')::bigint) FILTER (WHERE x->>'kind' = 'due'), '{}')
+      INTO fresh, dues
+      FROM jsonb_array_elements(r->'items') x
+      WHERE x->>'kind' = ANY (s.kinds)
+        AND (x->>'kind' <> 'due' OR ((x->>'due_on')::date = current_date + 1 AND NOT (x->>'post')::bigint = ANY (s.due_said)));
+    UPDATE group_feed.push_subs SET last_at = (r->>'now')::timestamptz, due_said = (SELECT coalesce(array_agg(DISTINCT d), '{}') FROM unnest(due_said || dues) d),
+      waiting = CASE WHEN jsonb_array_length(fresh) = 0 THEN waiting
+                     ELSE (SELECT coalesce(jsonb_agg(w), '[]') FROM (SELECT w FROM jsonb_array_elements(waiting || fresh) WITH ORDINALITY t(w, n) ORDER BY n DESC LIMIT 10) z) END
+      WHERE id = s.id;
+    IF jsonb_array_length(fresh) > 0 THEN sub_id := s.id; endpoint := s.endpoint; RETURN NEXT; END IF;
+  END LOOP;
+  FOR s IN SELECT * FROM group_feed.guide_push_subs FOR UPDATE SKIP LOCKED LOOP
+    r := group_feed.guide_alerts(s.key_hash, s.last_at);
+    IF r ? 'error' THEN CONTINUE; END IF;
+    SELECT coalesce(jsonb_agg(x ORDER BY x->>'at'), '[]') INTO fresh
+      FROM jsonb_array_elements(r->'items') x WHERE x->>'kind' = ANY (s.kinds);
+    UPDATE group_feed.guide_push_subs SET last_at = (r->>'now')::timestamptz,
+      waiting = CASE WHEN jsonb_array_length(fresh) = 0 THEN waiting
+                     ELSE (SELECT coalesce(jsonb_agg(w), '[]') FROM (SELECT w FROM jsonb_array_elements(waiting || fresh) WITH ORDINALITY t(w, n) ORDER BY n DESC LIMIT 10) z) END
+      WHERE id = s.id;
+    IF jsonb_array_length(fresh) > 0 THEN sub_id := s.id; endpoint := s.endpoint; RETURN NEXT; END IF;
+  END LOOP;
+END $$;
 
 -- The days and times, checked: days 0 to 6, 1 to 5 times of the form HH:MM, a real time zone.
 CREATE OR REPLACE FUNCTION group_feed.quest_remind_ok(p_days int[], p_times text[], p_tz text) RETURNS boolean
@@ -213,7 +280,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['guide_phone(text)', 'quest_remind_gone()', 'push_sub(text,text,text[],text)', 'push_take(text,text)', 'push_result(bigint,boolean)', 'push_state(text,text)', 'quest_remind_add(jsonb,jsonb)', 'quest_remind_ok(int[],text[],text)', 'quest_remind_set(text,boolean,int[],text[],text)', 'quest_ticked(text,date,int)',
+  FOREACH f IN ARRAY ARRAY['guide_phone(text)', 'guide_push_kinds(text[])', 'guide_alerts(text,timestamptz)', 'push_run(boolean)', 'quest_remind_gone()', 'push_sub(text,text,text[],text)', 'push_take(text,text)', 'push_result(bigint,boolean)', 'push_state(text,text)', 'quest_remind_add(jsonb,jsonb)', 'quest_remind_ok(int[],text[],text)', 'quest_remind_set(text,boolean,int[],text[],text)', 'quest_ticked(text,date,int)',
     'quest_remind_now(group_feed.quest_reminders,timestamptz)', 'quest_remind_due(timestamptz)', 'quest_remind_run(timestamptz)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION group_feed.%s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN

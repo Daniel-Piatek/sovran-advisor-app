@@ -1754,11 +1754,19 @@ export function startServer({
     //   PUT  /api/quest/ticks                             { week, day, practice, count }: a ring on Every day
     //   PUT  /api/quest/films/:id                         { at, max, done, week }: where a lesson was left
     //   PUT  /api/quest/marks/:weekKey                    { marks }: the highlights on that call's transcript
+    //   GET  /api/quest/covers/<group>/<name>.jpg         a lesson's cover picture (kept on this computer once fetched)
     if (url.pathname === '/api/quest' || url.pathname.startsWith('/api/quest/')) {
       if (!questOn(db)) return sendJson(res, 409, { error: 'Quest is switched off in Settings › Modules.' });
       try {
         const m = (re) => url.pathname.match(re);
         if (url.pathname === '/api/quest' && req.method === 'GET') return sendJson(res, 200, await questPage(db));
+        // A lesson's cover picture (2026-11-29): from the cloud once with the library key, then kept here (group-feed.js).
+        const cover = m(/^\/api\/quest\/covers\/([A-Z0-9-]{2,20}\/[A-Za-z0-9_-]{22}\.jpg)$/);
+        if (cover && req.method === 'GET') {
+          const bytes = await group.pictureBytes(db, cover[1]);
+          res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': bytes.length, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+          return res.end(bytes);
+        }
         let hit = m(/^\/api\/quest\/weeks\/(\d+)\/transcript$/);
         if (hit && req.method === 'GET') return sendJson(res, 200, await readTranscript(db, hit[1], { words: url.searchParams.get('words') ?? '' }));
         hit = m(/^\/api\/quest\/weeks\/(\d+)\/homework\/(\d+)\/(start|done)$/);

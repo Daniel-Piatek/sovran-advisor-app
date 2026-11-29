@@ -5224,7 +5224,6 @@ mark[data-highlight] { border-radius: 2px; padding: 0 1px; }
    between sections; small capital headings saying what each block is; colour as a touch (a stripe, a label, a ring). ---- */
 .qd-page { --qd-gap: var(--space-4); }
 .qd-preview { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: baseline; font-size: var(--text-sm); color: var(--color-text-muted); line-height: var(--line-height-short); margin: 0 0 var(--space-4); }
-.qd-preview-off { color: var(--color-text); text-decoration: underline; }
 .qd-cols { display: grid; grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr); gap: var(--space-8, 2.5rem); align-items: start; }
 .qd-side { display: flex; flex-direction: column; gap: var(--space-1); }
 .qd-side-h { margin: 0 0 var(--space-2); font-family: var(--font-ui); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: 0.1em; color: var(--color-text-muted); }
