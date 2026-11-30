@@ -90,13 +90,14 @@ test('Group Circle on the phone: homework ticked, a post, a comment and a reply,
     const choice = page.locator('#group-circle');
     await expect(choice).toBeVisible();
     await expect(page.locator('#group-count')).toHaveText('2');
-    await expect(page.locator('#group-line')).toHaveText('2 new'); // one short line on the tile
+    await expect(page.locator('#group-count')).toBeVisible(); // the red badge reads "2 new"
+    await expect(page.locator('#group-line')).toHaveText('Sovran Quest'); // under the name: the group's own name
     await expect(page.locator('#group-count')).toHaveCSS('background-color', 'rgb(199, 31, 66)'); // red, so it is seen
-    // No Quest weeks for this group: Group Circle alone is one wide box under My Reports, with its large picture.
+    // No Quest weeks for this group: Group Circle alone fills the Quest's box, a full-width row with its disc.
     await expect(page.locator('#quest-tile')).toBeHidden();
     const [wide, reports] = await Promise.all(['#group-circle', '#my-reports'].map((id) => page.locator(id).evaluate((t) => Math.round(t.getBoundingClientRect().width))));
-    expect(wide).toBe(reports);
-    expect(await page.locator('#group-circle .disc').evaluate((d) => Math.round(d.getBoundingClientRect().width))).toBe(76);
+    expect(Math.abs(wide - reports)).toBeLessThanOrEqual(4); // less only the violet stripe
+    expect(await page.locator('#group-circle .disc').evaluate((d) => Math.round(d.getBoundingClientRect().width))).toBe(34);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await choice.click();
     await expect(page.getByRole('heading', { name: 'Group Circle' })).toBeVisible();
@@ -136,7 +137,8 @@ test('Daniel’s go Sovran is the guide: homework with a due day, a Circle post,
     cloud.state.posts.find((p) => p.id === 1).comments.push({ id: 50, student: 'client-bbbbbbbbbbbb', body: 'Is one page enough?', created_at: ago(10) });
     await page.reload();
     await expect(page.locator('#group-circle')).toBeVisible();
-    await expect(page.locator('#group-line')).toHaveText('2 new'); // Jon's post and Jon's question
+    await expect(page.locator('#group-count')).toHaveText('2'); // Jon's post and Jon's question: "2 new" on the red badge
+    await expect(page.locator('#group-line')).toHaveText('You are the guide');
     await page.locator('#group-circle').click();
     await expect(page.getByText('Week 2: meet your Tyrant.')).toBeVisible();
     await expect(page.getByText('Only Daniel posts here.')).toHaveCount(0);
@@ -179,8 +181,8 @@ test('Daniel’s go Sovran counts new posts and questions on a cloud without the
     cloud.state.oldGuideLatest = true;
     cloud.state.posts.find((p) => p.id === 1).comments.push({ id: 50, student: 'client-bbbbbbbbbbbb', body: 'Is one page enough?', created_at: ago(10) });
     await page.reload();
-    await expect(page.locator('#group-line')).toHaveText('2 new'); // Jon's post and Jon's question
-    await expect(page.locator('#group-count')).toHaveText('2');
+    await expect(page.locator('#group-count')).toHaveText('2'); // Jon's post and Jon's question: "2 new" on the red badge
+    await expect(page.locator('#group-line')).toHaveText('You are the guide');
     await page.locator('#group-circle').click();
     await expect(page.getByText('Week 2: meet your Tyrant.')).toBeVisible();
     await page.getByRole('button', { name: 'Circle', exact: true }).click();

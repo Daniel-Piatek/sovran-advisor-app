@@ -128,11 +128,6 @@ body.inner .band-line { display: none; }
 .choice-words strong { font-family: var(--ui); font-weight: 700; font-size: 0.9375rem; line-height: 1.36; color: var(--on-card); }
 .choice-words span { font-family: var(--ui); font-weight: 500; font-size: 0.6875rem; line-height: 1.36; color: var(--on-card-muted); }
 .choice-go { margin-left: auto; font-family: var(--ui); font-size: 1.375rem; line-height: 1; color: var(--on-card-muted); }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.tile { flex-direction: column; align-items: flex-start; gap: 14px; }
-.pair:has(> .tile[hidden]) .tile { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 12px; } /* one square alone: a wide box */
-.pair:has(> .tile:not([hidden])) { display: grid; }
-.pair:not(:has(> .tile:not([hidden]))) { display: none; }
 /* The owner's call (22 Nov 2026): the tiles' pictures are large, so My Reports and Group Circle are tall boxes. */
 .tile-picture { width: 76px; height: 76px; flex: none; border-radius: 14px; object-fit: contain; display: block; }
 .disc { width: 36px; height: 36px; flex: none; display: block; }
@@ -274,15 +269,14 @@ mark.report-mark.has-ask { text-decoration: underline solid var(--rule); text-de
 }
 .copy-box { position: fixed; top: 0; left: -200vw; opacity: 0; }
 
-/* Group Circle (group.js): on the first screen a Violet box with white words, to call attention to it; then
+/* Group Circle (group.js): on the first screen a row under Sovran Quest with its disc (Violet, white dots); then
    Announcements and the Circle, each post a grey box with white words. */
-.choice-group, .choice-group:active { background: var(--violet); border-color: var(--violet); }
-.choice-group .choice-words span { color: #e3d6f6; }
-.disc-group circle:first-child { fill: var(--white); }
-.disc-group g { stroke: var(--violet); }
-.tile .disc-group { width: 76px; height: 76px; }
-/* What is new, in Crimson so it is seen (the owner, 22 Nov 2026). */
-.g-count { position: absolute; top: 12px; right: 12px; min-width: 26px; padding: 2px 8px; border-radius: 999px; background: var(--crimson); color: var(--white); font-family: var(--ui); font-weight: 700; font-size: 0.8125rem; line-height: 1.36; text-align: center; }
+.disc-group circle:first-child { fill: var(--violet); }
+.disc-group g { stroke: var(--white); }
+/* What is new, in Crimson so it is seen (the owner, 22 Nov 2026): "3 new". The number alone is the element's text. */
+.g-count { margin-left: auto; padding: 2px 9px; border-radius: 999px; background: var(--crimson); color: var(--white); font-family: var(--ui); font-weight: 700; font-size: 0.75rem; line-height: 1.36; text-align: center; white-space: nowrap; }
+.g-count::after { content: " new"; }
+.g-count:not([hidden]) + .choice-go { margin-left: 0; }
 .group { display: flex; flex-direction: column; gap: 14px; }
 .g-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 4px; border-radius: 999px; background: var(--soft); }
 .g-tabs button { font-family: var(--ui); font-weight: 700; font-size: 0.875rem; min-height: 40px; padding: 9px; border-radius: 999px; border: 0; background: none; color: var(--muted); cursor: pointer; }
@@ -351,9 +345,6 @@ mark.report-mark.has-ask { text-decoration: underline solid var(--rule); text-de
 .g-asked { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 22px; }
 #group-status:empty { min-height: 0; }
 
-/* My Reports as a wide box, the same height as Ask my Sovran Advisor (the owner, 23 Nov 2026). */
-#ask, .choice-wide { min-height: 82px; }
-.wide-picture { width: 44px; height: 44px; flex: none; border-radius: 10px; object-fit: contain; display: block; }
 
 /* Sovran Quest (quest.js, the owner's design of 23 Nov 2026): the Quest violet for its title, labels, numbers and
    the chosen week; Crimson for what starts something; the grey boxes as everywhere else. */
@@ -682,3 +673,39 @@ body.in-qn .page { padding-bottom: 0; }
 .qn-backbtn.qn-allow { background: var(--qn-deep); color: var(--white); }
 .qn-remrow .qn-remwhen { display: block; font-family: var(--ui); font-weight: 500; font-size: 0.75rem; color: var(--qn-quiet); }
 @media (prefers-color-scheme: dark) { .qn-addt { color: #b99cf0; } .qn-daychip[aria-pressed="true"] { background: #6e509c; border-color: #6e509c; } }
+
+/* ---- The first screen (the owner's sketch, option A, 30 Nov 2026) ----
+   Light boxes with a thin grey edge (in the dark, dark boxes), today's little icons, rows joined inside a box with a
+   thin line between them. Sovran Quest and Group Circle share one box with a Violet stripe down its left side.
+   "Talk to me." is the box's big heading; while writing, the box grows with the words up to half the screen, then
+   the words scroll inside it (the owner, 30 Nov 2026). Where it goes and Save show once there are words. */
+:root { --home-card: #fbfbfb; --home-edge: #d4d1d1; --home-chip: #fbfbfb; --home-chip-edge: #d4d1d1; --home-arrow: #733bc4; }
+@media (prefers-color-scheme: dark) { :root { --home-card: #2a2727; --home-edge: #3a3636; --home-chip: #363232; --home-chip-edge: #363232; --home-arrow: #b48ef0; } }
+.choose {
+  --card: var(--home-card); --card-edge: var(--home-edge); --card-line: var(--home-edge); --chip: var(--home-chip);
+  --on-card: var(--text); --on-card-muted: var(--muted); gap: 14px;
+}
+.choose .card { border-radius: 22px; padding: 18px 16px 16px; }
+.choose .text { min-height: 0; max-height: 50dvh; overflow-y: auto; }
+.choose .text::placeholder { font-size: 1.875rem; line-height: 1.1; letter-spacing: -0.01em; }
+.choose .card.writing .text { min-height: 8.5rem; }
+.choose .chips { gap: 7px; margin: 14px 0 0; }
+.choose .chip { flex: 0 1 auto; border-color: var(--home-chip-edge); padding: 4px 11px 4px 6px; font-size: 0.78125rem; }
+.choose .chip[aria-checked="true"] { background: transparent; border-color: var(--on-card); }
+.choose .cardfoot { margin-top: 14px; }
+.choose .where { color: var(--muted); }
+.home-box { display: flex; flex-direction: column; background: var(--home-card); border: 1px solid var(--home-edge); border-radius: 22px; overflow: hidden; }
+.home-box:not(:has(> .choice:not([hidden]))) { display: none; }
+.home-box > .choice { border: 0; border-radius: 0; background: none; min-height: 58px; padding: 12px 16px; }
+.home-box > .choice:not([hidden]) ~ .choice:not([hidden]) { border-top: 1px solid var(--home-edge); }
+.home-quest { border-left: 5px solid var(--violet); }
+.home-box > .choice-quest { padding: 14px 16px; gap: 14px; }
+.home-quest-picture { width: 54px; height: 54px; flex: none; display: block; }
+.choose .choice-words strong.home-quest-name { font-family: var(--heading); font-weight: 400; font-size: 1.5625rem; line-height: 1.1; }
+.choose .choice-words span { font-size: 0.78125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.choice-arrow { color: var(--home-arrow); }
+.home-box .disc { width: 34px; height: 34px; }
+.row-picture { width: 34px; height: 34px; flex: none; border-radius: 8px; object-fit: cover; display: block; }
+/* The Advisor's charcoal disc, a touch lighter in the dark so it shows on the dark box. */
+@media (prefers-color-scheme: dark) { .home-box .disc-ask circle:first-child { fill: #302d2d; } }
+.choose .ask-daniel { margin-top: 2px; font-weight: 500; }
