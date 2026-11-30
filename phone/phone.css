@@ -50,6 +50,11 @@ body { min-height: 100dvh; display: flex; flex-direction: column; }
   font-size: 9.95px; line-height: 1.36; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; color: var(--text);
 }
 body.reading .band-line { color: var(--ink); }
+/* After the main screen (Kept, My Reports, a report, Group Circle): no tagline, and the logo at 60%, flush right
+   (the owner, 30 Nov 2026: "I prefer this."). The first-visit steps and the not-linked screen keep the full header. */
+body.inner .band { align-items: flex-end; }
+body.inner .band-logo { height: 22px; }
+body.inner .band-line { display: none; }
 
 /* The splash screen (the owner, 29 and 30 Nov 2026: about a second and a half, on a fresh open only, a tap skips it;
    "Looks good. Like the animation!"). The ribbons glide in from the left, the logo appears, then the three phrases

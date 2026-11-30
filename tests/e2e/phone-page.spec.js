@@ -244,6 +244,25 @@ test('a phone told to use ChatGPT opens ChatGPT instead', async ({ browser }, te
   await context.close();
 });
 
+test('after the main screen the logo is small and flush right with no tagline; back on the main screen it is full again', async ({ browser }, testInfo) => {
+  const { page, context } = await phone(browser, testInfo);
+  const logo = page.getByRole('img', { name: 'go Sovran' });
+  const line = page.locator('.band-line');
+  await expect(line).toBeVisible();
+  expect((await logo.boundingBox()).height).toBeCloseTo(37, 0);
+  await page.getByText('My Reports').first().click();
+  await expect(line).toBeHidden();
+  const box = await logo.boundingBox();
+  expect(box.height).toBeCloseTo(22, 0);
+  const width = await page.evaluate(() => innerWidth);
+  expect(width - (box.x + box.width)).toBeLessThan(20); // flush right
+  expect(box.x).toBeGreaterThan(width / 2 - 20);
+  await page.goBack();
+  await expect(line).toBeVisible();
+  expect((await logo.boundingBox()).height).toBeCloseTo(37, 0);
+  await context.close();
+});
+
 test('on a fresh open the splash screen plays once, a tap skips it, and a reload does not show it again', async ({ browser }, testInfo) => {
   const context = await browser.newContext(testInfo.project.name === 'phone' ? ANDROID : IPHONE);
   const page = await context.newPage();

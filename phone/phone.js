@@ -75,6 +75,7 @@ function show(name) {
   for (const id of ['choose', 'done', 'setup', 'nolink', 'reports', 'report', 'group', 'qn']) $(id).hidden = id !== name;
   if (name !== 'qn') document.body.classList.remove('in-qn');
   document.body.classList.toggle('choosing', name === 'choose');
+  document.body.classList.toggle('inner', !['choose', 'setup', 'nolink'].includes(name)); // after the main screen: a small logo, top right, no tagline
   document.body.classList.toggle('with-foot', name === 'setup' || name === 'nolink'); // the privacy line is read once, while linking
   document.body.classList.toggle('in-group', name === 'group');
   scrollTo(0, 0);
