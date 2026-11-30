@@ -783,7 +783,7 @@ function tasksPage(tab = 'Today', rows = []) {
   place('tasks'); const { b } = head('Tasks', 'var(--tasks)', '+ Add task');
   const tabs = h('div', 'chips'); for (const t of ['Today', 'Upcoming', 'Speedies', 'Someday', 'Missed', 'Done']) { const p = h('span', 'pill' + (t === tab ? ' on' : ''), t); p.dataset.t = t; tabs.append(p); }
   const list = h('div', 'rows'); list.id = 'tlist';
-  if (!rows.length) list.append(h('p', 'empty', 'Nothing for today. Add a task above, or start a line with [] in any note.'));
+  if (!rows.length) list.append(h('p', 'empty', 'Nothing for today. Add a task above. A [] line in a note is a task too: find it under All.'));
   rows.forEach((r) => list.append(taskRow(...r)));
   pagein.append(tabs, list); foot(); return { add: b, tabs, list };
 }
