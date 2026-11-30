@@ -116,14 +116,13 @@ export const MODULES = [
     starter: false,
   },
   {
-    // The manifest (advanced/everywhere 3, 8 and 11, the Sovran Central way: no cloud account, nothing to pay): a capture
-    // page for the phone's home screen, the daily backups each checked, and a moving file for a new computer. Off, the
-    // page and the Settings part are gone; the daily backup itself always runs.
+    // The manifest (advanced/everywhere 3 and 11, the Sovran Central way: no cloud account, nothing to pay): the daily
+    // backups each checked, and a moving file for a new computer. Off, the Settings part is gone; the daily backup itself
+    // always runs. Its old phone Capture page (/quick) was taken out on 2026-11-30 (the owner's choice): go Sovran does that.
     id: 'everywhere',
     starter: false, // off in a new install: switch it on in Settings › Modules
-    label: 'Phone, backups and moving',
-    description: 'A Capture icon for your phone’s home screen that keeps a thought in your Inbox in two taps. Your daily backups, each checked. And one moving file that takes everything to a new computer.',
-    public: ['GET /quick'],
+    label: 'Backups and moving',
+    description: 'Your daily backups, each checked. And one moving file that takes everything to a new computer.',
   },
   {
     // go Sovran (called "Phone capture" until 2026-11-22; the id stays phone-drop, so nothing changes for a student who

@@ -91,20 +91,19 @@ test('a file that is not a moving file, or reaches outside its folder, changes n
   assert.equal(cancelMove(dataDir).waiting, false);
 });
 
-test('the module is off in a new install: its addresses say so, and /quick points to Settings', async (t) => {
+test('the module is off in a new install: its addresses say so; the old Capture page and its address are gone', async (t) => {
   const dataDir = temp(t, 'everywhere-app-');
   let app = await startServer({ ...quiet, dataDir });
   t.after(() => app.close());
   assert.equal((await fetch(`${app.url}/api/backups`)).status, 409);
-  assert.match(await (await fetch(`${app.url}/quick`)).text(), /switched off/);
   const db = openDatabase(dataDir);
   setModule(db, 'everywhere', true);
   db.close();
-  assert.match(await (await fetch(`${app.url}/quick`)).text(), /Keep in Inbox/);
+  assert.doesNotMatch(await (await fetch(`${app.url}/quick`)).text(), /Keep in Inbox/);
   const backups = await (await fetch(`${app.url}/api/backups`)).json();
   assert.equal(backups.length, 1);
   assert.equal(backups[0].check.ok, true);
-  assert.deepEqual(await (await fetch(`${app.url}/api/phone`)).json(), { addresses: [] });
+  assert.notEqual((await fetch(`${app.url}/api/phone`)).status, 200);
   // Another website can't send a moving file (its type needs asking first).
   assert.equal((await fetch(`${app.url}/api/move`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: 'x' })).status, 415);
   const file = await fetch(`${app.url}/api/move/file`);

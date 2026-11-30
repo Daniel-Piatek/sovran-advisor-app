@@ -420,7 +420,7 @@ export async function showSettings() {
     if (moduleOn('tasks-plus') && !there) capturePlace.replaceChildren(captureSection());
     else if (!moduleOn('tasks-plus') && there) capturePlace.replaceChildren();
   };
-  // Phone, backups and moving: there while its module is on.
+  // Backups and moving: there while its module is on.
   const everywherePlace = el('div', {});
   const drawEverywhere = () => {
     const there = everywherePlace.childElementCount > 0;

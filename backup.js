@@ -59,7 +59,7 @@ export function checkBackup(file, expected = null) {
   return result;
 }
 
-// Checks every kept copy again (Settings › Phone, backups and moving › Check them now).
+// Checks every kept copy again (Settings › Backups and moving › Check them now).
 export function checkAllBackups(dataDir) {
   return listBackups(dataDir).map((b) => ({ ...b, check: checkBackup(b.file) }));
 }

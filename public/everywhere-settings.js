@@ -1,6 +1,5 @@
-// Settings › Phone, backups and moving (module everywhere; myICOR advanced/everywhere 3, 8 and 11, the Sovran Central way:
-// no cloud account, nothing to pay). Three parts:
-//   On your phone      the Capture icon for the home screen (/quick), and where the phone finds it
+// Settings › Backups and moving (module everywhere; myICOR advanced/everywhere 3 and 11, the Sovran Central way:
+// no cloud account, nothing to pay). Two parts (the old phone Capture page went on 2026-11-30: go Sovran does that):
 //   Daily backups      the copies the app keeps, each checked when it was made, and Check them now
 //   A new computer     a moving file with everything in it, and bringing one in (it waits for your yes)
 
@@ -10,24 +9,6 @@ import { fold } from './fold.js';
 const number = (n) => n.toLocaleString();
 const ONE = { notes: 'note', 'journal entries': 'journal entry', people: 'person', tasks: 'task', 'Inbox items': 'Inbox item', 'assistant chats': 'assistant chat', 'pictures and files': 'picture or file' };
 const size = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
-
-function phonePart() {
-  const where = el('div', {});
-  const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
-  const show = ({ addresses }) => {
-    const list = local ? addresses : [`${location.origin}/quick`];
-    where.replaceChildren(...(list.length
-      ? [el('p', { class: 'empty' }, 'On your phone, open this address in Safari or Chrome, then Share › Add to Home Screen:'),
-        ...list.map((a) => el('p', { class: 'phone-address' }, a))]
-      : [el('p', { class: 'empty' }, 'Your phone can’t reach this computer yet. Ask Claude: “set up Sovran Central on my phone”. When that is done, the address for your phone shows here.')]));
-  };
-  request('GET', '/api/phone').then(show).catch(() => show({ addresses: [] }));
-  return el('div', { class: 'settings-subpart', 'aria-label': 'On your phone' },
-    el('h3', { class: 'settings-subtitle' }, 'On your phone'),
-    el('p', { class: 'empty' }, 'A Capture icon on your phone’s home screen: tap it, type, tap Keep. The thought waits in your Inbox here. If your computer is asleep, the words stay on the phone and arrive when it wakes.'),
-    where,
-    el('p', {}, el('a', { class: 'quick-open', href: '/quick', target: '_blank', rel: 'noopener' }, 'See the Capture page')));
-}
 
 function backupsPart() {
   const list = el('ul', { class: 'backup-list', 'aria-label': 'Daily backups' });
@@ -136,7 +117,7 @@ function movePart() {
 }
 
 export function everywhereSection() {
-  return el('section', { class: 'settings-part', 'aria-label': 'Phone, backups and moving' },
-    el('h2', { class: 'settings-title' }, 'Phone, backups and moving'),
-    phonePart(), backupsPart(), movePart());
+  return el('section', { class: 'settings-part', 'aria-label': 'Backups and moving' },
+    el('h2', { class: 'settings-title' }, 'Backups and moving'),
+    backupsPart(), movePart());
 }

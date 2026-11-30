@@ -24,12 +24,5 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ],
-  "shortcuts": [
-    {
-      "name": "Capture",
-      "short_name": "Capture",
-      "url": "/quick"
-    }
   ]
 }
