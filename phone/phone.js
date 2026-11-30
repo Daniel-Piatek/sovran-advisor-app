@@ -1,5 +1,5 @@
 // go Sovran (once Sovran Go), the phone page (module phone-drop), served from GitHub Pages and put on the phone's home
-// screen with the crown icon. Its link carries, after "#", this phone's own drop box, its token and the key (a browser
+// screen with the "go" icon. Its link carries, after "#", this phone's own drop box, its token and the key (a browser
 // never sends that part anywhere). The first screen is the writing box (2026-11-22, the owner's design): what is on
 // your mind, which kind it is (From Me, From Other, Journal) and Save; under it Ask my Sovran Advisor opens your AI's
 // own app. What is written is sealed (seal.js) and left in the Sovran drop box. The person's own computer collects it (a journal entry into the Journal, a thought into the Inbox) and
