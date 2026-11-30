@@ -72,6 +72,7 @@ async function phone(browser, testInfo, { shelf = { list: LIST, 'report.pattern'
     return reply(400, { error: `Unknown action: ${msg.action}` });
   });
   await context.addInitScript(() => { try { localStorage.setItem('sovran.phone.setup-seen', '1'); } catch { /* not yet */ } });
+  await context.addInitScript(() => { try { sessionStorage.setItem('sovran.phone.splash-seen', '1'); } catch { /* not yet */ } }); // past the splash screen
   await page.goto(`${origin}/${query}#v1.${link.box}.${link.drop}.${link.key}`);
   return { page, context, dropped, errors, link, put, asked, online: (on) => { signal = on; } };
 }

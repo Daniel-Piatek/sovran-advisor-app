@@ -15,12 +15,19 @@
   <link rel="icon" href="icons/favicon-32.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="phone.css">
+  <script src="splash.js"></script>
   <script type="module" src="phone.js"></script>
 </head>
 <body>
+  <!-- The splash screen (the owner, 29 and 30 Nov 2026): on a fresh open the ribbons glide in, the logo appears, then
+       the three phrases one by one. A tap skips it. The logo is the owner's file in two pieces, not redrawn. -->
+  <div class="splash" id="splash" aria-hidden="true">
+    <span class="splash-logo"><img class="splash-ribbons" src="brand/go-sovran-splash-ribbons.png" alt="" width="229" height="246"><img class="splash-word" src="brand/go-sovran-splash-word.png" alt="" width="1371" height="246"></span>
+    <span class="splash-three"><span>Love fully.</span><span>Lead freely.</span><span>Live Sovran.</span></span>
+  </div>
   <header class="band">
-    <img class="band-logo" src="brand/go-sovran.png" alt="go Sovran" width="1200" height="226">
-    <p class="band-line">Living your Sovran life</p>
+    <img class="band-logo" src="brand/go-sovran-ribbons.png" alt="go Sovran" width="1600" height="246">
+    <p class="band-line">Love fully. Lead freely. Live Sovran.</p>
   </header>
 
   <main class="page">
@@ -109,7 +116,7 @@
 
     <section class="setup" id="setup" hidden>
       <h1 class="title">Add go Sovran to your home screen</h1>
-      <p>So it opens like any other app, with the crown icon:</p>
+      <p>So it opens like any other app, with the red "go" icon:</p>
       <ol class="steps" id="steps-ios" hidden>
         <li>Tap the <strong>Share</strong> button (the square with an arrow) at the bottom of Safari.</li>
         <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>

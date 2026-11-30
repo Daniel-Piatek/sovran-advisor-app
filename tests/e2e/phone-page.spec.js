@@ -48,6 +48,7 @@ async function phone(browser, testInfo, { answer = () => ({ status: 200, body: {
     return route.fulfill({ status: reply.status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(reply.body) });
   });
   if (setupSeen) await context.addInitScript(() => { try { localStorage.setItem('sovran.phone.setup-seen', '1'); } catch { /* not yet */ } });
+  await context.addInitScript(() => { try { sessionStorage.setItem('sovran.phone.splash-seen', '1'); } catch { /* not yet */ } }); // past the splash screen
   await page.goto(`${origin}/${query}${linked ? `#v1.${link.box}.${link.drop}.${link.key}` : ''}`);
   return { page, context, dropped, errors, link };
 }
@@ -60,16 +61,15 @@ test('go Sovran opens on the writing box, then Ask my Sovran Advisor and My Repo
   await expect(logo).toBeVisible();
   expect(await logo.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
   expect(await logo.evaluate((img) => { const r = img.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2); })).toBeLessThan(2);
-  // Under it, "Living your Sovran life" in a gold-outlined pill, narrower than the logo and close under it.
+  // Under it, the six words with no pill, as wide as the logo (within a few px) and close under it.
   const line = page.locator('.band-line');
-  await expect(line).toHaveText('Living your Sovran life');
-  await expect(line).toHaveCSS('border-top-color', 'rgb(217, 193, 75)');
+  await expect(line).toHaveText('Love fully. Lead freely. Live Sovran.');
+  await expect(line).toHaveCSS('border-top-width', '0px');
   await expect(line).toHaveCSS('color', 'rgb(48, 45, 45)');
   const [logoBox, lineBox] = [await logo.boundingBox(), await line.boundingBox()];
-  expect(lineBox.x).toBeGreaterThan(logoBox.x);
-  expect(lineBox.x + lineBox.width).toBeLessThan(logoBox.x + logoBox.width);
-  expect(lineBox.y - (logoBox.y + logoBox.height)).toBeLessThan(6);
-  expect(await line.evaluate((l) => l.scrollWidth <= l.clientWidth)).toBe(true); // the words fit inside the pill
+  expect(Math.abs(lineBox.x - logoBox.x)).toBeLessThan(12);
+  expect(Math.abs(lineBox.x + lineBox.width - (logoBox.x + logoBox.width))).toBeLessThan(12);
+  expect(lineBox.y - (logoBox.y + logoBox.height)).toBeLessThan(10);
   await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeAttached();
   // The writing box comes first: the three kinds on one row, From Me chosen, and Save waits for words.
   await expect(page.locator('#text')).toHaveAttribute('placeholder', 'What’s on your mind?');
@@ -242,4 +242,46 @@ test('a phone told to use ChatGPT opens ChatGPT instead', async ({ browser }, te
   await expect(ask).toHaveAttribute('href', 'https://chatgpt.com/');
   await expect(page.locator('#ask-line')).toHaveText('Ask for insight from your reports, your charts and the Sovran Library'); // the same line for either AI
   await context.close();
+});
+
+test('after the main screen the logo is small and flush right with no tagline; back on the main screen it is full again', async ({ browser }, testInfo) => {
+  const { page, context } = await phone(browser, testInfo);
+  const logo = page.getByRole('img', { name: 'go Sovran' });
+  const line = page.locator('.band-line');
+  await expect(line).toBeVisible();
+  expect((await logo.boundingBox()).height).toBeCloseTo(37, 0);
+  await page.getByText('My Reports').first().click();
+  await expect(line).toBeHidden();
+  const box = await logo.boundingBox();
+  expect(box.height).toBeCloseTo(22, 0);
+  const width = await page.evaluate(() => innerWidth);
+  expect(width - (box.x + box.width)).toBeLessThan(20); // flush right
+  expect(box.x).toBeGreaterThan(width / 2 - 20);
+  await page.goBack();
+  await expect(line).toBeVisible();
+  expect((await logo.boundingBox()).height).toBeCloseTo(37, 0);
+  await context.close();
+});
+
+test('on a fresh open the splash screen plays once, a tap skips it, and a reload does not show it again', async ({ browser }, testInfo) => {
+  const context = await browser.newContext(testInfo.project.name === 'phone' ? ANDROID : IPHONE);
+  const page = await context.newPage();
+  await page.route(DROP, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"shelf":[]}' }));
+  const link = `${origin}/#v1.${randomB64(16)}.${randomB64(32)}.${randomB64(32)}`;
+  await page.goto(link);
+  const splash = page.locator('#splash');
+  await expect(splash).toBeVisible();
+  await expect(splash.locator('.splash-three span')).toHaveText(['Love fully.', 'Lead freely.', 'Live Sovran.']);
+  await expect(splash).toHaveCount(0, { timeout: 4000 }); // it leaves by itself, in about two seconds
+  await page.reload();
+  await expect(page.locator('#splash')).toBeHidden(); // not on a reload
+  await context.close();
+  // A new open shows it again, and a tap skips it at once.
+  const again = await browser.newContext(testInfo.project.name === 'phone' ? ANDROID : IPHONE);
+  const fresh = await again.newPage();
+  await fresh.route(DROP, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"shelf":[]}' }));
+  await fresh.goto(link);
+  await fresh.locator('#splash').tap();
+  await expect(fresh.locator('#splash')).toHaveCount(0, { timeout: 500 });
+  await again.close();
 });
