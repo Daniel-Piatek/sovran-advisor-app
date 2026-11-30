@@ -130,8 +130,9 @@ export const MODULES = [
     // already switched it on) through the Sovran drop box (phone-drop.js, phone/, cloud/). The crown icon on an
     // iPhone or Android phone: Ask my AI opens the AI's own app; what you say or type there is sealed on the phone, waits
     // in the drop box and comes into the Inbox here (a journal entry into the Journal). Off, the box in the cloud is closed and the Settings part is gone.
+    // On in a new install and for everyone who never switched it (the owner's wish, 2026-11-30: "go Sovran ships on").
+    // On only shows Settings › go Sovran; nothing reaches the cloud until the student presses Make my phone link there.
     id: 'phone-drop',
-    starter: false, // off in a new install: switch it on in Settings › Modules
     label: 'go Sovran',
     description: 'Sovran Central, with the crown icon, on your iPhone or Android phone. Ask your AI, write a journal entry that lands in your Journal, read your Sovran reports and highlight them, or speak or type a thought that lands in your Inbox here, even when this computer is off at the time. Your words are scrambled on the phone; nobody else can read them.',
   },

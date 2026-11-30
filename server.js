@@ -1914,7 +1914,7 @@ export function startServer({
       }
       return sendJson(res, 405, { error: 'Method not allowed' });
     }
-    // Phone capture (module phone-drop; off in a new install), phone-drop.js:
+    // go Sovran (module phone-drop; on in a new install), phone-drop.js:
     //   GET  /api/phone-drop              { linked, link?, made_at?, last_collected_at?, collected?, problem? }
     //   POST /api/phone-drop/link {fresh} makes this computer's box (fresh: true closes the old one: its link stops)
     //   GET  /api/phone-drop/qr.svg       the link as a code for the phone's camera
