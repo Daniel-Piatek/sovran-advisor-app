@@ -14,7 +14,7 @@ Settings is where you decide how the app works for you.
 - **Sovran Library** is where you paste your library key, if you were given one.
 - **Restart** restarts the app, for example after an update.
 - **Library**, the last part, shows how the app looks: every colour, font and piece the screens are built from. See the Library help page.
-- Other parts show here while their module is on, such as Dictation, go Sovran, or Phone, backups and moving.
+- Other parts show here while their module is on, such as Dictation, go Sovran, or Backups and moving.
 
 ## How it works
 

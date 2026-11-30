@@ -153,7 +153,7 @@ export function startServer({
   phoneDropEvery = 60_000, phoneDropFetch = fetch, tidyNotes = true,
   questEvery = 60_000, // how often the Quest shelf in the Sovran cloud is asked again (0 in tests: every time)
 } = {}) {
-  // A moving file you said yes to (Settings › Phone, backups and moving) takes the place of what is here, before the
+  // A moving file you said yes to (Settings › Backups and moving) takes the place of what is here, before the
   // database is opened; what was here is kept in data/before-move-<time>/ (move.js).
   try { applyPendingMove(dataDir); } catch (err) { console.error(`The moving file could not be brought in: ${err.message}`); }
   const db = openDatabase(dataDir);
@@ -1914,7 +1914,7 @@ export function startServer({
       }
       return sendJson(res, 405, { error: 'Method not allowed' });
     }
-    // Phone capture (module phone-drop; off in a new install), phone-drop.js:
+    // go Sovran (module phone-drop; on in a new install), phone-drop.js:
     //   GET  /api/phone-drop              { linked, link?, made_at?, last_collected_at?, collected?, problem? }
     //   POST /api/phone-drop/link {fresh} makes this computer's box (fresh: true closes the old one: its link stops)
     //   GET  /api/phone-drop/qr.svg       the link as a code for the phone's camera
@@ -1941,7 +1941,7 @@ export function startServer({
       }
       return sendJson(res, 405, { error: 'Method not allowed' });
     }
-    // Phone, backups and moving (module everywhere, myICOR advanced/everywhere 3, 8 and 11; off in a new install):
+    // Backups and moving (module everywhere, myICOR advanced/everywhere 3 and 11; off in a new install):
     //   GET    /api/backups            the kept daily copies, newest first, each with its check { ok, rows, tables, problem? }
     //   POST   /api/backups/check {}   checks every kept copy again
     //   GET    /api/move/file          downloads a moving file: the database and every kept file, in one .tar.gz
@@ -1949,13 +1949,8 @@ export function startServer({
     //   POST   /api/move               a moving file as the body (Content-Type: application/x-sovran-move): read, checked, waits
     //   POST   /api/move/confirm {}    your yes: it takes the place of what is here at the restart that follows
     //   DELETE /api/move               the moving file that waits is put away; nothing changes
-    //   GET    /api/phone              { addresses }: where a phone opens the Capture page (the private names in data/hosts.txt)
-    if (url.pathname === '/api/phone' || url.pathname === '/api/backups' || url.pathname === '/api/backups/check' || url.pathname.startsWith('/api/move')) {
-      if (!moduleOn(db, 'everywhere')) return sendJson(res, 409, { error: 'Phone, backups and moving is switched off (Settings › Modules).' });
-      if (url.pathname === '/api/phone') {
-        if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
-        return sendJson(res, 200, { addresses: hosts.map((h) => `https://${h}/quick`) });
-      }
+    if (url.pathname === '/api/backups' || url.pathname === '/api/backups/check' || url.pathname.startsWith('/api/move')) {
+      if (!moduleOn(db, 'everywhere')) return sendJson(res, 409, { error: 'Backups and moving is switched off (Settings › Modules).' });
       const shown = (list) => list.map(({ day, bytes, check }) => ({ day, bytes, check }));
       if (url.pathname === '/api/backups') {
         if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
@@ -2482,17 +2477,6 @@ export function startServer({
         'Cache-Control': 'private, max-age=31536000, immutable',
       });
       return fs.createReadStream(onDisk).pipe(res);
-    }
-
-    // The capture page for a phone's home screen (module everywhere, myICOR advanced/everywhere/8): /quick opens straight
-    // into a box that keeps one thought in the Inbox. While the module is off it says so and points to Settings.
-    if (req.method === 'GET' && url.pathname === '/quick') {
-      const file = path.join(publicDir, moduleOn(db, 'everywhere') ? 'quick.html' : 'quick-off.html');
-      return fs.readFile(file, (err, body) => {
-        if (err) return sendJson(res, 404, { error: 'Not found' });
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-        res.end(body);
-      });
     }
 
     // The Quest's pictures (the characters, the STOP sign, the Pattern) are kept once, with go Sovran in phone/brand/quest,

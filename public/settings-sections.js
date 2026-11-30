@@ -20,7 +20,7 @@ const HINTS = {
   'Calendar timings': 'How quickly the Calendar and the Planner answer.',
   'Capture from anywhere': 'Send a thought to your Inbox from your browser or another app.',
   'go Sovran': 'Sovran Central on your phone: ask your AI, write, and read your reports.',
-  'Phone, backups and moving': 'Your daily backups, and moving to a new computer.',
+  'Backups and moving': 'Your daily backups, and moving to a new computer.',
   Import: 'Bring in notes and contacts you already have.',
   Tags: 'Rename, join, group and pin your tags.',
   Alerts: 'What tells you when something new happens in Group Circle.',

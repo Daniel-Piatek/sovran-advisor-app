@@ -1,4 +1,4 @@
-// Settings › Phone capture (module phone-drop, phone-drop.js). The code for the phone's camera (and the same link to
+// Settings › go Sovran (module phone-drop, phone-drop.js; on in a new install). The code for the phone's camera (and the same link to
 // copy), the steps to put go Sovran on the home screen with the crown icon, when notes last came in, Check now, and
 // A new link (the old link stops working at once: for a lost phone, or a link shared by mistake).
 
@@ -14,7 +14,7 @@ export function phoneDropSection() {
     if (!state.linked) {
       const make = el('button', { type: 'button', class: 'button button-primary' }, 'Make my phone link');
       make.addEventListener('click', () => link(false, make));
-      body.replaceChildren(el('p', { class: 'empty' }, 'Your phone link couldn’t be made yet. This computer needs the internet for it.'), el('div', { class: 'move-actions' }, make));
+      body.replaceChildren(el('p', { class: 'empty' }, 'To begin, make your phone link. A code for your phone’s camera then shows here.'), el('div', { class: 'move-actions' }, make));
       return;
     }
     const code = el('img', { class: 'phone-drop-code', src: `/api/phone-drop/qr.svg?at=${encodeURIComponent(state.made_at)}`, alt: 'Code for your phone’s camera', width: 220, height: 220 });
@@ -63,10 +63,9 @@ export function phoneDropSection() {
     button.disabled = false;
   }
 
-  request('GET', '/api/phone-drop').then((state) => {
-    if (state.linked) draw(state);
-    else { draw(state); link(false, body.querySelector('button')); } // made by itself the first time
-  }).catch((err) => { status.textContent = err.message; });
+  // The link is made on the student's own press (2026-11-30): go Sovran is on in a new install, so opening Settings
+  // alone never makes a box in the cloud.
+  request('GET', '/api/phone-drop').then(draw).catch((err) => { status.textContent = err.message; });
 
   return el('section', { class: 'settings-part', id: 'go-sovran', 'aria-label': 'go Sovran' },
     el('h2', { class: 'settings-title' }, 'go Sovran'),
