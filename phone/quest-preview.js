@@ -34,7 +34,7 @@ const quest = setupQuestNew({
 });
 
 // Back from the list of weeks opens the week again: the preview never leaves the Quest.
-addEventListener('popstate', (e) => { if (e.state?.view === 'qn') quest.render(e.state); else quest.open(); });
+addEventListener('popstate', (e) => { if (e.state?.view === 'qn') quest.render(e.state); else quest.open({ week: true }); });
 
 addEventListener('message', async (e) => {
   if (!fromAppDaniel(e.origin) || e.data?.kind !== 'sovran-quest-preview' || !Array.isArray(e.data.weeks)) return;
@@ -42,7 +42,7 @@ addEventListener('message', async (e) => {
   await quest.check();
   $('wait').hidden = true;
   if (!quest.has()) { $('wait').textContent = 'This week has nothing to show yet.'; $('wait').hidden = false; return; }
-  quest.open();
+  quest.open({ week: true });
 });
 // Ready for the weeks (the message carries nothing).
 if (parent !== window) parent.postMessage({ kind: 'sovran-quest-preview-ready' }, '*');

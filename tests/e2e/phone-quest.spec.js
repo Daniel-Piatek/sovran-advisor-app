@@ -122,13 +122,20 @@ test('no Quest weeks for the group: no Sovran Quest square; Daniel’s own phone
     await page.getByLabel('Your question for Daniel').fill('Where do I start?');
     await page.getByRole('button', { name: 'Send to Daniel' }).click();
     await expect(page.locator('#toast')).toContainText('This is what a student sees.');
+    // The square opens on the first screen (the owner, 30 Nov 2026): the Quest's picture, Your Weeks and Group Calls.
     await page.locator('#quest-tile').click();
+    await expect(page.locator('.qn-title')).toHaveText('Sovran Quest');
+    await expect(page.locator('.qn-home-icon')).toHaveAttribute('src', 'brand/sovran-quest.png');
+    expect(await page.locator('.qn-home-icon').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+    await expect(page.locator('.qn-wl .qn-n')).toHaveText(['WEEK 0', 'WEEK 1', 'WEEK 2 · THIS WEEK']);
+    // The weeks' labels are Gold, as Every day's titles (no longer the faded lilac).
+    expect(await page.locator('.qn-wl:not(.qn-now) .qn-n').first().evaluate((n) => getComputedStyle(n).color)).toBe('rgb(232, 207, 90)');
+    await page.locator('.qn-wl.qn-now').click();
     await expect(page.locator('.qn-title')).toHaveText('Meeting the Tyrant');
     await expect(page.locator('.qn-sample')).toBeVisible();
     await expect(page.locator('.qn-film')).toHaveCount(3);
     await page.getByRole('button', { name: 'Back to Sovran Quest' }).click();
     await expect(page.locator('.qn-title')).toHaveText('Sovran Quest');
-    await expect(page.locator('.qn-wl .qn-n')).toHaveText(['WEEK 0', 'WEEK 1', 'WEEK 2 · THIS WEEK']);
     await page.getByRole('button', { name: 'Back to go Sovran' }).click();
     await expect(page.locator('#quest-tile')).toBeVisible();
     expect(errors).toEqual([]);
@@ -154,6 +161,7 @@ test('Daniel’s phone counts his Done under the Sovran Quest square, as a stude
   try {
     await expect(page.locator('#quest-line')).toHaveText('Week 2 · 0 of 3 done');
     await page.locator('#quest-tile').click();
+    await page.locator('.qn-wl.qn-now').click(); // the square opens on Your Weeks; this week is one tap away
     await expect(page.locator('.qn-sample')).toHaveCount(0);
     await page.getByRole('tab', { name: /This week/ }).click();
     await page.locator('.qn-tk').nth(1).click();
@@ -176,8 +184,9 @@ test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the c
     await expect(page.locator('#toast')).toContainText('Sent to Daniel');
     expect(cloud.state.tells.at(-1)).toMatchObject({ kind: 'question', why: 'Where do I start?', context: { from: 'go Sovran', quest: 'Sovran Quest · Week 2' } });
 
-    // The square opens this week's Lessons; Week 3 is not there yet.
+    // The square opens on Your Weeks; this week opens on its Lessons; Week 3 is not there yet.
     await page.locator('#quest-tile').click();
+    await page.locator('.qn-wl.qn-now').click(); // the square opens on Your Weeks; this week is one tap away
     await expect(page.locator('.qn-eyebrow')).toHaveText('WEEK 2 MISSIONS');
     await expect(page.locator('.qn-title')).toHaveText('Meeting the Tyrant');
     await expect(page.locator('.qn-sample')).toHaveCount(0);
@@ -285,6 +294,7 @@ test('the homework and the summary show as Daniel formatted them', async ({ brow
   const { page, context, errors } = await phone(browser, testInfo, { weeks });
   try {
     await page.locator('#quest-tile').click();
+    await page.locator('.qn-wl.qn-now').click(); // the square opens on Your Weeks; this week is one tap away
     await page.getByRole('tab', { name: /This week/ }).click();
     const pieces = page.locator('.qn-card .qn-rich');
     await expect(pieces.nth(0)).toHaveText('Write about one moment the Tyrant showed up.');
@@ -322,6 +332,7 @@ test('a lesson plays through hls.js on Android, and with the phone’s own playe
       if (noMse) await page.evaluate(() => { delete window.MediaSource; HTMLMediaElement.prototype.canPlayType = () => 'maybe'; });
       else await page.evaluate(() => { HTMLMediaElement.prototype.canPlayType = () => 'maybe'; }); // as Chrome on Android answers
       await page.locator('#quest-tile').click();
+      await page.locator('.qn-wl.qn-now').click(); // the square opens on Your Weeks; this week is one tap away
       await page.locator('.qn-film').first().click();
       if (noMse) {
         await expect(page.locator('video.qn-video')).toHaveAttribute('src', 'https://stream.mux.com/pid123.m3u8?token=tok');
@@ -348,6 +359,7 @@ test('a lesson shows its own cover on the list and before it plays; Mux’s fram
     await page.route('https://stream.mux.com/**', (route) => route.fulfill({ status: 404, body: '' }));
     await page.route('https://cdn.jsdelivr.net/**', (route) => route.fulfill({ contentType: 'text/javascript', body: 'window.Hls = class { static isSupported() { return false; } };' }));
     await page.locator('#quest-tile').click();
+    await page.locator('.qn-wl.qn-now').click(); // the square opens on Your Weeks; this week is one tap away
     const thumbs = page.locator('.qn-thumb');
     await expect.poll(() => thumbs.nth(0).evaluate((t) => t.style.backgroundImage)).toMatch(/^url\("blob:/);
     expect(await thumbs.nth(1).evaluate((t) => t.style.backgroundImage)).toBe('url("https://image.mux.com/pid2/thumbnail.jpg?token=th2")');
@@ -410,6 +422,7 @@ test('Training Reminders: the times go to the cloud, a 4th training and the week
     await context.grantPermissions(['notifications'], { origin }); // alerts may be asked for, but none kept on this phone yet
     await expect.poll(mine).toMatchObject({ remind: true, days: [1, 2, 3, 4, 5], times: ['08:00', '13:00', '20:00'] });
     await page.locator('#quest-tile').click();
+    await page.locator('.qn-wl.qn-now').click(); // the square opens on Your Weeks; this week is one tap away
     await page.getByRole('tab', { name: /Every day/ }).click();
     await expect(page.locator('.qn-d')).toHaveCount(5);
     await expect(page.locator('.qn-remrow')).toContainText('8 AM · 1 PM · 8 PM');
@@ -471,6 +484,7 @@ test('ticks are shared with the computer: a phone tick reaches the cloud, a comp
     const rings = () => [...cloud.state.rings.values()][0];
     const week = `${cloud.state.questWeeks[0].group}-${cloud.state.questWeeks[0].number}`;
     await page.locator('#quest-tile').click();
+    await page.locator('.qn-wl.qn-now').click(); // the square opens on Your Weeks; this week is one tap away
     await page.getByRole('tab', { name: /Every day/ }).click();
     await page.locator('.qn-d').first().click();
     await page.getByRole('button', { name: 'STOP Training: time 1' }).click();
@@ -481,6 +495,7 @@ test('ticks are shared with the computer: a phone tick reaches the cloud, a comp
     rings()[week][lastMonday][REMIND_WEEKS[0].practices[0].id] = 3;
     await page.reload();
     await page.locator('#quest-tile').click();
+    await page.locator('.qn-wl.qn-now').click(); // the square opens on Your Weeks; this week is one tap away
     await page.getByRole('tab', { name: /Every day/ }).click();
     await page.locator('.qn-d').first().click();
     await expect(page.locator('.qn-ring[aria-pressed="true"]')).toHaveCount(3);

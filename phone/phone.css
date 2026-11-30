@@ -452,6 +452,10 @@ body.in-qn .page { padding-bottom: 0; }
 .qn-eyebrow { margin: 6px 0 2px; font-family: var(--ui); font-weight: 700; font-size: 0.6875rem; letter-spacing: 0.12em; line-height: 1.36; color: var(--qn-orange); }
 .qn-title { margin: 0 0 10px; font-family: var(--heading); font-weight: 400; font-size: 1.375rem; line-height: 1.2; }
 .qn-title.qn-quest { font-size: 2rem; color: var(--quest-text); margin: 6px 0 2px; }
+.qn-home-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 10px; }
+.qn-home-head .qn-title.qn-quest { margin: 0; }
+.qn-home-head .qn-eyebrow { margin: 2px 0 0; }
+.qn-home-icon { flex: none; width: 56px; height: 56px; }
 .qn-title.qn-gct { font-size: 1.875rem; margin: 6px 0 2px; }
 .qn-detail { margin: 0 0 12px; font-family: var(--ui); font-weight: 700; font-size: 0.75rem; letter-spacing: 0.12em; line-height: 1.36; color: var(--crimson); }
 .qn-sample { margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; background: var(--soft); font-family: var(--ui); font-size: 0.75rem; line-height: 1.36; color: var(--muted); }
@@ -481,10 +485,10 @@ body.in-qn .page { padding-bottom: 0; }
 /* 0: the weeks */
 .qn-wl { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; border-radius: 14px; padding: 11px 14px; background: var(--qn-soft); color: var(--qn-on); cursor: pointer; font: inherit; }
 .qn-wl-words { display: block; min-width: 0; }
-.qn-wl .qn-n { display: block; font-family: var(--ui); font-weight: 700; font-size: 0.6875rem; letter-spacing: 0.1em; color: var(--qn-label); }
+.qn-wl .qn-n { display: block; font-family: var(--ui); font-weight: 700; font-size: 0.75rem; letter-spacing: 0.1em; color: var(--qn-heading); } /* the owner, 30 Nov: the weeks in the Gold of Every day's titles, so they no longer fade */
 .qn-wl b { display: block; font-family: var(--ui); font-weight: 700; font-size: 0.9375rem; line-height: 1.36; }
 .qn-wl .qn-every { display: block; font-family: var(--ui); font-weight: 700; font-size: 0.75rem; letter-spacing: 0.08em; color: #ff9aae; }
-.qn-st { margin-left: auto; font-family: var(--ui); font-weight: 500; font-size: 0.75rem; color: #cbbbe8; white-space: nowrap; }
+.qn-st { margin-left: auto; font-family: var(--ui); font-weight: 500; font-size: 0.75rem; color: var(--qn-on); white-space: nowrap; }
 .qn-wl.qn-now { background: var(--white); color: var(--charcoal); }
 .qn-wl.qn-now .qn-n { color: var(--qn-orange); }
 .qn-wl.qn-now .qn-st { color: var(--qn-deep); font-weight: 700; }
