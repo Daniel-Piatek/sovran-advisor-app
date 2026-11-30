@@ -130,6 +130,13 @@ test('no Quest weeks for the group: no Sovran Quest square; Daniel’s own phone
     await expect(page.locator('.qn-wl .qn-n')).toHaveText(['WEEK 0', 'WEEK 1', 'WEEK 2 · THIS WEEK']);
     // The weeks' labels are Gold, as Every day's titles (no longer the faded lilac).
     expect(await page.locator('.qn-wl:not(.qn-now) .qn-n').first().evaluate((n) => getComputedStyle(n).color)).toBe('rgb(232, 207, 90)');
+    // Group Circle has a row here too, under Group Calls (the owner, 30 Nov 2026), and back comes to this screen.
+    await expect(page.locator('.qn-ph b')).toHaveText(['YOUR WEEKS', 'GROUP CALLS', 'GROUP CIRCLE']);
+    await page.locator('.qn-circle').click();
+    await expect(page.getByRole('heading', { name: 'Group Circle' })).toBeVisible();
+    await expect(page.locator('#qn')).toBeHidden();
+    await page.goBack();
+    await expect(page.locator('.qn-title')).toHaveText('Sovran Quest');
     await page.locator('.qn-wl.qn-now').click();
     await expect(page.locator('.qn-title')).toHaveText('Meeting the Tyrant');
     await expect(page.locator('.qn-sample')).toBeVisible();
@@ -273,7 +280,7 @@ test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the c
     await page.goBack(); await page.goBack();
     await expect(page.locator('.qn-eyebrow')).toHaveText('WEEK 2 MISSIONS');
     await page.getByRole('button', { name: 'Back to Sovran Quest' }).click();
-    await expect(page.locator('.qn-wl b')).toHaveText(['Wholeness', 'Meeting the Tyrant', 'Group Calls']);
+    await expect(page.locator('.qn-wl b')).toHaveText(['Wholeness', 'Meeting the Tyrant', 'Group Calls', 'Group Circle']);
     await page.getByRole('button', { name: 'Back to go Sovran' }).click();
     await expect(page.locator('#quest-tile')).toBeVisible();
     await expect(page.locator('#quest-line')).toHaveText('Week 2 · 2 of 3 done'); // the square counts the Done

@@ -152,7 +152,9 @@ function start() {
   // Since everyone was switched over in one go it is the only Quest; Stuck? Ask Daniel is on this first screen.
   let saying = 0;
   const toast = (words) => { $('toast').textContent = words; $('toast').hidden = false; clearTimeout(saying); saying = setTimeout(() => { $('toast').hidden = true; }, 6000); };
-  const questNew = setupQuestNew({ store, show, ask: group.ask, access: group.access, available: group.available, isGuide: group.isGuide, openShelf: reports.open, leave, ai, say: toast, ios, installed });
+  const questNew = setupQuestNew({ store, show, ask: group.ask, access: group.access, available: group.available, isGuide: group.isGuide, openShelf: reports.open, leave, ai, say: toast, ios, installed,
+    openGroup: () => { questNew.leaving(); history.pushState({ view: 'group' }, ''); group.open(); },
+    groupNew: () => (($('group-count').hidden ? 0 : Number($('group-count').textContent)) || 0) });
   const checkQuest = async () => {
     if (group.available()) await questNew.check();
     const has = group.available() && questNew.has();
