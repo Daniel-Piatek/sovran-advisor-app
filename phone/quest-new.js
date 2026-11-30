@@ -170,7 +170,7 @@ function sampleWeeks() {
 }
 
 // store, show, ask, available, isGuide, openShelf, leave, ai, say: as for quest.js (phone.js passes the same).
-export function setupQuestNew({ store, show, ask, access, available, isGuide, openShelf, leave, ai, say, ios, installed }) {
+export function setupQuestNew({ store, show, ask, access, available, isGuide, openShelf, leave, ai, say, ios, installed, openGroup, groupNew }) {
   const read = (key, fallback) => { try { return JSON.parse(store.get(key) ?? '') ?? fallback; } catch { return fallback; } };
   const write = (key, value) => store.set(key, JSON.stringify(value));
   let weeks = [];
@@ -353,7 +353,12 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
         part('YOUR WEEKS', 'Tap a week to open it.'), ...rows,
         part('GROUP CALLS', 'Replays and transcripts of every call.'),
         el('button', { type: 'button', class: 'qn-wl', onclick: () => go({ s: 'calls' }) },
-          el('span', { class: 'qn-wl-words' }, el('b', {}, 'Group Calls'), call ? el('span', { class: 'qn-every' }, everyWords(call)) : null), el('span', { class: 'qn-st' }, '›'))),
+          el('span', { class: 'qn-wl-words' }, el('b', {}, 'Group Calls'), call ? el('span', { class: 'qn-every' }, everyWords(call)) : null), el('span', { class: 'qn-st' }, '›')),
+        // Group Circle from here too (the owner, 30 Nov 2026: keep the square on go Sovran and add a row here). Only on
+        // go Sovran itself (openGroup); Daniel's preview page has no Group Circle.
+        ...(openGroup ? [part('GROUP CIRCLE', 'Posts and replies from your group.'),
+          el('button', { type: 'button', class: 'qn-wl qn-circle', onclick: () => openGroup() },
+            el('span', { class: 'qn-wl-words' }, el('b', {}, 'Group Circle'), groupNew?.() ? el('span', { class: 'qn-every' }, `${groupNew()} NEW`) : null), el('span', { class: 'qn-st' }, '›'))] : [])),
     ];
   }
   function everyWords(call) {
