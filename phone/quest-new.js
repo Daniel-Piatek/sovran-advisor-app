@@ -344,8 +344,10 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     const call = callOf();
     return [
       top(back('go Sovran'), crumb('go Sovran')),
-      heading('Sovran Quest', 'qn-quest'),
-      first?.call_on ? eyebrow(`${first.group === 'SAMPLE' ? 'SQ01' : first.group} · FROM ${titleCase(dateOf(first.call_on).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))}`) : null,
+      // The Sovran Quest's own picture before its name (the owner, 30 Nov 2026), the same one as on go Sovran's square.
+      el('div', { class: 'qn-home-head' }, el('img', { class: 'qn-home-icon', src: 'brand/sovran-quest.png', alt: '', width: 56, height: 56 }),
+        el('div', {}, heading('Sovran Quest', 'qn-quest'),
+          first?.call_on ? eyebrow(`${first.group === 'SAMPLE' ? 'SQ01' : first.group} · FROM ${titleCase(dateOf(first.call_on).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))}`) : null)),
       sampleNote(),
       panel(
         part('YOUR WEEKS', 'Tap a week to open it.'), ...rows,
@@ -986,10 +988,12 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     words.focus();
   }
 
-  // From the Sovran Quest square: straight onto this week; back goes to the list of weeks.
-  async function open() {
+  // From the Sovran Quest square: the first screen, Your Weeks and Group Calls (the owner, 30 Nov 2026: "I would like
+  // for it to open to the main screen"). Daniel's preview of a week being made still opens on that week ({ week: true }).
+  async function open({ week = false } = {}) {
     if (!weeks.length) await check();
     if (!weeks.length) return;
+    if (!week) { go({ s: 'home' }); return; }
     history.pushState({ view: 'qn', s: 'home' }, '');
     go({ s: 'week', week: current().number, tab: 'lessons' });
   }
