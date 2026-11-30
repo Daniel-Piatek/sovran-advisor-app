@@ -108,10 +108,17 @@ function start() {
   let kind = 'inner';
 
   $('ask').href = ai.href;
-  $('ask-line').textContent = ai.line;
 
-  // The box grows with the words, and Save wakes once there are some.
-  const fit = () => { text.style.height = 'auto'; text.style.height = `${text.scrollHeight}px`; $('keep').disabled = !text.value.trim(); };
+  // While writing, the box opens up and grows with the words, up to half the screen, then they scroll inside it
+  // (the owner, 30 Nov 2026). Where it goes and Save show once there are words.
+  const fit = () => {
+    const words = !!text.value.trim();
+    $('form').classList.toggle('writing', words || document.activeElement === text);
+    $('cardfoot').hidden = !words;
+    $('keep').disabled = !words;
+    text.style.height = 'auto';
+    text.style.height = `${text.scrollHeight}px`;
+  };
   // Which kind: the chip, where it goes, and for a journal entry its day. The words stay as they are.
   const pick = (next) => {
     kind = next;
@@ -177,6 +184,8 @@ function start() {
 
   document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { pick(c.dataset.kind); text.focus(); }));
   text.addEventListener('input', () => { fit(); say(''); });
+  text.addEventListener('focus', fit);
+  text.addEventListener('blur', () => setTimeout(fit, 150)); // after a tap on a kind, which brings the focus back
   addEventListener('popstate', () => {
     const to = history.state;
     if (to?.view !== 'qn') questNew.leaving();

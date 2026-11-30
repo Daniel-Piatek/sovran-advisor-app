@@ -87,19 +87,25 @@ async function phone(browser, testInfo, { guide = false, weeks = WEEKS, questLin
   return { page, context, cloud, errors, notes };
 }
 
-test('the first screen: My Reports as wide as Ask my Sovran Advisor, then Sovran Quest and Group Circle as two squares', async ({ browser }, testInfo) => {
+test('the first screen (the owner\'s sketch, 30 Nov 2026): Sovran Quest with Group Circle in one box, then Ask my Sovran Advisor and My Reports in one box', async ({ browser }, testInfo) => {
   const { page, context, errors } = await phone(browser, testInfo);
   try {
     await expect(page.locator('#quest-tile')).toBeVisible();
-    await expect(page.locator('.choice:visible strong')).toHaveText(['Ask my Sovran Advisor', 'My Reports', 'Sovran Quest', 'Group Circle']);
+    await expect(page.locator('.choice:visible strong')).toHaveText(['Sovran Quest', 'Group Circle', 'Ask my Sovran Advisor', 'My Reports']);
     await expect(page.locator('#quest-line')).toHaveText('Week 2 · 1 of 3 done');
     const box = (id) => page.locator(id).evaluate((t) => { const r = t.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; });
-    const [ask, reports, quest, group] = await Promise.all(['#ask', '#my-reports', '#quest-tile', '#group-circle'].map(box));
-    expect(reports[2]).toBe(ask[2]);
-    expect(reports[3]).toBe(ask[3]); // the same size
-    expect(quest[1]).toBe(group[1]);
-    expect(quest[3]).toBe(group[3]); // side by side, the same tall box
+    const [form, quest, group, ask, reports] = await Promise.all(['#form', '#quest-tile', '#group-circle', '#ask', '#my-reports'].map(box));
+    // Top to bottom: writing box, Quest, Group Circle right under it, then the Advisor and My Reports.
+    expect(form[1]).toBeLessThan(quest[1]);
+    expect(group[1]).toBe(quest[1] + quest[3]); // joined: Group Circle starts where Sovran Quest ends
     expect(quest[2]).toBe(group[2]);
+    expect(ask[1]).toBeGreaterThan(group[1] + group[3]);
+    expect(reports[1]).toBe(ask[1] + ask[3]);
+    expect(reports[2]).toBe(ask[2]);
+    expect(Math.abs(reports[3] - ask[3])).toBeLessThanOrEqual(1); // the same height, less the line between them
+    // The Quest's box has a Violet stripe down its left side; its name is in Gloock.
+    await expect(page.locator('.home-quest')).toHaveCSS('border-left-color', 'rgb(115, 59, 196)');
+    await expect(page.locator('.home-quest-name')).toHaveCSS('font-family', /Gloock/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await context.close(); }

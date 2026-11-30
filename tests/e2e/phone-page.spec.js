@@ -71,24 +71,39 @@ test('go Sovran opens on the writing box, then Ask my Sovran Advisor and My Repo
   expect(Math.abs(lineBox.x + lineBox.width - (logoBox.x + logoBox.width))).toBeLessThan(12);
   expect(lineBox.y - (logoBox.y + logoBox.height)).toBeLessThan(10);
   await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeAttached();
-  // The writing box comes first: the three kinds on one row, From Me chosen, and Save waits for words.
-  await expect(page.locator('#text')).toHaveAttribute('placeholder', 'What’s on your mind?');
+  // The writing box comes first ("Talk to me.", the owner, 30 Nov 2026): the three kinds on one row, From Me chosen,
+  // and where it goes and Save wait for words.
+  await expect(page.locator('#text')).toHaveAttribute('placeholder', 'Talk to me.');
   await expect(page.getByRole('radio')).toHaveText(['From Me', 'From Other', 'Journal']);
   await expect(page.getByRole('radio', { name: 'From Me' })).toBeChecked();
   expect(new Set(await page.getByRole('radio').evaluateAll((all) => all.map((c) => Math.round(c.getBoundingClientRect().top)))).size).toBe(1);
   await expect(page.locator('#where')).toHaveText('Goes to your Inbox – Inner World');
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(page.locator('#keep')).toBeDisabled();
+  await expect(page.locator('#keep')).toBeHidden();
   await expect(page.locator('.choice:visible strong')).toHaveText(['Ask my Sovran Advisor', 'My Reports']);
+  // The two share one box, a thin line between them.
+  await expect(page.locator('#my-reports')).toHaveCSS('border-top-width', '1px');
   const ask = page.getByRole('link', { name: /Ask my Sovran Advisor/ });
   await expect(ask).toHaveAttribute('href', 'https://claude.ai/new');
   await expect(ask).toHaveAttribute('target', '_blank'); // a real tapped link: the phone hands it to the Claude app
-  await expect(ask).toContainText('Ask for insight from your reports, your charts and the Sovran Library');
   // Its disc is flipped: charcoal, with the face drawn in the brand's Gold.
   expect(await ask.locator('.disc').evaluate((d) => [getComputedStyle(d.querySelector('circle')).fill, getComputedStyle(d.querySelector('g')).stroke])).toEqual(['rgb(48, 45, 45)', 'rgb(217, 193, 75)']);
   // Nothing is wider than the screen, every choice is a full finger tall, and so are the kinds and Save.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   for (const box of await page.locator('.choice:visible').evaluateAll((all) => all.map((c) => c.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(56);
-  for (const box of await page.locator('.chip, #keep').evaluateAll((all) => all.map((c) => c.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(40);
+  for (const box of await page.locator('.chip').evaluateAll((all) => all.map((c) => c.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(40);
+  // Once there are words: where it goes and Save show, and the box opens up. Many lines grow it to half the screen,
+  // then the words scroll inside it (the owner, 30 Nov 2026).
+  const text = page.locator('#text');
+  await text.fill('One line');
+  await expect(page.locator('#keep')).toBeVisible();
+  await expect(page.locator('#keep')).toBeEnabled();
+  expect((await page.locator('#keep').boundingBox()).height).toBeGreaterThanOrEqual(40);
+  expect((await text.boundingBox()).height).toBeGreaterThanOrEqual(130);
+  await text.fill(Array.from({ length: 60 }, (_, i) => `Line ${i + 1}`).join('\n'));
+  const tall = await text.evaluate((t) => ({ height: t.getBoundingClientRect().height, half: innerHeight / 2, scrolls: t.scrollHeight > t.clientHeight }));
+  expect(Math.abs(tall.height - tall.half)).toBeLessThan(3);
+  expect(tall.scrolls).toBe(true);
   expect(errors).toEqual([]);
   await context.close();
 });
@@ -108,8 +123,8 @@ test('From Me and From Other are sealed and kept for the Inbox; Continue goes ba
   await expect(page.getByRole('radio', { name: 'From Other' })).toBeChecked();
   await expect(page.locator('#text')).toBeFocused();
   await expect(page.locator('#where')).toHaveText('Goes to your Inbox – Outer World');
-  expect(await page.locator('#where').evaluate((w) => w.getClientRects().length)).toBe(1); // on one line, beside Save
   await page.locator('#text').fill('Ana: “call me back”');
+  expect(await page.locator('#where').evaluate((w) => w.getClientRects().length)).toBe(1); // on one line, beside Save
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('#done-tag')).toHaveText('From Other');
   // After Continue the box is empty and back on From Me.
@@ -154,7 +169,8 @@ test('changing the kind, or looking at My Reports and coming back, loses no word
   await expect(page.getByRole('radio', { name: 'From Other' })).toBeChecked();
   // Nothing to keep: Save stays asleep, and nothing is sent, even by the keyboard's own Send.
   await page.locator('#text').fill('   ');
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(page.locator('#keep')).toBeDisabled();
+  await expect(page.locator('#keep')).toBeHidden(); // where it goes and Save show only once there are words
   await page.locator('#form').evaluate((form) => form.requestSubmit());
   await expect(page.locator('#text')).toBeVisible();
   expect(dropped).toEqual([]);
@@ -240,7 +256,7 @@ test('a phone told to use ChatGPT opens ChatGPT instead', async ({ browser }, te
   const { page, context } = await phone(browser, testInfo, { query: '?ai=chatgpt' });
   const ask = page.getByRole('link', { name: /Ask my Sovran Advisor/ });
   await expect(ask).toHaveAttribute('href', 'https://chatgpt.com/');
-  await expect(page.locator('#ask-line')).toHaveText('Ask for insight from your reports, your charts and the Sovran Library'); // the same line for either AI
+  await expect(ask.locator('strong')).toHaveText('Ask my Sovran Advisor'); // the same words for either AI
   await context.close();
 });
 

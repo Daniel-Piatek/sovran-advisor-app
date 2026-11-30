@@ -112,10 +112,10 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
       const waiting = newer(latest.news_new_ids, seen.news) + newer(latest.feed_new_ids, seen.feed) + newer(latest.comment_new_ids, seen.comments);
       $('group-count').textContent = waiting ? String(waiting) : '';
       $('group-count').hidden = !waiting;
-      // One short line on the tile: what is new, else the group's own name.
+      // One short line under the name: flagged posts for the guide, else the group's own name. How many are new is
+      // on the red badge ("3 new"), so it isn't said twice (the owner's first screen, 30 Nov 2026).
       const flagged = latest.me?.guide && latest.flags ? `${latest.flags} flagged` : '';
-      $('group-line').textContent = [waiting ? `${waiting} new` : '', flagged].filter(Boolean).join(', ')
-        || (latest.me?.guide ? 'You are the guide' : (latest.me?.group_title || 'Announcements and the Circle'));
+      $('group-line').textContent = flagged || (latest.me?.guide ? 'You are the guide' : (latest.me?.group_title || 'Announcements and the Circle'));
     } catch { $('group-count').hidden = true; }
   }
 
