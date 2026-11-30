@@ -48,6 +48,7 @@ async function phone(browser, testInfo, { answer = () => ({ status: 200, body: {
     return route.fulfill({ status: reply.status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(reply.body) });
   });
   if (setupSeen) await context.addInitScript(() => { try { localStorage.setItem('sovran.phone.setup-seen', '1'); } catch { /* not yet */ } });
+  await context.addInitScript(() => { try { sessionStorage.setItem('sovran.phone.splash-seen', '1'); } catch { /* not yet */ } }); // past the splash screen
   await page.goto(`${origin}/${query}${linked ? `#v1.${link.box}.${link.drop}.${link.key}` : ''}`);
   return { page, context, dropped, errors, link };
 }
@@ -241,4 +242,27 @@ test('a phone told to use ChatGPT opens ChatGPT instead', async ({ browser }, te
   await expect(ask).toHaveAttribute('href', 'https://chatgpt.com/');
   await expect(page.locator('#ask-line')).toHaveText('Ask for insight from your reports, your charts and the Sovran Library'); // the same line for either AI
   await context.close();
+});
+
+test('on a fresh open the splash screen plays once, a tap skips it, and a reload does not show it again', async ({ browser }, testInfo) => {
+  const context = await browser.newContext(testInfo.project.name === 'phone' ? ANDROID : IPHONE);
+  const page = await context.newPage();
+  await page.route(DROP, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"shelf":[]}' }));
+  const link = `${origin}/#v1.${randomB64(16)}.${randomB64(32)}.${randomB64(32)}`;
+  await page.goto(link);
+  const splash = page.locator('#splash');
+  await expect(splash).toBeVisible();
+  await expect(splash.locator('.splash-three span')).toHaveText(['Love fully.', 'Lead freely.', 'Live Sovran.']);
+  await expect(splash).toHaveCount(0, { timeout: 4000 }); // it leaves by itself, in about two seconds
+  await page.reload();
+  await expect(page.locator('#splash')).toBeHidden(); // not on a reload
+  await context.close();
+  // A new open shows it again, and a tap skips it at once.
+  const again = await browser.newContext(testInfo.project.name === 'phone' ? ANDROID : IPHONE);
+  const fresh = await again.newPage();
+  await fresh.route(DROP, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"shelf":[]}' }));
+  await fresh.goto(link);
+  await fresh.locator('#splash').tap();
+  await expect(fresh.locator('#splash')).toHaveCount(0, { timeout: 500 });
+  await again.close();
 });

@@ -51,6 +51,29 @@ body { min-height: 100dvh; display: flex; flex-direction: column; }
 }
 body.reading .band-line { color: var(--ink); }
 
+/* The splash screen (the owner, 29 and 30 Nov 2026: about a second and a half, on a fresh open only, a tap skips it;
+   "Looks good. Like the animation!"). The ribbons glide in from the left, the logo appears, then the three phrases
+   come one by one; it rests half a second and fades. With reduced motion everything is still and only the fade stays. */
+.splash {
+  position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 30px;
+  background: var(--bg); color: var(--text); animation: splash-out 0.25s 1.9s ease-in forwards;
+}
+.no-splash .splash { display: none; }
+.splash-logo { display: flex; align-items: flex-start; width: min(300px, 78vw); }
+.splash-logo img { display: block; height: auto; }
+.splash-ribbons { width: 14.31%; animation: splash-glide 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.splash-word { width: 85.69%; animation: splash-in 0.45s 0.15s ease-out both; }
+.splash-three { font-family: "Josefin Sans", var(--ui); font-weight: 700; font-size: 20px; line-height: 1.75; letter-spacing: 0.1em; text-transform: uppercase; text-align: center; }
+.splash-three span { display: block; animation: splash-rise 0.4s ease-out both; }
+.splash-three span:nth-child(1) { animation-delay: 0.6s; }
+.splash-three span:nth-child(2) { animation-delay: 0.85s; }
+.splash-three span:nth-child(3) { animation-delay: 1.1s; }
+@keyframes splash-glide { from { opacity: 0; transform: translateX(-90px); } to { opacity: 1; transform: none; } }
+@keyframes splash-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes splash-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes splash-out { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .splash-ribbons, .splash-word, .splash-three span { animation: none; } }
+
 .page {
   flex: 1; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;
   padding: 16px max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));

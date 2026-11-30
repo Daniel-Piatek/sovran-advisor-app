@@ -82,6 +82,7 @@ async function phone(browser, testInfo, { guide = false, weeks = WEEKS, questLin
     return route.fulfill({ status: answer.status, headers: { ...CORS, 'content-type': picture ? 'image/jpeg' : 'application/json' }, body: picture ? Buffer.from(await answer.arrayBuffer()) : await answer.text() });
   });
   await context.addInitScript(() => { try { localStorage.setItem('sovran.phone.setup-seen', '1'); } catch { /* not yet */ } });
+  await context.addInitScript(() => { try { sessionStorage.setItem('sovran.phone.splash-seen', '1'); } catch { /* not yet */ } }); // past the splash screen
   await page.goto(`${origin}/${query}#v1.${link.box}.${link.drop}.${link.key}`);
   return { page, context, cloud, errors, notes };
 }

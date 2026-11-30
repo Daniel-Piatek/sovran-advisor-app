@@ -68,6 +68,7 @@ async function phone(browser, testInfo, { withGroup = true, guide = false, befor
     return route.fulfill({ status: answer.status, headers: { ...CORS, 'content-type': 'application/json' }, body: await answer.text() });
   });
   await context.addInitScript(() => { try { localStorage.setItem('sovran.phone.setup-seen', '1'); } catch { /* not yet */ } });
+  await context.addInitScript(() => { try { sessionStorage.setItem('sovran.phone.splash-seen', '1'); } catch { /* not yet */ } }); // past the splash screen
   await before(context);
   await page.goto(`${origin}/#v1.${link.box}.${link.drop}.${link.key}`);
   return { page, context, cloud, errors, phoneKey };
