@@ -40,15 +40,14 @@ body { min-height: 100dvh; display: flex; flex-direction: column; }
   padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
 }
 .band-logo { height: 37px; width: auto; max-width: 100%; object-fit: contain; display: block; }
-/* Under the logo (the owner, 30 Nov 2026, his own picture): the six words "Love fully. Lead freely. Live Sovran." in
-   capitals in a gold-outlined pill, in Josefin Sans Bold (the letters of LIVE in the Live Sovran wordmark). The pill
-   is a little narrower than the logo, which now starts with three ribbons left of "go". It took the place of
-   "Living your Sovran life" (22 Nov 2026). */
+/* Under the logo (the owner, 30 Nov 2026, "Let's go with this one"): the six words "Love fully. Lead freely. Live
+   Sovran." in capitals, in Josefin Sans Bold (the letters of LIVE in the Live Sovran wordmark), with no pill. They
+   run the width of the logo, from under the ribbons to under the N. The size is in px because the logo's is. They
+   took the place of "Living your Sovran life" (22 Nov 2026). */
 .band { flex-direction: column; align-items: center; }
 .band-line {
-  width: 204px; max-width: 86%; box-sizing: border-box; margin: 6px 0 0; transform: translateX(-2px); padding: 4.5px 0 3px 0.06em; text-align: center;
-  border: 1.2px solid var(--gold); border-radius: 999px; font-family: "Josefin Sans", var(--ui); font-weight: 700; font-size: 0.45rem; line-height: 1.36;
-  letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: var(--text);
+  margin: 3px 0 0; transform: translateX(2px); text-align: center; font-family: "Josefin Sans", var(--ui); font-weight: 700;
+  font-size: 9.95px; line-height: 1.36; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; color: var(--text);
 }
 body.reading .band-line { color: var(--ink); }
 
