@@ -441,10 +441,11 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
           el('span', { class: 'qn-sub' }, practiceLine({ ...p, per_day: perDay(w, p) }, true), isNew(p) ? el('span', { class: 'qn-new' }, 'New this week') : null), how),
         el('div', { class: 'qn-rings' }, ...rings));
     });
-    const last = DAYS[dateOf(days.at(-1)).getDay()].toUpperCase();
+    // The heading names the first and the last day shown, as the computer's does (29 Nov 2026).
+    const first = DAYS[dateOf(days[0]).getDay()].toUpperCase(), last = DAYS[dateOf(days.at(-1)).getDay()].toUpperCase();
     const stop = stopOf(w);
     return [
-      part(`THE DAILY PRACTICE, MONDAY TO ${last}`, 'Pick a day, then tick each time you do it.'),
+      part(`THE DAILY PRACTICE, ${first} TO ${last}`, 'Pick a day, then tick each time you do it.'),
       el('div', { class: 'qn-days' }, ...chips), key,
       el('p', { class: 'qn-dayname' }, titleCase(DAYS[dateOf(dayChosen).getDay()])),
       ...rows,

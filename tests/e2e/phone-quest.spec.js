@@ -185,6 +185,9 @@ test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the c
 
     // Every day: tick the first time on the first day, then take it back.
     await page.getByRole('tab', { name: /Every day/ }).click();
+    // The heading names the first and last day shown (the week began on its Monday call; the test's call date moves).
+    const dayName = (n) => ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][new Date(`${dayAgo(7)}T12:00:00`).getDay() + n > 6 ? (new Date(`${dayAgo(7)}T12:00:00`).getDay() + n) % 7 : new Date(`${dayAgo(7)}T12:00:00`).getDay() + n];
+    await expect(page.locator('.qn-ph b').filter({ hasText: 'THE DAILY PRACTICE' })).toHaveText(`THE DAILY PRACTICE, ${dayName(0)} TO ${dayName(4)}`);
     await page.locator('.qn-d').first().click();
     const first = page.getByRole('button', { name: 'STOP Training: time 1' });
     await first.click();
