@@ -627,6 +627,13 @@ CREATE TABLE IF NOT EXISTS entry_tidy (
   tries INTEGER NOT NULL DEFAULT 0
 );
 
+-- What this computer has already kept from each phone drop box.
+CREATE TABLE IF NOT EXISTS phone_drop_receipts (
+  box TEXT NOT NULL,
+  note_id TEXT NOT NULL,
+  PRIMARY KEY (box, note_id)
+);
+
 -- Keep this chat saved (chat-saves.js): which Inbox item holds which chat saved by the student's AI through the
 -- Sovran Library. chat_id is the save tool's own name for the chat; turns is what the item holds, as JSON
 -- [{ n, asked, answer }]; rendered is the item's words as this app last wrote them (edited since: left alone, and

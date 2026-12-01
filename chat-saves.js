@@ -77,7 +77,7 @@ export function saveChatPart(db, note) {
   const assistant = clean(note.assistant, 40).replace(/\n+/g, ' ') || last?.assistant || '';
   const time = now();
 
-  db.exec('BEGIN');
+  db.exec('SAVEPOINT save_chat_part');
   try {
     let capture = null;
     if (last) { // still as we left it? then the new turns join it
@@ -107,7 +107,10 @@ export function saveChatPart(db, note) {
       } else capture = last.capture_id; // all of it was saved before
     }
     addToAdvisor(db, chatId, title, assistant, turns, time);
-    db.exec('COMMIT');
+    db.exec('RELEASE save_chat_part');
     return capture;
-  } catch (err) { db.exec('ROLLBACK'); throw err; }
+  } catch (err) {
+    try { db.exec('ROLLBACK TO save_chat_part; RELEASE save_chat_part'); } catch { /* SQLite may already have rolled back. */ }
+    throw err;
+  }
 }
