@@ -151,59 +151,105 @@ function journalDay(note, at) {
 let shelfDue = true; // the reports are read afresh for the phone at each start of the app (and every few hours)
 export const readShelfSoon = () => { shelfDue = true; };
 
-// Collect what waits: each note into the Inbox (kind journal: into the Journal), then the box deletes them. A note that can't be opened (not sealed
-// with this key) is deleted too, never kept. Returns how many came in.
-export async function collect(db, { fetcher = fetch } = {}) {
+async function openIncomingNote(box, sealed) {
+  try {
+    return await unseal(box.key, sealed);
+  } catch {
+    // Saved chats use a separate key. Unreadable items are discarded as before.
+    if (!box.seal) return null;
+    try {
+      return { ...(await openSealed(box.seal, sealed)), saved: true };
+    } catch {
+      return null;
+    }
+  }
+}
+
+function keepIncomingNote(db, box, id, note) {
+  if (!note || typeof note !== 'object') return false;
+
+  // Commit the note and its receipt together. A retried delivery can then be acknowledged without writing it again.
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const { changes } = db.prepare('INSERT INTO phone_drop_receipts (box, note_id) VALUES (?, ?) ON CONFLICT DO NOTHING')
+      .run(box, String(id));
+    let kept = false;
+    if (changes) {
+      const body = String(note.body ?? '').trim().slice(0, MAX_PHONE_TEXT);
+      if (note.kind === 'chat') { // only the Sovran Library's save tool may add to a chat, never the phone's link
+        kept = Boolean(note.saved && saveChatPart(db, note));
+      } else if (note.kind === 'mark') { // a highlight or comment made on a report on the phone (never from the save tool)
+        if (!note.saved) takePhoneMark(db, note);
+      } else if (note.kind === 'quest_done') { // Done on a piece of Sovran Quest homework, on the phone (quest.js)
+        if (!note.saved) takePhoneDone(db, note);
+      } else if (body) { // the glossary's fixes now, the punctuation by the assistant soon after (tidy.js)
+        const words = fixPhoneWords(db, body);
+        if (note.kind === 'journal') {
+          const time = new Date(note.at);
+          const at = Number.isNaN(time.getTime()) || time > new Date() ? null : time; // a phone's clock can be wrong
+          const when = { day: journalDay(note, at), body: words.fixed, ...(at ? { written_at: at.toISOString() } : {}) };
+          // Written for a piece of Sovran Quest homework ("Start in my Journal" on the phone): named for it and linked to it.
+          const made = (!note.saved && note.quest && takePhoneEntry(db, note.quest, when)) || createEntry(db, { ...when, origin: 'captured' });
+          rememberSpokenEntry(db, made.id, words);
+        } else { // a thought; a kind this app does not know yet is kept in the Inbox too, never lost
+          const made = createCapture(db, { body: words.fixed, world: WORLDS.includes(note.world) ? note.world : 'inner' });
+          rememberSpoken(db, made.id, words);
+        }
+        kept = true;
+      }
+      const latest = readBox(db);
+      if (kept && latest?.box === box) {
+        writeBox(db, { ...latest, last_collected_at: now(), collected: (latest.collected ?? 0) + 1 });
+      }
+    }
+    db.exec('COMMIT');
+    return kept;
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* SQLite may already have rolled back after a write failure. */ }
+    throw err;
+  }
+}
+
+// Collect what waits, then tell the drop box which items it can delete. Returns how many new notes came in.
+export async function collect(db, { fetcher = fetch, onNew = () => {} } = {}) {
   if (!readBox(db)) return 0;
   await ensureSaver(db, fetcher);
   const box = readBox(db);
+  if (!box) return 0;
   let total = 0;
-  let marked = 0; // highlights and comments from the phone: not counted as things for the Inbox
-  for (let round = 0; round < 10; round++) {
-    let notes;
-    try { ({ notes } = await call(fetcher, { action: 'take', box: box.box, pull: box.pull })); } catch (err) {
-      if (err.status === 404) writeBox(db, { ...box, problem: 'The drop box no longer knows this computer. Press “A new link” and scan it again.' });
-      throw err;
-    }
-    if (!notes?.length) break;
-    const done = [];
-    for (const n of notes) {
-      try {
-        let note;
-        try { note = await unseal(box.key, n.sealed); } catch (err) { // not from the phone: a saved chat, sealed for this computer?
-          if (!box.seal) throw err;
-          note = { ...(await openSealed(box.seal, n.sealed)), saved: true };
+  try {
+    for (let round = 0; round < 10; round++) {
+      let notes;
+      try { ({ notes } = await call(fetcher, { action: 'take', box: box.box, pull: box.pull })); } catch (err) {
+        const latest = readBox(db);
+        if (err.status === 404 && latest?.box === box.box) {
+          writeBox(db, { ...latest, problem: 'The drop box no longer knows this computer. Press “A new link” and scan it again.' });
         }
-        const body = String(note.body ?? '').trim().slice(0, MAX_PHONE_TEXT);
-        if (note.kind === 'chat') { // only the Sovran Library's save tool may add to a chat, never the phone's link
-          if (note.saved && saveChatPart(db, note)) total++;
-        } else if (note.kind === 'mark') { // a highlight or comment made on a report on the phone (never from the save tool)
-          if (!note.saved && takePhoneMark(db, note)) marked++;
-        } else if (note.kind === 'quest_done') { // Done on a piece of Sovran Quest homework, on the phone (quest.js)
-          if (!note.saved && takePhoneDone(db, note)) marked++;
-        } else if (body) { // the glossary's fixes now, the punctuation by the assistant soon after (tidy.js)
-          const words = fixPhoneWords(db, body);
-          if (note.kind === 'journal') {
-            const time = new Date(note.at);
-            const at = Number.isNaN(time.getTime()) || time > new Date() ? null : time; // a phone's clock can be wrong
-            const when = { day: journalDay(note, at), body: words.fixed, ...(at ? { written_at: at.toISOString() } : {}) };
-            // Written for a piece of Sovran Quest homework ("Start in my Journal" on the phone): named for it and linked to it.
-            const made = (!note.saved && note.quest && takePhoneEntry(db, note.quest, when)) || createEntry(db, { ...when, origin: 'captured' });
-            rememberSpokenEntry(db, made.id, words);
-          } else { // a thought; a kind this app does not know yet is kept in the Inbox too, never lost
-            const made = createCapture(db, { body: words.fixed, world: WORLDS.includes(note.world) ? note.world : 'inner' });
-            rememberSpoken(db, made.id, words);
-          }
-          total++;
+        throw err;
+      }
+      if (!notes?.length) break;
+
+      const done = [];
+      let saveFailed = false;
+      for (const n of notes) {
+        const note = await openIncomingNote(box, n.sealed);
+        try {
+          if (keepIncomingNote(db, box.box, n.id, note)) total++;
+          done.push(n.id);
+        } catch {
+          saveFailed = true;
         }
-      } catch { /* not sealed with this key: dropped */ }
-      done.push(n.id);
+      }
+      if (done.length) await call(fetcher, { action: 'done', box: box.box, pull: box.pull, ids: done });
+      if (saveFailed) throw fail(500, 'This computer couldn’t save some items. They’re still waiting in the drop box. Try checking again.');
+      if (notes.length < 50) break;
     }
-    await call(fetcher, { action: 'done', box: box.box, pull: box.pull, ids: done });
-    if (notes.length < 50) break;
+  } finally {
+    if (total) onNew(total);
   }
-  let latest = readBox(db) ?? box;
-  writeBox(db, { ...latest, problem: null, last_checked_at: now(), ...(total ? { last_collected_at: now(), collected: (latest.collected ?? 0) + total } : {}) });
+  let latest = readBox(db);
+  if (latest?.box !== box.box) return total;
+  writeBox(db, { ...latest, problem: null, last_checked_at: now() });
   // My reports on Sovran Go: the shelf the phone reads (phone-shelf.js), after the phone's own marks are in.
   try {
     latest = readBox(db);
@@ -225,7 +271,7 @@ export async function collect(db, { fetcher = fetch } = {}) {
 export function startPhoneDrop(db, { every = 60_000, fetcher = fetch, isOn, onNew = () => {} } = {}) {
   let busy = null;
   const run = () => {
-    busy ??= collect(db, { fetcher }).then((n) => { if (n) onNew(n); return n; }).finally(() => { busy = null; });
+    busy ??= collect(db, { fetcher, onNew }).finally(() => { busy = null; });
     return busy;
   };
   const tick = () => (isOn() && readBox(db) ? run().catch(() => 0) : Promise.resolve(0));

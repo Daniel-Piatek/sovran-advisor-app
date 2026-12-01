@@ -1918,7 +1918,7 @@ export function startServer({
     //   GET  /api/phone-drop              { linked, link?, made_at?, last_collected_at?, collected?, problem? }
     //   POST /api/phone-drop/link {fresh} makes this computer's box (fresh: true closes the old one: its link stops)
     //   GET  /api/phone-drop/qr.svg       the link as a code for the phone's camera
-    //   POST /api/phone-drop/check {}     collects what waits now: { collected }
+    //   POST /api/phone-drop/check {}     collects what waits now: { new_collected, ...state }
     if (url.pathname === '/api/phone-drop' || url.pathname.startsWith('/api/phone-drop/')) {
       if (!moduleOn(db, 'phone-drop')) return sendJson(res, 409, { error: 'go Sovran is switched off (Settings › Modules).' });
       if (url.pathname === '/api/phone-drop' && req.method === 'GET') return sendJson(res, 200, phoneDropState(db));
@@ -1937,7 +1937,7 @@ export function startServer({
       }
       if (url.pathname === '/api/phone-drop/check' && req.method === 'POST') {
         const collected = await phoneDrop.now();
-        return sendJson(res, 200, { collected, ...phoneDropState(db) });
+        return sendJson(res, 200, { ...phoneDropState(db), new_collected: collected });
       }
       return sendJson(res, 405, { error: 'Method not allowed' });
     }

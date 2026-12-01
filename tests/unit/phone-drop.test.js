@@ -63,6 +63,68 @@ test('what the phone leaves comes into the Inbox and is deleted from the box; a 
   db.close();
 });
 
+for (const [kind, table] of [['thought', 'captures'], ['journal', 'journal_entries']]) {
+  const localNotes = (db) => kind === 'journal' ? entriesOfDay(db, localDay()).map((entry) => entry.preview)
+    : waitingCaptures(db).map((capture) => capture.body);
+
+  test(`a phone ${kind} stays in the cloud if a local write fails partway through`, async (t) => {
+    const db = openDatabase(temp(t));
+    t.after(() => db.close());
+    const box = fakeBox();
+    const link = readLinkPart((await linkPhone(db, { fetcher: box.fetcher })).link.split('#')[1]);
+    await box.phoneDrops(link, { kind, day: localDay(), body: 'Retry this note' });
+    await box.phoneDrops(link, { kind, day: localDay(), body: 'This note can be saved' });
+    const waiting = () => box.boxes.get(link.box).notes;
+    const failedId = waiting()[0].id;
+    db.exec(`CREATE TEMP TRIGGER fail_phone_save AFTER INSERT ON ${table}
+      WHEN NEW.body = 'Retry this note' BEGIN SELECT RAISE(FAIL, 'test write failure'); END`);
+
+    await assert.rejects(collect(db, { fetcher: box.fetcher }), /still waiting in the drop box/);
+    assert.deepEqual(waiting().map((note) => note.id), [failedId]);
+    assert.deepEqual(localNotes(db), ['This note can be saved']);
+    assert.equal(phoneDropState(db).collected, 1);
+
+    db.exec('DROP TRIGGER fail_phone_save');
+    assert.equal(await collect(db, { fetcher: box.fetcher }), 1);
+    assert.equal(waiting().length, 0);
+    assert.deepEqual(localNotes(db).sort(), ['Retry this note', 'This note can be saved']);
+    assert.equal(phoneDropState(db).collected, 2);
+  });
+
+  test(`a phone ${kind} is saved once when the cloud deletion fails and the app restarts`, async (t) => {
+    const dir = temp(t);
+    let db = openDatabase(dir);
+    t.after(() => db.close());
+    const box = fakeBox();
+    const link = readLinkPart((await linkPhone(db, { fetcher: box.fetcher })).link.split('#')[1]);
+    const note = { kind, day: localDay(), body: 'Keep these words' };
+    await box.phoneDrops(link, note);
+    const fetcher = async (url, options) => {
+      if (JSON.parse(options.body).action === 'done') {
+        assert.deepEqual(localNotes(db), [note.body], 'saved before asking the cloud to delete it');
+        return { ok: false, status: 503, json: async () => ({ error: 'Test connection lost' }) };
+      }
+      return box.fetcher(url, options);
+    };
+
+    await assert.rejects(collect(db, { fetcher }), /Test connection lost/);
+    assert.equal(box.boxes.get(link.box).notes.length, 1);
+    assert.deepEqual(localNotes(db), [note.body]);
+
+    db.close();
+    db = openDatabase(dir);
+    assert.equal(await collect(db, { fetcher: box.fetcher }), 0, 'a retried delivery is not new');
+    assert.deepEqual(localNotes(db), [note.body]);
+    assert.equal(box.boxes.get(link.box).notes.length, 0);
+    assert.equal(phoneDropState(db).collected, 1);
+
+    await box.phoneDrops(link, note);
+    assert.equal(await collect(db, { fetcher: box.fetcher }), 1, 'a separate note can have the same words');
+    assert.deepEqual(localNotes(db), [note.body, note.body]);
+    assert.equal(phoneDropState(db).collected, 2);
+  });
+}
+
 test('a journal entry from the phone goes straight into the Journal, on the day and at the time it was written', async (t) => {
   const db = openDatabase(temp(t));
   const box = fakeBox();
@@ -151,7 +213,12 @@ test('the server: on by default but not linked, then link, code and check; off c
   assert.equal(qr.headers.get('content-type'), 'image/svg+xml');
   assert.match(await qr.text(), /^<svg/);
   await box.phoneDrops(readLinkPart(state.link.split('#')[1]), { body: 'From the phone', world: 'inner' });
-  assert.equal((await (await api('POST', '/api/phone-drop/check', {})).json()).collected, 1);
+  const firstCheck = await (await api('POST', '/api/phone-drop/check', {})).json();
+  assert.equal(firstCheck.collected, 1);
+  assert.equal(firstCheck.new_collected, 1);
+  const secondCheck = await (await api('POST', '/api/phone-drop/check', {})).json();
+  assert.equal(secondCheck.collected, 1);
+  assert.equal(secondCheck.new_collected, 0);
   assert.equal((await api('PATCH', '/api/modules', { id: 'phone-drop', on: false })).status, 200);
   await new Promise((done) => setTimeout(done, 50));
   assert.equal(box.boxes.size, 0);

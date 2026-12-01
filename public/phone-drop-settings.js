@@ -27,7 +27,7 @@ export function phoneDropSection() {
       check.disabled = true; status.textContent = 'Checking…';
       try {
         const answer = await request('POST', '/api/phone-drop/check', {});
-        status.textContent = answer.collected ? `${answer.collected} new from your phone.` : 'Nothing waiting.';
+        status.textContent = answer.new_collected ? `${answer.new_collected} new from your phone.` : 'Nothing waiting.';
         draw(answer);
       } catch (err) { status.textContent = err.message; }
       check.disabled = false;
