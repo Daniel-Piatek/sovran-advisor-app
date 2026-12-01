@@ -119,3 +119,13 @@ test('go to a date: typed like a search, Enter opens that day (the owner’s 1 J
   if (isMobile) await page.getByRole('button', { name: 'Show the month' }).click();
   await expect(month(page).locator('.mini-month-name')).toContainText('2023');
 });
+
+test('an entry opens in the main panel, with Go to a date and its month still on the right', async ({ page, app, isMobile }) => {
+  const made = await addEntry(app, { day: '2019-10-18', body: 'Daily writing' });
+  await page.goto(`${app.url}/journal/entries/${made.id}`);
+  await expect(page.locator('.journal-layout .journal-main .note-bar')).toBeVisible();
+  if (isMobile) await page.getByRole('button', { name: 'Show the month' }).click();
+  await expect(page.getByRole('textbox', { name: 'Go to a date' })).toBeVisible();
+  await expect(month(page).locator('.mini-month-name')).toContainText('2019');
+  await expect(month(page).locator('.mini-day[aria-current="date"]')).toHaveText('18');
+});
