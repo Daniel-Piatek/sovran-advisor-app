@@ -137,6 +137,7 @@ const icons = {
   tag: svg('<path d="M8.6 1.8h4.6a1 1 0 0 1 1 1v4.6a1 1 0 0 1-.3.7l-6 6a1 1 0 0 1-1.4 0l-4.6-4.6a1 1 0 0 1 0-1.4l6-6a1 1 0 0 1 .7-.3z"/><circle cx="11" cy="5" r="1"/>'), // Tags (2026-11-22)
   pin: svg('<path d="M9.5 1.5l5 5-2 .5-2.5 2.5.5 3-1 1-3-3-4.5 4.5"/><path d="M6.5 4.5l-1 .5-2 2 6 6 2-2 .5-1"/>'),
   // A play triangle in a circle: the Tour's films (2026-11-16).
+  help: svg('<circle cx="8" cy="8" r="6.5"/><path d="M6.2 6.2a1.9 1.9 0 0 1 3.7.6c0 1.3-1.9 1.6-1.9 2.8"/><circle cx="8" cy="11.6" r=".5" fill="currentColor"/>'),
   play: svg('<circle cx="8" cy="8" r="6.5"/><path d="M6.6 5.4l4 2.6-4 2.6z"/>'),
   settings: svg('<circle cx="8" cy="8" r="2.25"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>'),
   moon: svg('<path d="M13.5 10A6 6 0 1 1 6 2.5a4.75 4.75 0 0 0 7.5 7.5z"/>'),
@@ -182,6 +183,7 @@ const icons = {
   timeline: svg('<path d="M4.5 2v12"/><circle cx="4.5" cy="4.5" r="1.6"/><circle cx="4.5" cy="11.5" r="1.6"/><path d="M8.5 4.5h5M8.5 11.5h5"/>'),
   // A mortarboard: the course (course.js).
   course: svg('<path d="M1.5 6L8 3l6.5 3L8 9z"/><path d="M4.5 7.4v3.4c1 .9 2.2 1.4 3.5 1.4s2.5-.5 3.5-1.4V7.4M14.5 6v3.5"/>'),
+  arrange: svg('<path d="M5 2v12M2.5 4.5L5 2l2.5 2.5M11 14V2M8.5 11.5L11 14l2.5-2.5"/>'),
   more: svg('<circle cx="3.5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="12.5" cy="8" r="1"/>'),
   bell: svg('<path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1.2 1.5H2.8zM6.5 14.5h3"/>'),
   repeat: svg('<path d="M2.5 7V6a2.5 2.5 0 0 1 2.5-2.5h8M11 1.5l2 2-2 2M13.5 9v1a2.5 2.5 0 0 1-2.5 2.5H3M5 14.5l-2-2 2-2"/>'),
@@ -231,8 +233,13 @@ const discs = {
   assistant: disc('<path d="M12 5.6v2"/><rect x="7" y="7.6" width="10" height="8.6" rx="2.2"/><path d="M10 11.2v.6M14 11.2v.6M10.2 14h3.6"/>'),
 };
 
+// The Sovran Quest's own icons, the small-display versions the owner had made for the sidebar (2026-11-23), only resized:
+// the expressive one (violet ring) on Quest, the simple disc on Group Circle. Never redrawn.
+const pictures = { 'quest-expressive': '/brand/sovran-quest-expressive-small.png', 'quest-simple': '/brand/sovran-quest-simple-small.png', 'group-circle': '/brand/sovran-group-circle-small.png' };
+
 export function icon(name) {
   const span = el('span', { class: 'icon', 'data-icon': name }); // style.css colours a kind's icon (Kinds, tokens.css)
+  if (pictures[name]) { span.append(el('img', { class: 'icon-picture', src: pictures[name], alt: '' })); return span; }
   span.innerHTML = discs[name] ?? icons[name];
   return span;
 }

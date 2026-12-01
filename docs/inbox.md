@@ -7,6 +7,7 @@ The Inbox holds every thought you captured quickly and have not sorted yet. Empt
 ## How you use it
 
 - **Capture** (top of the sidebar, or **⌘K** / **Ctrl+K** anywhere) keeps a thought in seconds without deciding where it goes. It lands here.
+- The newest capture is always at the top: in the Inner World and Outer World piles, and in each one on its own.
 - Open a capture on the left; sort it on the right. Each choice has a key:
   - **J** makes it a journal entry, **N** a note (or adds it to a note), **T** a task.
   - **D** marks it done when it needed nothing, **Backspace** deletes it.
@@ -14,7 +15,7 @@ The Inbox holds every thought you captured quickly and have not sorted yet. Empt
 - Sovran Advisor reads each capture and may suggest where it goes. **Accept** takes the suggestion.
 - With **Tags** on, it may also suggest a few tags under its suggestion. Tap one to put it on; **Accept** never adds them.
 - **From a chat with your AI** (needs **go Sovran** on and your library key in Settings › Sovran Library): in the Claude app, after its first answer about your reports or the teaching, Claude asks “Would you like me to keep this chat saved to your Sovran Central?” Say yes, and the chat arrives here as **one item**, marked **From your chat with Claude**; each new question and answer joins it. You can also type “save this” at any time. If you have edited, sorted or deleted the item, what comes after starts a new one, “(continued)”. The first time, Claude asks your permission to use the tool: choose **Always allow**.
-- **From your phone** (Settings › Modules › **go Sovran**): scan the code in Settings › go Sovran, add **go Sovran** to the phone's home screen, then choose **My own thought** or **From someone else** and speak or type. What you keep arrives here within a minute of this app being open. (**Journal entry** there goes straight to your Journal, and **Ask my AI** opens the Claude app, or the ChatGPT app when ChatGPT is Sovran Advisor in Settings: scan the code once more after changing that.) Your own glossary and the Sovran glossary fix the spelling of names and course words at once, and Sovran Advisor then adds commas and full stops; **From your phone, tidied** shows the words as you said them.
+- **From your phone** (Settings › Modules › **go Sovran**): in Settings › go Sovran, press **Make my phone link** and scan the code, add **go Sovran** to the phone's home screen, then choose **My own thought** or **From someone else** and speak or type. What you keep arrives here within a minute of this app being open. (**Journal entry** there goes straight to your Journal, and **Ask my AI** opens the Claude app, or the ChatGPT app when ChatGPT is Sovran Advisor in Settings: scan the code once more after changing that.) Your own glossary and the Sovran glossary fix the spelling of names and course words at once, and Sovran Advisor then adds commas and full stops; **From your phone, tidied** shows the words as you said them.
 - **Snoozed** shows the ones you put off until a later day. **Inner** and **Outer** separate your own thoughts from things that came from others.
 
 ## How it works

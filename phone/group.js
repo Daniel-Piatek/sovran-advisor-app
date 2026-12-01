@@ -86,7 +86,7 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
       res = await fetch(access.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access.key}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
     } catch { throw new Error('No connection. Try again when you have signal.'); }
     const answer = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(answer.error || 'That didn’t work.'), { code: answer.code });
+    if (!res.ok) throw Object.assign(new Error(answer.error || 'That didn’t work.'), { code: answer.code, status: res.status });
     return answer;
   }
 
@@ -98,6 +98,7 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
     if (!access) return;
     try {
       const latest = await ask({ action: 'latest' });
+      if (latest.me) me = latest.me;
       // The guide, on a cloud that doesn't send the guide's new ids yet: worked out here from the newest posts.
       if (latest.me?.guide && !Array.isArray(latest.comment_new_ids)) {
         const [feed, news] = await Promise.all(['feed', 'news'].map((t) => ask({ action: 'read', tab: t, limit: 20 }).then((r) => r.posts ?? [], () => [])));
@@ -111,10 +112,10 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
       const waiting = newer(latest.news_new_ids, seen.news) + newer(latest.feed_new_ids, seen.feed) + newer(latest.comment_new_ids, seen.comments);
       $('group-count').textContent = waiting ? String(waiting) : '';
       $('group-count').hidden = !waiting;
-      // One short line on the tile: what is new, else the group's own name.
+      // One short line under the name: flagged posts for the guide, else the group's own name. How many are new is
+      // on the red badge ("3 new"), so it isn't said twice (the owner's first screen, 30 Nov 2026).
       const flagged = latest.me?.guide && latest.flags ? `${latest.flags} flagged` : '';
-      $('group-line').textContent = [waiting ? `${waiting} new` : '', flagged].filter(Boolean).join(', ')
-        || (latest.me?.guide ? 'You are the guide' : (latest.me?.group_title || 'Announcements and the Circle'));
+      $('group-line').textContent = flagged || (latest.me?.guide ? 'You are the guide' : (latest.me?.group_title || 'Announcements and the Circle'));
     } catch { $('group-count').hidden = true; }
   }
 
@@ -265,6 +266,7 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
 
   async function draw() {
     say('');
+    if (me?.guide) addGuideTabs(); // also when an alert opens one of his tabs straight away
     document.querySelectorAll('#group-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
     if (GUIDE_TABS.some(([id]) => id === tab)) {
       if (me?.guide) {
@@ -303,19 +305,19 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
   async function open({ tab: wanted, post } = {}) {
     show('group');
     $('group-title').textContent = 'Group Circle';
-    if (wanted === 'news' || wanted === 'feed') tab = wanted;
+    if (wanted === 'news' || wanted === 'feed' || (me?.guide && GUIDE_TABS.some(([id]) => id === wanted))) tab = wanted;
     await draw();
     if (post) {
       const card = document.querySelector(`#group-list [data-post="${Number(post)}"]`);
       if (card) { card.classList.add('g-asked'); card.scrollIntoView({ block: 'start' }); }
     }
-    if (me?.guide) $('group-alerts').replaceChildren(); // alerts on the phone are for students' phones for now
-    else await push.draw();
+    await push.draw(); // Daniel's phone too, with his own switches (29 Nov 2026)
   }
-  const push = setupPush({ ask, access: () => access, ios, installed });
+  const push = setupPush({ ask, access: () => access, ios, installed, guide: () => Boolean(me?.guide) });
 
   document.querySelectorAll('#group-tabs button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; draw(); }));
   document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && $('group').hidden) { await refreshShelf(); await check(); } });
 
-  return { check, open, available: () => Boolean(access) };
+  // ask and isGuide also serve Sovran Quest (quest.js), which reads the group's weeks with this same key.
+  return { check, open, ask, access: () => access, available: () => Boolean(access), isGuide: () => Boolean(me?.guide) };
 }

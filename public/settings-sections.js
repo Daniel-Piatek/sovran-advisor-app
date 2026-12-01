@@ -15,11 +15,12 @@ const HINTS = {
   Course: 'The link to your course page.',
   'Sovran Advisor': 'What Sovran Advisor does by itself, and what it asks you first.',
   Modules: 'Switch parts of the app on or off.',
+  Sidebar: 'Your own order of sections, with lines where you want them.',
   'Background jobs': 'What the app does by itself, and when it last did.',
   'Calendar timings': 'How quickly the Calendar and the Planner answer.',
   'Capture from anywhere': 'Send a thought to your Inbox from your browser or another app.',
   'go Sovran': 'Sovran Central on your phone: ask your AI, write, and read your reports.',
-  'Phone, backups and moving': 'Your daily backups, and moving to a new computer.',
+  'Backups and moving': 'Your daily backups, and moving to a new computer.',
   Import: 'Bring in notes and contacts you already have.',
   Tags: 'Rename, join, group and pin your tags.',
   Alerts: 'What tells you when something new happens in Group Circle.',
@@ -33,11 +34,14 @@ const HINTS = {
   'Always allowed': 'Steps Sovran Advisor no longer asks about.',
   Activity: 'Everything that was switched or done, newest first.',
   'Sovran Advisor and mail': 'What Sovran Advisor may do with your mail.',
+  Library: 'How everything in the app looks: every colour, font and piece.',
 };
 
 const key = (name) => `settings-section:${name}`;
+// The Library is a long page of examples: it opens only when it was itself opened, never with every part at once.
+const OWN_CLICK_ONLY = new Set(['Library']);
 function remembered(name) {
-  try { return localStorage.getItem('settings-sections') === 'open' || localStorage.getItem(key(name)) === 'open'; } catch { return false; }
+  try { return (!OWN_CLICK_ONLY.has(name) && localStorage.getItem('settings-sections') === 'open') || localStorage.getItem(key(name)) === 'open'; } catch { return false; }
 }
 function remember(name, open) {
   try { if (open) localStorage.setItem(key(name), 'open'); else localStorage.removeItem(key(name)); } catch { /* it opens closed next time */ }

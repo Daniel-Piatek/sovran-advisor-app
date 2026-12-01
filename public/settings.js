@@ -7,7 +7,7 @@
 import { tagsSection } from './tags-settings.js';
 import { alertsSection } from './alerts-settings.js';
 import { el, icon, request, clockTime, shortDate, undoBar } from './ui.js';
-import { app, screen, loadCourse, onLeave } from './shell.js';
+import { app, screen, loadCourse, onLeave, arrangeSidebar, resetSidebar } from './shell.js';
 import { foldSettings } from './settings-sections.js';
 import { listedModules, switchModule, moduleOn } from './modules.js';
 import { googleSection, googleCalendarSection } from './google.js';
@@ -17,6 +17,7 @@ import { captureSection } from './capture-settings.js';
 import { voiceSection, voiceLogSection } from './voice-settings.js';
 import { everywhereSection } from './everywhere-settings.js';
 import { phoneDropSection } from './phone-drop-settings.js';
+import { pageVideo } from './page-video.js';
 import { checkPart } from './ai-check.js';
 import { fold } from './fold.js';
 import { holdKeyLabel } from './dictation.js';
@@ -331,6 +332,25 @@ function working(button, label) {
   return () => { button.classList.remove('is-working'); button.textContent = before; };
 }
 
+// The Library (2026-11-24, the owner's wish: "I don't like having it there on the navigation bar"): out of the sidebar and
+// into Settings, the last part, folded like the others. How everything in the app looks: every colour, font and piece. It
+// is drawn when the part opens and taken away when it closes: it is long, and its examples (the accent among them) are only
+// there when you look. /library still opens it on its own page.
+function designLibrarySection() {
+  const body = el('div', { class: 'settings-library' });
+  const part = el('section', { class: 'settings-part', id: 'library', 'aria-label': 'Library' },
+    el('h2', { class: 'settings-title' }, 'Library'), body);
+  const isOpen = () => Boolean(part.dataset.folded) && !part.classList.contains('is-closed');
+  const draw = async () => {
+    if (isOpen() && !body.childElementCount) {
+      const { libraryContent } = await import('./library.js');
+      if (isOpen() && !body.childElementCount) body.replaceChildren(...libraryContent());
+    } else if (!isOpen() && body.childElementCount) body.replaceChildren();
+  };
+  new MutationObserver(draw).observe(part, { attributes: true, attributeFilter: ['class', 'data-folded'] });
+  return part;
+}
+
 // Restart: after an update, or when something asks for it, without the Terminal. The app stops, starts again
 // by itself (a changed database is moved forward with a whole copy kept first), and this page comes back.
 function restartSection() {
@@ -400,7 +420,7 @@ export async function showSettings() {
     if (moduleOn('tasks-plus') && !there) capturePlace.replaceChildren(captureSection());
     else if (!moduleOn('tasks-plus') && there) capturePlace.replaceChildren();
   };
-  // Phone, backups and moving: there while its module is on.
+  // Backups and moving: there while its module is on.
   const everywherePlace = el('div', {});
   const drawEverywhere = () => {
     const there = everywherePlace.childElementCount > 0;
@@ -475,6 +495,14 @@ export async function showSettings() {
         el('p', { class: 'permission-floor-line' }, icon('lock'), el('span', {}, el('b', {}, 'Always asks: '), 'deleting anything.')),
         el('p', { class: 'permission-floor-line' }, icon('lock'), el('span', {}, el('b', {}, 'Never, whatever is switched on: '),
           'sudo, wiping a disk, your passwords and the keychain, scripting other apps.')))),
+    // Sidebar (2026-11-23, the owner's wish): your own order of sections, and lines between them where you want them.
+    el('section', { class: 'settings-part', id: 'sidebar-part', 'aria-label': 'Sidebar' },
+      el('h2', { class: 'settings-title' }, 'Sidebar'),
+      el('p', { class: 'empty' }, 'Put the sections in your own order, and add or take away the thin lines between them. A right click on the sidebar does the same.'),
+      el('p', { class: 'settings-video' }, pageVideo('sidebar', 'your Sidebar', '/settings#sidebar-part')),
+      el('div', { class: 'settings-row-buttons' },
+        el('button', { type: 'button', class: 'button button-primary', onclick: () => arrangeSidebar() }, 'Arrange the sidebar'),
+        el('button', { type: 'button', class: 'button button-quiet', onclick: () => resetSidebar() }, 'Start over'))),
     el('section', { class: 'settings-part', 'aria-label': 'Modules' },
       el('h2', { class: 'settings-title' }, 'Modules'),
       el('p', { class: 'empty' }, 'Parts of the app you can switch off. A module that is off hides its menus and chips and keeps everything it made.'),
@@ -501,9 +529,13 @@ export async function showSettings() {
       el('h2', { class: 'settings-title' }, 'Activity'),
       el('p', { class: 'empty' }, 'Every switch you changed and every step Sovran Advisor took, asked for or was refused, newest first.'),
       logFold),
+    designLibrarySection(),
   );
   onLeave(foldSettings(screen)); // every part folded to its name at first (public/settings-sections.js)
   // Opened from the Tour's Sovran Library line (/settings#sovran-library): straight to the key box, ready to paste.
+  // Back from a part's video (page-video.js, /settings#sidebar-part, /settings#go-sovran): that part, open.
+  const back = /^#[a-z-]+$/.test(location.hash) && location.hash !== '#sovran-library' && screen.querySelector(`${location.hash}.settings-part`);
+  if (back) { back.open?.(); back.scrollIntoView({ block: 'start' }); }
   if (location.hash === '#sovran-library') {
     const part = screen.querySelector('#sovran-library');
     const key = part?.querySelector('input');

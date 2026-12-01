@@ -29,10 +29,9 @@ notes, and an AI assistant that knows them, all on your own computer.
   to read section by section, with the PDF and the file for your AI to download. Highlight words and add your own comments:
   they stay only in your app, the report itself is never changed, and Sovran Advisor reads them with the report.
 - **A daily backup** of your database is kept in `data/backups` (the last 14 days).
-- **Phone, backups and moving** (off until you switch it on): a Capture icon for your phone's home
-  screen (two taps to your Inbox), your daily backups each checked, and one moving file that takes
-  everything to a new computer. No cloud account, nothing to pay.
-- **go Sovran** (off until you switch it on; it was called Sovran Go, and before that Phone capture): Sovran Central, with the crown icon, on your iPhone or
+- **Backups and moving** (off until you switch it on): your daily backups each checked, and one
+  moving file that takes everything to a new computer. No cloud account, nothing to pay.
+- **go Sovran** (on in a new install; it was called Sovran Go, and before that Phone capture): Sovran Central, with the crown icon, on your iPhone or
   Android phone. It asks what you would like to do: **Ask my AI** opens the Claude app; a **Journal entry**
   lands in your Journal on the day you wrote it; **My reports** lets you read your Sovran reports there, in
   the same Ivory & Gold look, and highlight or comment (it matches the computer); **My own thought** or **From someone else** (speak with

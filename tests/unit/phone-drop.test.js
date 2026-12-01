@@ -136,13 +136,15 @@ test('a new link stops the old one; switching off closes the box', async (t) => 
   db.close();
 });
 
-test('the server: off by default, then link, code and check', async (t) => {
+test('the server: on by default but not linked, then link, code and check; off closes the box', async (t) => {
   const box = fakeBox();
   const app = await startServer({ dataDir: temp(t), port: 0, readCaptures: false, writeTitles: false, readCalendarsEvery: 0, googleCalendarEvery: 0, googleCalendarSendEvery: 0, mailSyncEvery: 0, phoneDropEvery: 0, phoneDropFetch: box.fetcher });
   t.after(() => app.close());
   const api = (method, p, body) => fetch(app.url + p, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-  assert.equal((await api('GET', '/api/phone-drop')).status, 409);
-  assert.equal((await api('PATCH', '/api/modules', { id: 'phone-drop', on: true })).status, 200);
+  const first = await api('GET', '/api/phone-drop');
+  assert.equal(first.status, 200, 'on in a new install (the owner, 2026-11-30)');
+  assert.equal((await first.json()).linked, false, 'nothing reaches the cloud until a phone is linked');
+  assert.equal(box.boxes.size, 0);
   const state = await (await api('POST', '/api/phone-drop/link', {})).json();
   assert.equal(state.linked, true);
   const qr = await api('GET', '/api/phone-drop/qr.svg');
@@ -153,6 +155,7 @@ test('the server: off by default, then link, code and check', async (t) => {
   assert.equal((await api('PATCH', '/api/modules', { id: 'phone-drop', on: false })).status, 200);
   await new Promise((done) => setTimeout(done, 50));
   assert.equal(box.boxes.size, 0);
+  assert.equal((await api('GET', '/api/phone-drop')).status, 409);
 });
 
 test('a 20,000-character thought, of the widest characters, still fits the drop box once sealed', async () => {

@@ -116,22 +116,22 @@ export const MODULES = [
     starter: false,
   },
   {
-    // The manifest (advanced/everywhere 3, 8 and 11, the Sovran Central way: no cloud account, nothing to pay): a capture
-    // page for the phone's home screen, the daily backups each checked, and a moving file for a new computer. Off, the
-    // page and the Settings part are gone; the daily backup itself always runs.
+    // The manifest (advanced/everywhere 3 and 11, the Sovran Central way: no cloud account, nothing to pay): the daily
+    // backups each checked, and a moving file for a new computer. Off, the Settings part is gone; the daily backup itself
+    // always runs. Its old phone Capture page (/quick) was taken out on 2026-11-30 (the owner's choice): go Sovran does that.
     id: 'everywhere',
     starter: false, // off in a new install: switch it on in Settings › Modules
-    label: 'Phone, backups and moving',
-    description: 'A Capture icon for your phone’s home screen that keeps a thought in your Inbox in two taps. Your daily backups, each checked. And one moving file that takes everything to a new computer.',
-    public: ['GET /quick'],
+    label: 'Backups and moving',
+    description: 'Your daily backups, each checked. And one moving file that takes everything to a new computer.',
   },
   {
     // go Sovran (called "Phone capture" until 2026-11-22; the id stays phone-drop, so nothing changes for a student who
     // already switched it on) through the Sovran drop box (phone-drop.js, phone/, cloud/). The crown icon on an
     // iPhone or Android phone: Ask my AI opens the AI's own app; what you say or type there is sealed on the phone, waits
     // in the drop box and comes into the Inbox here (a journal entry into the Journal). Off, the box in the cloud is closed and the Settings part is gone.
+    // On in a new install and for everyone who never switched it (the owner's wish, 2026-11-30: "go Sovran ships on").
+    // On only shows Settings › go Sovran; nothing reaches the cloud until the student presses Make my phone link there.
     id: 'phone-drop',
-    starter: false, // off in a new install: switch it on in Settings › Modules
     label: 'go Sovran',
     description: 'Sovran Central, with the crown icon, on your iPhone or Android phone. Ask your AI, write a journal entry that lands in your Journal, read your Sovran reports and highlight them, or speak or type a thought that lands in your Inbox here, even when this computer is off at the time. Your words are scrambled on the phone; nobody else can read them.',
   },
@@ -194,6 +194,16 @@ export const MODULES = [
     label: 'Group Circle',
     description: 'A shared space for your Quest group. Announcements from Daniel: homework, reminders and news. The Circle: posts, pictures, comments and likes from everyone in your group, and nobody outside it. Needs your Sovran Library key.',
     nav: ['Group Circle'],
+  },
+  {
+    // The Sovran Quest (2026-11-23, the owner's wish; quest.js, public/quest.js, cloud/quest.sql): your Quest group's weeks,
+    // as Daniel publishes them. On in a new install, like Group Circle; the sidebar shows Quest only while you are in a
+    // Quest group, so it is there for SQ01 by itself. Your entries, chats and Done stay on this computer.
+    id: 'quest',
+    label: 'Quest',
+    description: 'The Sovran Quest, week by week: the daily practice, the homework with a place to start it in your journal or with Sovran Advisor, and the weekly group call with its transcript and replay. Needs your Sovran Library key and a Quest group.',
+    nav: ['Quest'],
+    tables: ['quest_work', 'quest_marks'],
   },
   {
     // Tell Daniel (2026-11-19, the owner's wish; tell-daniel.js, public/tell-daniel.js, cloud/tell-daniel.sql): a button on

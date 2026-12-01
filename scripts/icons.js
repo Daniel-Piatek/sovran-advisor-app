@@ -69,8 +69,7 @@ export const iconsetNames = {
   'icon_256x256@2x.png': 512, 'icon_512x512.png': 512, 'icon_512x512@2x.png': 1024,
 };
 
-// The web app manifest: what Android and Chrome use when the app is put on a home screen. A long press on its icon
-// offers Capture (the phone page of Phone, backups and moving).
+// The web app manifest: what Android and Chrome use when the app is put on a home screen.
 const iconList = [
   { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
   { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -81,21 +80,6 @@ export function manifest(tokens = readTokens()) {
     name: appName,
     short_name: appName,
     start_url: '/',
-    display: 'standalone',
-    background_color: tokens['--color-bg'],
-    theme_color: tokens['--color-bg'],
-    icons: iconList,
-    shortcuts: [{ name: 'Capture', short_name: 'Capture', url: '/quick' }],
-  }, null, 2) + '\n';
-}
-
-// The Capture icon's own manifest (myICOR advanced/everywhere/8): put on a home screen, it opens straight into /quick.
-export function quickManifest(tokens = readTokens()) {
-  return JSON.stringify({
-    name: 'Capture',
-    short_name: 'Capture',
-    start_url: '/quick',
-    scope: '/quick',
     display: 'standalone',
     background_color: tokens['--color-bg'],
     theme_color: tokens['--color-bg'],

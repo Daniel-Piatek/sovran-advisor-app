@@ -1,71 +1,74 @@
-# Plans: notes for the 3-D Model project
+# Plans and handover notes
 
-Created 23 Nov 2026 · Last updated 23 Nov 2026 · LIVING (kept current)
+Plans for Sovran Central that used to live only in Daniel's Claude project, copied here on 23 Nov 2026 so any
+Claude project can read them. They are for reading. The app does not use them (its help pages are the `.md` files
+one folder up, in `docs/`).
 
-These are Daniel's planning pages for Sovran Central (the student app), go Sovran (its phone page), APP Daniel (his own app) and the Sovran Library. They were copied here so the 3-D Model project, which is planning how to bring the **Sovran Compass / Meta Framework 3D model** into Sovran Central and APP Daniel, can read them. Until now they lived only in Claude project files.
-
-This repository is public. Client codes, names, birth data, keys and private Google Drive links were taken out of these copies.
-
-## What is here
-
-| File | What it is | State |
+| File | What it is | Up to date? |
 |---|---|---|
-| [system-map.html](system-map.html) | The whole Sovran system, when it's done: every part, where it lives, how it connects. Open it in a browser and click any box. | LIVING. Updated 23 Nov (student app renamed Sovran Central; go Sovran and Sovran Compass added). |
-| [phone-app-plan.html](phone-app-plan.html) | The phone plan from 17 Nov that became go Sovran. | SNAPSHOT of 17 Nov, with a status note added 23 Nov. |
-| [library-plan.html](library-plan.html) | The cloud library plan: what the Sovran Library holds, in three locked parts. | SNAPSHOT of 8 Nov, with a status note added 23 Nov. |
+| `status.md` | What is built, in progress and planned across Sovran Central and APP Daniel. | 23 Nov 2026 |
+| `build-map.md` | How Sovran Central, go Sovran and the cloud fit together: repos, folders, ports, cloud, stack, install. | 23 Nov 2026 |
+| `system-map.html` | One picture of what sits on Daniel's Mac, in the cloud and on students' computers. | Drawn 9-11 Nov, with a status box on top for what changed |
+| `whole-system-map.html` | The whole Sovran system when it's done: every part, where it lives and how it connects, including go Sovran and the planned Sovran Compass. Click a box to see its links. Private Drive links and client codes removed. | LIVING, last updated 23 Nov 2026 |
+| `phone-app-plan.html` | The plan for a phone app for students, which became go Sovran. | 17 Nov plan, with a status box for what was built |
+| `library-plan.html` | The plan for the Sovran Library (Daniel's teaching and each client's own decodes, online). | 8 Nov plan, with a status box. Client codes removed |
+| `later-list.md` | Ideas Daniel has parked, including the Sovran Compass. | 23 Nov 2026 |
+| `start-here.html` | The students' Start Here page, as published on 23 Nov 2026 (films included, so it is large). | 23 Nov 2026 |
 
-**Not copied here:**
+Open an `.html` file in any browser.
 
-- **The Later list** (`later-list/later-list.md`) could not be found. It is not in this repository, the APP Daniel repository (any branch), sovran-machine, the "Systems Clean-up & New Start" project files, Daniel's `~/APP Daniel` or `~/Sovran Machine` folders, his Daniel App notes, or his published pages. It most likely sits in the Sovran Advisor Claude project's own files. Daniel can upload it to the 3-D Model project directly.
-- **The Start Here page** is about 5 MB with 230 attached films and pictures, too heavy for a repository every student installs from. It is a shareable page: <https://claude.ai/artifact/2f264pbVe7JE9XWbeU6yYE>. Its design is described below.
+## For a new feature such as the Sovran Compass 3D model
 
-## Compass and the meta-framework: what the plans say
+### What has been decided about the Compass
 
-- **The library plan (8 Nov):** "Sovran Compass: 63 zones and 40 practices" goes into the *shared* part of the Sovran Library (readable by anyone with a valid key), **later**, once the Compass becomes a module. Still true on 23 Nov.
-- **The system map:** Sovran Compass is "not decided yet": planned as a module in Sovran Central and APP Daniel, with nothing built in either app.
-- **Code:** there is no Compass, Meta Framework or 3D code in any repository yet.
-- **The Later list itself:** not readable from here (see above), so its exact words on Compass are not in this note.
-- **Earlier pages** (5 Nov, both private to Daniel): the Sovran Compass prototype (<https://claude.ai/artifact/4LhKsY8cJbbfo25mh8sbmg>) and a mock-up of Compass inside APP Daniel (<https://claude.ai/artifact/EJgFfBaVBYFTPis3cCbAHo>). The mock-up shows Compass as its own sidebar group (My compass, Check-in, My clients) and a daily question on Today.
-- **The 3D model** is a single file on Daniel's Mac: `~/Documents/Documents - Daniel's Mac mini/Claude/Projects/ICOR as MODEL/3-Axis Meta Framework - 3D Model.html`.
+- It will be **its own module** in the app (Settings › Modules). That is all that has been decided about its design.
+- Its **63 zones and 40 practices** will go into the shared part of the Sovran Library (readable with any student's
+  key) once the Compass becomes a module. They are not in the library yet.
+- There is no Compass or Meta Framework code, data or 3D work in any repo yet.
 
-## Rules a new feature must follow
+### Rules every new feature follows
 
-**How the student app works**
+- **A module, off by default.** Add it to `MODULES` in `modules.js` with `starter: false`; a student switches it on in
+  Settings › Modules. Switching it off hides it and keeps everything it made. Only Daniel turns a new feature on by
+  default.
+- **Both apps, one look.** A student feature is built in Sovran Central and in APP Daniel (Daniel's own app, private
+  repo `Daniel-Piatek/sovran-advisor`, branch `app-daniel-mac`), with the same screens. Shared files stay identical.
+- **The stack stays plain.** Node's own server, SQLite, plain HTML, CSS and JavaScript in `public/`, no framework and no
+  build step. A new package (a 3D library, say) needs Daniel's yes first. A library for the page is copied into
+  `public/vendor/` by `npm run vendor` (`scripts/vendor.js`), the way the editor's ProseMirror files are.
+- **Design rules** are in `AGENTS.md` › Design rules, and `npm test` checks several of them. Every colour, font and size
+  comes from `public/tokens.css` (light and dark). Crimson goes on one thing per screen, the main action. Section
+  headings are Crimson. Shape tells kinds apart, never colour alone. Surfaces are flat, with no shadows or gradients.
+  Ask Daniel before adding a new colour or component. The brand is the Live Sovran Visual Identity Guide v3: White
+  #FBFBFB, Charcoal #302D2D, Crimson #C71F42, Gold #D9C14B; Gloock for headings, Plus Jakarta Sans for menus and
+  buttons, Inter for reading. Line height 1.44 for body text and 1.36 for short text in cards and captions, never 1.5
+  or more. Brand files: repo `Daniel-Piatek/live-sovran-brand`.
+- **Data and tests.** A new table goes into `schema.sql` with a raised `SCHEMA_VERSION`, a step in `db.js` that keeps
+  every row, and a test. Nothing is ever really deleted (`deleted_at`). Every feature gets unit and browser tests
+  (`npm test`). No test uses a real AI model, and any console error fails a test.
+- **Explained to students.** Each feature gets a help page in `docs/` and a short voiced film in the app's Tour, laid
+  out as `templates/explainer-film/README.md` in the brand repo says. Student instructions show pictures and give the
+  exact words to paste.
+- **Suggestions pattern.** When the app suggests several things (tags, links), they show as solid chips, each with a
+  red × to remove it, and one Accept for what is left.
+- **Going live.** Work arrives as a pull request. Nothing merges until Daniel says "merge it". Students then get it
+  from Settings › Updates; APP Daniel gets it when Daniel presses Release. Changes to the cloud (Supabase project
+  `sovran-library`) are planned so that they need no approval steps from Daniel.
 
-- Sovran Central runs on each student's own computer, as a small local server. There is no Sovran server and no sign-in. All of a student's data is one file on their computer (`data/app.db`) and stays there.
-- The only "account" is the student's **Sovran Library key**. Cloud features (Library, Group Circle, Tell Daniel, go Sovran) use it, and the cloud finds who someone is from the key alone. The key never reaches a web page.
-- The assistant is the student's own Claude or ChatGPT, on their own paid plan. Daniel pays nothing per student.
-- go Sovran (the phone) never reaches the computer directly. It seals items and leaves them in a drop box in the cloud; the computer collects them.
+### What has been decided about sharing data between students and Daniel
 
-**How a feature is built** (from [AGENTS.md](../../AGENTS.md), read it first)
-
-- Every feature is a **module** that can be switched on or off in Settings › Modules. New optional features usually start switched off.
-- Plain HTML, CSS and JavaScript in `public/`, Node's own web server, SQLite. No framework and **no build step**. A new add-on, such as a 3D library, needs Daniel's yes first.
-- Prefer new files (a new module, a new screen) over editing the app's files, so student updates merge cleanly.
-
-**How it looks**
-
-- Every colour, font and size comes from `public/tokens.css` as `var(--…)`. No raw values. A new colour or component needs Daniel's approval first and then goes on the in-app Library page (`/library`).
-- One Crimson accent, on one thing per screen. Fonts: Gloock for headings, Plus Jakarta Sans for menus and buttons, Inter for reading. Flat surfaces separated by thin lines, no shadows or gradients inside the app.
-- Shape tells kinds apart, never colour alone.
-- The brand's single home is the Live Sovran Brand folder on Daniel's Mac (`~/Live Sovran Brand`), mirrored in the private repo `Daniel-Piatek/live-sovran-brand`. Start at its `README.md`.
-- **Student guide pages** (like Start Here) use the Start Here design: numbered doors, a charcoal background with small crowns, raised white boxes, detail folded one tap deeper.
-- **Line spacing** on every Sovran page and film: body text 1.44; short text in cards, boxes and captions 1.36. Never 1.5 or more.
-- **Dates:** every page made for Daniel shows "Created" and "Last updated" at the top, and whether it is LIVING or a SNAPSHOT.
-
-**How it speaks**
-
-- Two named writing styles. **Descriptive** (direct, guide-like) is the default for assistant answers and help. **Evocative** (mirrors the person back so they see themselves anew) is for reports like Sovran Pattern, or on request. The aim: readers are not told who they are; they see themselves anew. "You are…" sentences are banned in Evocative only.
-
-## Students and facilitators sharing data
-
-**Nothing is decided for Compass.** No decision has been made on how students and facilitators share Compass data, and no facilitator role exists beyond Daniel himself.
-
-What exists today, as patterns a Compass plan could follow:
-
-- **Group Circle:** a Quest group's shared space in the cloud. Only that group sees its posts; Daniel posts Announcements with his own guide key. A homework tick is seen only by the student and Daniel.
-- **Tell Daniel:** a student chooses to send Daniel a note from where something happened. Nothing is sent without pressing Send.
-- **Share to Group Circle** fills the post box, but nothing is shared until the student presses Post.
-- Reports go from Daniel to a student only, behind that student's key.
-
-The 5 Nov Compass mock-up showed one *idea*, never decided: a facilitator sees a client's practice map and check-in rhythm, while check-in words and challenge readings stay private, and the client chooses what to share.
+- **A student's app is theirs alone.** Everything they write is kept on their own computer, with no account and no
+  sign-in, and none of it is sent to Daniel. Putting students' data in the cloud behind a sign-in is on the later list
+  and is **not decided**.
+- **The Sovran Library flows one way, to the student.** With the key Daniel gives them, a student's assistant reads
+  Daniel's teaching (shared with every key) and that student's own decodes and reports (only with their key). Birth
+  details, session notes, payments and anything from a student's own app stay out of it. Each client's decodes go
+  online only after Daniel confirms that client agreed. The library keeps a log of which key asked for what.
+- **What a student chooses to send.** Only these leave a student's computer:
+  - **Group Circle:** posts, comments, likes and pictures, seen by their Quest group and by Daniel, who can also post
+    announcements, hide, pause and read flags.
+  - **Tell Daniel:** a report of a problem or question, with what goes with it shown to the student before sending.
+  - **go Sovran and saved chats:** sealed with a key only the student's computer (and phone) hold, kept in the cloud
+    only until their computer collects them. Daniel cannot read them.
+- **Facilitators.** Daniel is the only guide today. His guide rights come from a guide key whose fingerprint is
+  registered in the cloud. Nothing has been decided about other facilitators.

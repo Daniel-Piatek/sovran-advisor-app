@@ -3,9 +3,9 @@ import fs from 'node:fs';
 // switch on, in the owner's order, each with its own short film and "Switch it on".
 import { test, expect } from './fixtures.js';
 
-const ORDER = ['Group Circle', 'go Sovran', 'Tasks', 'Planner', 'Calendar', 'Boards', 'My Life'];
+const ORDER = ['Sovran Quest', 'Group Circle', 'go Sovran', 'Tasks', 'Planner', 'Calendar', 'Boards', 'My Life', 'Your Sidebar'];
 
-test('Tour sits just above Settings, and opens the films', async ({ page, app }) => {
+test('Tour sits just above Help and Settings, and opens the films', async ({ page, app }) => {
   await page.goto(`${app.url}/journal`);
   if (test.info().project.name === 'phone') {
     await page.getByRole('button', { name: 'More' }).click();
@@ -13,7 +13,7 @@ test('Tour sits just above Settings, and opens the films', async ({ page, app })
   } else {
     const tour = page.locator('.sidebar > .sidebar-link[data-section="Tour"]');
     await expect(tour).toBeVisible();
-    await expect(page.locator('.sidebar > .sidebar-link[data-section="Tour"] + .sidebar-link')).toHaveAttribute('data-section', 'Settings');
+    await expect(page.locator('.sidebar > .sidebar-link[data-section="Tour"] + .sidebar-link')).toHaveAttribute('data-section', 'Help');
     await tour.click();
   }
   await expect(page).toHaveURL(/\/tour$/);
@@ -46,7 +46,7 @@ test('a film plays inside the app, without its own title, and All Videos and Bac
   await expect(film.locator('.wrap > h1')).toBeHidden();
   await expect(page.getByRole('link', { name: 'All Videos', exact: true })).toBeVisible();
   await film.getByRole('link', { name: '← Back to All Videos' }).click();
-  await expect(page.locator('.tour-card')).toHaveCount(7);
+  await expect(page.locator('.tour-card')).toHaveCount(9);
 });
 
 test('the basics film and its voice are served by the app', async ({ page, app }) => {
@@ -78,6 +78,38 @@ test('the next and previous chapter buttons and the arrow keys move a chapter, w
   await expect(film.locator('#caph')).toHaveText('A Highlight, and Closing the Day');
   await film.getByRole('button', { name: 'Previous chapter' }).click();
   await expect(film.locator('#caph')).toHaveText('Plan Your Day');
+});
+
+test('a click on the progress line goes to that chapter, in every film (D, 26 Nov 2026)', async ({ page, app }) => {
+  // the line is split evenly by chapter: a click near its end is the last chapter, near its start the first
+  await page.goto(`${app.url}/tour?film=planner`);
+  const film = page.frameLocator('.tour-frame');
+  await expect(film.locator('#caph')).toHaveText('Switch On Planner');
+  const line = film.locator('.bar');
+  await expect(line).toHaveCSS('cursor', 'pointer');
+  await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const box = await line.boundingBox();
+  await page.mouse.click(box.x + box.width * 0.97, box.y + box.height / 2);
+  await expect(film.locator('#caph')).toHaveText('A Highlight, and Closing the Day'); // the last chapter of this video, not of the next one
+  await page.mouse.click(box.x + box.width * 0.02, box.y + box.height / 2);
+  await expect(film.locator('#caph')).toHaveText('Switch On Planner');
+  // a drag along the line goes where it lets go
+  await page.mouse.move(box.x + 3, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(film.locator('#caph')).toHaveText('Plan Your Day');
+  // the phone film has the same line
+  await page.goto(`${app.url}/tour?film=phone`);
+  const phone = page.frameLocator('.tour-frame');
+  await expect(phone.locator('#gf-h')).toHaveText('This Is go Sovran');
+  await page.waitForTimeout(1500); // it starts playing a moment after it is on screen
+  const pline = phone.locator('.gf-bar');
+  await pline.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const n = await phone.locator('.gf-scene').count();
+  const pb = await pline.boundingBox();
+  await page.mouse.click(pb.x + pb.width * 0.99, pb.y + pb.height / 2);
+  await expect(phone.locator('#gf-n')).toHaveText(`Chapter ${n} of ${n}`);
 });
 
 test('Group Circle has its own film: on already, it opens the group, and the Group Circle help links to it', async ({ page, app }) => {
@@ -113,5 +145,71 @@ test('the go Sovran card plays the go Sovran film, and its Back to All Videos co
   expect(voice.status()).toBe(200);
   expect(voice.headers()['content-type']).toBe('audio/mpeg');
   await film.getByRole('link', { name: '← Back to All Videos' }).click();
-  await expect(page.locator('.tour-card')).toHaveCount(7);
+  await expect(page.locator('.tour-card')).toHaveCount(9);
+});
+
+test('Your Sidebar has its own film, with the owner’s voice, and its card goes to Settings', async ({ page, app }) => {
+  await page.goto(`${app.url}/tour`);
+  const card = page.locator('.tour-card[data-film="sidebar"]');
+  await expect(card.getByRole('link', { name: 'Settings →' })).toHaveAttribute('href', '/settings');
+  await card.getByRole('link', { name: 'Watch' }).click();
+  await expect(page).toHaveURL(/\/tour\?film=sidebar$/);
+  const film = page.frameLocator('.tour-frame');
+  await expect(film.locator('#caph')).toHaveText('Your Sidebar, Your Way');
+  const voice = await page.request.get(`${app.url}/tour/voice/sidebar/s02-01b.mp3`);
+  expect(voice.status()).toBe(200);
+});
+
+test('the new Sovran Quest has its own film, in your voice, and the Quest page links to it (29 Nov 2026)', async ({ page, app }) => {
+  await page.goto(`${app.url}/tour`);
+  const card = page.locator('.tour-card[data-film="quest"]');
+  await expect(card).toContainText('Sovran Quest');
+  await card.getByRole('link', { name: 'Watch' }).click();
+  await expect(page).toHaveURL(/\/tour\?film=quest$/);
+  const film = page.frameLocator('.tour-frame');
+  await expect(film.locator('#caph')).toHaveText('Your Sovran Quest');
+  await expect(film.locator('#scenes .scene')).toHaveCount(6);
+  await expect(film.locator('#scenes .scene').last()).toHaveText('Phone');
+  for (const f of ['q01-00', 'q06-04']) expect((await page.request.get(`${app.url}/tour/voice/quest-tour/${f}.mp3`)).status()).toBe(200);
+  await page.goto(`${app.url}/quest`);
+  await expect(page.locator('.page-video-line > .page-video')).toHaveText('How Sovran Quest works');
+  expect(fs.readFileSync(new URL('../../docs/quest.md', import.meta.url), 'utf8')).toContain('(/tour?film=quest)');
+});
+
+// "How <the page> works" (public/page-video.js, 2026-11-24, the owner's wish): the page's own film, from the page itself,
+// and both of the film's back buttons go back to that page.
+test('a page with a film offers How … works, and the film goes back to that page', async ({ page, app }) => {
+  await page.goto(`${app.url}/group`);
+  const link = page.locator('.page-video-line > .page-video');
+  await expect(link).toHaveText('How Group Circle works');
+  await link.click();
+  await expect(page).toHaveURL(/\/tour\?film=group&back=%2Fgroup$/);
+  await expect(page.getByRole('heading', { name: 'Group Circle', level: 1 })).toBeVisible();
+  await expect(page.locator('.top-bar .tour-back-to')).toHaveText('← Group Circle Module');
+  await expect(page.locator('.tour-film-head .tour-state')).toHaveCount(0); // no On / Open →: they came from it
+  await expect(page.locator('.top-bar .tour-all')).toHaveAttribute('href', '/tour');
+  const inside = page.frameLocator('.tour-frame').locator('#back-all');
+  await expect(inside).toHaveText('← Group Circle Module');
+  await inside.click();
+  await expect(page).toHaveURL(/\/group$/);
+  await page.locator('.page-video-line > .page-video').click();
+  await page.locator('.top-bar .tour-back-to').click();
+  await expect(page).toHaveURL(/\/group$/);
+
+  await page.goto(`${app.url}/tasks`);
+  await expect(page.locator('.page-video-line > .page-video')).toHaveText('How Tasks works');
+  await page.goto(`${app.url}/journal`); // no film of its own
+  await expect(page.locator('.page-video')).toHaveCount(0);
+  // From a part of Settings: back to that part, open.
+  await page.goto(`${app.url}/settings`);
+  await page.locator('#sidebar-part .page-video').click();
+  await expect(page.locator('.top-bar .tour-back-to')).toHaveText('← Settings');
+  await page.locator('.top-bar .tour-back-to').click();
+  await expect(page).toHaveURL(/\/settings#sidebar-part$/);
+  await expect(page.locator('#sidebar-part').getByRole('button', { name: 'Arrange the sidebar' })).toBeVisible();
+});
+
+test('a back address that is not one of the app’s own pages is not offered', async ({ page, app }) => {
+  await page.goto(`${app.url}/tour?film=group&back=${encodeURIComponent('//example.com')}`);
+  await expect(page.locator('.top-bar .tour-back')).toHaveText('All Videos');
 });

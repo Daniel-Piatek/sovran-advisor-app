@@ -4,10 +4,12 @@ import { createHash } from 'node:crypto';
 // It keeps one group in memory and follows the same main rules: only keys it knows, students post to the Circle only,
 // a name before posting, your own posts to change. The real rules are checked against Postgres in cloud/group-feed.test.sql.
 
-export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran Quest', posts = [], guides = {}, groups = null } = {}) {
+export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran Quest', posts = [], guides = {}, groups = null, questWeeks = [], questLinks = {} } = {}) {
   // students: { <library key>: { id, name, group? } }; guides: { <guide key>: name }; groups: [{ code, title }] (default: just the one)
   const state = { posts: posts.map((p) => ({ comments: [], likes: [], done: [], flags: [], pictures: [], comments_on: true, group: p.tab === 'news' ? null : group, ...p })),
-    pictures: new Map(), nextId: 100, asked: [], tells: [], phones: new Map(), guidePhones: new Map(), pushes: new Map(), groups: (groups ?? [{ code: group, title }]).map((g) => ({ closed: false, ...g })) };
+    pictures: new Map(), nextId: 100, asked: [], tells: [], phones: new Map(), guidePhones: new Map(), pushes: new Map(), reminders: new Map(), ticked: [], rings: new Map(), marks: new Map(), ticksOff: false, summaryOff: false, remindersOff: false, groups: (groups ?? [{ code: group, title }]).map((g) => ({ closed: false, ...g })),
+    questWeeks: questWeeks.map((w) => ({ group, ...w })), // the Quest shelf (cloud/quest.sql): { group, number, ...week, transcript }
+    questLinks: new Map(Object.entries(questLinks)) }; // each student's own practice link, by student id
   for (const s of Object.values(students)) { s.group ??= group; s.paused ??= false; }
   const keyOf = (auth) => String(auth ?? '').replace(/^Bearer /, '');
   const sha = (text) => createHash('sha256').update(text).digest('hex');
@@ -45,6 +47,17 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
     const guideOnly = ['hide', 'flags', 'flags_clear', 'groups', 'manage'];
     if (guideOnly.includes(msg.action) && !s.guide) return err('guideonly', 403);
     switch (msg.action) {
+      // The Quest shelf (cloud/quest.sql): a student's own group's weeks, newest first, never with the transcript
+      case 'quest_weeks': {
+        const mine = state.questWeeks.filter((w) => (s.guide ? !msg.group || w.group === msg.group : w.group === (s.group ?? group)));
+        return json(200, { weeks: mine.sort((a, b) => b.number - a.number).map(({ transcript, ...w }) => ({ ...w, has_transcript: Boolean(transcript) })),
+          practice_url: s.guide ? null : state.questLinks.get(s.id) ?? null });
+      }
+      case 'quest_transcript': {
+        const g = s.guide ? msg.group : s.group ?? group;
+        const w = state.questWeeks.find((x) => x.group === g && x.number === msg.number);
+        return w ? json(200, { transcript: w.transcript ?? '' }) : err('gone', 404);
+      }
       case 'latest': return s.guide && state.oldGuideLatest ? json(200, { me: meOf(s), flags: openFlags().length }) // the cloud before the guide-phone change
         : s.guide ? json(200, { me: meOf(s), flags: openFlags().length, news_new_ids: [],
           feed_new_ids: live('feed', s).filter((p) => p.student).map((p) => p.id),
@@ -68,14 +81,76 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
       // alerts on the phone (cloud/group-push.sql): a phone's address and switches; what waits for it is put in `waiting`
       case 'push_key': return json(200, { key: 'BPkQ1ozOsbX1H0Lb3n7qY8n6S0p0bW7j2rS0vYqJcQ0eYvK8m4v5mV9l8dYgk3vK5o8n2q1w6eJ8tC3yR7uZ0aU' });
       case 'push_sub': {
-        if (!phoneOf(keyOf(auth))) return err('nokey', 401);
+        const guidePhone = state.guidePhones.has(sha(keyOf(auth))); // Daniel's phone (cloud/quest-remind.sql), with its own switches
+        if (!phoneOf(keyOf(auth)) && !guidePhone) return err('nokey', 401);
         if (msg.old) state.pushes.delete(msg.old);
         if (!msg.endpoint) return json(200, { on: false });
-        const kinds = (msg.kinds ?? []).filter((k) => ['news', 'feed', 'reply', 'due', 'answer'].includes(k)).sort();
+        const kinds = (msg.kinds ?? []).filter((k) => (guidePhone ? ['news', 'feed', 'reply', 'report', 'claude', 'flag'] : ['news', 'feed', 'reply', 'due', 'answer']).includes(k)).sort();
         state.pushes.set(msg.endpoint, { student: s.id, kinds, waiting: state.pushes.get(msg.endpoint)?.waiting ?? [] });
         return json(200, { on: true, kinds });
       }
-      case 'push_state': { const p = state.pushes.get(msg.endpoint); return json(200, { on: Boolean(p), kinds: p?.kinds ?? ['answer', 'due', 'news', 'reply'] }); }
+      // Training Reminders (cloud/quest-remind.sql); remindersOff: the cloud before that file is run
+      case 'quest_remind': {
+        if (state.remindersOff) return json(400, { error: `Unknown action: ${msg.action}` });
+        const ok = typeof msg.remind === 'boolean' && Array.isArray(msg.days) && msg.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+          && Array.isArray(msg.times) && msg.times.length >= 1 && msg.times.length <= 5 && msg.times.every((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) && typeof msg.tz === 'string';
+        if (!ok) return err('bad', 400);
+        state.reminders.set(sha(keyOf(auth)), { remind: msg.remind, days: msg.days, times: msg.times, tz: msg.tz });
+        return json(200, { ok: true, remind: msg.remind, times: msg.times.length });
+      }
+      case 'quest_ticked': {
+        if (state.remindersOff) return json(400, { error: `Unknown action: ${msg.action}` });
+        state.ticked.push({ day: msg.day, count: msg.count });
+        return json(200, { ok: true });
+      }
+      // The rings on Every day, shared by phone and computer (cloud/quest-ticks.sql); ticksOff: the cloud before that file
+      case 'quest_tick': {
+        if (state.ticksOff) return json(400, { error: `Unknown action: ${msg.action}` });
+        const ok = /^[A-Za-z0-9_-]{1,20}-\d{1,3}$/.test(msg.week ?? '') && /^\d{4}-\d{2}-\d{2}$/.test(msg.day ?? '') && /^[A-Za-z0-9_.:-]{1,80}$/.test(msg.practice ?? '')
+          && Number.isInteger(msg.count) && msg.count >= 0 && msg.count <= 9;
+        if (!ok) return err('bad', 400);
+        const mine = state.rings.get(s.id) ?? {};
+        mine[msg.week] ??= {}; mine[msg.week][msg.day] ??= {}; mine[msg.week][msg.day][msg.practice] = msg.count;
+        state.rings.set(s.id, mine);
+        if (msg.count > 0) (state.lastTick ??= {})[s.id] = new Date().toISOString();
+        if (msg.stop === true) state.ticked.push({ day: msg.day, count: msg.count });
+        return json(200, { ok: true });
+      }
+      case 'quest_ticks': {
+        if (state.ticksOff) return json(400, { error: `Unknown action: ${msg.action}` });
+        return json(200, { ticks: state.rings.get(s.id) ?? {} });
+      }
+      // Lessons watched and homework Done, and Daniel's read of each student (cloud/quest-summary.sql); summaryOff: before that file
+      case 'quest_mark': {
+        if (state.summaryOff) return json(400, { error: `Unknown action: ${msg.action}` });
+        const ok = /^[A-Za-z0-9_-]{1,20}-\d{1,3}$/.test(msg.week ?? '') && ['film', 'homework'].includes(msg.kind) && /^[A-Za-z0-9_.:-]{1,80}$/.test(msg.item ?? '')
+          && typeof msg.done === 'boolean';
+        if (!ok) return err('bad', 400);
+        const mine = state.marks.get(s.id) ?? new Map();
+        mine.set(`${msg.week}|${msg.kind}|${msg.item}`, msg.done);
+        state.marks.set(s.id, mine);
+        return json(200, { ok: true });
+      }
+      case 'quest_summary': {
+        if (state.summaryOff) return json(400, { error: `Unknown action: ${msg.action}` });
+        if (!s.guide) return err('guideonly', 403);
+        if (!groupOf(msg.group)) return err('group', 400);
+        const inGroup = (w) => w.startsWith(`${msg.group}-`);
+        const list = (id, kind) => {
+          const out = {};
+          for (const [k, done] of state.marks.get(id) ?? []) {
+            const [week, kd, item] = k.split('|');
+            if (done && kd === kind && inGroup(week)) (out[week] ??= []).push(item);
+          }
+          for (const w of Object.keys(out)) out[w].sort();
+          return out;
+        };
+        return json(200, { students: Object.values(students).filter((m) => m.group === msg.group).map((m) => {
+          const rings = Object.fromEntries(Object.entries(state.rings.get(m.id) ?? {}).filter(([w]) => inGroup(w)));
+          return { student_id: m.id, name: m.name ?? null, ticks: rings, films: list(m.id, 'film'), homework: list(m.id, 'homework'), last_tick: state.lastTick?.[m.id] ?? null };
+        }) });
+      }
+      case 'push_state': { const p = state.pushes.get(msg.endpoint); return json(200, { on: Boolean(p), kinds: p?.kinds ?? (s.guide ? ['claude', 'feed', 'flag', 'news', 'reply', 'report'] : ['answer', 'due', 'news', 'reply']) }); }
       case 'push_take': {
         const p = state.pushes.get(msg.endpoint);
         if (!p || p.student !== s.id) return json(200, { items: [] });
@@ -141,6 +216,8 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
         const items = [];
         if (s.guide) {
           for (const r of state.tells) if (after(r.created_at)) items.push({ kind: 'report', report: r.id, report_kind: r.kind, place: r.place, author: r.student, text: cut(r.why), at: r.created_at });
+          for (const r of state.tells) for (const m of r.messages ?? []) if (!m.from_daniel && after(m.created_at)) items.push({ kind: 'report', followup: true, report: r.id, report_kind: r.kind, place: r.place, author: r.student, text: cut(m.body), at: m.created_at });
+          for (const r of state.tells) if (after(r.answered_at)) items.push({ kind: 'claude', report: r.id, report_kind: r.kind, author: r.student, text: cut(r.claude_answer), at: r.answered_at });
           for (const p of state.posts) if (!p.deleted) {
             for (const f of p.flags) if (!f.resolved && after(f.at)) items.push({ kind: 'flag', post: p.id, comment: f.comment ?? null, tab: p.tab, author: p.student ? nameOf(p.student) : 'Daniel', text: cut(p.body), at: f.at });
             if (!p.student) for (const c of p.comments) if (c.student && !c.deleted && after(c.created_at)) items.push({ kind: 'reply', post: p.id, comment: c.id, tab: p.tab, author: nameOf(c.student), text: cut(c.body), at: c.created_at });
@@ -158,6 +235,7 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
               items.push({ kind: 'due', post: p.id, tab: 'news', post_kind: p.kind, due_on: p.due_on, author: 'Daniel', text: cut(p.body), at: p.created_at });
           }
           for (const r of state.tells) if (r.student_id === s.id && r.status === 'done' && after(r.status_at)) items.push({ kind: 'answer', report: r.id, report_kind: r.kind, place: r.place, text: cut(r.why), at: r.status_at });
+          for (const r of state.tells) if (r.student_id === s.id) for (const m of r.messages ?? []) if (m.from_daniel && after(m.created_at)) items.push({ kind: 'answer', reply: true, report: r.id, report_kind: r.kind, place: r.place, text: cut(m.body), at: m.created_at });
         }
         items.sort((a, b) => String(b.at).localeCompare(String(a.at)));
         return json(200, { now: new Date().toISOString(), items: items.slice(0, 30) });
@@ -167,7 +245,8 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
         if (s.guide) return err('unknown', 401);
         if (!['broken', 'off', 'question', 'other'].includes(msg.kind) || (msg.kind === 'other' && !String(msg.why ?? '').trim())) return err('bad');
         const r = { id: ++state.nextId, student_id: s.id, student: s.name ?? s.id, group: s.group, kind: msg.kind, why: msg.why, place: msg.place, context: msg.context,
-          app_version: msg.version, status: 'new', note: null, created_at: new Date().toISOString(), status_at: null };
+          app_version: msg.version, status: 'new', note: null, created_at: new Date().toISOString(), status_at: null, messages: [],
+          ask_claude: null, asked_at: null, claude_answer: null, claude_draft: null, answered_at: null };
         state.tells.push(r);
         return json(200, { id: r.id });
       }
@@ -182,6 +261,36 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
         const r = state.tells.find((x) => x.id === msg.id); if (!r) return err('gone', 404);
         Object.assign(r, { status: msg.status, status_at: new Date().toISOString(), note: msg.note ?? r.note });
         return json(200, { id: r.id, status: r.status });
+      }
+      // Replies and Ask Claude (2026-11-24)
+      case 'tell_reply': {
+        const r = state.tells.find((x) => x.id === msg.id);
+        if (!r || (!s.guide && r.student_id !== s.id)) return err('gone', 404);
+        const body = String(msg.body ?? '').trim();
+        if (!body || body.length > 4000) return err('bad');
+        const now = new Date().toISOString();
+        r.messages ??= [];
+        for (const m of r.messages) if (m.from_daniel !== Boolean(s.guide) && !m.read_at) m.read_at = now;
+        const m = { id: ++state.nextId, from_daniel: Boolean(s.guide), body, created_at: now, read_at: null };
+        r.messages.push(m);
+        if (!s.guide && r.status === 'done') Object.assign(r, { status: 'digging', status_at: now });
+        return json(200, { id: m.id });
+      }
+      case 'tell_mine': {
+        if (s.guide) return err('unknown', 401);
+        return json(200, { reports: state.tells.filter((r) => r.student_id === s.id).sort((a, b) => b.id - a.id)
+          .map(({ id, kind, why, place, context, status, created_at, messages }) => ({ id, kind, why, place, context, status, created_at, messages })) });
+      }
+      case 'tell_seen': {
+        const r = state.tells.find((x) => x.id === msg.id && x.student_id === s.id);
+        for (const m of r?.messages ?? []) if (m.from_daniel && !m.read_at) m.read_at = new Date().toISOString();
+        return json(200, { id: msg.id, seen: true });
+      }
+      case 'tell_ask': {
+        if (!s.guide) return err('guideonly', 403);
+        const r = state.tells.find((x) => x.id === msg.id); if (!r) return err('gone', 404);
+        Object.assign(r, { ask_claude: String(msg.question ?? '').trim(), asked_at: new Date().toISOString() });
+        return json(200, { id: r.id, asked: true });
       }
       case 'manage': {
         const m = Object.values(students).find((x) => x.id === msg.student);

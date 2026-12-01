@@ -6,11 +6,22 @@
 //
 // POST {action, ...}            JSON in, JSON out (actions below)
 // POST {action:'tell', kind, why, place, context, version}; {action:'tells', status?, before?}; {action:'tell_status', id, status, note?}
+//      {action:'tell_reply', id, body} (Daniel or the report's student); {action:'tell_mine'} | {action:'tell_seen', id}
+//      (the student's own reports and replies); {action:'tell_ask', id, question} (Daniel asks his Claude)
 //      Tell Daniel (cloud/tell-daniel.sql)
 // POST {action:'alerts', since?}  what is new for this key since that moment: {now, items} (cloud/group-alerts.sql)
 // POST {action:'push_key'} | {action:'push_sub', endpoint, kinds, old?} | {action:'push_state'|'push_take', endpoint}
 //      alerts on the phone (cloud/group-push.sql, push.js): a phone keeps its push address, then fetches what waits
+// POST {action:'quest_remind', remind, days, times, tz} | {action:'quest_ticked', day, count}   Training Reminders
+//      (cloud/quest-remind.sql): a phone keeps its days and times; a STOP Training tick skips that time's reminder
+// POST {action:'quest_tick', week, day, practice, count, stop?} | {action:'quest_ticks'}   the rings on Every day, shared by
+//      the student's phone and computer (cloud/quest-ticks.sql)
+// POST {action:'quest_mark', week, kind: 'film'|'homework', item, done}   a lesson watched to the end, a homework Done
+//      | {action:'quest_summary', group}   the guide's read of each student (cloud/quest-summary.sql)
+// POST {action:'remind_tick'}   the database's own every-minute call (quest-remind-cron.sql): sends what is due
 // POST {action:'picture_put', jpeg: <base64>}   a picture the app already shrank; returns {path}
+// POST {action:'quest_weeks', group?} | {action:'quest_transcript', number, group?} | {action:'quest_publish', group, number, week}
+//      | {action:'quest_links', group?} | {action:'quest_link_set', student, url}   the Sovran Quest shelf (cloud/quest.sql)
 // GET  .../group-feed/picture/<group>/<name>.jpg   the picture's bytes, if the key holder may see it
 // Pictures live in the private storage bucket group-feed, reached with the service role key the function is given.
 import postgres from 'npm:postgres@3.4.5';
@@ -23,7 +34,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods
 const json = (code: number, body: unknown) =>
   new Response(JSON.stringify(body), { status: code, headers: { ...cors, 'content-type': 'application/json' } });
 const SUBJECT = 'https://daniel-piatek.github.io/sovran-advisor-app/'; // Sovran Go's own page, named in every wake
-const WRITES = new Set(['post', 'comment', 'tell_status']); // after these, phones are looked at straight away
+const WRITES = new Set(['post', 'comment', 'tell_status', 'tell_reply']); // after these, phones are looked at straight away
 const KEY = /^(sovran|guide|phone)_[A-Za-z0-9_-]{20,200}$/; // phone_: a student's phone (Sovran Go), Group Circle only
 const PATH = /^[A-Z0-9-]{2,20}\/[A-Za-z0-9_-]{22}\.jpg$/;
 const MAX_PICTURE = 450000; // the app sends about 200 KB; this leaves room and refuses anything big
@@ -82,6 +93,20 @@ async function pushRun(force: boolean) {
     }
   } catch { /* the next call tries again */ }
 }
+// Training Reminders whose time has come (cloud/quest-remind.sql). Before that file is run, there is nothing to do.
+async function remindRun() {
+  try {
+    const keys = await vapid();
+    const due = await sql`SELECT sub_id, endpoint FROM group_feed.quest_remind_run()`;
+    for (const { sub_id, endpoint } of due) {
+      const how = await wake(endpoint, keys, SUBJECT);
+      await sql`SELECT group_feed.push_result(${sub_id}, ${how === 'sent' ? null : how === 'gone'})`;
+    }
+  } catch { /* the next minute tries again */ }
+}
+const DAYS = (x: unknown) => (Array.isArray(x) ? x.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).slice(0, 7) : []);
+const TIMES = (x: unknown) => (Array.isArray(x) ? x.filter((t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)).slice(0, 5) : []);
+const ZONE = (x: unknown) => (typeof x === 'string' && /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(x) && x.length <= 60 ? x : 'Europe/Athens');
 const later = (work: Promise<unknown>) => { const rt = (globalThis as any).EdgeRuntime; if (rt?.waitUntil) rt.waitUntil(work); };
 const endpoint = (x: unknown) => (typeof x === 'string' && x.startsWith('https://') && x.length <= 1000 ? x : null);
 
@@ -111,6 +136,7 @@ Deno.serve(async (req) => {
     let msg: any;
     try { msg = JSON.parse(await req.text()); } catch { return json(400, { error: 'Not valid JSON' }); }
     if (typeof msg !== 'object' || msg === null) return json(400, { error: 'Not valid JSON' });
+    if (msg.action === 'remind_tick') { await remindRun(); return json(200, { ok: true }); }
     const res = await act(h, msg);
     later(pushRun(WRITES.has(msg.action) && res.ok));
     return res;
@@ -160,6 +186,16 @@ async function act(h: string, msg: any): Promise<Response> {
       case 'flags': return one(sql`SELECT group_feed.flags_open(${h}) AS r`);
       case 'flags_clear': return one(sql`SELECT group_feed.flags_clear(${h}, ${id(msg.post)}, ${id(msg.comment)}) AS r`);
       case 'groups': return one(sql`SELECT group_feed.groups_list(${h}) AS r`);
+      case 'quest_weeks': return one(sql`SELECT group_feed.quest_weeks(${h}, ${text(msg.group, 20) || null}) AS r`);
+      case 'quest_transcript': return one(sql`SELECT group_feed.quest_transcript(${h}, ${Number.isInteger(msg.number) ? msg.number : -1}, ${text(msg.group, 20) || null}) AS r`);
+      case 'quest_publish': {
+        const week = msg.week && typeof msg.week === 'object' && !Array.isArray(msg.week) ? msg.week : null;
+        const n = Number(msg.number);
+        if (!week || !Number.isInteger(n) || JSON.stringify(week).length > 600000) return json(400, { error: 'That week isn’t right.' });
+        return one(sql`SELECT group_feed.quest_publish(${h}, ${text(msg.group, 20)}, ${n}, ${sql.json(week)}) AS r`);
+      }
+      case 'quest_links': return one(sql`SELECT group_feed.quest_links(${h}, ${text(msg.group, 20) || null}) AS r`);
+      case 'quest_link_set': return one(sql`SELECT group_feed.quest_link_set(${h}, ${text(msg.student, 40)}, ${text(msg.url, 2001)}) AS r`);
       // Tell Daniel (cloud/tell-daniel.sql): a student sends one; the guide reads the list and marks each one
       case 'tell': {
         const context = msg.context && typeof msg.context === 'object' && !Array.isArray(msg.context) ? msg.context : {};
@@ -167,12 +203,28 @@ async function act(h: string, msg: any): Promise<Response> {
       }
       case 'tells': return one(sql`SELECT tell_daniel.list(${h}, ${['new', 'digging', 'done'].includes(msg.status) ? msg.status : null}, ${id(msg.before)}) AS r`);
       case 'tell_status': return one(sql`SELECT tell_daniel.set_status(${h}, ${id(msg.id)}, ${text(msg.status, 10)}, ${text(msg.note, 4001) || null}) AS r`);
+      // replies on a report, both ways, and Daniel's question to his Claude (2026-11-24, cloud/tell-daniel.sql)
+      case 'tell_reply': return one(sql`SELECT tell_daniel.reply(${h}, ${id(msg.id)}, ${text(msg.body, 4001)}) AS r`);
+      case 'tell_mine': return one(sql`SELECT tell_daniel.mine(${h}) AS r`);
+      case 'tell_seen': return one(sql`SELECT tell_daniel.seen(${h}, ${id(msg.id)}) AS r`);
+      case 'tell_ask': return one(sql`SELECT tell_daniel.ask_claude(${h}, ${id(msg.id)}, ${text(msg.question, 4001)}) AS r`);
       case 'manage': return one(sql`SELECT group_feed.manage(${h}, ${text(msg.what, 20)}, ${text(msg.student, 40) || null}, ${text(msg.value, 80) || null}) AS r`);
       // alerts on the phone (cloud/group-push.sql): only a phone's own key keeps a push address
       case 'push_key': return json(200, { key: (await vapid()).public_key });
       case 'push_sub': return one(sql`SELECT group_feed.push_sub(${h}, ${endpoint(msg.endpoint)}, ${Array.isArray(msg.kinds) ? msg.kinds.filter((k: unknown) => typeof k === 'string').slice(0, 10) : []}::text[], ${endpoint(msg.old)}) AS r`);
       case 'push_state': return one(sql`SELECT group_feed.push_state(${h}, ${endpoint(msg.endpoint) ?? ''}) AS r`);
       case 'push_take': return one(sql`SELECT group_feed.push_take(${h}, ${endpoint(msg.endpoint) ?? ''}) AS r`);
+      // Training Reminders (cloud/quest-remind.sql)
+      case 'quest_remind': return one(sql`SELECT group_feed.quest_remind_set(${h}, ${msg.remind !== false}, ${DAYS(msg.days)}::int[], ${TIMES(msg.times)}::text[], ${ZONE(msg.tz)}) AS r`);
+      case 'quest_ticked': return one(sql`SELECT group_feed.quest_ticked(${h}, ${day(msg.day)}::date, ${Number.isInteger(msg.count) ? msg.count : -1}) AS r`);
+      // Every day's rings, shared by phone and computer (cloud/quest-ticks.sql)
+      case 'quest_tick': return one(sql`SELECT group_feed.quest_tick_set(${h}, ${text(msg.week, 40)}, ${day(msg.day)}::date, ${text(msg.practice, 80)},
+        ${Number.isInteger(msg.count) ? msg.count : -1}, ${msg.stop === true}) AS r`);
+      case 'quest_ticks': return one(sql`SELECT group_feed.quest_ticks_get(${h}) AS r`);
+      // Daniel's summary of each student (cloud/quest-summary.sql): lessons watched and homework Done, then the guide's read
+      case 'quest_mark': return one(sql`SELECT group_feed.quest_mark_set(${h}, ${text(msg.week, 40)}, ${text(msg.kind, 10)}, ${text(msg.item, 80)},
+        ${typeof msg.done === 'boolean' ? msg.done : null}) AS r`);
+      case 'quest_summary': return one(sql`SELECT group_feed.quest_summary(${h}, ${text(msg.group, 20)}) AS r`);
       default: return json(400, { error: `Unknown action: ${msg.action}` });
     }
 }

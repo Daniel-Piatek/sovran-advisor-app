@@ -104,8 +104,9 @@ import { getCourse, setCourseUrl } from './course.js';
 import { listDocs, readDoc } from './docs.js';
 import { listReports, readReport, reportFile, useReports, reportsOn } from './reports.js';
 import * as group from './group-feed.js';
+import { useQuest, questOn, questPage, startWork, setDone, setTick, setFilm, setTranscriptMarks, readTranscript, cloudWeeks } from './quest.js';
 import { takeAlerts, alertSwitches, setAlertSwitch } from './alerts.js';
-import { tellDaniel, listTells, markTell, tellOn, appVersion } from './tell-daniel.js';
+import { tellDaniel, listTells, markTell, tellOn, appVersion, replyOnTell, myTells, unreadTells, seenTell, askClaude } from './tell-daniel.js';
 import { listMarksWithAsks, addMark, changeMark, removeMark, restoreMark, getMark, setMarkConversation, askNote } from './report-marks.js';
 import { getPermissions, setPermission, recentActivity, allowedRules, removeRule } from './permissions.js';
 import { startReader, suggestionOf, acceptSuggestion, READER } from './suggestions.js';
@@ -150,12 +151,17 @@ export function startServer({
   agent = null, // the Mac's login agent that started this app (scripts/login-agent.js); the Dock icon asks for it
   updateCheckEvery = 0, updateGit = undefined, updateNpm = undefined, updateAppDir = appDir,
   phoneDropEvery = 60_000, phoneDropFetch = fetch, tidyNotes = true,
+  questEvery = 60_000, // how often the Quest shelf in the Sovran cloud is asked again (0 in tests: every time)
 } = {}) {
-  // A moving file you said yes to (Settings › Phone, backups and moving) takes the place of what is here, before the
+  // A moving file you said yes to (Settings › Backups and moving) takes the place of what is here, before the
   // database is opened; what was here is kept in data/before-move-<time>/ (move.js).
   try { applyPendingMove(dataDir); } catch (err) { console.error(`The moving file could not be brought in: ${err.message}`); }
   const db = openDatabase(dataDir);
   group.useGroup({ dir: path.join(dataDir, 'group-pictures') }); // Group Circle (group-feed.js): each picture kept here once fetched
+  // The Sovran Quest (quest.js): the weeks Daniel published for your group, from the Quest shelf in the Sovran cloud
+  // (group-feed.js questWeeks, with your library key), kept here for when this computer is offline.
+  useQuest({ weeks: (base) => cloudWeeks(base, (d) => group.questWeeks(d), { everyMs: questEvery }), transcript: (base, w) => group.questTranscript(base, w.number), guide: false,
+    cloud: (base, body) => group.askCloud(base, body) });
   useReports({ dir: path.join(dataDir, 'reports') }); // Reports (reports.js): made-up reports here only without a library key (tests, demo)
   settleAnswers(db);
   settleImports(db);
@@ -1666,7 +1672,7 @@ export function startServer({
     // Alerts (alerts.js): what is new since the page last asked, ready to show as a Mac or Windows alert, and their switches.
     //   GET    /api/alerts                       { items: [{ id, kind, title, body, path }] }, each said once
     //   GET    /api/alerts/settings              { kinds: [{ id, label, on }] }; PUT { id, on }
-    if (url.pathname === '/api/alerts' && req.method === 'GET') return sendJson(res, 200, await takeAlerts(db));
+    if (url.pathname === '/api/alerts' && req.method === 'GET') return sendJson(res, 200, await takeAlerts(db, { addToInbox: (text) => createCapture(db, { body: text }) }));
     if (url.pathname === '/api/alerts/settings') {
       try {
         if (req.method === 'GET') return sendJson(res, 200, { kinds: alertSwitches(db) });
@@ -1740,17 +1746,67 @@ export function startServer({
         return sendJson(res, 404, { error: 'Not found' });
       } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message, code: err.code }); throw err; }
     }
+    // The Sovran Quest (module quest, quest.js): your group's weeks, newest first, with your own Done and links to your work.
+    //   GET  /api/quest                                   { guide, weeks: [{ number, title, call_on, practice_url, replay_url, has_transcript, homework: [...] }] }
+    //   GET  /api/quest/weeks/:n/transcript?words=        { lines: [{ at, who, text }], found: [line index] }
+    //   POST /api/quest/weeks/:n/homework/:p/start        { kind: entry | chat } → { kind, id, href, draft? }
+    //   PUT  /api/quest/weeks/:n/homework/:p/done         { on }
+    //   PUT  /api/quest/ticks                             { week, day, practice, count }: a ring on Every day
+    //   PUT  /api/quest/films/:id                         { at, max, done, week }: where a lesson was left
+    //   PUT  /api/quest/marks/:weekKey                    { marks }: the highlights on that call's transcript
+    //   GET  /api/quest/covers/<group>/<name>.jpg         a lesson's cover picture (kept on this computer once fetched)
+    if (url.pathname === '/api/quest' || url.pathname.startsWith('/api/quest/')) {
+      if (!questOn(db)) return sendJson(res, 409, { error: 'Quest is switched off in Settings › Modules.' });
+      try {
+        const m = (re) => url.pathname.match(re);
+        if (url.pathname === '/api/quest' && req.method === 'GET') return sendJson(res, 200, await questPage(db));
+        // A lesson's cover picture (2026-11-29): from the cloud once with the library key, then kept here (group-feed.js).
+        const cover = m(/^\/api\/quest\/covers\/([A-Z0-9-]{2,20}\/[A-Za-z0-9_-]{22}\.jpg)$/);
+        if (cover && req.method === 'GET') {
+          const bytes = await group.pictureBytes(db, cover[1]);
+          res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': bytes.length, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+          return res.end(bytes);
+        }
+        let hit = m(/^\/api\/quest\/weeks\/(\d+)\/transcript$/);
+        if (hit && req.method === 'GET') return sendJson(res, 200, await readTranscript(db, hit[1], { words: url.searchParams.get('words') ?? '' }));
+        hit = m(/^\/api\/quest\/weeks\/(\d+)\/homework\/(\d+)\/(start|done)$/);
+        if (hit && hit[3] === 'start' && req.method === 'POST') return sendJson(res, 201, await startWork(db, hit[1], hit[2], (await readJson(req)).kind, { dataDir }));
+        if (hit && hit[3] === 'done' && req.method === 'PUT') return sendJson(res, 200, await setDone(db, hit[1], hit[2], Boolean((await readJson(req)).on)));
+        // The new Quest (public/quest-new.js): the rings, where a lesson was left, a call's transcript highlights.
+        if (url.pathname === '/api/quest/ticks' && req.method === 'PUT') return sendJson(res, 200, setTick(db, await readJson(req)));
+        hit = m(/^\/api\/quest\/films\/([A-Za-z0-9_.:-]{1,80})$/);
+        if (hit && req.method === 'PUT') return sendJson(res, 200, setFilm(db, hit[1], await readJson(req)));
+        hit = m(/^\/api\/quest\/marks\/([A-Za-z0-9_-]{1,20}-\d{1,3})$/);
+        if (hit && req.method === 'PUT') return sendJson(res, 200, { marks: setTranscriptMarks(db, hit[1], (await readJson(req)).marks) });
+        return sendJson(res, 404, { error: 'Not found' });
+      } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message, code: err.code }); throw err; }
+    }
     // Tell Daniel (module tell, tell-daniel.js): let Daniel know about a problem or a question, with what it was about.
     //   GET   /api/tell/version   this app's version, as it goes with a report: { version }
     //   POST  /api/tell           { kind: broken|off|question|other, why, place, context }: sent with your library key → { id }
     //   GET   /api/tell?status=new|digging|done&before=<id>   the guide's list (APP Daniel; the cloud refuses anyone else)
     //   PATCH /api/tell/:id       { status, note? }: the guide marks one
+    //   Replies and Ask Claude (2026-11-24):
+    //   GET   /api/tell/mine           the student's own reports, each with its conversation → { reports }
+    //   GET   /api/tell/unread         how many of Daniel's replies are unread → { unread } (0 when it can't be asked)
+    //   POST  /api/tell/:id/reply      { body }: Daniel's reply (APP Daniel), or the student's answer on their own report
+    //   POST  /api/tell/:id/seen       the student opened Daniel's replies on it
+    //   POST  /api/tell/:id/ask        { question }: Daniel asks his Claude about it (APP Daniel)
     if (url.pathname === '/api/tell' || url.pathname.startsWith('/api/tell/')) {
       if (!tellOn(db)) return sendJson(res, 409, { error: 'Tell Daniel is switched off in Settings › Modules.' });
       try {
         if (url.pathname === '/api/tell/version' && req.method === 'GET') return sendJson(res, 200, { version: appVersion() });
         if (url.pathname === '/api/tell' && req.method === 'POST') return sendJson(res, 201, await tellDaniel(db, await readJson(req)));
         if (url.pathname === '/api/tell' && req.method === 'GET') return sendJson(res, 200, await listTells(db, { status: url.searchParams.get('status'), before: url.searchParams.get('before') }));
+        if (url.pathname === '/api/tell/mine' && req.method === 'GET') return sendJson(res, 200, await myTells(db));
+        if (url.pathname === '/api/tell/unread' && req.method === 'GET') return sendJson(res, 200, await unreadTells(db));
+        const sub = url.pathname.match(/^\/api\/tell\/(\d+)\/(reply|seen|ask)$/);
+        if (sub && req.method === 'POST') {
+          const input = sub[2] === 'seen' ? {} : await readJson(req);
+          if (sub[2] === 'reply') return sendJson(res, 201, await replyOnTell(db, sub[1], input));
+          if (sub[2] === 'seen') return sendJson(res, 200, await seenTell(db, sub[1]));
+          return sendJson(res, 200, await askClaude(db, sub[1], input));
+        }
         const one = url.pathname.match(/^\/api\/tell\/(\d+)$/);
         if (one && req.method === 'PATCH') return sendJson(res, 200, await markTell(db, one[1], await readJson(req)));
         return sendJson(res, 404, { error: 'Not found' });
@@ -1858,7 +1914,7 @@ export function startServer({
       }
       return sendJson(res, 405, { error: 'Method not allowed' });
     }
-    // Phone capture (module phone-drop; off in a new install), phone-drop.js:
+    // go Sovran (module phone-drop; on in a new install), phone-drop.js:
     //   GET  /api/phone-drop              { linked, link?, made_at?, last_collected_at?, collected?, problem? }
     //   POST /api/phone-drop/link {fresh} makes this computer's box (fresh: true closes the old one: its link stops)
     //   GET  /api/phone-drop/qr.svg       the link as a code for the phone's camera
@@ -1885,7 +1941,7 @@ export function startServer({
       }
       return sendJson(res, 405, { error: 'Method not allowed' });
     }
-    // Phone, backups and moving (module everywhere, myICOR advanced/everywhere 3, 8 and 11; off in a new install):
+    // Backups and moving (module everywhere, myICOR advanced/everywhere 3 and 11; off in a new install):
     //   GET    /api/backups            the kept daily copies, newest first, each with its check { ok, rows, tables, problem? }
     //   POST   /api/backups/check {}   checks every kept copy again
     //   GET    /api/move/file          downloads a moving file: the database and every kept file, in one .tar.gz
@@ -1893,13 +1949,8 @@ export function startServer({
     //   POST   /api/move               a moving file as the body (Content-Type: application/x-sovran-move): read, checked, waits
     //   POST   /api/move/confirm {}    your yes: it takes the place of what is here at the restart that follows
     //   DELETE /api/move               the moving file that waits is put away; nothing changes
-    //   GET    /api/phone              { addresses }: where a phone opens the Capture page (the private names in data/hosts.txt)
-    if (url.pathname === '/api/phone' || url.pathname === '/api/backups' || url.pathname === '/api/backups/check' || url.pathname.startsWith('/api/move')) {
-      if (!moduleOn(db, 'everywhere')) return sendJson(res, 409, { error: 'Phone, backups and moving is switched off (Settings › Modules).' });
-      if (url.pathname === '/api/phone') {
-        if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
-        return sendJson(res, 200, { addresses: hosts.map((h) => `https://${h}/quick`) });
-      }
+    if (url.pathname === '/api/backups' || url.pathname === '/api/backups/check' || url.pathname.startsWith('/api/move')) {
+      if (!moduleOn(db, 'everywhere')) return sendJson(res, 409, { error: 'Backups and moving is switched off (Settings › Modules).' });
       const shown = (list) => list.map(({ day, bytes, check }) => ({ day, bytes, check }));
       if (url.pathname === '/api/backups') {
         if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
@@ -2428,13 +2479,13 @@ export function startServer({
       return fs.createReadStream(onDisk).pipe(res);
     }
 
-    // The capture page for a phone's home screen (module everywhere, myICOR advanced/everywhere/8): /quick opens straight
-    // into a box that keeps one thought in the Inbox. While the module is off it says so and points to Settings.
-    if (req.method === 'GET' && url.pathname === '/quick') {
-      const file = path.join(publicDir, moduleOn(db, 'everywhere') ? 'quick.html' : 'quick-off.html');
-      return fs.readFile(file, (err, body) => {
+    // The Quest's pictures (the characters, the STOP sign, the Pattern) are kept once, with go Sovran in phone/brand/quest,
+    // and the computer's Quest (public/quest-new.js) shows the same files.
+    const questPicture = req.method === 'GET' && url.pathname.match(/^\/brand\/quest\/([a-z-]{1,30})\.png$/);
+    if (questPicture) {
+      return fs.readFile(path.join(appDir, 'phone', 'brand', 'quest', `${questPicture[1]}.png`), (err, body) => {
         if (err) return sendJson(res, 404, { error: 'Not found' });
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400' });
         res.end(body);
       });
     }

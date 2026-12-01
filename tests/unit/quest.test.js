@@ -1,0 +1,202 @@
+// The Sovran Quest page in Sovran Central (quest.js, 2026-11-23): the weeks come from the group's Quest shelf in the
+// Sovran cloud (a stand-in here), kept for when this computer is offline, and never with a transcript: a transcript is
+// asked for only when it is read or searched. The cloud's own rules are in cloud/quest.test.sql.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { prepareDatabase } from '../../db.js';
+import { setLibraryKey } from '../../sovran-library.js';
+import { useGroup, questWeeks, questTranscript } from '../../group-feed.js';
+import { useQuest, cloudWeeks, questPage, readTranscript, questText } from '../../quest.js';
+
+const KEY = 'sovran_madeupmadeupmadeupmadeup';
+const T1 = '### **00:00:05**\n**Daniel Piatek:** Welcome back to the Quest.\n### **00:02:10**\n**Ana Silva:** My Tyrant came out at work.';
+const SHELF = [
+  { group: 'SQ01', number: 1, title: 'Meeting the Tyrant', call_on: '2026-11-16', practice_url: 'https://practice.example.com/sq01', replay_url: '',
+    homework: [{ text: 'Write about one moment.', where: 'journal' }], has_transcript: true, updated_at: '2026-11-23T10:00:00Z' },
+  { group: 'SQ01', number: 0, title: '', call_on: '2026-11-09', homework: [], has_transcript: false, updated_at: '2026-11-23T10:00:00Z' },
+];
+
+function setup({ known = true, down = false } = {}) {
+  const db = prepareDatabase(new DatabaseSync(':memory:'));
+  setLibraryKey(db, KEY);
+  const asked = [];
+  const cloud = { known, down };
+  useGroup({ url: 'https://cloud.test/group-feed', fetch: async (url, init) => {
+    if (cloud.down) throw new Error('offline');
+    const body = JSON.parse(init.body);
+    asked.push(body);
+    const reply = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
+    if (!cloud.known) return reply(400, { error: 'Unknown action' });
+    if (body.action === 'quest_weeks') return reply(200, { weeks: SHELF });
+    if (body.action === 'quest_transcript') return body.number === 1 ? reply(200, { transcript: T1 }) : reply(404, { error: 'gone', code: 'gone' });
+    if (cloud.rings && body.action === 'quest_tick') {
+      if (cloud.ringsDown) return reply(400, { error: 'Unknown action' });
+      ((cloud.rings[body.week] ??= {})[body.day] ??= {})[body.practice] = body.count;
+      return reply(200, { ok: true });
+    }
+    if (cloud.marks && body.action === 'quest_mark') {
+      if (cloud.marksOff) return reply(400, { error: 'Unknown action' });
+      cloud.marks.push({ week: body.week, kind: body.kind, item: body.item, done: body.done });
+      return reply(200, { ok: true });
+    }
+    if (cloud.rings && body.action === 'quest_ticks') return cloud.ringsDown ? reply(400, { error: 'Unknown action' }) : reply(200, { ticks: cloud.rings });
+    return reply(400, { error: 'Unknown action' });
+  } });
+  useQuest({ weeks: (d) => cloudWeeks(d, (x) => questWeeks(x), { everyMs: 60_000 }), transcript: (d, w) => questTranscript(d, w.number), guide: false, cloud: null });
+  return { db, asked, cloud };
+}
+const kept = (db) => db.prepare("SELECT value FROM settings WHERE key = 'quest.weeks'").get()?.value ?? '';
+
+test('before the shelf is in the cloud: no weeks yet, and nothing breaks', async () => {
+  const { db } = setup({ known: false });
+  assert.deepEqual(await questWeeks(db), { shelf: false, weeks: [] });
+  assert.deepEqual((await questPage(db)).weeks, []);
+  assert.equal(await questText(db), 'No Quest weeks are here yet.');
+});
+
+test('the weeks come from the shelf, are asked for once a minute, and are kept for offline', async () => {
+  const { db, asked, cloud } = setup();
+  const page = await questPage(db);
+  assert.deepEqual(page.weeks.map((w) => [w.number, w.has_transcript]), [[1, true], [0, false]]);
+  await questPage(db);
+  assert.equal(asked.filter((a) => a.action === 'quest_weeks').length, 1);
+  cloud.down = true;
+  db.prepare("UPDATE settings SET updated_at = '2000-01-01T00:00:00Z' WHERE key = 'quest.weeks'").run();
+  assert.equal((await questPage(db)).weeks.length, 2);
+});
+
+test('a transcript is never kept here, even if the cloud sends one; it is asked for when read or searched', async () => {
+  const { db } = setup();
+  const sent = await cloudWeeks(db, async () => ({ weeks: [{ ...SHELF[0], transcript: T1 }] }));
+  assert.equal(sent[0].transcript, undefined);
+  assert.equal(sent[0].has_transcript, true);
+  assert.ok(!kept(db).includes('Tyrant came out'));
+
+  const { db: db2, asked: asked2 } = setup();
+  const read = await readTranscript(db2, 1, { words: 'tyrant' });
+  assert.equal(read.lines.length, 2);
+  assert.deepEqual(read.found, [1]);
+  assert.deepEqual(asked2.filter((a) => a.action === 'quest_transcript').map((a) => a.number), [1]);
+  assert.ok(!kept(db2).includes('Tyrant came out'));
+
+  // Sovran Advisor: a search asks only for weeks that have a transcript; a week reads in full.
+  const hits = await questText(db2, { words: 'tyrant' });
+  assert.match(hits, /Week 1 00:02:10 Ana Silva: My Tyrant came out at work\./);
+  assert.ok(!asked2.some((a) => a.action === 'quest_transcript' && a.number === 0));
+  assert.match(await questText(db2, { week: 1 }), /Daniel Piatek: Welcome back/);
+  assert.match(await questText(db2, { week: 0 }), /\(none yet\)/);
+});
+
+test('offline, a transcript reads as empty rather than failing', async () => {
+  const { db, cloud } = setup();
+  await questPage(db);
+  cloud.down = true;
+  assert.deepEqual((await readTranscript(db, 1)).lines, []);
+});
+
+test('a student’s own practice link, when Daniel added one, opens instead of the week’s (2026-11-24)', async () => {
+  const { db } = setup();
+  const weeks = await cloudWeeks(db, async () => ({ weeks: SHELF, practice_url: 'https://live.xperiencify.io/m/abc123' }));
+  assert.deepEqual(weeks.map((w) => w.practice_url), ['https://live.xperiencify.io/m/abc123', 'https://live.xperiencify.io/m/abc123']);
+  assert.equal((await questPage(db)).weeks[0].practice_url, 'https://live.xperiencify.io/m/abc123'); // kept for offline too
+  // With none (or anything that isn't an https address), the week's own link stays.
+  const { db: db2 } = setup();
+  assert.equal((await cloudWeeks(db2, async () => ({ weeks: SHELF, practice_url: 'javascript:alert(1)' })))[0].practice_url, 'https://practice.example.com/sq01');
+  assert.equal((await cloudWeeks(db2, async () => ({ weeks: SHELF })))[0].practice_url, 'https://practice.example.com/sq01');
+});
+
+// The new Quest on the computer (public/quest-new.js, 2026-11-28): the rings on Every day, where a lesson was left, and a
+// call's transcript highlights are kept on this computer and come back with the page.
+test('the new Quest keeps ticks, lessons and transcript highlights', async () => {
+  const { setTick, setFilm, setTranscriptMarks } = await import('../../quest.js');
+  const { db } = setup();
+  const today = new Date();
+  const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  assert.deepEqual(setTick(db, { week: 'SQ01-1', day, practice: 'p1', count: 2 }), { week: 'SQ01-1', day, practice: 'p1', count: 2 });
+  assert.throws(() => setTick(db, { week: 'SQ01-1', day: '2999-01-01', practice: 'p1', count: 1 }), /day to come/);
+  assert.throws(() => setTick(db, { week: 'SQ01-1', day, practice: 'p1', count: 12 }), /0 to 9/);
+  assert.throws(() => setTick(db, { week: 'no', day, practice: 'p1', count: 1 }), /Which practice/);
+  assert.deepEqual(setFilm(db, 'f2', { at: 80, max: 80, week: 'SQ01-1' }), { at: 80, max: 80, done: false });
+  assert.deepEqual(setFilm(db, 'f2', { at: 10 }), { at: 10, max: 80, done: false }); // the furthest point stays
+  assert.equal(setFilm(db, 'f2', { at: 590, done: true }).done, true);
+  assert.equal(setFilm(db, 'f2', { at: 0, done: false }).done, true); // watched once stays watched
+  const marks = setTranscriptMarks(db, 'SQ01-1', [{ id: 'm1', quote: 'notice the Tyrant', prefix: 'to ', suffix: '.', comment: 'Mine too' }, { id: '', quote: 'x' }]);
+  assert.deepEqual(marks.map((m) => m.id), ['m1']);
+  assert.throws(() => setTranscriptMarks(db, 'SQ01-1', 'nope'), /list of highlights/);
+  const page = await questPage(db);
+  assert.equal(page.kept.ticks['SQ01-1'][day].p1, 2);
+  assert.deepEqual(page.kept.films.last, { week: 'SQ01-1', film: 'f2' });
+  assert.equal(page.kept.tmarks['SQ01-1'][0].comment, 'Mine too');
+});
+
+// The rings are shared with the phone through the cloud (cloud/quest-ticks.sql, 2026-11-28, the owner's wish): a tick
+// here reaches the cloud (with stop for STOP Training), the phone's ticks come back with the page, and a tick made while
+// the cloud can't take it waits and goes later.
+test('the new Quest shares its rings with the phone through the cloud', async () => {
+  const { setTick, syncTicks } = await import('../../quest.js');
+  const { askCloud } = await import('../../group-feed.js');
+  const { db, asked, cloud } = setup();
+  cloud.rings = {};
+  useQuest({ cloud: (d, body) => askCloud(d, body) });
+  const today = new Date();
+  const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  setTick(db, { week: 'SQ01-1', day, practice: 'p1', count: 1, stop: true });
+  await syncTicks(db);
+  assert.equal(cloud.rings['SQ01-1'][day].p1, 1);
+  assert.deepEqual(asked.find((b) => b.action === 'quest_tick'), { action: 'quest_tick', week: 'SQ01-1', day, practice: 'p1', count: 1, stop: true });
+  cloud.rings['SQ01-1'][day].p2 = 1; // ticked on the phone
+  assert.equal((await questPage(db)).kept.ticks['SQ01-1'][day].p2, 1);
+  cloud.ringsDown = true; // the cloud can't take rings for a while: the tick stays here and waits
+  setTick(db, { week: 'SQ01-1', day, practice: 'p1', count: 3 });
+  assert.equal(await syncTicks(db), false);
+  assert.equal((await questPage(db)).kept.ticks['SQ01-1'][day].p1, 3);
+  cloud.ringsDown = false;
+  assert.equal(await syncTicks(db), true);
+  assert.equal(cloud.rings['SQ01-1'][day].p1, 3);
+  assert.equal(db.prepare("SELECT value FROM settings WHERE key = 'quest.ticks-wait'").get().value, '[]');
+  useQuest({ cloud: null });
+});
+
+// Daniel's summary of each student (cloud/quest-summary.sql, 2026-11-28): a lesson watched to the end and a homework
+// marked Done (or not Done again) go to the cloud too, on the same line as the rings. Only the mark, never the words.
+// A Done from before the summary goes up once; a cloud that refuses marks never holds up the rings.
+test('lessons watched and homework Done reach the cloud for Daniel’s summary', async () => {
+  const { setDone, setFilm, setTick, syncTicks, takePhoneDone } = await import('../../quest.js');
+  const { askCloud } = await import('../../group-feed.js');
+  const { db, cloud } = setup();
+  await setDone(db, 1, 1, true); // ticked before this computer could send marks
+  cloud.rings = {}; cloud.marks = [];
+  useQuest({ cloud: (d, body) => askCloud(d, body) });
+  await syncTicks(db);
+  assert.deepEqual(cloud.marks, [{ week: 'SQ01-1', kind: 'homework', item: '1', done: true }], 'the earlier Done goes up once');
+  await syncTicks(db);
+  assert.equal(cloud.marks.length, 1, 'and only once');
+  setFilm(db, 'f1', { at: 100, max: 100, week: 'SQ01-1' });
+  setFilm(db, 'f1', { at: 590, max: 590, done: true, week: 'SQ01-1' });
+  setFilm(db, 'f1', { at: 10, week: 'SQ01-1' }); // watched again: no second mark
+  await setDone(db, 1, 1, false);
+  takePhoneDone(db, { group: 'SQ01', number: 1, piece: 1, on: true });
+  await syncTicks(db);
+  assert.deepEqual(cloud.marks.slice(1), [
+    { week: 'SQ01-1', kind: 'film', item: 'f1', done: true },
+    { week: 'SQ01-1', kind: 'homework', item: '1', done: true },
+  ], 'the lesson once, and the homework as it stands now');
+  cloud.marksOff = true; // a cloud that doesn't keep marks: the mark is let go, the ring behind it still goes
+  const today = new Date();
+  const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  await setDone(db, 1, 1, false);
+  setTick(db, { week: 'SQ01-1', day, practice: 'p1', count: 2 });
+  assert.equal(await syncTicks(db), true);
+  assert.equal(cloud.rings['SQ01-1'][day].p1, 2);
+  assert.equal(db.prepare("SELECT value FROM settings WHERE key = 'quest.ticks-wait'").get().value, '[]');
+  useQuest({ cloud: null });
+});
+
+test('a piece of homework done In Real Life keeps its kind (D, 2026-11-28)', async () => {
+  const { db } = setup();
+  useQuest({ weeks: async () => [{ group: 'SQ01', number: 2, title: '', call_on: '2026-11-23', homework: [{ text: 'Touch your fingers together.', where: 'life' }, { text: 'x', where: 'moon' }] }] });
+  const w = (await questPage(db)).weeks[0];
+  assert.deepEqual(w.homework.map((h) => h.where), ['life', 'elsewhere']);
+});

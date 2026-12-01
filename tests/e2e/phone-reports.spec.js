@@ -72,6 +72,7 @@ async function phone(browser, testInfo, { shelf = { list: LIST, 'report.pattern'
     return reply(400, { error: `Unknown action: ${msg.action}` });
   });
   await context.addInitScript(() => { try { localStorage.setItem('sovran.phone.setup-seen', '1'); } catch { /* not yet */ } });
+  await context.addInitScript(() => { try { sessionStorage.setItem('sovran.phone.splash-seen', '1'); } catch { /* not yet */ } }); // past the splash screen
   await page.goto(`${origin}/${query}#v1.${link.box}.${link.drop}.${link.key}`);
   return { page, context, dropped, errors, link, put, asked, online: (on) => { signal = on; } };
 }
@@ -99,7 +100,7 @@ const select = (page, section, words) => page.evaluate(([key, text]) => {
 test('My Reports lists the report in Ivory & Gold and opens it to read, part by part', async ({ browser }, testInfo) => {
   const { page, context, errors } = await phone(browser, testInfo);
   const card = page.getByRole('button', { name: /My Reports/ });
-  await expect(card).toContainText('Read, highlight, comment');
+  await expect(card.locator('.row-picture')).toBeVisible(); // the Sovran Pattern picture
   await card.click();
   await expect(page.getByRole('heading', { name: 'My Reports' })).toBeVisible();
   const report = page.locator('.report-card');

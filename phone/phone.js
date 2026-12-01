@@ -1,5 +1,5 @@
 // go Sovran (once Sovran Go), the phone page (module phone-drop), served from GitHub Pages and put on the phone's home
-// screen with the crown icon. Its link carries, after "#", this phone's own drop box, its token and the key (a browser
+// screen with the "go" icon. Its link carries, after "#", this phone's own drop box, its token and the key (a browser
 // never sends that part anywhere). The first screen is the writing box (2026-11-22, the owner's design): what is on
 // your mind, which kind it is (From Me, From Other, Journal) and Save; under it Ask my Sovran Advisor opens your AI's
 // own app. What is written is sealed (seal.js) and left in the Sovran drop box. The person's own computer collects it (a journal entry into the Journal, a thought into the Inbox) and
@@ -10,6 +10,7 @@
 import { seal, readLinkPart } from './seal.js';
 import { setupReports } from './reports.js';
 import { setupGroup } from './group.js';
+import { setupQuestNew } from './quest-new.js';
 
 export const DROP_URL = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/phone-drop';
 const LINK = 'sovran.phone.link';
@@ -20,6 +21,9 @@ const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private browsing: nothing kept */ } },
 };
+// What the first Quest screens and the switch to the new Quest kept on this phone: not needed since everyone has the
+// new Quest (the owner's launch rule of 28 Nov 2026). Only these three; nothing a student wrote is in them.
+for (const k of ['sovran.phone.quest-new', 'sovran.phone.quest-weeks', 'sovran.phone.quest-pending']) { try { localStorage.removeItem(k); } catch { /* nothing kept */ } }
 const $ = (id) => document.getElementById(id);
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -68,8 +72,10 @@ const say = (words) => { $('status').textContent = words; };
 const waits = (n) => `${n} ${n === 1 ? 'waits' : 'wait'} on this phone for signal.`;
 
 function show(name) {
-  for (const id of ['choose', 'done', 'setup', 'nolink', 'reports', 'report', 'group']) $(id).hidden = id !== name;
+  for (const id of ['choose', 'done', 'setup', 'nolink', 'reports', 'report', 'group', 'qn']) $(id).hidden = id !== name;
+  if (name !== 'qn') document.body.classList.remove('in-qn');
   document.body.classList.toggle('choosing', name === 'choose');
+  document.body.classList.toggle('inner', !['choose', 'setup', 'nolink'].includes(name)); // after the main screen: a small logo, top right, no tagline
   document.body.classList.toggle('with-foot', name === 'setup' || name === 'nolink'); // the privacy line is read once, while linking
   document.body.classList.toggle('in-group', name === 'group');
   scrollTo(0, 0);
@@ -102,10 +108,17 @@ function start() {
   let kind = 'inner';
 
   $('ask').href = ai.href;
-  $('ask-line').textContent = ai.line;
 
-  // The box grows with the words, and Save wakes once there are some.
-  const fit = () => { text.style.height = 'auto'; text.style.height = `${text.scrollHeight}px`; $('keep').disabled = !text.value.trim(); };
+  // While writing, the box opens up and grows with the words, up to half the screen, then they scroll inside it
+  // (the owner, 30 Nov 2026). Where it goes and Save show once there are words.
+  const fit = () => {
+    const words = !!text.value.trim();
+    $('form').classList.toggle('writing', words || document.activeElement === text);
+    $('cardfoot').hidden = !words;
+    $('keep').disabled = !words;
+    text.style.height = 'auto';
+    text.style.height = `${text.scrollHeight}px`;
+  };
   // Which kind: the chip, where it goes, and for a journal entry its day. The words stay as they are.
   const pick = (next) => {
     kind = next;
@@ -134,30 +147,53 @@ function start() {
 
   // My reports (reports.js). A highlight or comment made there goes the same way as a thought: sealed, into the drop
   // box, or kept on this phone until there is signal.
-  const reports = setupReports({ link, store, show, ai, call: (body) => call(body, 20000),
-    leave: async (note) => { try { await send(note); await flush(); } catch (err) { if (!err.refused) keepWaiting([...waiting(), note]); } } });
+  const leave = async (note) => { try { await send(note); await flush(); } catch (err) { if (!err.refused) keepWaiting([...waiting(), note]); } };
+  const reports = setupReports({ link, store, show, ai, call: (body) => call(body, 20000), leave });
   $('my-reports').addEventListener('click', () => { history.pushState({ view: 'reports' }, ''); reports.showList(); });
   $('reports-back').addEventListener('click', () => history.back());
   // Group Circle (group.js): with the phone's own key, from the shelf. The choice shows once the key is there.
   const group = setupGroup({ store, show, openShelf: reports.open, refreshShelf: reports.refresh, ios, installed });
   $('group-circle').addEventListener('click', () => { history.pushState({ view: 'group' }, ''); group.open(); });
   $('group-back').addEventListener('click', () => history.back());
+  // Sovran Quest (quest-new.js, the owner's design of 28 Nov 2026): the group's weeks with the same key as Group Circle.
+  // Since everyone was switched over in one go it is the only Quest; Stuck? Ask Daniel is on this first screen.
+  let saying = 0;
+  const toast = (words) => { $('toast').textContent = words; $('toast').hidden = false; clearTimeout(saying); saying = setTimeout(() => { $('toast').hidden = true; }, 6000); };
+  const questNew = setupQuestNew({ store, show, ask: group.ask, access: group.access, available: group.available, isGuide: group.isGuide, openShelf: reports.open, leave, ai, say: toast, ios, installed,
+    openGroup: () => { questNew.leaving(); history.pushState({ view: 'group' }, ''); group.open(); },
+    groupNew: () => (($('group-count').hidden ? 0 : Number($('group-count').textContent)) || 0) });
+  const checkQuest = async () => {
+    if (group.available()) await questNew.check();
+    const has = group.available() && questNew.has();
+    $('quest-tile').hidden = !has;
+    if (has) $('quest-line').textContent = questNew.line();
+    $('ask-daniel').hidden = !group.available(); // Daniel's phone too, to see what students see (29 Nov 2026)
+  };
+  $('ask-daniel').addEventListener('click', () => questNew.openStuck());
+  $('quest-tile').addEventListener('click', () => questNew.open());
   // From an alert (sw.js): ?open=group&tab=…&post=… opens Group Circle at that post once the key is known.
   const asked = new URLSearchParams(location.search);
   const fromAlert = asked.get('open') === 'group' ? { tab: asked.get('tab'), post: asked.get('post') } : null;
-  if (fromAlert) history.replaceState(null, '', location.pathname);
+  // From a Training Reminder: ?open=quest&tab=daily opens this week's Every day on today (a tap never ticks anything).
+  let toToday = asked.get('open') === 'quest';
+  if (fromAlert || toToday) history.replaceState(null, '', location.pathname);
   const openFromAlert = () => { if (fromAlert && group.available() && $('group').hidden) { history.pushState({ view: 'group' }, ''); group.open(fromAlert); } };
-  group.check().then(async () => { openFromAlert(); if (await reports.refresh()) { await group.check(); openFromAlert(); } });
+  const openToday = async () => { if (toToday && questNew.has()) { toToday = false; await questNew.openToday(); } };
+  group.check().then(async () => { openFromAlert(); await checkQuest(); await openToday(); if (await reports.refresh()) { await group.check(); openFromAlert(); await checkQuest(); await openToday(); } });
   $('report-back').addEventListener('click', () => history.back());
 
   document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { pick(c.dataset.kind); text.focus(); }));
   text.addEventListener('input', () => { fit(); say(''); });
+  text.addEventListener('focus', fit);
+  text.addEventListener('blur', () => setTimeout(fit, 150)); // after a tap on a kind, which brings the focus back
   addEventListener('popstate', () => {
     const to = history.state;
-    if (to?.view === 'group') group.open();
+    if (to?.view !== 'qn') questNew.leaving();
+    if (to?.view === 'qn') questNew.render(to);
+    else if (to?.view === 'group') group.open();
     else if (to?.view === 'report') reports.showReport(to.report);
     else if (to?.view === 'reports') reports.showList();
-    else { reports.leaveReports(); choose(); group.check(); }
+    else { reports.leaveReports(); choose(); group.check().then(() => checkQuest()); }
   });
   $('another').addEventListener('click', choose); // Continue: back to the first screen, the box empty
 

@@ -139,13 +139,15 @@ const generatedIcons = path.join(root, 'public', 'icons');
 const vendored = path.join(root, 'public', 'vendor');
 // The Tour's films are made from the published film pages (build-app-films.py) and carry the brand guide's own colours.
 const films = path.join(root, 'public', 'tour');
+// The brand artwork and the sidebar logo's own stylesheet (2026-11-28): the owner asked for the logo to float, with shadows.
+const brandArt = path.join(root, 'public', 'brand');
 
 function appFiles() {
   const files = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
-      if (full === generatedIcons || full === vendored || full === films) continue;
+      if (full === generatedIcons || full === vendored || full === films || full === brandArt) continue;
       if (entry.isDirectory()) walk(full);
       else files.push(full);
     }

@@ -1,4 +1,3 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Cloud Library Plan</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -70,8 +69,8 @@ const PLAN = {
         { title: "Put your teaching notes online", status: "done", detail: "The 54 concept notes and 2 meditations, 428 sections, each checked against your Mac copy." },
         { title: "Put your meaning library online", status: "done", detail: "All 3,929 pieces, every fingerprint matching your Mac copy." },
         { title: "Turn on the nightly refresh", status: "done", detail: "Runs at 3:15 AM on your Mac. The test run went through cleanly with nothing to change." },
-        { title: "First real client", status: "done", detail: "The first client went up first, after you confirmed they agreed. You ran the upload line in Terminal, since your Mac only lets you send real client data yourself." },
-        { title: "Ten more clients", status: "done", detail: "Ten more clients (codes kept off this public copy). That makes 11 online, each with their own key, and each checked so they see only their own decodes." }
+        { title: "First real client", status: "done", detail: "The first real client went up first, after you confirmed they agreed. You ran the upload line in Terminal, since your Mac only lets you send real client data yourself." },
+        { title: "Ten more clients", status: "done", detail: "Ten more clients went up. That makes 11 online, each with their own key, and each checked so they see only their own decodes." }
       ] },
     { title: "Clients connect", status: "now", summary: "Hand out keys and let one friendly client try it.",
       steps: [
@@ -79,7 +78,7 @@ const PLAN = {
         { title: "Write the connect sheet", status: "done", detail: "One page telling a client how to add the library to their Claude. You put their key into it before sending. It's saved and ready." },
         { title: "Test with one real client", status: "now", detail: "Not tested yet with a real client's Claude account. One friendly client connects, asks about their own decodes, and tells us what was confusing. We fix the sheet before sending it to the others." },
         { title: "Send the sheet to the other clients", status: "later", detail: "Once the first test works." },
-        { title: "Remaining clients", status: "waiting", detail: "One client has only 2 of its 3 decodes so far, and about 8 older clients use an earlier file layout the uploader doesn't read yet. Each still needs your yes, and confirmation the client agreed to online storage." },
+        { title: "Remaining clients", status: "waiting", detail: "One client has only 2 of their 3 decodes so far, and about 8 older clients use an earlier file layout the uploader doesn't read yet. Each still needs your yes, and confirmation the client agreed to online storage." },
         { title: "A Library module in the app", status: "later", detail: "This is where the cloud library meets the module system. It waits until the module system starts again." }
       ] }
   ],
@@ -132,7 +131,7 @@ const PLAN = {
     color-scheme: dark;
 }
 
-body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 17px; line-height: 1.44; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 17px; line-height: 1.6; }
 .wrap { max-width: 760px; margin: 0 auto; padding-block: 40px 64px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
   display: flex; flex-direction: column; gap: 28px; }
@@ -237,18 +236,15 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
 .kept strong { color: var(--ink); }
 .section-intro { margin: -14px 0 0; color: var(--muted); font-size: 15px; }
 @media (max-width: 700px) { .layers { grid-template-columns: 1fr; } }
-/* Line spacing (D, 16 Nov 2026): body 1.44, short text in cards and boxes 1.36 */
-.layer, .st-detail, .questions li, .kept, .ph-text, details.step > summary { line-height: 1.36; }
 </style>
+<div style="margin:16px auto;max-width:60rem;padding:12px 16px;border-left:4px solid #D9C14B;background:#f3f1ee;color:#302D2D;font:14px/1.36 Inter,system-ui,sans-serif"><strong>Status on 23 Nov 2026.</strong> This plan page was last updated on 8 Nov and its phases are kept as they were. Since then: the library is live for every client with a key (library-mcp v8, Supabase project sovran-library); each answer carries the reading note and a library use note; a <em>save_to_my_sovran_advisor</em> tool lets a student's Claude or ChatGPT save a sealed copy of a chat to their Sovran Central; students' final reports are read through it (list_my_reports, read_my_report); and Group Circle, Tell Daniel, the go Sovran drop box and tag pictures run in the same project. Sovran Compass (63 zones, 40 practices) is still planned for the shared part, added once the Compass becomes a module. Client codes have been removed from this copy.</div>
 
 <div class="wrap">
   <header>
-    <div class="eyebrow">Sovran Advisor · cloud library plan · Snapshot</div>
-    <div class="eyebrow">Created 8 Nov 2026 · Last updated 23 Nov 2026 (status note, line spacing, client codes removed)</div>
+    <div class="eyebrow">Sovran Advisor · cloud library plan</div>
     <h1>The cloud library for decodes</h1>
   </header>
 
-  <section class="kept" style="line-height:1.36"><strong>Status on 23 Nov 2026:</strong> the "Where we are now" box below is from 8 November and is kept as it was. Since then: decodes for 16 students are in the library (16 Nov); the app has a Reports page, and go Sovran reads reports with the student's key; keys are to be made automatically from a GoHighLevel purchase, with one Approve tap from Daniel (decided 16 Nov, phase E). <b>Sovran Compass is still "later"</b>: its 63 zones and 40 practices go into the shared part of the library once the Compass becomes a module.</section>
   <section class="now" aria-labelledby="now-h">
     <div class="label">Where we are now</div>
     <h2 id="now-h"></h2>
@@ -353,5 +349,3 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
   document.getElementById("close-all").addEventListener("click", () => { all().forEach(d => d.open = false); save(); });
 })();
 </script>
-
-</body></html>

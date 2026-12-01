@@ -1,0 +1,31 @@
+/* Sovran Central's logo at the top of the sidebar, in its own file (2026-11-28).
+   It is artwork, not a surface: the owner asked for the mark to float, with a shadow behind and below it,
+   so this file is the one place outside the brand guide's films where a shadow or gradient is allowed
+   (tests/unit/design-rules.test.js leaves public/brand/ out of the "surfaces are flat" check). */
+/* Sovran Central's name at the top of the sidebar (2026-11-28, the owner's pick after six rounds):
+   the open-circle crown floating above SOVRAN (Gloock capitals) and CENTRAL (Josefin Sans Bold, spaced to SOVRAN's width).
+   The mark lifts off the page: a shadow behind it and a soft one on the ground below. On dark the shadows are a light
+   grey, not black, so they show; a hair-fine light edge keeps the crown's charcoal bar visible.
+   Size: 60% of the first build (the owner, 29 Nov 2026: "it takes up too much room").
+   Crimson words in light; on dark, white with gold, never crimson. */
+.sidebar-brand { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: -22px calc(var(--space-3) * -1) 0; padding: 22px var(--space-3) 14px;
+  position: sticky; top: -22px; z-index: 2; flex: none; background: var(--color-surface); }
+.sidebar-brand-mark { position: relative; display: block; width: 43px; height: 43px; flex: none; isolation: isolate; }
+.sidebar-brand-crown { display: block; width: 100%; height: 100%; filter: drop-shadow(0 4px 4px rgba(48, 45, 45, 0.32)); }
+.sidebar-brand-mark::before { content: ""; position: absolute; z-index: -1; left: 8%; right: 8%; bottom: -8px; height: 6px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(48, 45, 45, 0.45), rgba(48, 45, 45, 0)); }
+.sidebar-brand-mark::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  -webkit-mask: url("/brand/sovran-central-open-circle.png") center / contain no-repeat; mask: url("/brand/sovran-central-open-circle.png") center / contain no-repeat;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0) 41%, rgba(255, 250, 225, 0.9) 50%, rgba(255, 255, 255, 0) 59%) no-repeat;
+  background-size: 300% 100%; background-position: 100% 0; animation: sidebar-brand-glint 1.6s ease-in-out 0.6s 1 both; }
+.sidebar-brand:hover .sidebar-brand-mark::after { animation: sidebar-brand-glint-again 1.6s ease-in-out 1 both; }
+@keyframes sidebar-brand-glint { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes sidebar-brand-glint-again { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .sidebar-brand-mark::after { animation: none !important; } }
+.sidebar-brand-words { display: flex; flex-direction: column; align-items: center; }
+.sidebar-brand-name { font-family: var(--font-heading); font-weight: 400; font-size: 14px; line-height: 1; letter-spacing: 0.04em; margin-right: -0.04em; text-transform: uppercase; color: #302D2D; }
+.sidebar-brand-sub { font-family: "Josefin Sans", var(--font-ui); font-weight: 700; font-size: 6px; line-height: 1; letter-spacing: 0.83em; margin-right: -0.83em; text-transform: uppercase; margin-top: 4px; color: #C71F42; }
+html[data-theme="dark"] .sidebar-brand-crown { filter: drop-shadow(0 0 0.5px rgba(251, 251, 251, 0.55)) drop-shadow(0 4px 4px rgba(200, 196, 196, 0.42)); }
+html[data-theme="dark"] .sidebar-brand-mark::before { background: radial-gradient(closest-side, rgba(200, 196, 196, 0.55), rgba(200, 196, 196, 0)); }
+html[data-theme="dark"] .sidebar-brand-name { color: #FBFBFB; }
+html[data-theme="dark"] .sidebar-brand-sub { color: #D9C14B; }

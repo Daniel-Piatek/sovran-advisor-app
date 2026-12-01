@@ -3,6 +3,8 @@
 // then one short film for each part you can switch on, each card with its own "Switch it on".
 //   /tour               the films, as cards
 //   /tour?film=<id>     one video playing, with "All Videos" above it and "Back to All Videos" beside Start Again
+//   /tour?film=<id>&back=<page>  the same, opened from a page's "How … works" (page-video.js): a small "← <the page> Module"
+//                                above and under it, and no On / Open → (they came from that page)
 // The films themselves are pages in public/tour/ (basics.html, extras.html) with the owner's voice as
 // mp3 files in public/tour/voice/. They are made from the published films by build-app-films.py in the
 // project files (student-guide/tour/); inside the app they hide their own title and follow Light/Dark.
@@ -10,10 +12,15 @@
 import { el, icon } from './ui.js';
 import { app, screen, navigate } from './shell.js';
 import { moduleOn, switchModule } from './modules.js';
+import { PAGE_FILMS } from './page-video.js';
 
 // The owner's order (2026-11-16): Phone capture, Tasks, Planner; then Calendar, Boards, My Life. Group Circle (2026-11-22) comes
 // first: it is on in a new install, and has its own film page (group.html), which Daniel can also share as a web page.
 const EXTRAS = [
+  // Sovran Quest (29 Nov 2026, the owner's "good"): the film of the new Quest, quest-tour.html (build-quest-tour-film.py),
+  // on the computer and on go Sovran. The film of the Quest from before (quest.html) is kept, out of the Tour.
+  { id: 'quest', module: 'quest', title: 'Sovran Quest', kind: 'people', open: '/quest', openLabel: 'Open Sovran Quest', src: '/tour/quest-tour.html',
+    text: 'Your Quest group’s course: each week’s lessons, the practice for every day, the homework, and the group calls.' },
   { id: 'group', module: 'group', title: 'Group Circle', kind: 'people', open: '/group', openLabel: 'Open Group Circle', src: '/tour/group.html',
     text: 'Your Quest group’s own space: announcements from Daniel, and a Circle to share with each other.' },
   // go Sovran (2026-11-22, the owner's choice): the name everywhere, and one film, the go Sovran film of the setup guides
@@ -30,6 +37,9 @@ const EXTRAS = [
     text: 'Endless whiteboards for your notes, entries and Inbox items.' },
   { id: 'life', module: 'life', title: 'My Life', kind: 'life', open: '/life', openLabel: 'Open My Life',
     text: 'Your Key Elements, Goals, Projects and Topics.' },
+  // Your sidebar (2026-11-23, the owner's wish): not a module, always there; its film page is sidebar.html (build-sidebar-film.py).
+  { id: 'sidebar', title: 'Your Sidebar', kind: 'notes', open: '/settings', openLabel: 'Settings › Sidebar', src: '/tour/sidebar.html',
+    text: 'Put your sections in your own order, with thin lines between them where you like. Click Arrange, at the foot of the sidebar.' },
 ];
 
 const filmOf = (id) => (id === 'basics' ? { id, title: 'The Basics', src: '/tour/basics.html' }
@@ -43,6 +53,7 @@ const still = (caption) => el('div', { class: 'tour-still', 'aria-hidden': 'true
 
 // On, or a button that switches it on (so it is off). Once on, the card offers to open that part.
 function stateOf(extra) {
+  if (!extra.module) return el('span', { class: 'tour-state' }, el('a', { class: 'tour-open', href: extra.open, title: extra.openLabel }, 'Settings →'));
   if (moduleOn(extra.module)) {
     return el('span', { class: 'tour-state' }, el('span', { class: 'tour-on' }, 'On'),
       el('a', { class: 'tour-open', href: extra.open, title: extra.openLabel }, 'Open →'));
@@ -85,7 +96,17 @@ function showList() {
   );
 }
 
-function showFilm(film) {
+// Where a film opened from a page goes back to (page-video.js): one of this app's own pages, or nothing.
+function backOf(param) {
+  if (!param || !param.startsWith('/') || param.startsWith('//') || param.startsWith('/tour')) return null;
+  const path = param.split(/[?#]/)[0];
+  const page = PAGE_FILMS.find((p) => p.path.test(path));
+  // The owner's words (2026-11-24): "← Sovran Quest Module", small.
+  const label = page ? `${page.module} Module` : path.startsWith('/settings') ? 'Settings' : null;
+  return label ? { href: param, label } : null;
+}
+
+function showFilm(film, back) {
   const frame = el('iframe', { class: 'tour-frame', src: film.src, title: film.title, allow: 'autoplay' });
   // The film's page is ours: the frame grows to fit it, so there is one scroll bar, the app's.
   frame.addEventListener('load', () => {
@@ -94,21 +115,34 @@ function showFilm(film) {
     const fit = () => { frame.style.height = `${page.scrollHeight}px`; };
     fit();
     new ResizeObserver(fit).observe(page);
+    // Opened from a page: the video's own "Back to All Videos" goes back to that page too.
+    const all = back && frame.contentDocument.getElementById('back-all');
+    if (all) {
+      const mine = all.cloneNode(false); // without the film's own click, which goes to /tour
+      mine.textContent = `← ${back.label}`;
+      mine.href = back.href;
+      mine.addEventListener('click', (e) => { e.preventDefault(); navigate(back.href); });
+      all.replaceWith(mine);
+    }
   });
   const extra = EXTRAS.find((x) => x.id === film.id);
   screen.replaceChildren(
-    el('header', { class: 'top-bar' }, el('a', { class: 'button tour-back', href: '/tour' }, icon('back'), 'All Videos')),
+    el('header', { class: 'top-bar' }, back
+      ? el('a', { class: 'tour-back-to', href: back.href }, `← ${back.label}`)
+      : el('a', { class: 'button tour-back', href: '/tour' }, icon('back'), 'All Videos'),
+    back ? el('a', { class: 'tour-all', href: '/tour' }, 'All Videos') : null),
     el('div', { class: 'tour-film-head' },
       el('h1', { class: 'top-bar-title' }, film.title),
-      extra ? stateOf(extra) : null),
+      extra && !back ? stateOf(extra) : null), // opened from the page itself: it is on, and they came from it
     frame); // the video's own "Back to All Videos" sits beside its Start Again (build-app-films.py)
 }
 
 export function showTour() {
   document.title = 'Tour';
   app.className = 'page';
-  const id = new URLSearchParams(location.search).get('film');
+  const query = new URLSearchParams(location.search);
+  const id = query.get('film');
   const film = id && filmOf(id);
   if (id && !film) return navigate('/tour', { replace: true });
-  if (film) showFilm(film); else showList();
+  if (film) showFilm(film, backOf(query.get('back'))); else showList();
 }

@@ -28,9 +28,15 @@ jobs:
       - name: Name the files with this version
         run: |
           v=${GITHUB_SHA::8}
-          sed -i -E "s/(href=\"phone\.css|src=\"phone\.js)\"/\1?v=$v\"/" phone/index.html
-          sed -i -E "s#from '\./([a-z]+)\.js'#from './\1.js?v=$v'#" phone/phone.js phone/reports.js
-          grep -c "?v=$v" phone/index.html phone/phone.js phone/reports.js
+          sed -i -E "s/(href=\"phone\.css|src=\"phone\.js|src=\"quest-preview\.js)\"/\1?v=$v\"/" phone/index.html phone/quest-preview.html
+          sed -i -E "s#from '\./([a-z-]+)\.js'#from './\1.js?v=$v'#" phone/phone.js phone/reports.js phone/quest-new.js phone/quest-preview.js
+          # The home-screen icon too (30 Nov 2026: an iPhone kept showing the old crown after the new "go" icon was
+          # published, because Safari keeps a touch icon by its address). A new address each version makes Add to
+          # Home Screen fetch the icon as it is now.
+          sed -i -E "s#href=\"(icons/[a-z0-9-]+\.png)\"#href=\"\1?v=$v\"#g" phone/index.html phone/quest-preview.html
+          sed -i -E "s#\"src\": \"(icons/[a-z0-9-]+\.png)\"#\"src\": \"\1?v=$v\"#g" phone/capture.webmanifest
+          grep -c "apple-touch-icon.png?v=$v" phone/index.html
+          grep -c "?v=$v" phone/index.html phone/quest-preview.html phone/phone.js phone/reports.js phone/quest-new.js phone/quest-preview.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: phone
