@@ -103,3 +103,19 @@ test('on a phone the small month waits behind a button, and nothing spills sidew
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('go to a date: typed like a search, Enter opens that day (the owner’s 1 January 2023)', async ({ page, app, isMobile }) => {
+  await addEntry(app, { day: '2023-01-01', body: 'New year, long ago' });
+  await page.goto(`${app.url}/journal`);
+  if (isMobile) await page.getByRole('button', { name: 'Show the month' }).click();
+  const box = page.getByRole('textbox', { name: 'Go to a date' });
+  await box.fill('jan');
+  await expect(page.locator('.go-to-date-hint')).toHaveText('Try 1 Jan 2023');
+  await box.fill('January 1, 2023');
+  await expect(page.locator('.go-to-date-hint')).toContainText('Press Enter for');
+  await box.press('Enter');
+  await expect(page).toHaveURL(/\/journal\/2023-01-01$/);
+  await expect(dayRows(page).locator('.entry-row-line')).toHaveText(['New year, long ago']);
+  if (isMobile) await page.getByRole('button', { name: 'Show the month' }).click();
+  await expect(month(page).locator('.mini-month-name')).toContainText('2023');
+});

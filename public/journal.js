@@ -16,6 +16,7 @@ import { tellDanielButton } from './tell-daniel.js';
 import { moduleOn } from './modules.js';
 import { app, screen, navigate, onLeave, setFlash, takeFlash, setFooterLink, recentlyDeletedLink } from './shell.js';
 import { tagRow, tagFilter, taggedRow } from './tags.js';
+import { readDate } from './go-to-date.js';
 
 // A just-added entry comes back whole (body); listed ones bring only their start (preview).
 const firstLine = (entry) => plainText(entry.preview ?? entry.body).split('\n').map((line) => line.trim()).find(Boolean) ?? '';
@@ -84,6 +85,30 @@ function miniMonth(day, filter) {
   }
 
   return { box, draw };
+}
+
+// Go to a date (2026-12-01, the owner's wish): typed like a search, above the small month.
+// As you type, a quiet line says which day Enter opens; Enter opens it (keeping the journal filter).
+function goToDate(filter) {
+  const hint = el('p', { class: 'go-to-date-hint', 'aria-live': 'polite' });
+  const show = () => {
+    const day = readDate(input.value);
+    hint.textContent = !input.value.trim() ? '' : day ? `Press Enter for ${weekdayName(day)}, ${longDate(day)}` : 'Try 1 Jan 2023';
+  };
+  const input = el('input', {
+    class: 'search-input', type: 'text', placeholder: 'Go to a date', 'aria-label': 'Go to a date',
+    autocomplete: 'off', spellcheck: 'false',
+    oninput: show,
+    onkeydown: (event) => {
+      if (event.key === 'Escape') { input.value = ''; show(); return; }
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      const day = readDate(input.value);
+      if (day) navigate(dayHref(day, filter));
+      else hint.textContent = 'Not a date yet. Try 1 Jan 2023';
+    },
+  });
+  return el('div', { class: 'go-to-date' }, el('label', { class: 'search' }, icon('search'), input), hint);
 }
 
 // ---- A day's page ----
@@ -222,7 +247,7 @@ export async function showJournalDay(dayInAddress) {
   // The day's entries and the small month both follow the journal filter.
   async function load() {
     month = miniMonth(day, filter);
-    monthPlace.replaceChildren(month.box);
+    monthPlace.replaceChildren(goToDate(filter), month.box);
     newButton.setAttribute('href', newHref());
     await Promise.all([
       (async () => {
@@ -238,7 +263,7 @@ export async function showJournalDay(dayInAddress) {
   }
 
   let month = miniMonth(day, filter);
-  const monthPlace = el('aside', { class: 'journal-aside' }, month.box);
+  const monthPlace = el('aside', { class: 'journal-aside' }, goToDate(filter), month.box);
   // On a phone the small month waits behind a button, to leave room for the day.
   const monthToggle = el('button', {
     type: 'button', class: 'button button-quiet month-toggle', 'aria-label': 'Show the month', 'aria-expanded': 'false',

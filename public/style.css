@@ -834,6 +834,12 @@ img.ProseMirror-separator { display: inline !important; border: none !important;
 
 .mini-month-count { margin: var(--space-3) 0 0; color: var(--color-text-muted); font-size: var(--text-sm); }
 
+/* Go to a date, above the small month (2026-12-01): a quiet search box, a line under it to the month. */
+.go-to-date { margin-bottom: var(--space-4); padding-bottom: var(--space-4); border-bottom: var(--line); }
+.go-to-date .search { max-width: none; }
+.go-to-date-hint { margin: var(--space-2) 0 0; color: var(--color-text-muted); font-size: var(--text-xs); line-height: var(--line-height-short); }
+.go-to-date-hint:empty { display: none; }
+
 /* Earlier: the days before, newest first. */
 
 
