@@ -328,7 +328,7 @@ export async function showEntry(id) {
     entry = await api.getEntry(id);
   } catch (err) {
     document.title = 'Journal';
-    screen.append(err.status === 404
+    top.main.append(err.status === 404
       ? el('p', { class: 'empty' }, "This entry doesn't exist, or it was deleted. A deleted entry can be brought back in ",
         el('a', { href: '/deleted' }, 'Recently deleted'), '.')
       : el('p', { class: 'empty' }, "This entry couldn't be loaded. Is the app still running?"));
@@ -356,17 +356,34 @@ export async function showNewEntry() {
 }
 
 // The bar at the top: back to the day, the save status and Delete.
+// An entry opens in the Journal's main panel, with Go to a date and the small month staying
+// on the right (2026-12-01, the owner's wish), as on a day's page.
 function entryTop() {
   const status = el('span', { class: 'save-status', role: 'status' });
   const actions = el('div', { class: 'note-bar-actions' }, status);
   const back = el('a', { class: 'back-link', href: '/journal', 'aria-label': 'Back to Journal' }, icon('back'), 'Journal');
-  app.className = 'page';
-  screen.replaceChildren(el('header', { class: 'note-bar' }, back, actions));
-  return { status, actions, back };
+  const aside = el('aside', { class: 'journal-aside' });
+  // On a phone the small month waits behind a button, as on a day's page.
+  const monthToggle = el('button', {
+    type: 'button', class: 'button button-quiet month-toggle', 'aria-label': 'Show the month', 'aria-expanded': 'false',
+    onclick: () => monthToggle.setAttribute('aria-expanded', String(aside.classList.toggle('is-open'))),
+  }, icon('calendar'));
+  const main = el('div', { class: 'journal-main journal-entry' }, el('header', { class: 'note-bar' }, back, actions, monthToggle));
+  app.className = 'page page-journal';
+  screen.replaceChildren(el('div', { class: 'journal-layout' }, main, aside));
+  return { status, actions, back, main, aside };
 }
 
-async function entryPage({ status, actions, back }, entry, { files = null } = {}) {
+// The right side of an entry's page: Go to a date, and the month of the entry's day.
+function entryAside(aside, day) {
+  const month = miniMonth(day, null);
+  aside.replaceChildren(goToDate(null), month.box);
+  void month.draw();
+}
+
+async function entryPage({ status, actions, back, main, aside }, entry, { files = null } = {}) {
   back.setAttribute('href', `/journal/${entry.day}`);
+  entryAside(aside, entry.day);
   back.lastChild.replaceWith(`Journal · ${weekdayName(entry.day, 'short')}, ${longDate(entry.day)}`);
 
   const words = el('dd', {}, wordsLabel(plainText(entry.body)));
@@ -458,7 +475,7 @@ async function entryPage({ status, actions, back }, entry, { files = null } = {}
   onLeave(async () => { tagsRow?.close(); await saver.close(); clearInterval(clock); stopDrops(); editor.destroy(); });
 
   document.title = entry.id ? titleOf(entry) : 'New entry';
-  screen.append(
+  main.append(
     title.field,
     meta,
     tagPlace,

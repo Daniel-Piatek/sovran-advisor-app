@@ -840,6 +840,9 @@ img.ProseMirror-separator { display: inline !important; border: none !important;
 .go-to-date-hint { margin: var(--space-2) 0 0; color: var(--color-text-muted); font-size: var(--text-xs); line-height: var(--line-height-short); }
 .go-to-date-hint:empty { display: none; }
 
+/* An entry, in the Journal's main panel beside the small month (2026-12-01): the words keep a note's reading width. */
+.journal-entry > * { max-width: var(--page-max-width); margin-left: auto; margin-right: auto; }
+
 /* Earlier: the days before, newest first. */
 
 
