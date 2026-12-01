@@ -9,7 +9,7 @@ one folder up, in `docs/`).
 | `status.md` | What is built, in progress and planned across Sovran Central and APP Daniel. | 23 Nov 2026 |
 | `build-map.md` | How Sovran Central, go Sovran and the cloud fit together: repos, folders, ports, cloud, stack, install. | 23 Nov 2026 |
 | `system-map.html` | One picture of what sits on Daniel's Mac, in the cloud and on students' computers. | Drawn 9-11 Nov, with a status box on top for what changed |
-| `whole-system-map.html` | The whole Sovran system when it's done: every part, where it lives and how it connects, including go Sovran and the planned Sovran Compass. Click a box to see its links. Private Drive links and client codes removed. | LIVING, last updated 23 Nov 2026 |
+| `whole-system-map.html` | The whole Sovran system, built and planned: every part, where it lives and how it connects, including the Sovran Quest, Group Circle, Tell Daniel, go Sovran and the planned Sovran Compass. Click a box to see its links. Private Drive links and client codes removed. | LIVING, last updated 1 Dec 2026 |
 | `phone-app-plan.html` | The plan for a phone app for students, which became go Sovran. | 17 Nov plan, with a status box for what was built |
 | `library-plan.html` | The plan for the Sovran Library (Daniel's teaching and each client's own decodes, online). | 8 Nov plan, with a status box. Client codes removed |
 | `later-list.md` | Ideas Daniel has parked, including the Sovran Compass. | 23 Nov 2026 |
