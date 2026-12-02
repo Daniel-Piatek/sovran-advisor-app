@@ -16,23 +16,52 @@ final class Launcher: NSObject, NSApplicationDelegate {
         openApp()
         return true
     }
+    // The Node.js to run: the one it was built with; if that is gone (Node.js was upgraded or moved), where
+    // Homebrew and the nodejs.org installer put it; last, whatever the person's own Terminal finds.
+    func nodePath() -> String? {
+        let files = FileManager.default
+        var places: [String] = []
+        if let built = Bundle.main.infoDictionary!["AppNodePath"] as? String { places.append(built) }
+        places += ["/opt/homebrew/bin/node", "/usr/local/bin/node"]
+        for place in places where files.isExecutableFile(atPath: place) { return place }
+        let shell = Process()
+        let out = Pipe()
+        shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        shell.arguments = ["-l", "-c", "command -v node"]
+        shell.standardOutput = out
+        shell.standardError = FileHandle.nullDevice
+        let done = DispatchSemaphore(value: 0)
+        shell.terminationHandler = { _ in done.signal() }
+        do { try shell.run() } catch { return nil }
+        if done.wait(timeout: .now() + 10) == .timedOut { shell.terminate(); return nil }
+        let text = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        if let found = text.split(separator: "\n").map(String.init).last(where: { $0.hasPrefix("/") }),
+           files.isExecutableFile(atPath: found) { return found }
+        return nil
+    }
     func openApp() {
         guard !opening else { return }
         opening = true
         DispatchQueue.global().async {
             let process = Process()
             let errors = Pipe()
-            process.executableURL = URL(fileURLWithPath: Bundle.main.infoDictionary!["AppNodePath"] as! String)
+            var message: String? = nil
+            if let node = self.nodePath() {
+                process.executableURL = URL(fileURLWithPath: node)
+            } else {
+                message = "Node.js was not found on this Mac. Ask Claude to install Node.js again, then open Sovran Central."
+            }
             process.arguments = [(Bundle.main.infoDictionary!["AppProjectPath"] as! String) + "/scripts/desktop-server.js", (Bundle.main.infoDictionary!["AppMode"] as? String) ?? "personal"]
             process.standardError = errors
-            var message: String? = nil
-            do {
-                try process.run()
-                process.waitUntilExit()
-                if process.terminationStatus != 0 {
-                    message = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)
-                }
-            } catch { message = error.localizedDescription }
+            if message == nil {
+                do {
+                    try process.run()
+                    process.waitUntilExit()
+                    if process.terminationStatus != 0 {
+                        message = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)
+                    }
+                } catch { message = error.localizedDescription }
+            }
             DispatchQueue.main.async {
                 self.opening = false
                 if let message = message {
