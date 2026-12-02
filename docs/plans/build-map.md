@@ -42,7 +42,7 @@ Never commit or read anything in `data/`, `clients/`, `private/` or `~/Client Fo
 - Node 22.13+, Node's built-in `http` (no framework) in `server.js`; SQLite via `node:sqlite`; tables in `schema.sql`, upgraded by `db.js`.
 - Front end: plain HTML/CSS/JS in `public/`, **no framework, no build step**; design tokens in `public/tokens.css` (light + dark). Editor = ProseMirror (vendored into `public/vendor/` by `npm run vendor`). Only other dependency `ical.js`. New dependencies need Daniel's yes (`AGENTS.md`).
 - Features are modules switched on in Settings › Modules (`modules.js`), off by default for new features.
-- Tests: `npm test` (Node test runner + Playwright). Mac launcher `scripts/DesktopLauncher.swift`, login agent `scripts/login-agent.js`; Windows `start-windows.cmd`.
+- Tests: `npm test` (Node test runner + Playwright). Mac launcher `scripts/DesktopLauncher.swift`, login agent `scripts/login-agent.js`; Windows `start-windows.cmd` (which runs `scripts/windows-start.js`), shortcut `scripts/windows-shortcut.js`, AI programs found by `scripts/windows-program.js`.
 - **Install:** the student pastes into Claude Code (or Codex): "Install Sovran Central for me by following https://github.com/Daniel-Piatek/sovran-advisor-app/blob/main/INSTALL.md". Updates: Settings › Updates (`app-update.js`) or "update Sovran Central". Needs a paid Claude plan (or ChatGPT plan with Codex).
 - Phone: open the go Sovran link from Settings on the phone and add it to the home screen. Changes to `phone/` go live on merge to `main`.
 

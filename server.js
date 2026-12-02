@@ -97,6 +97,7 @@ import { getWelcome, setWelcome } from './welcome.js';
 import { chosenAI, getAssistantChoice, setProvider, checkAssistant } from './ai.js';
 import { getPick, setPick, pickState, checkPickInput } from './ai-pick.js';
 import { findCodex, codexEnv } from './codex.js';
+import { startable } from './scripts/windows-program.js';
 import { startBackups, listBackups, checkAllBackups } from './backup.js';
 import { writeMoveFile, moveFileName, receiveMoveFile, moveStatus, cancelMove, confirmMove, applyPendingMove } from './move.js';
 import { getLibrary, setLibraryKey, libraryServer } from './sovran-library.js';
@@ -149,6 +150,7 @@ export function startServer({
   port = 3000, dataDir = path.join(appDir, 'data'), hosts = [], readCalendarsEvery = READ_EVERY_MS, assistantCommand = DEFAULT_COMMAND, codexCommand = null,
   readCaptures = true, writeTitles = true, linkFetcher = fetchTitle, google = {}, mailSyncEvery = 20_000, googleCalendarEvery = 60_000, googleCalendarSendEvery = 2000, backupEvery = 60 * 60 * 1000, onQuit = null, onRestart = null,
   agent = null, // the Mac's login agent that started this app (scripts/login-agent.js); the Dock icon asks for it
+  launcher = null, // 'windows' when the Windows window started it (scripts/windows-start.js); the shortcut asks for it
   updateCheckEvery = 0, updateGit = undefined, updateNpm = undefined, updateAppDir = appDir,
   phoneDropEvery = 60_000, phoneDropFetch = fetch, tidyNotes = true,
   questEvery = 60_000, // how often the Quest shelf in the Sovran cloud is asked again (0 in tests: every time)
@@ -171,7 +173,8 @@ export function startServer({
   let mcpUrl = '';
   // The AI chosen in Settings (ai.js): your own Claude, or your own ChatGPT; asked afresh each time.
   // codex: the one given, else found each time it is needed (on the PATH, or inside the ChatGPT app on a Mac).
-  const commands = { claude: assistantCommand, get codex() { return codexCommand ?? findCodex(); } };
+  // On Windows each is looked up the same way for chat, the Check button and the helpers (scripts/windows-program.js).
+  const commands = { get claude() { return startable(assistantCommand); }, get codex() { return startable(codexCommand ?? findCodex()); } };
   const ai = () => chosenAI(db, commands);
   let checking = null; // the Check button's run under way (ai.js)
   // Your assistant reads each capture in the background and suggests where it goes.
@@ -219,7 +222,7 @@ export function startServer({
   async function api(req, res, url) {
     if (url.pathname === '/api/health') {
       const { ok } = db.prepare('SELECT 1 AS ok').get();
-      return sendJson(res, 200, { ok: ok === 1, ...(agent ? { agent } : {}) });
+      return sendJson(res, 200, { ok: ok === 1, ...(agent ? { agent } : {}), ...(launcher ? { launcher } : {}) });
     }
 
     // Bullets (Writing and thinking, advanced/writing/1):
@@ -2593,7 +2596,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // Started by a restart: the one that was running is on its way out; wait until its address is free. The same when
   // the Mac starts it (scripts/login-agent.js): an older one may still be stopping (the Dock icon asks it to).
   const agent = process.env.SOVRAN_AGENT || null;
-  if (process.env.RESTART_WAIT || agent) {
+  // Started by the Windows window (scripts/windows-start.js), which starts it again when it asks to restart.
+  const launcher = process.env.SOVRAN_LAUNCHER === 'windows' ? 'windows' : null;
+  if (process.env.RESTART_WAIT || agent || launcher) {
     for (let i = 0; i < 60; i++) {
       try { await fetch(`http://127.0.0.1:${ownPort}/api/health`, { signal: AbortSignal.timeout(500) }); } catch { break; }
       await new Promise((resolve) => setTimeout(resolve, 250));
@@ -2622,7 +2627,28 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       } catch (err) { console.error(`The Mac could not take over starting the app: ${err.message}`); }
     }
   }
+  // A restart on Windows of a copy that no window looks after (the version before this one restarted that way, so
+  // the first update to this version comes here): open the Windows window (start-windows.cmd), which starts the app,
+  // and stop. Without it the app would run hidden, with no window to close.
+  if (process.env.RESTART_WAIT && !launcher && process.platform === 'win32' && ownPort === 3300) {
+    const root = path.dirname(fileURLToPath(import.meta.url));
+    if (!process.env.DATA_DIR || path.resolve(process.env.DATA_DIR).toLowerCase() === path.join(root, 'data').toLowerCase()) {
+      try {
+        const env = { ...process.env, SOVRAN_NO_BROWSER: '1' };
+        delete env.RESTART_WAIT;
+        spawn('cmd.exe', ['/d', '/c', 'start', '"Sovran Central"', `"${path.join(root, 'start-windows.cmd')}"`],
+          { cwd: root, env, windowsVerbatimArguments: true, detached: true, stdio: 'ignore' }).unref();
+        process.exit(0);
+      } catch (err) { console.error(`Could not open the Sovran Central window: ${err.message}`); }
+    }
+  }
   let app = null; // set once started: going back from an update closes it before the version before starts
+  // Ends the app with the database closed. Never hangs on the way out: what is saved is saved.
+  const stop = async (code) => {
+    setTimeout(() => process.exit(code), 5000).unref();
+    try { await app?.close(); } catch { /* best effort */ }
+    process.exit(code);
+  };
   const { url, close } = await startServer({
     port: Number(process.env.PORT ?? 3300), // 3300: never the same address as APP Daniel (3000) on one Mac
     dataDir: process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : undefined,
@@ -2637,7 +2663,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     // READ_CALENDARS=off: keep other calendars as they were last read (the demo copy).
     ...(process.env.READ_CALENDARS === 'off' ? { readCalendarsEvery: 0 } : {}),
     agent,
-    onQuit: () => process.kill(process.pid, 'SIGTERM'), // npm run stop (scripts/stop.js); the Mac leaves it stopped
+    launcher,
+    // npm run stop (scripts/stop.js): closes the database, then ends; the Mac, and the Windows window, leave it stopped.
+    // (Not a signal to itself: on Windows that ends it at once, without closing the database.)
+    onQuit: () => stop(0),
     // Settings > Restart: the same command again (same folder, same settings), on its own, then this one stops.
     // beforeStart (going back from an update, app-update.js): this app lets go of the database first, then it runs, then the
     // version before starts.
@@ -2647,24 +2676,20 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         beforeStart();
       }
       // Started by the Mac: end with the code that asks the Mac to start it again, so the new one still belongs to
-      // this log-in (a copy started here would outlive a log-out and lose the Claude sign-in).
-      if (agent) {
+      // this log-in (a copy started here would outlive a log-out and lose the Claude sign-in). The Windows window
+      // does the same, so the app stays in its window.
+      if (agent || launcher) {
         if (!beforeStart) { setTimeout(() => process.exit(RESTART_CODE), 5000).unref(); try { await app?.close(); } catch { /* best effort */ } }
         process.exit(RESTART_CODE);
       }
       spawn(process.execPath, process.argv.slice(1), { cwd: process.cwd(), env: { ...process.env, PORT: new URL(url).port, RESTART_WAIT: '1' }, detached: true, stdio: 'ignore', windowsHide: true }).unref();
       if (beforeStart) process.exit(0);
-      process.kill(process.pid, 'SIGTERM');
+      await stop(0);
     },
     updateCheckEvery: process.env.UPDATE_CHECK === 'off' ? 0 : CHECK_EVERY_MS, // Settings › Updates: the daily look
   });
   app = { close };
   console.log(`Listening on ${url}`);
-  for (const signal of ['SIGINT', 'SIGTERM']) {
-    process.on(signal, async () => {
-      setTimeout(() => process.exit(0), 5000).unref(); // never hang on the way out: what is saved is saved
-      await close();
-      process.exit(0);
-    });
-  }
+  // SIGHUP: on Windows, the black window closing.
+  for (const signal of ['SIGINT', 'SIGTERM', ...(process.platform === 'win32' ? ['SIGHUP'] : [])]) process.on(signal, () => stop(0));
 }

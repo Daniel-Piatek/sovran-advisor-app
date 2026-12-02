@@ -49,7 +49,9 @@ function keysFor(platform) {
 }
 
 // The line that signs in: Claude Code’s own, or Codex’s (the one the app found, quoted when it is a path).
+// On Windows `codex.cmd`: PowerShell often refuses plain `codex` (npm's .ps1 launcher) with "running scripts is disabled".
 function signInLine(state) {
+  if (state.provider === 'codex' && state.platform === 'win32') return 'codex.cmd login';
   if (state.provider === 'codex') return `${state.command === 'codex' ? 'codex' : `"${state.command}"`} login`;
   return 'claude auth login';
 }
@@ -85,9 +87,7 @@ function codexSignInSteps(state, k) {
 
 function installSteps(state, k) {
   const claude = state.provider === 'claude';
-  if (!claude && !k.mac) {
-    return el('p', {}, ...rich('ChatGPT on Windows isn’t ready yet (it hasn’t been tested there). Press **Claude** above to use Claude instead, or wait: everything else in the app works without it.'));
-  }
+  if (!claude && !k.mac) return codexWindowsSteps(state, k);
   if (!claude) return codexInstallSteps(state, k);
   const install = k.mac ? 'curl -fsSL https://claude.ai/install.sh | bash' : 'irm https://claude.ai/install.ps1 | iex';
   return el('ol', { class: 'ai-check-steps' },
@@ -111,6 +111,19 @@ function codexInstallSteps(state, k) {
     step('**Restart Sovran Central** so it finds Codex inside the ChatGPT app: press **Restart the app** lower down on this page.'),
     step('**Come back here and press Check again.** If it now says Codex isn’t signed in, follow the steps it shows.'),
     step(`**If it still says Codex isn’t found,** install Codex on its own. ${k.open.replace('**Open Terminal.**', 'Open Terminal:')} Type this line and press [return] (if it asks for your Mac password, type it: nothing shows while you type). Wait until you can type again, then restart Sovran Central and press Check again.`, typeLine('npm install -g @openai/codex')));
+}
+
+// ChatGPT on Windows (2026-12): Codex on its own, installed with npm (it comes with Node.js, which Sovran Central
+// already uses). `npm.cmd` and `codex.cmd`, because PowerShell often refuses plain `npm` and `codex`. The app looks in
+// npm's own folder too, so no restart is needed after installing.
+function codexWindowsSteps(state, k) {
+  return el('ol', { class: 'ai-check-steps' },
+    step(k.open),
+    step(`**Type this line exactly and press ${k.enter}.** Or press **Copy**, click inside the ${k.shell} window, paste with ${k.paste}, and press ${k.enter}.`, typeLine('npm.cmd install -g @openai/codex')),
+    step('**Wait until it’s finished** (a minute or two) and you can type again. Lines saying “npm warn” are fine.'),
+    step(`**Sign in, in the same window.** Type this line and press ${k.enter}. Your browser opens an OpenAI page: sign in with your ChatGPT account and press **Continue** if it asks you to allow Codex.`, typeLine(signInLine(state))),
+    step(`When ${k.shell} says “Successfully logged in”, close it. ${k.close}`),
+    step('**Come back here and press Check again.** It should now say Sovran Advisor works.'));
 }
 
 // Restart Sovran Central first (2026-11-17): an app left running from before a log-out can't read the computer's

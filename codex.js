@@ -56,7 +56,7 @@ export function featuresOff(command) {
   if (!features.has(key)) {
     let known = [];
     try {
-      const listed = spawnSync(command[0], [...command.slice(1), 'features', 'list'], { timeout: 10_000, encoding: 'utf8', shell: process.platform === 'win32' });
+      const listed = spawnSync(command[0], [...command.slice(1), 'features', 'list'], { timeout: 10_000, encoding: 'utf8' });
       known = String(listed.stdout ?? '').split('\n').map((line) => line.trim().split(/\s+/)[0]).filter(Boolean);
     } catch { /* an older Codex: nothing named */ }
     features.set(key, OFF.filter((name) => known.includes(name)));
