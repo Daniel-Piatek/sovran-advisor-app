@@ -154,7 +154,19 @@ export async function addToDock({ target, gone = [], call = run, tmp = os.tmpdir
 
 // The whole step, after the app is built. A Dock that can't be changed never stops the install: the app is in
 // Applications, and the person can drag it to the Dock.
-export async function installMacApp({ root, built, home = os.homedir(), system = '/Applications', dock = true, canWrite = isWritable, copy = ditto, call = run }) {
+// `only` (from --folder=<path>): the app goes in exactly that folder, made if it is missing, and nowhere else; if it
+// can't go there, nothing is changed and it says why. No older icon elsewhere is removed, and no other Dock icon.
+export async function installMacApp({ root, built, home = os.homedir(), system = '/Applications', only = null, dock = true, canWrite = isWritable, copy = ditto, call = run }) {
+  if (only) {
+    const folder = path.resolve(only);
+    try { fs.mkdirSync(folder, { recursive: true }); } catch (error) { throw new Error(`The folder ${folder} could not be made (${error.message}). Nothing was changed.`); }
+    if (!canWrite(folder)) throw new Error(`This Mac user can't write in ${folder}. Nothing was changed.`);
+    const app = placeApp({ root, built, folder, copy });
+    let docked = 'skipped';
+    let dockError = null;
+    if (dock) { try { docked = await addToDock({ target: app, call }); } catch (error) { docked = 'failed'; dockError = error.message; } }
+    return { app, folder, only: true, removed: [], docked, dockError };
+  }
   let folder = chooseFolder({ root, home, system, canWrite });
   let app;
   try {
@@ -178,8 +190,8 @@ export async function installMacApp({ root, built, home = os.homedir(), system =
 }
 
 // In plain words, for the person (and for Claude, who reads it out).
-export function describe({ app, folder, removed, docked, dockError }, system = '/Applications') {
-  const lines = [folder === system
+export function describe({ app, folder, only, removed, docked, dockError }, system = '/Applications') {
+  const lines = [only ? `Sovran Central is in the folder you chose: ${app}` : folder === system
     ? `Sovran Central is in the Applications folder: ${app}`
     : `Sovran Central is in your own Applications folder (this Mac user can't add apps to the main one): ${app}`];
   if (removed.length) lines.push(`The older icon was removed: ${removed.join(', ')}`);
@@ -187,6 +199,16 @@ export function describe({ app, folder, removed, docked, dockError }, system = '
   if (docked === 'already') lines.push('It was already in the Dock.');
   if (docked === 'failed') lines.push(`It could not be added to the Dock (${dockError}). Drag it from Applications to the Dock instead.`);
   return lines.join('\n');
+}
+
+// --folder=<path> (or --folder <path>): the app goes in exactly that folder, to try it out without touching the real
+// Applications folder. A --folder with no path stops everything rather than quietly using /Applications.
+export function folderOption(args) {
+  const at = args.findIndex((arg) => arg === '--folder' || arg.startsWith('--folder='));
+  if (at < 0) return null;
+  const value = args[at] === '--folder' ? args[at + 1] : args[at].slice('--folder='.length);
+  if (!value || value.startsWith('--')) throw new Error('--folder needs a folder, like --folder="$HOME/Downloads/try-apps". Nothing was changed.');
+  return value;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -197,10 +219,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const { buildDesktop } = await import('./build-desktop.js');
       const root = fileURLToPath(new URL('../', import.meta.url));
       // --folder=<path> puts it in another folder instead of /Applications (to try it out without touching the real one).
-      const folder = process.argv.find((arg) => arg.startsWith('--folder='))?.slice('--folder='.length);
-      const system = folder ? path.resolve(folder) : '/Applications';
-      const done = await installMacApp({ root, built: buildDesktop(), system, dock: !process.argv.includes('--no-dock') });
-      console.log(describe(done, system));
+      const only = folderOption(process.argv.slice(2));
+      const done = await installMacApp({ root, built: buildDesktop(), only, dock: !process.argv.includes('--no-dock') });
+      console.log(describe(done));
       if (!process.argv.includes('--no-open')) await run('/usr/bin/open', [done.app]);
     } catch (error) { console.error(error.message); process.exitCode = 1; }
   }

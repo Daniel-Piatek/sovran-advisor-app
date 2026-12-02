@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  chooseFolder, placeApp, removeOldCopies, projectOf, dockPlan, dockTile, dockUrl, addToDock, installMacApp, describe,
+  chooseFolder, placeApp, removeOldCopies, projectOf, dockPlan, dockTile, dockUrl, addToDock, installMacApp, describe, folderOption,
 } from '../../scripts/mac-app.js';
 import { infoPlist, swiftCache } from '../../scripts/build-desktop.js';
 
@@ -173,4 +173,42 @@ test('the icon finds Node.js again after it was upgraded or moved', () => {
   const swift = fs.readFileSync(new URL('../../scripts/DesktopLauncher.swift', import.meta.url), 'utf8');
   for (const place of ['"AppNodePath"', '"/opt/homebrew/bin/node"', '"/usr/local/bin/node"', '"command -v node"']) assert.ok(swift.includes(place), place);
   assert.match(swift, /Node\.js was not found on this Mac/);
+});
+
+test('a chosen folder (--folder) is made if missing, and the app goes there and nowhere else', async (t) => {
+  const dir = scratch(t);
+  const home = path.join(dir, 'home');
+  const system = path.join(dir, 'Applications');
+  const built = makeApp(path.join(dir, 'build', 'Sovran Central.app'));
+  const mine = makeApp(path.join(home, 'Applications', 'Sovran Central.app'), root, 'old');
+  const chosen = path.join(dir, 'Downloads', 'try-apps');
+  assert.equal(fs.existsSync(chosen), false);
+  const dock = fakeDock([dockUrl(mine)]);
+  const done = await installMacApp({ root, built, home, system, only: chosen, dock: false, copy, call: dock.call });
+  assert.equal(done.app, path.join(chosen, 'Sovran Central.app'));
+  assert.equal(mark(done.app), 'new');
+  assert.deepEqual(done.removed, []);
+  assert.equal(mark(mine), 'old', 'the icon in ~/Applications is left exactly as it was');
+  assert.equal(fs.existsSync(system), false, 'nothing is put in /Applications');
+  assert.deepEqual(dock.calls, [], 'the Dock is not touched with --no-dock');
+  assert.match(describe(done), /in the folder you chose/);
+
+  // A folder it can't write in stops everything: no fallback to ~/Applications or /Applications.
+  const home2 = path.join(dir, 'home2');
+  await assert.rejects(installMacApp({ root, built, home: home2, system, only: path.join(dir, 'locked'), canWrite: () => false, copy, call: dock.call }), /can't write in .*Nothing was changed/);
+  assert.equal(fs.existsSync(path.join(home2, 'Applications')), false);
+  assert.equal(fs.existsSync(system), false);
+  // A file where the folder should be: also a stop.
+  fs.writeFileSync(path.join(dir, 'a-file'), 'x');
+  await assert.rejects(installMacApp({ root, built, home: home2, system, only: path.join(dir, 'a-file', 'apps'), copy, call: dock.call }), /could not be made.*Nothing was changed/);
+  assert.equal(fs.existsSync(path.join(home2, 'Applications')), false);
+});
+
+test('--folder is read with = or a space, and a --folder with no folder stops', () => {
+  assert.equal(folderOption(['--no-dock']), null);
+  assert.equal(folderOption(['--folder=/Users/d/try apps', '--no-open']), '/Users/d/try apps');
+  assert.equal(folderOption(['--folder', '/Users/d/try', '--no-dock']), '/Users/d/try');
+  assert.throws(() => folderOption(['--folder=']), /needs a folder/);
+  assert.throws(() => folderOption(['--folder', '--no-dock']), /needs a folder/);
+  assert.throws(() => folderOption(['--folder']), /needs a folder/);
 });
