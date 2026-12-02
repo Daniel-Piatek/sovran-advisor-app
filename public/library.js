@@ -212,8 +212,8 @@ export function libraryContent() {
           el('button', { type: 'button', class: 'button' }, 'Remind me')))),
     part('Merge pair', 'Two entries of one person side by side: Keep this entry on top, then a choice per row (the left, the right, or both for emails, phones, how we met and notes). The chosen cell is bold on the surface colour.',
       mergePair({
-        a: { id: 'a', name: 'Mara Kühn', role: 'Producer', company_id: null, company_name: null, emails: 'mara@home.de', phones: '', how_met: '', body: '', mention_count: 2, origin: 'typed' },
-        b: { id: 'b', name: 'Mara Kuehn (Nordlicht)', role: 'Head of production', company_id: 'c', company_name: 'Nordlicht', emails: 'mara@nordlicht.de', phones: '+49 170 1234567', how_met: '', body: '', mention_count: 1, origin: 'imported' },
+        a: { id: 'a', name: 'Mara Kühn', role: 'Producer', company_id: null, company_name: null, emails: 'mara@home.example', phones: '', how_met: '', body: '', mention_count: 2, origin: 'typed' },
+        b: { id: 'b', name: 'Mara Kuehn (Nordlicht)', role: 'Head of production', company_id: 'c', company_name: 'Nordlicht', emails: 'mara@nordlicht.example', phones: '+49 170 0000000', how_met: '', body: '', mention_count: 1, origin: 'imported' },
       }).element),
     part('Mic pill', 'Dictation: a small pill with four states. Idle says which key to hold; listening shows a level line and the words as they come; writing; and done says where the words went. Listening, writing and done float at the foot of the window.',
       el('div', { class: 'lib-pills' },
