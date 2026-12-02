@@ -14,7 +14,7 @@ const dayOf = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDat
 const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
 // The week began two days ago: today is its third day, and its last two are still to come.
 const START = dayOf(plus(-2));
-const CALL = { weekday: plus(3).getDay(), time: '18:00', tz: 'Europe/Athens', meet_url: 'https://meet.google.com/wrw-iwzo-fzy' };
+const CALL = { weekday: plus(3).getDay(), time: '18:00', tz: 'Europe/Athens', meet_url: 'https://meet.example/sample-quest-call' };
 const TRANSCRIPT = ['## 41:05', '**Daniel Piatek:** So this week I want you to notice the Tyrant. Not to fight it.', '## 41:40', '**A student:** Mine came out at work on Tuesday.'].join('\n');
 const WEEKS = [
   { group: 'SQ01', number: 0, title: 'Beginning the Quest', call_on: dayOf(plus(-16)), call: CALL, summary: 'We began.', homework: [], films: [], practices: [], transcript: '' },

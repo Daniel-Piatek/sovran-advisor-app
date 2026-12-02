@@ -157,7 +157,7 @@ test('no Quest weeks for the group: no Sovran Quest square; Daniel’s own phone
 
 // The Quest as a student sees it (the only Quest since 29 Nov 2026): a week with its films, its daily practice and its homework.
 const dayAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
-const CALL = { weekday: 1, day: 'Monday', time: '18:00', tz: 'Europe/Athens', meet_url: 'https://meet.google.com/abc-defg-hij' };
+const CALL = { weekday: 1, day: 'Monday', time: '18:00', tz: 'Europe/Athens', meet_url: 'https://meet.example/sample-quest-call' };
 const NEW_WEEKS = [
   { ...WEEKS[0], call_on: dayAgo(7), call: CALL,
     films: [{ id: 'f1', title: 'Welcome to Week 2', duration: 360, chapters: [] },
