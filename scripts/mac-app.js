@@ -60,9 +60,13 @@ const ditto = (from, to) => execFileSync('/usr/bin/ditto', [from, to]);
 
 // Copies the built app into the folder. The new copy is made beside it first and then swapped in, so a copy that
 // fails half way leaves the one that was there, and an icon that is open keeps working.
-export function placeApp({ built, folder, copy = ditto }) {
+// An app of that name that opens another copy of Sovran Central (or is not ours) is never replaced.
+export function placeApp({ root, built, folder, copy = ditto }) {
   fs.mkdirSync(folder, { recursive: true });
   const target = path.join(folder, `${APP_NAME}.app`);
+  if (fs.existsSync(target) && projectOf(target) !== plain(root)) {
+    throw new Error(`${target} opens another copy of Sovran Central, so it was left as it is. Nothing was changed.`);
+  }
   const fresh = path.join(folder, `.${APP_NAME}.app.new`);
   const old = path.join(folder, `.${APP_NAME}.app.old`);
   fs.rmSync(fresh, { recursive: true, force: true });
@@ -154,13 +158,13 @@ export async function installMacApp({ root, built, home = os.homedir(), system =
   let folder = chooseFolder({ root, home, system, canWrite });
   let app;
   try {
-    app = placeApp({ built, folder, copy });
+    app = placeApp({ root, built, folder, copy });
   } catch (error) {
     // The Mac may refuse to replace an app in /Applications (System Settings › Privacy & Security › App Management).
     // One of this copy already there still opens it: keep that one.
     const there = path.join(folder, `${APP_NAME}.app`);
     if (projectOf(there) !== plain(root)) {
-      if (folder === system) { folder = path.join(home, 'Applications'); app = placeApp({ built, folder, copy }); } else throw error;
+      if (folder === system) { folder = path.join(home, 'Applications'); app = placeApp({ root, built, folder, copy }); } else throw error;
     } else app = there;
   }
   const removed = removeOldCopies({ root, target: app, home, system });
@@ -192,8 +196,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     try {
       const { buildDesktop } = await import('./build-desktop.js');
       const root = fileURLToPath(new URL('../', import.meta.url));
-      const done = await installMacApp({ root, built: buildDesktop(), dock: !process.argv.includes('--no-dock') });
-      console.log(describe(done));
+      // --folder=<path> puts it in another folder instead of /Applications (to try it out without touching the real one).
+      const folder = process.argv.find((arg) => arg.startsWith('--folder='))?.slice('--folder='.length);
+      const system = folder ? path.resolve(folder) : '/Applications';
+      const done = await installMacApp({ root, built: buildDesktop(), system, dock: !process.argv.includes('--no-dock') });
+      console.log(describe(done, system));
       if (!process.argv.includes('--no-open')) await run('/usr/bin/open', [done.app]);
     } catch (error) { console.error(error.message); process.exitCode = 1; }
   }

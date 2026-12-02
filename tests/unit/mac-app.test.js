@@ -63,15 +63,20 @@ test('the app is swapped in whole: a copy that fails leaves the one that was the
   const dir = scratch(t);
   const folder = path.join(dir, 'Applications');
   const built = makeApp(path.join(dir, 'build', 'Sovran Central.app'), root, 'v1');
-  const app = placeApp({ built, folder, copy });
+  const app = placeApp({ root, built, folder, copy });
   assert.equal(app, path.join(folder, 'Sovran Central.app'));
   assert.equal(mark(app), 'v1');
   fs.writeFileSync(path.join(built, 'Contents', 'MacOS', 'Sovran Central'), 'v2');
-  placeApp({ built, folder, copy });
+  placeApp({ root, built, folder, copy });
   assert.equal(mark(app), 'v2');
-  assert.throws(() => placeApp({ built, folder, copy: () => { throw new Error('disk full'); } }), /disk full/);
+  assert.throws(() => placeApp({ root, built, folder, copy: () => { throw new Error('disk full'); } }), /disk full/);
   assert.equal(mark(app), 'v2');
   assert.deepEqual(fs.readdirSync(folder), ['Sovran Central.app'], 'nothing half made is left beside it');
+  const other = makeApp(path.join(dir, 'build', 'Other copy.app'), '/Users/ben/Sovran Advisor', 'ben');
+  fs.rmSync(app, { recursive: true });
+  fs.cpSync(other, app, { recursive: true });
+  assert.throws(() => placeApp({ root, built, folder, copy }), /another copy/);
+  assert.equal(mark(app), 'ben', 'an app that opens another copy is never replaced');
 });
 
 test('older icons of this same copy are removed; an icon of another copy is left alone', (t) => {
