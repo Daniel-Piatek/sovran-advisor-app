@@ -56,6 +56,15 @@ export function docForPath(docs, pathname) {
 // Words too common to tell the pages apart ("how do I get the latest version" is about versions, not "how").
 const COMMON = new Set(['the', 'and', 'how', 'get', 'this', 'that', 'you', 'your', 'for', 'with', 'what', 'can', 'does', 'are', 'was', 'from', 'into', 'about']);
 
+// How often a word starts in some text: "version" in "versions" counts, "new" in "renew" doesn't.
+function countWordStarts(text, term) {
+  let count = 0;
+  for (let at = text.indexOf(term); at !== -1; at = text.indexOf(term, at + term.length)) {
+    if (at === 0 || !/[\p{L}\p{N}]/u.test(text[at - 1])) count++;
+  }
+  return count;
+}
+
 // For the assistant (docs_read): the page for a view, or the best one or two for some words.
 export function findDocs(db, { view = '', words = '' } = {}, dir = DOCS_DIR) {
   const docs = listDocs(db, dir);
@@ -72,7 +81,9 @@ export function findDocs(db, { view = '', words = '' } = {}, dir = DOCS_DIR) {
     const body = d.markdown.toLowerCase();
     const phrase = String(words).trim().toLowerCase();
     const whole = phrase.length > 3 && (title.includes(phrase) || body.includes(phrase)) ? 10 : 0; // the words together count most
-    return terms.reduce((sum, t) => sum + (title.includes(t) ? 5 : 0) + body.split(t).length - 1, whole);
+    // Each word counts where a word starts ("new" in "new version", not in "renew"), and each time it comes again
+    // counts for less, so a long page that says a common word often can't outrank the page that is about it.
+    return terms.reduce((sum, t) => sum + (title.includes(t) ? 5 : 0) + 2 * Math.log2(1 + countWordStarts(body, t)), whole);
   };
   return docs.map((d) => ({ d, s: score(d) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 2).map((x) => x.d);
 }
