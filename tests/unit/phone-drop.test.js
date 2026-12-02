@@ -198,6 +198,30 @@ test('a new link stops the old one; switching off closes the box', async (t) => 
   db.close();
 });
 
+// Audit S13 (2026-12): closing a box deletes what waits in it, so a new link and switching off collect it first.
+test('a new link and switching off save what is still waiting first; if that fails, the old link is kept', async (t) => {
+  const db = openDatabase(temp(t));
+  const box = fakeBox();
+  const first = readLinkPart((await linkPhone(db, { fetcher: box.fetcher })).link.split('#')[1]);
+  await box.phoneDrops(first, { body: 'Left before the new link', world: 'inner' });
+  const second = readLinkPart((await linkPhone(db, { fetcher: box.fetcher, fresh: true })).link.split('#')[1]);
+  assert.deepEqual(waitingCaptures(db).map((c) => c.body), ['Left before the new link'], 'kept, not deleted with the old box');
+  const actions = box.calls.map((c) => c.action);
+  assert.ok(actions.lastIndexOf('open') < actions.lastIndexOf('close'), 'the old box closes only after the new one is open');
+
+  // The drop box can't be reached: no new link, and the old one still works.
+  const offline = async () => { throw new Error('offline'); };
+  await assert.rejects(linkPhone(db, { fetcher: offline, fresh: true }), /old link still works/);
+  assert.equal((await box.phoneDrops(second, { body: 'Still reaches the computer' })).status, 200);
+  assert.equal(phoneDropState(db).link.split('#')[1], (await linkPhone(db, { fetcher: box.fetcher })).link.split('#')[1]);
+
+  // Switching off: what waits comes in first, then the box goes.
+  await unlinkPhone(db, { fetcher: box.fetcher });
+  assert.ok(waitingCaptures(db).some((c) => c.body === 'Still reaches the computer'));
+  assert.equal(box.boxes.size, 0);
+  db.close();
+});
+
 test('the server: on by default but not linked, then link, code and check; off closes the box', async (t) => {
   const box = fakeBox();
   const app = await startServer({ dataDir: temp(t), port: 0, readCaptures: false, writeTitles: false, readCalendarsEvery: 0, googleCalendarEvery: 0, googleCalendarSendEvery: 0, mailSyncEvery: 0, phoneDropEvery: 0, phoneDropFetch: box.fetcher });

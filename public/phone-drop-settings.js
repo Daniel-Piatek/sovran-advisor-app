@@ -1,6 +1,6 @@
 // Settings › go Sovran (module phone-drop, phone-drop.js; on in a new install). The code for the phone's camera (and the same link to
 // copy), the steps to put go Sovran on the home screen with the crown icon, when notes last came in, Check now, and
-// A new link (the old link stops working at once: for a lost phone, or a link shared by mistake).
+// A new link (what waits is saved first, then the old link stops working: for a lost phone, or a link shared by mistake).
 
 import { pageVideo } from './page-video.js';
 import { el, request, clockTime, shortDate } from './ui.js';
@@ -37,7 +37,7 @@ export function phoneDropSection() {
       if (fresh.dataset.sure !== 'yes') { // asked once, in place: the old link stops working at once
         fresh.dataset.sure = 'yes';
         fresh.textContent = 'Yes, make a new link';
-        status.textContent = 'The old link stops working at once, and your phone needs the new code (on an iPhone, add it to the home screen again).';
+        status.textContent = 'Anything still waiting from your phone is saved here first. Then the old link stops working, and your phone needs the new code (on an iPhone, add it to the home screen again).';
         return;
       }
       link(true, fresh);

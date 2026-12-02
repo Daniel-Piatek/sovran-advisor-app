@@ -66,21 +66,31 @@ export function phoneDropState(db) {
   return { linked: true, link: phoneLink(box, chatgpt), ai: chatgpt ? 'ChatGPT' : 'Claude', made_at: box.made_at, last_collected_at: box.last_collected_at ?? null, collected: box.collected ?? 0, problem: box.problem ?? null, saves_chats: Boolean(box.saver), shelf: Object.keys(box.shelf ?? {}).filter((n) => n.startsWith('report.')).length };
 }
 
-// A box in the cloud for this computer, unless there is one. new: close the old one first (the old link stops).
-export async function linkPhone(db, { fetcher = fetch, fresh = false } = {}) {
+// A box in the cloud for this computer, unless there is one. fresh: a new box, and the old one stops (the old link stops).
+// Closing a box deletes what waits in it, so (audit S13, 2026-12) what waits is collected first, and the old box is
+// closed only once the new one is open: if either step fails, the old link and what waits in it are kept.
+export async function linkPhone(db, { fetcher = fetch, fresh = false, onNew } = {}) {
   const old = readBox(db);
   if (old && !fresh) return phoneDropState(db);
-  if (old) await call(fetcher, { action: 'close', box: old.box, pull: old.pull }).catch(() => { /* gone already, or offline: it ages out */ });
-  const box = { box: randomB64(16), drop: randomB64(32), pull: randomB64(32), key: randomB64(32), made_at: now(), ...(old?.seal ? { seal: old.seal } : {}) }; // the keys for saved chats stay
+  if (old) {
+    try { await collect(db, { fetcher, onNew }); } catch {
+      throw fail(503, 'Sovran Central couldn’t first collect what your phone left, so your old link still works. Try again in a minute.');
+    }
+  }
+  const latest = readBox(db) ?? old;
+  const box = { box: randomB64(16), drop: randomB64(32), pull: randomB64(32), key: randomB64(32), made_at: now(), ...(latest?.seal ? { seal: latest.seal } : {}) }; // the keys for saved chats stay
   await call(fetcher, { action: 'open', box: box.box, drop_hash: sha(box.drop), pull_hash: sha(box.pull) });
   writeBox(db, box);
+  if (old) await call(fetcher, { action: 'close', box: old.box, pull: old.pull }).catch(() => { /* gone already, or offline: it ages out */ });
   return phoneDropState(db);
 }
 
-// Switched off: the box and anything in it are deleted in the cloud, and forgotten here.
-export async function unlinkPhone(db, { fetcher = fetch } = {}) {
+// Switched off: what waits is collected first (audit S13), then the box and anything left in it are deleted in the
+// cloud, and forgotten here.
+export async function unlinkPhone(db, { fetcher = fetch, onNew } = {}) {
   const box = readBox(db);
   if (!box) return;
+  try { await collect(db, { fetcher, onNew }); } catch { /* offline or not saved: switching off still goes ahead */ }
   db.prepare("UPDATE settings SET deleted_at = ?, updated_at = ? WHERE key = ? AND deleted_at IS NULL").run(now(), now(), SETTING);
   await call(fetcher, { action: 'close', box: box.box, pull: box.pull }).catch(() => { /* offline: the box ages out after 180 days */ });
 }
