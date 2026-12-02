@@ -294,8 +294,9 @@ export async function showCalendar(dayParam) {
     head.style.gridTemplateColumns = template;
     body.style.gridTemplateColumns = template;
     if (dayRow) dayRow.style.gridTemplateColumns = template;
+    const keep = grid.querySelector('.cal-body')?.scrollTop; // a redraw (a move, the minute tick) stays where you were
     grid.replaceChildren(head, ...(dayRow ? [dayRow] : []), body);
-    if (!scrolled) { body.scrollTop = 7.5 * hour; scrolled = true; }
+    if (!scrolled) { body.scrollTop = 7.5 * hour; scrolled = true; } else if (keep !== undefined) body.scrollTop = keep;
     if (selectedId) grid.querySelector(`[data-event="${selectedId}"]`)?.focus();
   }
 

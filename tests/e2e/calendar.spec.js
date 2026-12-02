@@ -33,11 +33,14 @@ test('an event moves with the arrow keys, and by dragging', async ({ page, app }
   await page.goto(`${app.url}/calendar/${day}?view=day`);
   const block = page.getByRole('button', { name: /Standup/ });
   await block.focus();
+  const scrolledTo = () => page.locator('.cal-body').evaluate((b) => b.scrollTop);
+  const before = await scrolledTo();
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('button', { name: /Standup, 10:15/ })).toBeFocused();
   expect((await events(app, day))[0].starts_at).toBe(`${day}T10:15`);
   await page.keyboard.press('ArrowUp');
   await expect.poll(async () => (await events(app, day))[0].starts_at).toBe(`${day}T10:00`);
+  await expect.poll(scrolledTo).toBe(before); // a move keeps the day where it was, not back at midnight
 
   // Drag it down one hour.
   await expect(page.getByRole('button', { name: /Standup, 10:00/ })).toBeVisible();
