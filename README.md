@@ -44,13 +44,22 @@ notes, and an AI assistant that knows them, all on your own computer.
 
 ## Before you start
 
-- **What you need:** a Mac or a Windows computer, and a paid Claude plan (Pro or higher), because
-  the assistant and the installer both use Claude Code. Installing takes about 20 to 30 minutes.
+- **What you need:** a Mac or a Windows computer, and a paid Claude plan (Pro or higher) with
+  Claude Code, or a ChatGPT plan (Plus or higher is best) with OpenAI's Codex. The installer and the
+  assistant both run on the one you choose. Installing takes about 20 to 30 minutes.
 - **What stays private:** your notes, journal and people are stored only on your computer. When
-  you talk to the assistant, your question and the notes it looks at are sent to Claude to write
-  the answer, under your own Claude account, the same as any chat with Claude. Nothing you write is
-  sent to Daniel. (With a Sovran Library key, the assistant's searches of the library go to
-  Daniel's library, but your notes do not.)
+  you talk to the assistant, your question and the notes it looks at are sent to Claude (or ChatGPT)
+  to write the answer, under your own account, the same as any chat there. Your notes, journal and
+  people are never sent to Daniel. Daniel sees only what you choose to share with him:
+  - what you send with **Tell Daniel** (the window shows exactly what goes with it before you send:
+    your words, and for example the answer, report or note you sent it from);
+  - what you post in **Group Circle**, which your Quest group sees too;
+  - your **Sovran Quest** progress: the lessons you watched to the end, the homework you marked Done,
+    and your practice ticks (never what you wrote).
+
+  With a Sovran Library key, the assistant's searches of the library go to Daniel's library, but your
+  notes do not. Thoughts you leave on your phone with go Sovran wait in the Sovran drop box scrambled,
+  so nobody but your own computer can read them.
 - **If something goes wrong:** message Daniel directly with a screenshot and a sentence on what you
   were doing. Your notes are copied every day into `data/backups`, so a problem with the app does
   not lose them.

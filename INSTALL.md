@@ -127,9 +127,17 @@ else works the same.
 
 ## For Claude or Codex: using it on a phone (optional: "set up Sovran Central on my phone")
 
-Only when the person asks. The app stays on their computer; their phone reaches it through
-**Tailscale**, a free private link between their own devices (nobody else can get in). It works
-while the computer is switched on and awake.
+**First, which one do they mean?** Most people only need **go Sovran**, which is already in the
+app and needs nothing installed: in Settings, under go Sovran, the person scans the code with their
+phone. It lets them leave thoughts and journal entries, read their reports and open their AI, and
+what they leave waits safely even while the computer is off. Tell them that, and stop here unless
+they want the **whole app** on their phone too.
+
+The steps below are for the whole app. Only when the person asks. The app stays on their computer;
+their phone reaches it through **Tailscale**, a free private link between their own devices. It works
+only while the computer is switched on and awake. Anyone on the same Tailscale account (their
+"tailnet") can open it, so check it is their own: if they share a Tailscale account with family or
+work, stop and tell them plainly that this would let those people open their notes.
 
 1. **Tailscale on the computer.** Mac: `brew install --cask tailscale`, or the installer from
    https://tailscale.com/download. Windows: `winget install --id tailscale.tailscale -e`. Open it
