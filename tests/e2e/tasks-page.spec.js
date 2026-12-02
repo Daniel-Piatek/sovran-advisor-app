@@ -46,7 +46,7 @@ test('All: Missed, Today, Upcoming and No due date, each with where the task liv
 
 test('with no open tasks, the page says how to add one', async ({ page, app }) => {
   await page.goto(`${app.url}/tasks`);
-  await expect(page.getByText('Nothing for today. Add a task above, or start a line with [] in any note.')).toBeVisible();
+  await expect(page.getByText('Nothing for today. Add a task above. A [] line in a note is a task too: find it under All.')).toBeVisible();
 });
 
 test('select three tasks with the keyboard and tick them in one go; Undo takes it back', async ({ page, app }) => {

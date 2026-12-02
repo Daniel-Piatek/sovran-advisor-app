@@ -635,9 +635,9 @@ function taskRow(name, meta, done) {
 }
 function tasksPage(tab = 'Today', rows = []) {
   place('tasks'); const { b } = head('Tasks', 'var(--tasks)', '+ Add task');
-  const tabs = h('div', 'chips'); for (const t of ['Today', 'Upcoming', 'Speedies', 'Someday', 'Missed', 'Done']) { const p = h('span', 'pill' + (t === tab ? ' on' : ''), t); p.dataset.t = t; tabs.append(p); }
+  const tabs = h('div', 'chips'); for (const t of ['Today', 'Upcoming', 'Speedies', 'Someday', 'All', 'Missed', 'Done']) { const p = h('span', 'pill' + (t === tab ? ' on' : ''), t); p.dataset.t = t; tabs.append(p); }
   const list = h('div', 'rows'); list.id = 'tlist';
-  if (!rows.length) list.append(h('p', 'empty', 'Nothing for today. Add a task above, or start a line with [] in any note.'));
+  if (!rows.length) list.append(h('p', 'empty', 'Nothing for today. Add a task above. A [] line in a note is a task too: find it under All.'));
   rows.forEach((r) => list.append(taskRow(...r)));
   pagein.append(tabs, list); foot(); return { add: b, tabs, list };
 }
@@ -660,7 +660,7 @@ const FILMS = [
           const ts = h('div', 'toast', 'Added: Call Alex · Tomorrow · Speedy'); main.append(ts); await sleep(1300); ts.remove(); }, 'below');
         await step('Fifteen minutes or less makes it a Speedy', pagein.querySelector('.chips [data-t="Speedies"]'), null, 'below');
       } },
-    { t: 'Today, Upcoming and Done', c: 'The tabs show Today, Upcoming, Speedies, Someday and more. Tick the box when a task is done. A line that starts with [] in a note or journal entry is a task too, and shows here.',
+    { t: 'Today, Upcoming and Done', c: 'The tabs show Today, Upcoming, Speedies, Someday and more. Tick the box when a task is done. A line that starts with [] in a note is a task too: find it under All.',
       async run() {
         $('nav-tasks').hidden = false;
         const { tabs, list } = tasksPage('Today', [['Send the retreat budget', 'Today · Must'], ['Book the venue for March', 'Today']]);
@@ -671,7 +671,7 @@ const FILMS = [
           up.classList.remove('on'); tabs.querySelector('[data-t="Today"]').classList.add('on'); list.innerHTML = ''; list.append(taskRow('Send the retreat budget', 'Today · Must'), taskRow('Book the venue for March', 'Today')); hidePointer(); }, 'below');
         const box = list.querySelector('.tbox');
         await step('Tick the box when it’s done', box, async () => { await click(box, 6, 6); hidePointer(); box.textContent = '✓'; box.parentNode.classList.add('done'); await sleep(700); }, 'right');
-        await step('A [] line in any note is a task too', list, null, 'below');
+        await step('A [] line in any note is a task too', tabs.querySelector('[data-t="All"]'), null, 'below');
       } },
   ] },
   { id: 'planner', t: 'Planner', nav: 'nav-planner', scenes: [

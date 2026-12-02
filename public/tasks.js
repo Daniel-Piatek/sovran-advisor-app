@@ -429,7 +429,7 @@ export async function showTasks() {
         showDue: !group.day && group.name !== 'Today',
       })]))))]
       : [el('p', { class: 'empty' }, found ? `No task matches “${query.trim()}”.` : tagged ? `No task in ${view.name} has these tags.` : {
-        today: 'Nothing for today. Add a task above, or start a line with [] in any note.',
+        today: 'Nothing for today. Add a task above. A [] line in a note is a task too: find it under All.',
         done: 'Nothing done yet.',
         missed: 'Nothing missed. What you plan for a day and do not finish waits here, with its old day, until you decide.',
       }[view.key] ?? `Nothing in ${view.name}.`)]));
