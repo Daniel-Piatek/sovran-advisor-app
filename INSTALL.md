@@ -101,22 +101,25 @@ post a screenshot in the Sovran WhatsApp group.
 3. **Install what it needs:** `cd "$env:USERPROFILE\Sovran Advisor"; npm.cmd install --omit=dev`.
    (Use `npm.cmd`, not `npm`: on many Windows computers PowerShell refuses `npm` with "running
    scripts is disabled on this system". Do not change the person's execution policy for this.)
-4. **A desktop shortcut** to `start-windows.cmd` in that folder, named "Sovran Central", with
-   the app's icon:
-   ```powershell
-   $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:USERPROFILE\Desktop\Sovran Central.lnk")
-   $s.TargetPath = "$env:USERPROFILE\Sovran Advisor\start-windows.cmd"
-   $s.WorkingDirectory = "$env:USERPROFILE\Sovran Advisor"
-   $s.IconLocation = "$env:USERPROFILE\Sovran Advisor\public\icons\favicon.ico"
-   $s.Save()
-   ```
-   Double-clicking it starts the app and opens it in the browser. The black window that opens
-   with it must stay open while the app is used; closing it stops the app.
+4. **The shortcut:** in that folder, `node scripts\windows-shortcut.js`. It asks Windows where the
+   Desktop really is (on many computers OneDrive keeps it, not the user folder) and puts a
+   "Sovran Central" shortcut there and in the Start menu, with the app's icon. It says which it
+   made. If it could make neither, it says so: then the person opens the app's folder in File
+   Explorer (`explorer.exe "$env:USERPROFILE\Sovran Advisor"`) and double-clicks
+   `start-windows.cmd`, which is what the shortcut does.
+   Double-clicking the shortcut starts the app and opens it in the browser once the app answers.
+   The black window that opens with it must stay open while the app is used; closing it stops
+   the app. Restart and Update now in the app keep it in that same window. Double-clicking the
+   shortcut again while it runs only opens the browser.
 5. **The assistant:** as on a Mac, `claude --version` must answer. If not, install Claude Code
-   (`irm https://claude.ai/install.ps1 | iex` in PowerShell) and have the person sign in once by
-   running `claude`.
-   **ChatGPT on Windows is not ready yet** (it has not been tested there). Tell the person
-   plainly; everything else in the app works, and the assistant can wait or use Claude.
+   (`irm https://claude.ai/install.ps1 | iex` in PowerShell), then open a **new** PowerShell
+   window and have the person sign in once by running `claude`.
+   **ChatGPT instead:** check `codex.cmd --version` answers. If not, install Codex with
+   `npm.cmd install -g @openai/codex` and have the person sign in once with `codex.cmd login`
+   (their browser opens: they sign in with their ChatGPT account, never an API key). Use
+   `npm.cmd` and `codex.cmd`, not `npm` and `codex`: PowerShell often refuses those ("running
+   scripts is disabled"). Then open the app's Settings › Your assistant's AI and press
+   **ChatGPT**. The app finds Codex in npm's folder by itself, without a restart.
 6. **Check it:** the app opens at http://127.0.0.1:3300 on its welcome screen.
 
 Google Calendar's sign-in needs the macOS keychain, so on Windows it stays off. Everything

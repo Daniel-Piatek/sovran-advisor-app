@@ -44,7 +44,7 @@ export function programReady(command) {
   const key = JSON.stringify(command);
   // Only a yes is kept: a program installed while the app runs is found on the next look.
   if (!found.get(key)) {
-    const result = spawnSync(command[0], [...command.slice(1), '--version'], { timeout: 10_000, stdio: 'ignore', shell: process.platform === 'win32' });
+    const result = spawnSync(command[0], [...command.slice(1), '--version'], { timeout: 10_000, stdio: 'ignore' });
     found.set(key, !result.error && result.status === 0);
   }
   return found.get(key);
@@ -69,7 +69,7 @@ function run(command, args, { input = null, timeout = 20_000, env = process.env,
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn(command[0], [...command.slice(1), ...args], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], shell: process.platform === 'win32' });
+      child = spawn(command[0], [...command.slice(1), ...args], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (error) { resolve({ code: null, stdout: '', stderr: '', error, timedOut: false }); return; }
     let stdout = '';
     let stderr = '';
