@@ -85,7 +85,7 @@ test('updating: a checked copy of the notes, the student\'s own change kept, a m
   assert.equal(updater.start(), false, 'one at a time');
   const progress = await wait(updater);
   assert.equal(progress.result.kind, 'updated', JSON.stringify(progress));
-  assert.deepEqual(progress.steps.map((s) => s.state), ['done', 'done', 'done', 'done', 'skipped', 'done']);
+  assert.deepEqual(progress.steps.map((s) => s.state), ['done', 'done', 'done', 'done', 'skipped', 'skipped', 'done'], 'no trial start in this made-up app: skipped');
   await new Promise((r) => setTimeout(r, 400));
   assert.equal(restarted.length, 1);
   assert.equal(restarted[0], undefined, 'a plain restart');
@@ -163,6 +163,10 @@ test('when what the app needs changed, it installs it; going back after a databa
 
   // After the update the student writes something new; going back keeps that in a copy and brings back the one from before.
   w.db.prepare("INSERT INTO notes (id, created_at, updated_at, title, body) VALUES ('n2', 'x', 'x', 'After', 'new')").run();
+  // The copy from before carries the version it was made at: in this made-up app that is 70 (going back now checks it is
+  // never newer than the version it goes back to).
+  const { DatabaseSync: Sqlite } = await import('node:sqlite');
+  const before = new Sqlite(path.join(w.dataDir, 'backups', readState(w.dataDir).last_update.backup)); before.exec('PRAGMA user_version = 70'); before.close();
   assert.equal((await updateStatus({ appDir: w.app, dataDir: w.dataDir, canRestart: true })).undo.db, true, 'the page warns first');
   restarted = [];
   updater.startUndo();
