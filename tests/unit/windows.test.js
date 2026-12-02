@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { windowsCommand, windowsFolders, npmScript, startable } from '../../scripts/windows-program.js';
 import { shortcutScript, madeFrom, report, encoded } from '../../scripts/windows-shortcut.js';
-import { firstStep, keepRunning, health, LAUNCHER } from '../../scripts/windows-start.js';
+import { firstStep, keepRunning, health, LAUNCHER, missingParts, installAgain } from '../../scripts/windows-start.js';
 import { RESTART_CODE } from '../../scripts/login-agent.js';
 import { startServer } from '../../server.js';
 
@@ -140,4 +140,30 @@ test('start-windows.cmd: a window still running the version before ends harmless
       assert.ok(stop >= 0 && after.slice(0, stop).every((line) => /^:*$/.test(line.trim())), 'then exit /b');
     }
   }
+});
+
+// Audit S10 (2026-12): an install cut off half way left node_modules there but unfinished, and the shortcut never
+// finished it. The window now looks for every package and the editor's copies, and installs again when one is missing.
+test('Windows window: an install cut off half way is finished before the app starts', () => {
+  const here = new Set();
+  const all = (dir) => {
+    const deps = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).dependencies;
+    for (const name of Object.keys(deps)) here.add(path.join(dir, 'node_modules', name, 'package.json'));
+    for (const name of fs.readdirSync(path.join(root, 'public', 'vendor'))) here.add(path.join(dir, 'public', 'vendor', name));
+  };
+  all(root);
+  const exists = (file) => here.has(file);
+  assert.deepEqual(missingParts(root, { exists }), [], 'a finished install: nothing missing');
+
+  here.delete(path.join(root, 'node_modules', 'prosemirror-view', 'package.json'));
+  here.delete(path.join(root, 'public', 'vendor', 'prosemirror-model'));
+  assert.deepEqual(missingParts(root, { exists }), ['node_modules/prosemirror-view', 'public/vendor/prosemirror-model']);
+
+  const calls = [];
+  const ok = installAgain(root, { command: ['C:\\Program Files\\nodejs\\node.exe', 'npm-cli.js', 'install', '--omit=dev'],
+    run: (program, args, options) => { calls.push({ program, args, cwd: options.cwd }); return { status: 0 }; } });
+  assert.equal(ok, true);
+  assert.deepEqual(calls, [{ program: 'C:\\Program Files\\nodejs\\node.exe', args: ['npm-cli.js', 'install', '--omit=dev'], cwd: root }]);
+  assert.equal(installAgain(root, { command: ['npm'], run: () => ({ status: 1 }) }), false, 'a failed install says so');
+  assert.match(fs.readFileSync(path.join(root, 'scripts', 'windows-start.js'), 'utf8'), /if \(missingParts\(\)\.length\)/, 'the window checks before it starts the app');
 });

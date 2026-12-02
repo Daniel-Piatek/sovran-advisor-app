@@ -110,7 +110,8 @@ post a screenshot in the Sovran WhatsApp group.
    Double-clicking the shortcut starts the app and opens it in the browser once the app answers.
    The black window that opens with it must stay open while the app is used; closing it stops
    the app. Restart and Update now in the app keep it in that same window. Double-clicking the
-   shortcut again while it runs only opens the browser.
+   shortcut again while it runs only opens the browser. If step 3 was cut off half way (the window
+   closed, the computer slept), the shortcut sees it and finishes it in that window before it starts the app.
 5. **The assistant:** as on a Mac, `claude --version` must answer. If not, install Claude Code
    (`irm https://claude.ai/install.ps1 | iex` in PowerShell), then open a **new** PowerShell
    window and have the person sign in once by running `claude`.

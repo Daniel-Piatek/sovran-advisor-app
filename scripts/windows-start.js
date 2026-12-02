@@ -8,10 +8,13 @@
 // Opened again while the app runs in its window: it only opens the browser. A copy left running in the background
 // (by the version before this one) is asked to stop first, then started again here.
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RESTART_CODE } from './login-agent.js';
+import { packages as editorPackages } from './vendor.js';
+import { windowsCommand } from './windows-program.js';
 
 export const LAUNCHER = 'windows';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -71,6 +74,26 @@ export async function keepRunning({ start, address, onUp = () => {}, waitUp = wa
   }
 }
 
+// What a finished install leaves that is missing here: each package the app needs (package.json's dependencies) and
+// the editor's copies in public/vendor/ (made at the end of `npm install`). start-windows.cmd installs only when
+// node_modules is missing altogether, so an install cut off half way (the window closed, the computer slept) left the
+// app unable to start, every time (audit S10, 2026-12). An empty list: nothing missing.
+export function missingParts(dir = root, { exists = fs.existsSync } = {}) {
+  let needs = {};
+  try { needs = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).dependencies ?? {}; } catch { /* checked below */ }
+  return [
+    ...Object.keys(needs).filter((name) => !exists(path.join(dir, 'node_modules', name, 'package.json'))).map((name) => `node_modules/${name}`),
+    ...editorPackages.filter((name) => !exists(path.join(dir, 'public', 'vendor', name))).map((name) => `public/vendor/${name}`),
+  ];
+}
+
+// Installs what the app needs again (npm install --omit=dev), in this window, so the person sees it go. Gives true when it worked.
+export function installAgain(dir = root, { run = spawnSync, command = windowsCommand(['npm', 'install', '--omit=dev']) } = {}) {
+  const [program, ...args] = command;
+  const result = run(program, args, { cwd: dir, stdio: 'inherit' });
+  return result.status === 0;
+}
+
 // The browser, at the app's address (Windows' own way to open a web address; no shell words are passed through).
 export function openBrowser(address) {
   spawn('cmd.exe', ['/d', '/c', 'start', '""', address], { windowsVerbatimArguments: true, stdio: 'ignore', detached: true }).unref();
@@ -92,6 +115,13 @@ async function main() {
     console.log('Sovran Central was running without its window. Stopping it, then starting it here…');
     if (!(await stopOther(address))) {
       console.log('It did not stop. Restart the computer, then double-click the Sovran Central shortcut again.');
+      return 1;
+    }
+  }
+  if (missingParts().length) {
+    console.log('Sovran Central’s last install did not finish. Finishing it now: this takes a minute or two…');
+    if (!installAgain() || missingParts().length) {
+      console.log('It could not finish. Take a screenshot of this window for the Sovran WhatsApp group.');
       return 1;
     }
   }
