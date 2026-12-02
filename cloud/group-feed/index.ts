@@ -36,6 +36,11 @@ const json = (code: number, body: unknown) =>
 const SUBJECT = 'https://daniel-piatek.github.io/sovran-advisor-app/'; // Sovran Go's own page, named in every wake
 const WRITES = new Set(['post', 'comment', 'tell_status', 'tell_reply']); // after these, phones are looked at straight away
 const KEY = /^(sovran|guide|phone)_[A-Za-z0-9_-]{20,200}$/; // phone_: a student's phone (Sovran Go), Group Circle only
+// The database's every-minute call for Training Reminders (quest-remind-cron.sql) carries this key, kept in the
+// function's secrets as REMIND_TICK_KEY and in the database's Vault as quest_remind_tick_key (audit S5, 2026-12:
+// before, the call carried a fixed word that is public in this repository, so anyone could make the function work).
+// Until the secret is set, the call is taken as before, so reminders never stop while it is being set up.
+const TICK_KEY = Deno.env.get('REMIND_TICK_KEY') ?? '';
 const PATH = /^[A-Z0-9-]{2,20}\/[A-Za-z0-9_-]{22}\.jpg$/;
 const MAX_PICTURE = 450000; // the app sends about 200 KB; this leaves room and refuses anything big
 const ERRORS: Record<string, [number, string]> = {
@@ -136,7 +141,11 @@ Deno.serve(async (req) => {
     let msg: any;
     try { msg = JSON.parse(await req.text()); } catch { return json(400, { error: 'Not valid JSON' }); }
     if (typeof msg !== 'object' || msg === null) return json(400, { error: 'Not valid JSON' });
-    if (msg.action === 'remind_tick') { await remindRun(); return json(200, { ok: true }); }
+    if (msg.action === 'remind_tick') {
+      if (TICK_KEY && key !== TICK_KEY) return json(401, { error: 'Send your key.' });
+      await remindRun();
+      return json(200, { ok: true });
+    }
     const res = await act(h, msg);
     later(pushRun(WRITES.has(msg.action) && res.ok));
     return res;

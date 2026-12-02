@@ -3,7 +3,11 @@
 --
 -- Each minute the database asks itself whether any student's time has just come (quest_remind_due, which changes
 -- nothing). Only then does it call the web function group-feed, which sends the alerts: a quiet day costs no calls.
--- The call carries no secret: remind_tick only sends what is due, to the phones it is due for, once.
+-- remind_tick only sends what is due, to the phones it is due for, once. The call carries the key kept in the Vault
+-- as quest_remind_tick_key, the same as the web function's secret REMIND_TICK_KEY (audit S5, 2026-12), so nobody else
+-- can make the function work. Set both to one new random key that starts with sovran_ (never written here, never
+-- shown): the key in the Vault first, then this file, then the function's secret. Until the Vault has the key, the
+-- call carries the old public word, which the function takes only while its own secret is not set.
 CREATE EXTENSION IF NOT EXISTS pg_cron;
 CREATE EXTENSION IF NOT EXISTS pg_net;
 
@@ -11,7 +15,9 @@ SELECT cron.unschedule(jobid) FROM cron.job WHERE jobname = 'quest-reminders';
 SELECT cron.schedule('quest-reminders', '* * * * *', $job$
   SELECT net.http_post(
     url := 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/group-feed',
-    headers := '{"Content-Type": "application/json", "Authorization": "Bearer sovran_every_minute_reminders_tick"}'::jsonb,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || coalesce(
+      (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'quest_remind_tick_key'),
+      'sovran_every_minute_reminders_tick')),
     body := '{"action": "remind_tick"}'::jsonb)
   WHERE group_feed.quest_remind_due()
 $job$);
