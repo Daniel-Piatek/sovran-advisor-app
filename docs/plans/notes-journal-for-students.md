@@ -27,6 +27,9 @@ Written 3 Dec 2026, when Notes and Journal were added to go Sovran for Daniel al
 - The phone would open the sealed copy itself. Only one file changes on the phone: `read-source.js` gains a second
   source (for example `shelfSource`). The screens stay as they are.
 - A new link in Settings › go Sovran closes the box and its shelf, as it does for reports.
+- Students' words must arrive sealed, as reports do. Daniel's own Notes and Journal are the one exception to
+  go Sovran's "sealed only" rule (Daniel's yes, 3 Dec 2026, "for my own Notes and Journal only"). The students'
+  version must not use that exception without asking Daniel first.
 
 ## Daniel can never read a student's words
 

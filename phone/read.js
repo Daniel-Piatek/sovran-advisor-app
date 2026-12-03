@@ -7,6 +7,11 @@
 // The words come from a source (read-source.js) and never from anywhere else, so the screens do not care where they
 // live. The words arrive drawn as HTML by the source; they are put on the page only after keep() below has let
 // through plain text and a short list of harmless tags (no script, style, picture, form or attribute but a safe link).
+//
+// AN EXCEPTION TO A RULE (AGENTS.md, My reports on Sovran Go): go Sovran draws only HTML that came sealed with the
+// link's key. Daniel's own Notes and Journal come unsealed from APP Daniel's door, and the owner allowed them, cleaned
+// by keep(), on 3 Dec 2026: "for my own Notes and Journal only". A student's source (or any other unsealed words)
+// must not use this exception without asking the owner first.
 
 import { copiedLine, changedLine, dayShort, dayRow, dayLong, monthLabel, clock, entriesLine, notesLine, foundLine, isDay } from './read-words.js';
 
