@@ -12,6 +12,7 @@ one folder up, in `docs/`).
 | `whole-system-map.html` | The whole Sovran system when it's done: every part, where it lives and how it connects, including go Sovran and the planned Sovran Compass. Click a box to see its links. Private Drive links and client codes removed. | LIVING, last updated 23 Nov 2026 |
 | `phone-app-plan.html` | The plan for a phone app for students, which became go Sovran. | 17 Nov plan, with a status box for what was built |
 | `library-plan.html` | The plan for the Sovran Library (Daniel's teaching and each client's own decodes, online). | 8 Nov plan, with a status box. Client codes removed |
+| `notes-journal-for-students.md` | The short plan for letting each student switch on Notes and Journal on go Sovran, read from their own computer, never readable by Daniel. Not built. | 3 Dec 2026 |
 | `later-list.md` | Ideas Daniel has parked, including the Sovran Compass. | 23 Nov 2026 |
 | `start-here.html` | The students' Start Here page, as published on 23 Nov 2026 (films included, so it is large). | 23 Nov 2026 |
 

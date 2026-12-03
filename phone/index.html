@@ -31,14 +31,16 @@
   </header>
 
   <main class="page">
-    <!-- The first screen (the owner's sketch, option A, 30 Nov 2026): the writing box ("Talk to me."), then Sovran
-         Quest with Group Circle joined under it in one box with a violet stripe, then Ask my Sovran Advisor and My
-         Reports in one box, then Stuck? Ask Daniel. Where it goes and Save show once there are words. -->
+    <!-- The first screen (the owner's sketch, option A, 30 Nov 2026): the writing box ("Tell me...", in a softer grey and
+         taller when it opens, 3 Dec 2026), then Sovran Quest with Group Circle joined under it in one box with a violet
+         stripe, then Ask my Sovran Advisor and My Reports in one box, then Stuck? Ask Daniel. Where it goes and Save
+         show once there are words. On a phone that may read Notes and Journal (read.js), the two sit side by side on
+         one row at the top of the Advisor's box (3 Dec 2026). -->
     <section class="choose" id="choose" hidden>
       <h1 class="sr">What would you like to do?</h1>
       <form class="card" id="form" data-kind="inner">
         <p class="day" id="form-day" hidden></p>
-        <textarea id="text" class="text" rows="1" placeholder="Talk to me." aria-label="Talk to me." maxlength="20000"></textarea>
+        <textarea id="text" class="text" rows="1" placeholder="Tell me..." aria-label="Tell me" maxlength="20000"></textarea>
         <div class="chips" role="radiogroup" aria-label="What kind is it?">
           <button type="button" class="chip" role="radio" aria-checked="true" data-kind="inner"><svg class="disc disc-inner" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><g><circle cx="12" cy="12" r="4.4"/></g></svg>From Me</button>
           <button type="button" class="chip" role="radio" aria-checked="false" data-kind="outer"><svg class="disc disc-outer" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><g><rect x="8" y="8" width="8" height="8" rx="1"/></g></svg>From Other</button>
@@ -64,6 +66,18 @@
         </button>
       </div>
       <div class="home-box">
+        <div class="home-pair" id="read-pair" hidden>
+          <button type="button" class="choice" id="notes-tile">
+            <svg class="disc disc-notes" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><g><path d="M8.5 6.5h5l2.5 2.5v8.5h-7.5z"/><path d="M13.5 6.5V9H16"/></g></svg>
+            <span class="choice-words"><strong>Notes</strong></span>
+            <span class="choice-go" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="choice" id="journal-tile">
+            <svg class="disc disc-journal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><g><path d="M12 8.6c-1.4-1.1-3.2-1.5-5-1.3v8.8c1.8-.2 3.6.2 5 1.3 1.4-1.1 3.2-1.5 5-1.3V7.3c-1.8-.2-3.6.2-5 1.3z"/><path d="M12 8.6v8.8"/></g></svg>
+            <span class="choice-words"><strong>Journal</strong></span>
+            <span class="choice-go" aria-hidden="true">›</span>
+          </button>
+        </div>
         <a class="choice" id="ask" href="https://claude.ai/new" target="_blank" rel="noopener">
           <svg class="disc disc-ask" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><g><path d="M12 5.6v2"/><rect x="7" y="7.6" width="10" height="8.6" rx="2.2"/><path d="M10 11.2v.6M14 11.2v.6M10.2 14h3.6"/></g></svg>
           <span class="choice-words"><strong>Ask my Sovran Advisor</strong></span>
@@ -96,6 +110,9 @@
       <div class="g-list" id="group-list"></div>
       <div class="g-alerts" id="group-alerts"></div>
     </section>
+
+    <!-- Notes and Journal, read only (read.js draws every screen here). -->
+    <section class="read" id="read" hidden></section>
 
     <!-- My reports: the list, then one report to read (reports.js). -->
     <section class="reports" id="reports" hidden>
