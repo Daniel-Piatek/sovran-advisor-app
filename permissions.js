@@ -60,12 +60,23 @@ export function setPermission(db, key, mode) {
   return getPermissions(db);
 }
 
+// Paths as Claude Code gives them: /Users/… on a Mac, C:\Users\… (or C:/Users/…) on Windows (WINDOWS-TEST, Dec 2026:
+// with only "/" understood, a Windows step in the app's own folder counted as outside it, and Always allow was never offered).
+const winPath = (p) => /^[A-Za-z]:[\\/]/.test(p);
+const isAbsolute = (p) => p.startsWith('/') || winPath(p);
+const comparable = (p) => (winPath(p) ? p.replace(/\\/g, '/').toLowerCase() : p).replace(/\/+$/, '');
+const isInside = (file, folder) => {
+  if (!file || !folder) return false;
+  const [f, d] = [comparable(file), comparable(folder)];
+  return f === d || f.startsWith(`${d}/`);
+};
+
 // What a step of Claude Code's own would do, in a few words, and how it is decided:
 // never (the floor), always asks (deleting), or as the switch says.
 export function judgeStep(toolName, input = {}, { folder }) {
   const command = String(input.command ?? '');
   const file = String(input.file_path ?? input.notebook_path ?? input.path ?? '');
-  const inside = file && folder && (file === folder || file.startsWith(`${folder}/`));
+  const inside = isInside(file, folder);
   let what;
   if (toolName === 'Bash') what = `Run a command: ${command.slice(0, 300)}`;
   else if (['Read', 'Glob', 'Grep', 'LS'].includes(toolName)) what = `Read ${inside ? 'in its folder' : 'outside its folder'}: ${file || input.pattern || ''}`;
@@ -86,15 +97,18 @@ export function judgeStep(toolName, input = {}, { folder }) {
 const RULES = 'assistant.allow';
 const ANYTHING = new Set(['sh', 'bash', 'zsh', 'fish', 'python', 'python3', 'node', 'perl', 'ruby', 'php', 'osascript', 'curl', 'wget', 'ssh', 'scp',
   'rsync', 'env', 'xargs', 'eval', 'exec', 'open', 'nohup', 'sudo', 'su', 'doas', 'npm', 'npx', 'pip', 'brew', 'git']);
-const dirOf = (file) => file.slice(0, Math.max(file.lastIndexOf('/'), 1));
+const dirOf = (file) => {
+  const at = Math.max(file.lastIndexOf('/'), winPath(file) ? file.lastIndexOf('\\') : -1);
+  return file.slice(0, Math.max(at, winPath(file) ? 3 : 1)); // C:\ is the top on Windows, / on a Mac
+};
 
 // The kind a step belongs to, or null when it can't be allowed for good.
 export function ruleOf(toolName, input = {}, { folder } = {}) {
   const command = String(input.command ?? '');
   const file = String(input.file_path ?? input.notebook_path ?? input.path ?? '');
-  const inside = file && folder && (file === folder || file.startsWith(`${folder}/`));
-  if (['Read', 'Glob', 'Grep', 'LS'].includes(toolName) && file.startsWith('/') && !inside) return { rule: `read:${dirOf(file)}`, label: `Read files in ${dirOf(file)}` };
-  if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(toolName) && file.startsWith('/') && !inside) return { rule: `write:${dirOf(file)}`, label: `Change files in ${dirOf(file)}` };
+  const inside = isInside(file, folder);
+  if (['Read', 'Glob', 'Grep', 'LS'].includes(toolName) && isAbsolute(file) && !inside) return { rule: `read:${dirOf(file)}`, label: `Read files in ${dirOf(file)}` };
+  if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(toolName) && isAbsolute(file) && !inside) return { rule: `write:${dirOf(file)}`, label: `Change files in ${dirOf(file)}` };
   if (toolName === 'Bash') {
     if (/[;&|`$()<>\n\\]/.test(command)) return null;
     const word = command.trim().split(/\s+/)[0]?.split('/').pop();

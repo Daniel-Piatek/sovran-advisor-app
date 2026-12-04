@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { cleanText, samplesOf, hearPiece, localStatus, prepareLocal, modelReady } from '../../voice-local.js';
+import { cleanText, samplesOf, hearPiece, localStatus, prepareLocal, modelReady, tarProgram } from '../../voice-local.js';
 
 const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), name));
 
@@ -42,7 +42,7 @@ test('the model is fetched once, unpacked, and only its small pieces are kept; a
   fs.mkdirSync(inner);
   for (const f of ['base.en-encoder.int8.onnx', 'base.en-decoder.int8.onnx', 'base.en-tokens.txt', 'base.en-decoder.onnx']) fs.writeFileSync(path.join(inner, f), f);
   const archive = path.join(src, 'model.tar.bz2');
-  execFileSync('tar', ['-cjf', archive, '-C', src, 'sherpa-onnx-whisper-base.en']);
+  execFileSync(tarProgram(), ['-cjf', archive, '-C', src, 'sherpa-onnx-whisper-base.en']);
   let up = false;
   const server = http.createServer((req, res) => {
     if (!up) { res.writeHead(503); res.end(); return; }
@@ -66,4 +66,10 @@ test('the model is fetched once, unpacked, and only its small pieces are kept; a
   assert.deepEqual(kept, ['base.en-decoder.int8.onnx', 'base.en-encoder.int8.onnx', 'base.en-tokens.txt']);
   assert.deepEqual(fs.readdirSync(path.join(dir, 'voice-model')), ['sherpa-onnx-whisper-base.en']); // no archive left behind
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('on Windows the unpacking uses Windows’ own tar, not one from Git’s tools that may be first on the PATH', () => {
+  assert.equal(tarProgram('darwin'), 'tar');
+  assert.equal(tarProgram('win32', { SystemRoot: 'C:\\Windows' }, () => true), 'C:\\Windows\\System32\\tar.exe');
+  assert.equal(tarProgram('win32', { SystemRoot: 'C:\\Windows' }, () => false), 'tar', 'none there: whatever the PATH has');
 });

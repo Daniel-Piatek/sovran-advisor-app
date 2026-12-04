@@ -34,7 +34,9 @@ jobs:
           git --version
           git clone https://github.com/${{ github.repository }}.git "$env:USERPROFILE\Sovran Advisor"
           cd "$env:USERPROFILE\Sovran Advisor"
-          git checkout ${{ github.event.pull_request.head.sha || github.sha }}
+          # On main, as a student's copy is, but at this pull request's version, so Updates can be looked at too.
+          git checkout -q -B main ${{ github.event.pull_request.head.sha || github.sha }}
+          "line ends in the student's copy: $((git ls-files --eol docs/planner.md start-windows.cmd) -join ' | ')"
       - name: "Step 3: install what it needs"
         run: |
           cd "$env:USERPROFILE\Sovran Advisor"
@@ -68,6 +70,14 @@ jobs:
           $page = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3300/ -TimeoutSec 10
           "home page: HTTP $($page.StatusCode), $($page.Content.Length) characters"
           if ($page.StatusCode -ne 200) { exit 1 }
+          "--- Help pages (the ? beside each page):"
+          $docs = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3300/api/docs -TimeoutSec 10).Content | ConvertFrom-Json
+          "help pages: $($docs.Count)"
+          if ($docs.Count -lt 10) { "Too few help pages."; exit 1 }
+          "--- Settings > Updates, Look for a new version:"
+          $look = (Invoke-WebRequest -UseBasicParsing -Method Post -ContentType 'application/json' -Body '{}' http://127.0.0.1:3300/api/update/check -TimeoutSec 120).Content
+          $look
+          if ($look -match 'without git|own branch') { "Updates do not work in this copy."; exit 1 }
           "--- shortcut opened again while it runs (should only open the browser):"
           cmd.exe /c start-windows.cmd
           "--- Settings > Restart (app should come back in the same window):"
@@ -116,6 +126,16 @@ jobs:
           npx playwright test --project=desktop --reporter=line,json --retries=1 > e2e-run.txt 2>&1
           code=$?
           grep -E '^\s+[0-9]+\) |passed|failed|flaky|skipped|did not run' e2e-run.txt | grep -v '^\s\s\s\s' | tail -200
+          echo "--- why each failed (the first lines of its error):"
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync("e2e.json", "utf8"));
+            const walk = (s) => [...(s.specs || []).flatMap((sp) => sp.tests.map((t) => ({ sp, t }))), ...(s.suites || []).flatMap(walk)];
+            for (const { sp, t } of r.suites.flatMap(walk)) {
+              if (t.status !== "unexpected" || sp.title.includes("uses the accent")) continue; // the accent ones fail on Linux too
+              const res = t.results[t.results.length - 1] || {};
+              const msg = String(res.error?.message || "").replace(/\x1b\[[0-9;]*m/g, "").split("\n").slice(0, 8).join("\n    ");
+              console.log(`* ${sp.file}:${sp.line} ${sp.title}\n    ${msg}`);
+            }' | head -400
           exit $code
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e.json

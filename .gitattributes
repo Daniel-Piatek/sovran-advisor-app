@@ -1,0 +1,5 @@
+# Every text file arrives with plain line ends (\n) on Windows too. Git for Windows' default turns them into \r\n,
+# and pages read with \n in mind (the Help pages) then went missing there (Windows test, Dec 2026).
+* text=auto eol=lf
+# start-windows.cmd keeps Windows line ends, as it always had on Windows (see the note at its end).
+*.cmd text eol=crlf

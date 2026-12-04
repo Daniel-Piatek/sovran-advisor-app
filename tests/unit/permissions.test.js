@@ -205,3 +205,14 @@ test('Always allow: a kind of step is allowed for good, listed, and can be remov
   assert.deepEqual(allowedRules(db), []);
   assert.throws(() => removeRule(db, 'read:/etc'), (err) => err.status === 404);
 });
+
+test('Windows paths: a step in its own folder is inside it, C:\\ or C:/ and any case; Always allow names the folder outside', () => {
+  const folder = 'C:\\Users\\Ana\\Sovran Advisor\\data\\chats\\x';
+  assert.match(judgeStep('Read', { file_path: `${folder}\\notes.txt` }, { folder }).what, /^Read in its folder/);
+  assert.match(judgeStep('Write', { file_path: 'c:/users/ana/Sovran Advisor/data/chats/x/a.md' }, { folder }).what, /^Change a file in its folder/);
+  assert.match(judgeStep('Read', { file_path: 'C:\\Users\\Ana\\Sovran Advisor\\data\\chats\\xy\\a.txt' }, { folder }).what, /^Read outside its folder/);
+  assert.equal(ruleOf('Read', { file_path: `${folder}\\notes.txt` }, { folder }), null, 'nothing to allow inside its own folder');
+  assert.deepEqual(ruleOf('Read', { file_path: 'C:\\Users\\Ana\\Desktop\\plan.txt' }, { folder }), { rule: 'read:C:\\Users\\Ana\\Desktop', label: 'Read files in C:\\Users\\Ana\\Desktop' });
+  assert.deepEqual(ruleOf('Edit', { file_path: 'D:\\plan.txt' }, { folder }), { rule: 'write:D:\\', label: 'Change files in D:\\' });
+  assert.equal(ruleOf('Read', { file_path: 'plan.txt' }, { folder }), null, 'a path that is not whole is never allowed for good');
+});
