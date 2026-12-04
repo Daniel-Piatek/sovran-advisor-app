@@ -26,7 +26,9 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
 // transcript: one week's transcript, asked for only when it is read or searched (Sovran Central keeps no copy of it).
 // cloud: the group's door in the Sovran cloud (group-feed.js askCloud), for the rings shared with the student's phone;
 // none in APP Daniel and in tests that don't give one.
-const where = { weeks: async () => [], transcript: async (db, w) => w.transcript ?? '', guide: false, cloud: null };
+// lessons: one week's lesson films' words, by film id (APP Daniel sends them in the week; the cloud gives them only when
+// one is read, cloud/quest.sql quest_transcript, 2026-12-04).
+const where = { weeks: async () => [], transcript: async (db, w) => w.transcript ?? '', lessons: async (db, w) => w.film_transcripts ?? {}, guide: false, cloud: null };
 export const useQuest = (options) => Object.assign(where, options);
 export const questOn = (db) => moduleOn(db, 'quest');
 
@@ -42,6 +44,10 @@ export function shortDay(text) {
   const d = new Date(`${day}T12:00:00Z`);
   return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
+
+// Which lesson films of a week have words to read: the cloud names them (lesson_transcripts), APP Daniel's week holds them.
+const lessonIds = (w) => (Array.isArray(w.lesson_transcripts) ? w.lesson_transcripts.filter((x) => typeof x === 'string')
+  : w.film_transcripts && typeof w.film_transcripts === 'object' ? Object.keys(w.film_transcripts) : []);
 
 // Sovran Central: the weeks from the group's Quest shelf in the Sovran cloud (group-feed.js questWeeks), asked at most
 // once a minute and kept here, so the page and Sovran Advisor still have them when this computer is offline. A key in
@@ -60,8 +66,8 @@ export async function cloudWeeks(db, ask, { everyMs = 60_000 } = {}) {
   }
   // Never a transcript here: it stays in the cloud and is asked for when read or searched.
   // Their own practice link, when Daniel added one, stands in for the week's: Open today's practice opens it.
-  weeks = Array.isArray(weeks) ? weeks.filter((w) => w && typeof w === 'object').map(({ transcript, ...w }) => ({
-    ...w, has_transcript: Boolean(w.has_transcript || transcript), ...(typeof own === 'string' && /^https:\/\//.test(own) ? { practice_url: own } : {}) })) : [];
+  weeks = Array.isArray(weeks) ? weeks.filter((w) => w && typeof w === 'object').map(({ transcript, film_transcripts: lessons, ...w }) => ({
+    ...w, has_transcript: Boolean(w.has_transcript || transcript), lesson_transcripts: lessonIds({ ...w, film_transcripts: lessons }), ...(typeof own === 'string' && /^https:\/\//.test(own) ? { practice_url: own } : {}) })) : [];
   const time = now();
   db.prepare(`INSERT INTO settings (id, created_at, updated_at, key, value) VALUES (?, ?, ?, ?, ?)
     ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, deleted_at = NULL`)
@@ -302,7 +308,7 @@ export async function questPage(db) {
         practice_url: w.practice_url || '', replay_url: w.replay_url || '', has_transcript: Boolean(w.transcript || w.has_transcript), summary: w.summary || '',
         // The new Quest's parts, as APP Daniel sends them with the week (quest-plan.js there): the lessons on Mux, the
         // practices for Every day, and the group's call (day, time, place, Google Meet link).
-        films: Array.isArray(w.films) ? w.films : [], practices: Array.isArray(w.practices) ? w.practices : [], call: w.call && typeof w.call === 'object' ? w.call : null,
+        films: Array.isArray(w.films) ? w.films.map((f) => ({ ...f, has_transcript: lessonIds(w).includes(f.id) })) : [], practices: Array.isArray(w.practices) ? w.practices : [], call: w.call && typeof w.call === 'object' ? w.call : null,
         homework: (w.homework ?? []).map((h, i) => {
           const work = workOf(db, key, i + 1);
           const done = isDone(db, key, i + 1);
@@ -386,6 +392,27 @@ export async function readTranscript(db, number, { words = '' } = {}) {
   return { number: week.number, title: week.title || '', call_on: week.call_on || '', replay_url: week.replay_url || '', lines, found };
 }
 
+// The words of one lesson film (2026-12-04): its script's paragraphs, each with where it starts in the film (seconds, or
+// null) and a chapter heading where one starts. → { number, film: { id, title }, lines: [{ at, text, chapter? }] }
+async function lessonsOf(db, week) {
+  if (week.film_transcripts) return week.film_transcripts;
+  if (!lessonIds(week).length) return {};
+  try { const all = await where.lessons(db, week); return all && typeof all === 'object' ? all : {}; } catch { return {}; }
+}
+export async function readLesson(db, number, filmId) {
+  const week = await oneWeek(db, number);
+  const film = (week.films ?? []).find((f) => f.id === filmId);
+  if (!film) throw fail(404, 'That lesson is not in this week.');
+  const lines = (await lessonsOf(db, week))[filmId];
+  return { number: week.number, film: { id: film.id, title: film.title || '' }, lines: Array.isArray(lines) ? lines.filter((l) => l && typeof l.text === 'string')
+    .map((l) => ({ at: Number.isFinite(l.at) ? l.at : null, text: l.text, ...(typeof l.chapter === 'string' && l.chapter ? { chapter: l.chapter } : {}) })) : [] };
+}
+const mmss = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '');
+async function lessonLines(db, w) {
+  const all = await lessonsOf(db, w);
+  return (w.films ?? []).filter((f) => Array.isArray(all[f.id])).map((f) => ({ film: f, lines: all[f.id] }));
+}
+
 // For Sovran Advisor (the quest_read tool): with no week, every week with its homework; with a week, its homework and
 // the whole transcript; with words, the lines in every transcript that hold them, each with its week and time.
 export async function questText(db, { week = null, words = '' } = {}) {
@@ -401,6 +428,9 @@ export async function questText(db, { week = null, words = '' } = {}) {
         if (l.text.toLowerCase().includes(look)) hits.push(`Week ${w.number} ${l.at} ${l.who}: ${l.text}`);
         if (hits.length >= 60) break;
       }
+      for (const { film, lines } of await lessonLines(db, w)) {
+        for (const l of lines) if (hits.length < 60 && String(l.text).toLowerCase().includes(look)) hits.push(`Week ${w.number} lesson “${film.title}” ${mmss(l.at)}: ${l.text}`);
+      }
     }
     return hits.length ? `Lines that say “${words}” (week, time, speaker), link to a week's transcript: /quest/week-<n>/transcript\n${hits.join('\n')}` : `No transcript says “${words}”.`;
   }
@@ -408,7 +438,8 @@ export async function questText(db, { week = null, words = '' } = {}) {
     const w = weeks.find((x) => x.number === Number(week));
     if (!w) return `There is no Week ${week}.`;
     const transcript = transcriptLines(await textOf(db, w)).map((l) => `${l.at} ${l.who}: ${l.text}`).join('\n');
-    return `${head(w)}\nHomework:\n${homeworkText(w)}\n\n${w.summary ? `Summary of the group call:\n${plainWords(w.summary)}\n\n` : ''}Transcript of the group call (/quest/week-${w.number}/transcript):\n${transcript || '(none yet)'}`;
+    const lessons = (await lessonLines(db, w)).map(({ film, lines }) => `Lesson film “${film.title}” (Daniel's own words, /quest/week-${w.number}/lesson/${film.id}):\n${lines.map((l) => `${l.chapter ? `[${l.chapter}]\n` : ''}${mmss(l.at)} ${l.text}`).join('\n')}`).join('\n\n');
+    return `${head(w)}\nHomework:\n${homeworkText(w)}\n\n${w.summary ? `Summary of the group call:\n${plainWords(w.summary)}\n\n` : ''}Transcript of the group call (/quest/week-${w.number}/transcript):\n${transcript || '(none yet)'}${lessons ? `\n\n${lessons}` : ''}`;
   }
   return `Sovran Quest weeks, newest first:\n${weeks.map((w) => `${head(w)}\n${homeworkText(w)}${w.summary ? `\n  The call, in short: ${plainWords(w.summary).replace(/\s+/g, ' ').slice(0, 600)}` : ''}`).join('\n\n')}`;
 }

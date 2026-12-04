@@ -394,6 +394,56 @@ test('a lesson plays through hls.js on Android, and with the phone’s own playe
   }
 });
 
+// A lesson's words (2026-12-04, the owner's wish): Daniel's script under the film, from the cloud only when opened; a
+// chapter's name over its paragraphs; a time plays from there; words are highlighted under the lesson's own key.
+test('a lesson shows its words: a time plays from there, words can be highlighted', async ({ browser }, testInfo) => {
+  const FILM = '0b9f6c1e-2d3a-4f5b-8c7d-9e0f1a2b3c4d';
+  const weeks = [{ ...NEW_WEEKS[0], films: [{ id: FILM, title: 'Center of the Head', duration: 195, chapters: [{ at: 0, title: 'Where it is' }, { at: 30, title: 'Finding it' }] }, ...NEW_WEEKS[0].films],
+    film_transcripts: { [FILM]: [{ at: 0, text: 'An aspect of your STOP training is called the Center of the Head.', chapter: 'Where it is' },
+      { at: 31.5, text: 'So it is right about here, and back a little bit.' }] } }];
+  const { page, context, errors } = await phone(browser, testInfo, { weeks });
+  try {
+    await page.locator('#quest-tile').click();
+    await page.locator('.qn-wl.qn-now').click();
+    await page.locator('.qn-film').first().click();
+    // Under the film: the chapters, then the transcript, each shut until tapped.
+    const folds = page.locator('.qn-lesson > .qn-trfold');
+    await expect(folds.locator('.qn-fold b')).toHaveText(['THE CHAPTERS OF THIS LESSON', 'THE TRANSCRIPT']);
+    await expect(page.locator('.qn-ch')).toHaveCount(2);
+    await expect(page.locator('.qn-ch').first()).toBeHidden();
+    await folds.nth(0).locator('.qn-fold').click();
+    await expect(page.locator('.qn-ch').first()).toBeVisible();
+    await folds.nth(0).locator('.qn-fold').click();
+    await expect(page.locator('.qn-ch').first()).toBeHidden();
+    const fold = folds.nth(1);
+    await fold.locator('.qn-fold').click();
+    await expect(page.locator('.qn-lesson')).toHaveClass(/qn-lesson-reading/);
+    await expect(fold.locator('h3.qn-trch')).toHaveText(['Where it is']);
+    await expect(fold.locator('.qn-at-go')).toHaveText(['0:00', '0:31']);
+    await expect(fold.getByPlaceholder('Search the lesson')).toBeVisible();
+    await fold.locator('.qn-at-go').nth(1).click();
+    expect(await page.locator('video.qn-video').evaluate((v) => v.currentTime)).toBe(31);
+    // The paragraph being said is marked.
+    await page.locator('video.qn-video').dispatchEvent('timeupdate');
+    await expect(fold.locator('p.qn-lsn.qn-now .qn-said')).toHaveText('So it is right about here, and back a little bit.');
+    // Select words and Highlight: kept on this phone under the lesson's key.
+    const words = fold.locator('p.qn-lsn .qn-said').nth(1);
+    await words.evaluate((node) => {
+      const text = node.firstChild;
+      const r = document.createRange(); r.setStart(text, 3); r.setEnd(text, 23);
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    await words.dispatchEvent('touchend').catch(() => {});
+    await words.dispatchEvent('mouseup').catch(() => {});
+    await page.locator('.qn-pick').getByRole('button', { name: 'Highlight' }).click();
+    await expect(fold.locator('mark.qn-hl')).toHaveText('it is right about here');
+    const kept = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('sovran.phone.qn-mark')).map((k) => localStorage.getItem(k)).join(' '));
+    expect(kept).toContain(`SQ01-2~${FILM}`);
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});
+
 // A lesson's own cover (2026-11-29, the owner's wish): fetched once with the phone's key from the cloud's picture store, on
 // the list and as the player's picture; Mux's frame only for a film without one.
 test('a lesson shows its own cover on the list and before it plays; Mux’s frame only without one', async ({ browser }, testInfo) => {

@@ -451,6 +451,9 @@ function drawLesson(w, id) {
           : el('a', { class: 'qd-btn-light', href: `/quest/week-${w.number}/daily` }, 'On to Every day ›'),
         note),
       (f.chapters ?? []).length > 1 ? el('div', { class: 'qd-lesson-side' }, part('THE CHAPTERS', 'Click one to jump to it.'), chapters) : null),
+    // The lesson's words (2026-12-04, the owner's wish): Daniel's own script, read and marked like a call's transcript,
+    // and a paragraph's time jumps the film there.
+    f.has_transcript ? el('div', { class: 'qd-panel qd-lesson-words' }, transcriptFold(w, false, { film: f, seek, video: f.sample ? null : video })) : null,
   );
 }
 async function keepFilm(w, f, at, duration) {
@@ -582,8 +585,10 @@ function drawCall(w, open) {
 }
 
 // ---- The transcript: shut until opened; then a search box and every line, and words can be selected ----
-function transcriptFold(w, startOpen) {
-  const k = keyOf(w);
+// lesson: { film, seek } for a lesson film's words (its own highlights, under the week's key ~ the film's id).
+function transcriptFold(w, startOpen, lesson = null) {
+  const k = lesson ? `${keyOf(w)}~${lesson.film.id}` : keyOf(w);
+  if (lesson) lessonOf.set(k, lesson);
   const body = el('div', { class: 'qd-trbody', hidden: !startOpen });
   // The bar: THE TRANSCRIPT and an arrow open and close it, like an accordion; once open, the search sits in the bar too
   // (the owner, 28 Nov: "put it up in the title bar").
@@ -596,7 +601,7 @@ function transcriptFold(w, startOpen) {
     body.hidden = !on; tools.hidden = !on;
     arrow.setAttribute('aria-expanded', String(on)); arrow.setAttribute('aria-label', on ? 'Close the transcript' : 'Open the transcript');
     head.classList.toggle('qd-fold-open', on);
-    if (on && !filled) { filled = true; fillTranscript(w, k, body, tools); }
+    if (on && !filled) { filled = true; fillTranscript(w, k, body, tools, lesson); }
     if (!on) hidePick();
   };
   name.addEventListener('click', () => openIt(body.hidden));
@@ -608,9 +613,11 @@ function transcriptFold(w, startOpen) {
 function chevron() { const t = document.createElement('template'); t.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'; return t.content.firstChild; }
 // Daniel's own lines carry his name in a quiet colour of its own, so the back and forth is easy to follow (the owner, 28 Nov).
 const isGuide = (who) => /^daniel( piatek)?$/i.test(String(who ?? '').trim());
-function fillTranscript(w, k, body, tools) {
+const lessonOf = new Map(); // a lesson's key → { film, seek }
+function fillTranscript(w, k, body, tools, lesson = null) {
   const lines = el('div', { class: 'qd-lines', 'data-week': k }, el('p', { class: 'qd-foot' }, 'Opening the transcript…'));
-  const search = el('input', { type: 'search', class: 'qd-search', placeholder: 'Search the call', 'aria-label': 'Search the call', autocomplete: 'off' });
+  const look = lesson ? 'Search the lesson' : 'Search the call';
+  const search = el('input', { type: 'search', class: 'qd-search', placeholder: look, 'aria-label': look, autocomplete: 'off' });
   const found = el('span', { class: 'qd-found', role: 'status' });
   let hits = [];
   let at = 0;
@@ -618,10 +625,11 @@ function fillTranscript(w, k, body, tools) {
   const step = (n, words) => el('button', { type: 'button', class: 'qd-step', 'aria-label': words, onclick: () => show(at + n) }, n < 0 ? '↑' : '↓');
   tools.replaceChildren(search, found);
   body.replaceChildren(
-    el('p', { class: 'qd-trhint' }, 'Select any words to highlight them, comment, save them to your Inbox or ask about them.'), lines);
+    el('p', { class: 'qd-trhint' }, lesson ? 'Click a time to play the lesson from there. Select any words to highlight them, comment, save them to your Inbox or ask about them.'
+      : 'Select any words to highlight them, comment, save them to your Inbox or ask about them.'), lines);
   const fill = (list, look) => {
     const want = look.trim().toLowerCase();
-    lines.replaceChildren(...(list.length ? list.map((l) => {
+    lines.replaceChildren(...(list.length ? list.flatMap((l) => {
       const words = el('span', { class: 'qd-said' });
       if (want && l.text.toLowerCase().includes(want)) {
         let rest = l.text; let pos;
@@ -629,18 +637,29 @@ function fillTranscript(w, k, body, tools) {
         words.append(rest);
       } else words.append(l.text);
       // A line break between the name and the words, and after them, so words chosen at a line's edge stay whole words.
-      return el('p', { 'data-who': l.who || '', 'data-at': l.at || '', class: isGuide(l.who) ? 'qd-guide' : null }, el('b', {}, l.who || ' ', l.at ? el('span', { class: 'qd-at' }, ` ${l.at}`) : null), '\n', words, '\n');
-    }) : [el('p', { class: 'qd-foot' }, 'This call has no transcript.')]));
+      // A lesson: Daniel's script in paragraphs, a chapter's name over the first of its paragraphs, each paragraph's time a
+      // button that plays the film from there.
+      if (lesson) {
+        const from = Number.isFinite(l.at) ? Math.floor(l.at) : null; // a moment early rather than late
+        const time = from == null ? '' : clock(from);
+        return [l.chapter ? el('h3', { class: 'qd-trch' }, l.chapter) : null,
+          el('p', { 'data-who': '', 'data-at': time, 'data-t': Number.isFinite(l.at) ? String(l.at) : '', class: 'qd-lsn' }, time ? el('button', { type: 'button', class: 'qd-at-go', title: `Play from ${time}`, onclick: () => lesson.seek(from) }, time) : null, '\n', words, '\n')].filter(Boolean);
+      }
+      return [el('p', { 'data-who': l.who || '', 'data-at': l.at || '', class: isGuide(l.who) ? 'qd-guide' : null }, el('b', {}, l.who || ' ', l.at ? el('span', { class: 'qd-at' }, ` ${l.at}`) : null), '\n', words, '\n')];
+    }) : [el('p', { class: 'qd-foot' }, lesson ? 'This lesson has no transcript yet.' : 'This call has no transcript.')]));
     drawMarks(lines, k);
     hits = [...lines.querySelectorAll('mark.qd-hit')];
     found.replaceChildren(want ? (hits.length ? '' : 'Not found') : '');
     if (hits.length) { found.replaceChildren(el('span', {}), step(-1, 'The place before'), step(1, 'The next place')); show(0); }
+    follower?.mark(!want);
   };
+  const follower = lesson?.video ? followFilm(lesson.video, lines, body) : null;
   lines.redraw = () => fill(transcripts.get(k) ?? [], search.value);
   (async () => {
     if (!transcripts.has(k)) {
       try {
-        transcripts.set(k, w.group === 'SAMPLE' ? SAMPLE_LINES : (await request('GET', `/api/quest/weeks/${w.number}/transcript?words=`)).lines ?? []);
+        transcripts.set(k, lesson ? (await request('GET', `/api/quest/weeks/${w.number}/lessons/${encodeURIComponent(lesson.film.id)}/transcript`)).lines ?? []
+          : w.group === 'SAMPLE' ? SAMPLE_LINES : (await request('GET', `/api/quest/weeks/${w.number}/transcript?words=`)).lines ?? []);
       } catch (err) { lines.replaceChildren(el('p', { class: 'qd-foot' }, err.message || 'The transcript could not be opened just now.')); return; }
     }
     fill(transcripts.get(k), '');
@@ -648,6 +667,34 @@ function fillTranscript(w, k, body, tools) {
   let typing = 0;
   search.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { if (transcripts.has(k)) fill(transcripts.get(k), search.value); }, 200); });
   search.addEventListener('keydown', (e) => { if (e.key === 'Enter' && hits.length) { e.preventDefault(); show(at + (e.shiftKey ? -1 : 1)); } });
+}
+
+// While a lesson plays, the paragraph being said is marked (qd-now) and the words scroll to keep it in sight (2026-12-04, the
+// owner's wish). Following stops the moment the student scrolls, clicks or selects in the words; Follow the film brings it
+// back. → { mark(jump) }
+function followFilm(video, lines, body) {
+  let following = true;
+  let now = null;
+  const again = el('button', { type: 'button', class: 'qd-follow', hidden: true, onclick: () => { following = true; again.hidden = true; mark(true); } }, '▶ Follow the film');
+  body.append(again);
+  const stop = (e) => { if (!following || video.paused || e?.target?.closest?.('.qd-at-go')) return; following = false; again.hidden = false; };
+  const mark = (jump = false) => {
+    const t = video.currentTime;
+    let at = null;
+    for (const p of lines.querySelectorAll('p.qd-lsn[data-t]')) { if (p.dataset.t !== '' && Number(p.dataset.t) < t + 1) at = p; else if (p.dataset.t !== '') break; }
+    if (video.paused && t < 0.5) at = null; // not started yet: nothing is being said
+    const moved = at !== now;
+    if (moved) { now?.classList.remove('qd-now'); at?.classList.add('qd-now'); now = at; }
+    if (at && following && !body.hidden && !video.paused && (moved || jump)) {
+      const top = lines.scrollTop + at.getBoundingClientRect().top - lines.getBoundingClientRect().top - 12;
+      lines.scrollTo({ top, behavior: 'smooth' });
+    }
+  };
+  video.addEventListener('timeupdate', () => mark());
+  video.addEventListener('seeked', () => mark(true));
+  video.addEventListener('play', () => mark(true));
+  for (const e of ['wheel', 'touchmove', 'pointerdown']) lines.addEventListener(e, stop, { passive: true });
+  return { mark };
 }
 
 // ---- Selected words: Highlight, Comment, Save to my Inbox, Ask Sovran Advisor ----
@@ -695,7 +742,9 @@ function pickBar() {
 }
 function hidePick() { if (pick) pick.hidden = true; chosen = null; }
 function callWords(c) {
-  const w = weekOf(Number(String(c.k).split('-').pop()));
+  const w = weekOf(Number(String(c.k).match(/-(\d+)(?:~|$)/)?.[1]));
+  const lesson = lessonOf.get(c.k);
+  if (lesson) return `From the Week ${w.number} lesson “${lesson.film.title}” of my Sovran Quest${c.at ? `, at ${c.at}` : ''}`;
   return `From the Week ${w.number} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}${c.who ? `, ${c.who}` : ''}${c.at ? ` at ${c.at}` : ''}`;
 }
 function selectionInfo() {

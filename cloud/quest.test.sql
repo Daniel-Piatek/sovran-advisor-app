@@ -50,6 +50,13 @@ BEGIN
   PERFORM pg_temp.ok(group_feed.quest_transcript(C, 3)->>'error' = 'gone', 'never another group''s');
   PERFORM pg_temp.ok(group_feed.quest_transcript(G, 3, 'SQ01')->>'transcript' = 'Daniel: hello', 'the guide names the group');
   PERFORM pg_temp.ok(group_feed.quest_transcript(E, 3)->>'error' = 'nokey', 'a key in no group reads none');
+  -- The lesson films' words (2026-12-04): kept out of the list, which names only the films that have them.
+  PERFORM group_feed.quest_publish(G, 'SQ01', 4, '{"title":"Four","films":[{"id":"f1"}],"film_transcripts":{"f1":[{"at":1.5,"text":"Hello."}]}}');
+  r := group_feed.quest_weeks(A);
+  PERFORM pg_temp.ok(r->'weeks'->0->'film_transcripts' IS NULL AND r->'weeks'->0->'lesson_transcripts' = '["f1"]'::jsonb, 'the list names the lessons with words, without them');
+  PERFORM pg_temp.ok(r->'weeks'->1->'lesson_transcripts' = '[]'::jsonb, 'a week with none says so');
+  PERFORM pg_temp.ok(group_feed.quest_transcript(A, 4)->'films'->'f1'->0->>'text' = 'Hello.', 'a student reads a lesson''s words');
+  PERFORM pg_temp.ok(group_feed.quest_transcript(A, 3)->'films' = '{}'::jsonb, 'a week with none gives none');
 
   -- Each student's own practice link (2026-11-24): only the guide sets it, and only that student reads it.
   PERFORM pg_temp.ok(group_feed.quest_weeks(A) ? 'practice_url' AND group_feed.quest_weeks(A)->>'practice_url' IS NULL, 'no link yet: none');

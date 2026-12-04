@@ -106,7 +106,7 @@ import { getCourse, setCourseUrl } from './course.js';
 import { listDocs, readDoc } from './docs.js';
 import { listReports, readReport, reportFile, useReports, reportsOn } from './reports.js';
 import * as group from './group-feed.js';
-import { useQuest, questOn, questPage, startWork, setDone, setTick, setFilm, setTranscriptMarks, changeTranscriptMark, readTranscript, cloudWeeks } from './quest.js';
+import { useQuest, questOn, questPage, startWork, setDone, setTick, setFilm, setTranscriptMarks, changeTranscriptMark, readTranscript, readLesson, cloudWeeks } from './quest.js';
 import { takeAlerts, alertSwitches, setAlertSwitch } from './alerts.js';
 import { tellDaniel, listTells, markTell, tellOn, appVersion, replyOnTell, myTells, unreadTells, seenTell, askClaude } from './tell-daniel.js';
 import { listMarksWithAsks, addMark, changeMark, removeMark, restoreMark, getMark, setMarkConversation, askNote } from './report-marks.js';
@@ -163,7 +163,7 @@ export function startServer({
   group.useGroup({ dir: path.join(dataDir, 'group-pictures') }); // Group Circle (group-feed.js): each picture kept here once fetched
   // The Sovran Quest (quest.js): the weeks Daniel published for your group, from the Quest shelf in the Sovran cloud
   // (group-feed.js questWeeks, with your library key), kept here for when this computer is offline.
-  useQuest({ weeks: (base) => cloudWeeks(base, (d) => group.questWeeks(d), { everyMs: questEvery }), transcript: (base, w) => group.questTranscript(base, w.number), guide: false,
+  useQuest({ weeks: (base) => cloudWeeks(base, (d) => group.questWeeks(d), { everyMs: questEvery }), transcript: (base, w) => group.questTranscript(base, w.number), lessons: (base, w) => group.questLessons(base, w.number), guide: false,
     cloud: (base, body) => group.askCloud(base, body) });
   useReports({ dir: path.join(dataDir, 'reports') }); // Reports (reports.js): made-up reports here only without a library key (tests, demo)
   settleAnswers(db);
@@ -1760,6 +1760,7 @@ export function startServer({
     //   PUT  /api/quest/marks/:key                        { marks }: all the highlights on that transcript (the older way)
     //   POST /api/quest/marks/:key                        { mark }: one highlight added → { marks } (shared with the phone)
     //   PATCH/DELETE /api/quest/marks/:key/:id            { comment } / nothing: its comment changed, or it removed → { marks }
+    //   GET  /api/quest/weeks/:n/lessons/:filmId/transcript   a lesson's words: { number, film, lines: [{ at, text, chapter? }] }
     //   GET  /api/quest/covers/<group>/<name>.jpg         a lesson's cover picture (kept on this computer once fetched)
     if (url.pathname === '/api/quest' || url.pathname.startsWith('/api/quest/')) {
       if (!questOn(db)) return sendJson(res, 409, { error: 'Quest is switched off in Settings › Modules.' });
@@ -1773,7 +1774,10 @@ export function startServer({
           res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': bytes.length, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
           return res.end(bytes);
         }
-        let hit = m(/^\/api\/quest\/weeks\/(\d+)\/transcript$/);
+        // A lesson film's words (2026-12-04): { number, film: { id, title }, lines: [{ at, text, chapter? }] }
+        let hit = m(/^\/api\/quest\/weeks\/(\d+)\/lessons\/([0-9a-f-]{36})\/transcript$/);
+        if (hit && req.method === 'GET') return sendJson(res, 200, await readLesson(db, hit[1], hit[2]));
+        hit = m(/^\/api\/quest\/weeks\/(\d+)\/transcript$/);
         if (hit && req.method === 'GET') return sendJson(res, 200, await readTranscript(db, hit[1], { words: url.searchParams.get('words') ?? '' }));
         hit = m(/^\/api\/quest\/weeks\/(\d+)\/homework\/(\d+)\/(start|done)$/);
         if (hit && hit[3] === 'start' && req.method === 'POST') return sendJson(res, 201, await startWork(db, hit[1], hit[2], (await readJson(req)).kind, { dataDir }));

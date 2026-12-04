@@ -225,6 +225,12 @@ export async function questWeeks(db, group = null) {
     throw err;
   }
 }
+// One week's lesson films' words, by film id, only when one is read (2026-12-04; the cloud gives them with the call's
+// transcript). → { [filmId]: [{ at, text, chapter? }] }
+export async function questLessons(db, number, group = null) {
+  const answer = await cloud(db, { action: 'quest_transcript', number, group: checkGroup(group) });
+  return answer.films && typeof answer.films === 'object' && !Array.isArray(answer.films) ? answer.films : {};
+}
 // One week's call transcript, only when it is read or searched. → text ('' when there is none or it is gone)
 export async function questTranscript(db, number, group = null) {
   const answer = await cloud(db, { action: 'quest_transcript', number, group: checkGroup(group) });

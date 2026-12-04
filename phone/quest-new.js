@@ -632,14 +632,29 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     }
     const resume = s.at > 5 && !s.done ? el('button', { type: 'button', class: 'qn-resume', onclick: () => seek(s.at) }, el('i', { 'aria-hidden': 'true' }, '▶'), `Carry on from ${clock(s.at)}`) : null;
     drawChapters(-1);
+    // Under the film (2026-12-04, the owner's wish): the chapters and the transcript, each a fold that starts shut. With the
+    // transcript open the film stays pinned at the top of the screen and the words follow it (qn-lesson-reading).
+    const panel = el('div', { class: 'qn-panel qn-flat qn-lesson' }, box, resume,
+      (f.chapters ?? []).length > 1 ? fold('THE CHAPTERS OF THIS LESSON', 'Tap one to jump to it. ✓ means watched.', chapters) : null,
+      hasWords(w, f) ? transcriptFold(w, false, { film: f, seek, video: f.sample ? null : video, box }, (on) => panel.classList.toggle('qn-lesson-reading', on)) : null);
     return [
       top(back(`Week ${w.number}`), capsule(w)),
       eyebrow(`LESSON ${n} OF ${list.length}`), heading(f.title),
-      el('div', { class: 'qn-panel qn-flat' }, box, resume,
-        (f.chapters ?? []).length > 1 ? part('THE CHAPTERS OF THIS LESSON', 'Tap one to jump to it. ✓ means watched.') : null,
-        (f.chapters ?? []).length > 1 ? chapters : null),
+      panel,
     ];
   }
+  // A fold that starts shut: its name and line on a bar; tap to open what it holds, tap again to shut it.
+  function fold(name, line, body) {
+    const inside = el('div', { class: 'qn-foldbody', hidden: true }, body);
+    const head = el('button', { type: 'button', class: 'qn-fold', 'aria-expanded': 'false' }, part(name, line), el('span', { class: 'qn-fold-go' }, 'Open'));
+    head.addEventListener('click', () => {
+      const on = inside.hidden;
+      inside.hidden = !on; head.setAttribute('aria-expanded', String(on)); head.lastChild.textContent = on ? 'Close' : 'Open';
+      head.classList.toggle('qn-fold-open', on);
+    });
+    return el('div', { class: 'qn-trfold' }, head, inside);
+  }
+  const hasWords = (w, f) => (Array.isArray(w.lesson_transcripts) ? w.lesson_transcripts : Object.keys(w.film_transcripts ?? {})).includes(f.id);
 
   // A signed Mux film in a video element: an iPhone plays it as it is, every other browser through hls.js (loaded only then).
   function attach(video, f, { start = 0, progress }) {
@@ -766,34 +781,45 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   const drawTranscript = () => drawCall(true);
 
   // The transcript: shut until it is opened; then a search box and every line, and words can be selected.
-  function transcriptFold(w, startOpen) {
-    const k = keyOf(w);
+  // lesson: { film, seek } for a lesson film's words (its own highlights, under the week's key ~ the film's id).
+  const lessonOf = new Map();
+  function transcriptFold(w, startOpen, lesson = null, onToggle = null) {
+    const k = lesson ? `${keyOf(w)}~${lesson.film.id}` : keyOf(w);
+    if (lesson) lessonOf.set(k, lesson);
     const body = el('div', { class: 'qn-trbody', hidden: !startOpen });
     const head = el('button', { type: 'button', class: 'qn-fold', 'aria-expanded': String(startOpen) },
-      el('span', { class: 'qn-ph' }, el('b', {}, 'THE TRANSCRIPT'), el('span', {}, 'The whole call in words.')),
+      el('span', { class: 'qn-ph' }, el('b', {}, 'THE TRANSCRIPT'), el('span', {}, lesson ? 'The whole lesson in words.' : 'The whole call in words.')),
       el('span', { class: 'qn-fold-go' }, startOpen ? 'Close' : 'Open'));
     let filled = false;
     const openIt = (on) => {
       body.hidden = !on; head.setAttribute('aria-expanded', String(on)); head.lastChild.textContent = on ? 'Close' : 'Open';
       head.classList.toggle('qn-fold-open', on);
-      if (on && !filled) { filled = true; fillTranscript(w, k, body); }
+      if (on && !filled) { filled = true; fillTranscript(w, k, body, lesson); }
       if (!on) hidePick();
+      onToggle?.(on);
     };
     head.addEventListener('click', () => openIt(body.hidden));
     const out = el('div', { class: 'qn-trfold' }, head, body);
     if (startOpen) queueMicrotask(() => openIt(true));
     return out;
   }
-  function fillTranscript(w, k, body) {
+  function fillTranscript(w, k, body, lesson = null) {
     const lines = el('div', { class: 'qn-lines', 'data-week': k }, el('p', { class: 'qn-foot' }, 'Opening the transcript…'));
-    const search = el('input', { type: 'search', class: 'qn-search', placeholder: 'Search the call', 'aria-label': 'Search the call', autocomplete: 'off' });
+    const look = lesson ? 'Search the lesson' : 'Search the call';
+    const search = el('input', { type: 'search', class: 'qn-search', placeholder: look, 'aria-label': look, autocomplete: 'off' });
     const found = el('p', { class: 'qn-found', role: 'status' });
-    body.replaceChildren(search, found, el('p', { class: 'qn-trhint' }, 'Select any words to highlight them, comment, save them to your Inbox or ask about them.'), lines);
+    body.replaceChildren(search, found, el('p', { class: 'qn-trhint' }, lesson ? 'Tap a time to play the lesson from there. Select any words to highlight them, comment, save them to your Inbox or ask about them.'
+      : 'Select any words to highlight them, comment, save them to your Inbox or ask about them.'), lines);
     const fill = (list, look) => {
       const want = look.trim().toLowerCase();
       let hits = 0;
-      lines.replaceChildren(...(list.length ? list.map((l) => {
-        const p = el('p', { 'data-who': l.who || '', 'data-at': l.at || '' }, el('b', {}, l.who || ' ', l.at ? el('span', { class: 'qn-at' }, l.at) : null));
+      lines.replaceChildren(...(list.length ? list.flatMap((l) => {
+        // A lesson: Daniel's script in paragraphs, a chapter's name over the first of its paragraphs, each paragraph's
+        // time a button that plays the film from there.
+        const from = lesson && Number.isFinite(l.at) ? Math.floor(l.at) : null;
+        const p = lesson ? el('p', { 'data-who': '', 'data-at': from == null ? '' : clock(from), 'data-t': Number.isFinite(l.at) ? String(l.at) : '', class: 'qn-lsn' },
+          from == null ? null : el('button', { type: 'button', class: 'qn-at-go', onclick: () => lesson.seek(from) }, clock(from)))
+          : el('p', { 'data-who': l.who || '', 'data-at': l.at || '' }, el('b', {}, l.who || ' ', l.at ? el('span', { class: 'qn-at' }, l.at) : null));
         const words = el('span', { class: 'qn-said' });
         if (want && l.text.toLowerCase().includes(want)) {
           hits += 1;
@@ -802,18 +828,25 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
           words.append(rest);
         } else words.append(l.text);
         p.append('\n', words, '\n'); // a line break around the words, so words chosen at a line's edge stay whole words (not "40Mine")
-        return p;
-      }) : [el('p', { class: 'qn-foot' }, 'This call has no transcript.')]));
+        return lesson && l.chapter ? [el('h3', { class: 'qn-trch' }, l.chapter), p] : [p];
+      }) : [el('p', { class: 'qn-foot' }, lesson ? 'This lesson has no transcript yet.' : 'This call has no transcript.')]));
       found.textContent = want ? (hits ? `Found in ${hits} ${hits === 1 ? 'place' : 'places'}` : 'Not found') : '';
       drawMarks(lines, k);
       if (want) lines.querySelector('mark.qn-hit')?.scrollIntoView({ block: 'center' });
+      follower?.mark(true);
     };
+    const follower = lesson?.video ? followFilm(lesson, lines, body) : null;
     lines.redraw = () => fill(transcripts.get(k) ?? [], search.value);
     (async () => {
       if (!transcripts.has(k)) {
         try {
-          const text = w.group === 'SAMPLE' ? SAMPLE_TRANSCRIPT : (await ask({ action: 'quest_transcript', number: w.number, ...(guide() ? { group: w.group } : {}) })).transcript ?? '';
-          transcripts.set(k, transcriptLines(text));
+          if (lesson) {
+            const all = w.film_transcripts ?? (await ask({ action: 'quest_transcript', number: w.number, ...(guide() ? { group: w.group } : {}) })).films ?? {};
+            transcripts.set(k, (Array.isArray(all[lesson.film.id]) ? all[lesson.film.id] : []).filter((l) => l && typeof l.text === 'string'));
+          } else {
+            const text = w.group === 'SAMPLE' ? SAMPLE_TRANSCRIPT : (await ask({ action: 'quest_transcript', number: w.number, ...(guide() ? { group: w.group } : {}) })).transcript ?? '';
+            transcripts.set(k, transcriptLines(text));
+          }
         } catch (err) {
           lines.replaceChildren(el('p', { class: 'qn-foot' }, err.message || 'The transcript could not be opened. Try again when you have signal.'));
           return;
@@ -823,6 +856,38 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     })();
     let typing = 0;
     search.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { if (transcripts.has(k)) fill(transcripts.get(k), search.value); }, 200); });
+  }
+
+  // While a lesson plays, the paragraph being said is marked (qn-now) and the words keep it in sight, just under the pinned film.
+  // Following stops the moment the student touches, scrolls or selects in the words, and a Follow the film button brings it
+  // back. → { mark(jump) }
+  function followFilm(lesson, lines, body) {
+    const { video, box } = lesson;
+    let following = true;
+    let now = null;
+    const again = el('button', { type: 'button', class: 'qn-follow', hidden: true, onclick: () => { following = true; again.hidden = true; mark(true); } }, '▶ Follow the film');
+    body.append(again);
+    const stop = (e) => { if (!following || video.paused || e?.target?.closest?.('.qn-at-go, .qn-follow')) return; following = false; again.hidden = false; };
+    const mark = (jump = false) => {
+      const t = video.currentTime;
+      let at = null;
+      for (const p of lines.querySelectorAll('p.qn-lsn[data-t]')) { if (p.dataset.t !== '' && Number(p.dataset.t) < t + 1) at = p; else if (p.dataset.t !== '') break; }
+      if (video.paused && t < 0.5) at = null; // not started yet: nothing is being said
+      const moved = at !== now;
+      if (moved) { now?.classList.remove('qn-now'); at?.classList.add('qn-now'); now = at; }
+      if (at && following && !body.hidden && !video.paused && (moved || jump)) {
+        at.style.scrollMarginTop = `${(box?.offsetHeight ?? 0) + 16}px`;
+        at.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
+    };
+    video.addEventListener('timeupdate', () => mark());
+    video.addEventListener('seeked', () => mark(true));
+    video.addEventListener('play', () => mark(true));
+    for (const e of ['touchmove', 'wheel', 'pointerdown']) lines.addEventListener(e, stop, { passive: true });
+    // Scrolling the page anywhere but on the film stops following too.
+    const page = (e) => { if (!lines.isConnected) { for (const n of ['touchmove', 'wheel']) document.removeEventListener(n, page); return; } if (!box?.contains(e.target)) stop(e); };
+    for (const n of ['touchmove', 'wheel']) document.addEventListener(n, page, { passive: true });
+    return { mark };
   }
 
   // ---- Selecting words in a transcript: Highlight, Comment, Save to my Inbox, Ask my Sovran Advisor ----
@@ -906,6 +971,8 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   // "From the Week 2 group call of my Sovran Quest (Meeting the Tyrant), Daniel Piatek at 41:40"
   function callWords(c) {
     const w = weekOf(where.week);
+    const lesson = lessonOf.get(c.k);
+    if (lesson) return `From the Week ${w.number} lesson “${lesson.film.title}” of my Sovran Quest${c.at ? `, at ${c.at}` : ''}`;
     return `From the Week ${w.number} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}${c.who ? `, ${c.who}` : ''}${c.at ? ` at ${c.at}` : ''}`;
   }
   // The selected words, the part of them inside the transcript (a handle pulled past its edge keeps the words inside).
