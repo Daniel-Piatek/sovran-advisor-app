@@ -36,6 +36,19 @@ const json = (code: number, body: unknown) =>
 const SUBJECT = 'https://daniel-piatek.github.io/sovran-advisor-app/'; // Sovran Go's own page, named in every wake
 const WRITES = new Set(['post', 'comment', 'tell_status', 'tell_reply']); // after these, phones are looked at straight away
 const KEY = /^(sovran|guide|phone)_[A-Za-z0-9_-]{20,200}$/; // phone_: a student's phone (Sovran Go), Group Circle only
+// The database's every-minute call for Training Reminders (quest-remind-cron.sql) carries a private key kept only in
+// the database's Vault as quest_remind_tick_key (audit S5, 2026-12: before, the call carried a fixed word that is
+// public in this repository, so anyone could make the function work). The function reads that same Vault entry over
+// its own database connection, so nobody has to copy the key anywhere by hand. Until the Vault has it, the call is
+// taken as before, so reminders never stop while it is being set up.
+let tick = { hash: '', at: 0 };
+async function tickKeyOk(h: string) {
+  if (Date.now() - tick.at > 60000) {
+    const [row] = await sql`SELECT decrypted_secret AS k FROM vault.decrypted_secrets WHERE name = 'quest_remind_tick_key'`;
+    tick = { hash: row?.k ? await sha256Hex(row.k) : '', at: Date.now() };
+  }
+  return !tick.hash || h === tick.hash;
+}
 const PATH = /^[A-Z0-9-]{2,20}\/[A-Za-z0-9_-]{22}\.jpg$/;
 const MAX_PICTURE = 450000; // the app sends about 200 KB; this leaves room and refuses anything big
 const ERRORS: Record<string, [number, string]> = {
@@ -136,7 +149,11 @@ Deno.serve(async (req) => {
     let msg: any;
     try { msg = JSON.parse(await req.text()); } catch { return json(400, { error: 'Not valid JSON' }); }
     if (typeof msg !== 'object' || msg === null) return json(400, { error: 'Not valid JSON' });
-    if (msg.action === 'remind_tick') { await remindRun(); return json(200, { ok: true }); }
+    if (msg.action === 'remind_tick') {
+      if (!(await tickKeyOk(h))) return json(401, { error: 'Send your key.' });
+      await remindRun();
+      return json(200, { ok: true });
+    }
     const res = await act(h, msg);
     later(pushRun(WRITES.has(msg.action) && res.ok));
     return res;
