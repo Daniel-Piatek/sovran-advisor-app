@@ -207,7 +207,8 @@ export async function updateStatus({ appDir, dataDir, gitPath, canRestart }) {
     ...(!able ? { why: where.why, message: where.message } : !canRestart ? { why: 'no_restart', message: 'This copy was not started from its icon, so it cannot restart itself after an update.' } : {}),
     update_line: UPDATE_LINE, undo_line: UNDO_LINE,
     check: state.check ?? null, last, undo,
-    ...(state.stuck ? { stuck: state.stuck } : {}), // an update or going back that could not put things back fully
+    ...(state.stuck ? { stuck: state.stuck } : {}),
+    ...(state.recovered ? { recovered: state.recovered } : {}), // an update or going back cut off, and put back at the next start (update-recover.js) // an update or going back that could not put things back fully
   };
 }
 
@@ -302,6 +303,9 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
     try {
       doing('backup');
       let where = await whereAmI({ appDir, gitPath });
+      // From here until it ends, data/update.json says an update is under way: if it is cut off (the computer switches
+      // off), update-recover.js puts things back at the next start.
+      writeState(dataDir, { busy: { kind: 'update', pid: process.pid, at: new Date().toISOString() } });
       if (!where.can && !where.zip) throw fail(where.why, where.message);
       const backup = copyDatabase(db, dataDir, 'before-update-');
       set('backup', 'done');
@@ -324,6 +328,7 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
       tag = `before-update-${day()}`;
       for (let n = 2; tags.has(tag); n++) tag = `before-update-${day()}-${n}`;
       if ((await g(['tag', tag])).code !== 0) { tag = null; throw fail('mark', 'A mark to come back to could not be made. Nothing was changed.'); }
+      writeState(dataDir, { busy: { kind: 'update', pid: process.pid, at: new Date().toISOString(), before_commit: before, tag } });
       set('mark', 'done');
 
       doing('bring');
@@ -336,7 +341,7 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
         await g(['tag', '-d', tag]); tag = null;
         for (const s of progress.steps) if (s.state === 'waiting') s.state = 'skipped';
         set('bring', 'done');
-        writeState(dataDir, { check: { checked_at: new Date().toISOString(), behind: 0, news: [], db_upgrade: false } });
+        writeState(dataDir, { busy: null, check: { checked_at: new Date().toISOString(), behind: 0, news: [], db_upgrade: false } });
         return finish({ ok: true, kind: 'up_to_date', message: 'You already have the newest version.' });
       }
       const merged = await g.commit(['merge', '--no-edit', upstream]);
@@ -351,6 +356,7 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
       doing('install');
       const needs = await needsInstall(g, before, after);
       if (needs) {
+        writeState(dataDir, { busy: { ...readState(dataDir).busy, installing: true } });
         try { await npmInstall(appDir, npm); } catch (err) {
           const left = await putBack(g, appDir, npm, before, true);
           if (left) throw fail('stuck', STUCK, { keepMark: true, detail: [err.detail, left].filter(Boolean).join('\n'), before, after });
@@ -373,7 +379,7 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
       const schemaAfter = schemaOf((await g(['show', 'HEAD:db.js'])).stdout);
       writeState(dataDir, {
         check: { checked_at: new Date().toISOString(), behind: 0, news: [], db_upgrade: false },
-        stuck: null,
+        stuck: null, busy: null, recovered: null,
         last_update: { at: new Date().toISOString(), before_tag: tag, before_commit: before, after_commit: after, backup: path.basename(backup), schema_before: schemaBefore, schema_after: schemaAfter, news },
       });
       set('restart', 'done');
@@ -381,6 +387,7 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
       setTimeout(() => onRestart(), 300);
     } catch (err) {
       if (current) set(current, 'failed');
+      writeState(dataDir, { busy: null }); // it ended: anything left is said below, never put back again at the next start
       if (err.keepMark) {
         // Not all put back: the mark stays, and data/update.json says where things stand, for Claude, Codex or a person.
         writeState(dataDir, { stuck: { at: new Date().toISOString(), kind: 'update', before_tag: tag, before_commit: err.before, after_commit: err.after } });
@@ -425,7 +432,9 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
       set('keep', 'done');
 
       // From here on, anything that fails puts the update back as it was: the old files never stay beside the newer notes.
+      // If it is cut off instead (the computer switches off), update-recover.js does the same at the next start.
       const needs = await needsInstall(g, last.after_commit, last.before_commit);
+      writeState(dataDir, { busy: { kind: 'undo', pid: process.pid, at: new Date().toISOString(), before_commit: last.before_commit, after_commit: last.after_commit, before_tag: last.before_tag } });
       const stayOnUpdate = async (message, detail) => {
         fs.rmSync(ready, { force: true });
         const left = await putBack(g, appDir, npm, last.after_commit, needs);
@@ -439,6 +448,7 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
       doing('files');
       if ((await g(['reset', '--hard', '-q', last.before_commit])).code !== 0) throw await stayOnUpdate('The version before could not be put back, so the app stays on the update, as it was. Nothing was changed.');
       if (needs) {
+        writeState(dataDir, { busy: { ...readState(dataDir).busy, installing: true } });
         try { await npmInstall(appDir, npm); } catch (err) { throw await stayOnUpdate('What the version before needs could not be installed, so the app stays on the update, as it was. Nothing was changed.', err.detail); }
       }
       set('files', 'done');
@@ -450,7 +460,9 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
       set('trial', trial.skipped ? 'skipped' : 'done');
 
       doing('restart');
-      writeState(dataDir, { last_update: null, check: null, stuck: null, last_undo: { at: new Date().toISOString(), kept: path.basename(kept), restored_db: restoreDb } });
+      // Done, but for the notes from before the update, which are swapped in at the restart: until then, a start that finds
+      // this busy entry finishes the swap (update-recover.js).
+      writeState(dataDir, { busy: restoreDb ? { kind: 'undo', stage: 'swap', pid: process.pid, at: new Date().toISOString() } : null, recovered: null, last_update: null, check: null, stuck: null, last_undo: { at: new Date().toISOString(), kept: path.basename(kept), restored_db: restoreDb } });
       set('restart', 'done');
       finish({ ok: true, kind: 'undone', restarting: true, restored_db: restoreDb, message: 'Going back to the version before. The app is starting again.' });
       // The database is swapped only once this app has let go of it, just before the version before starts: the checked
@@ -459,10 +471,12 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
         const file = path.join(dataDir, 'app.db');
         for (const extra of ['-wal', '-shm']) fs.rmSync(`${file}${extra}`, { force: true });
         fs.renameSync(ready, file);
+        writeState(dataDir, { busy: null });
       } : null;
       setTimeout(() => onRestart(swap), 300);
     } catch (err) {
       if (current) set(current, 'failed');
+      writeState(dataDir, { busy: null }); // it ended: what was left is said, never put back again at the next start
       finish({ ok: false, kind: err.kind ?? 'problem', message: err.kind ? err.message : `Something went wrong: ${err.message}`, ...(err.detail ? { detail: err.detail } : {}) });
     }
   }
