@@ -90,7 +90,8 @@ async function phone(browser, testInfo, { open = true, scheme = 'light' } = {}) 
     }
     return reply(400, { error: 'Not something this door does.' });
   });
-  await page.addInitScript(() => { try { localStorage.setItem('sovran.phone.setup-seen', '1'); } catch { /* none */ } document.documentElement.classList.add('no-splash'); });
+  await page.addInitScript(() => { try { localStorage.setItem('sovran.phone.setup-seen', '1'); } catch { /* not yet */ } });
+  await page.addInitScript(() => { try { sessionStorage.setItem('sovran.phone.splash-seen', '1'); } catch { /* not yet */ } }); // past the splash screen
   await page.goto(`${origin}/#v1.${link.box}.${link.drop}.${link.key}`);
   return { page, context, errors, asked, online: (on) => { signal = on; } };
 }
