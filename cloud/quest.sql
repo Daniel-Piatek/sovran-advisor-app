@@ -41,7 +41,8 @@ BEGIN
 EXCEPTION WHEN check_violation OR invalid_text_representation OR numeric_value_out_of_range THEN RETURN jsonb_build_object('error', 'bad');
 END $$;
 
--- The weeks a key may read, newest first, without their transcripts: a student's own group's; the guide's of one group
+-- The weeks a key may read, newest first, without their transcripts (the call's, and the lesson films' words, 2026-12-04:
+-- only which films have them, lesson_transcripts): a student's own group's; the guide's of one group
 -- (or every group). → { weeks: [ { group, number, has_transcript, published_at, updated_at, ...week } ] }
 CREATE OR REPLACE FUNCTION group_feed.quest_weeks(p_key_hash text, p_group text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE AS $$
@@ -49,24 +50,26 @@ DECLARE w jsonb := group_feed.who(p_key_hash); grp text;
 BEGIN
   IF w IS NULL THEN RETURN jsonb_build_object('error', 'nokey'); END IF;
   grp := CASE WHEN (w->>'guide')::boolean THEN nullif(p_group, '') ELSE w->>'group' END;
-  RETURN jsonb_build_object('weeks', coalesce((SELECT jsonb_agg((q.week - 'transcript') || jsonb_build_object('group', q.group_code, 'number', q.number,
+  RETURN jsonb_build_object('weeks', coalesce((SELECT jsonb_agg((q.week - 'transcript' - 'film_transcripts') || jsonb_build_object('group', q.group_code, 'number', q.number,
+      'lesson_transcripts', coalesce((SELECT jsonb_agg(k) FROM jsonb_object_keys(coalesce(q.week->'film_transcripts', '{}'::jsonb)) k), '[]'::jsonb),
       'has_transcript', coalesce(q.week->>'transcript', '') <> '', 'published_at', q.published_at, 'updated_at', q.updated_at) ORDER BY q.number DESC, q.group_code)
     FROM group_feed.quest_weeks q WHERE grp IS NULL OR q.group_code = grp), '[]'::jsonb),
     -- A student's own daily practice link (quest_links), or null: their Open today's practice opens it.
     'practice_url', CASE WHEN (w->>'guide')::boolean THEN NULL ELSE (SELECT l.url FROM group_feed.quest_links l WHERE l.student_id = w->>'student') END);
 END $$;
 
--- One week's transcript, only when it is read or searched (the app keeps no copy of it). → { transcript }
+-- One week's transcript, only when it is read or searched (the app keeps no copy of it), and its lesson films' words by
+-- film id (2026-12-04). → { transcript, films }
 CREATE OR REPLACE FUNCTION group_feed.quest_transcript(p_key_hash text, p_number integer, p_group text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE AS $$
-DECLARE w jsonb := group_feed.who(p_key_hash); grp text; t text;
+DECLARE w jsonb := group_feed.who(p_key_hash); grp text; t text; f jsonb;
 BEGIN
   IF w IS NULL THEN RETURN jsonb_build_object('error', 'nokey'); END IF;
   grp := CASE WHEN (w->>'guide')::boolean THEN nullif(p_group, '') ELSE w->>'group' END;
   IF grp IS NULL THEN RETURN jsonb_build_object('error', 'group'); END IF;
-  SELECT q.week->>'transcript' INTO t FROM group_feed.quest_weeks q WHERE q.group_code = grp AND q.number = p_number;
+  SELECT q.week->>'transcript', q.week->'film_transcripts' INTO t, f FROM group_feed.quest_weeks q WHERE q.group_code = grp AND q.number = p_number;
   IF NOT FOUND THEN RETURN jsonb_build_object('error', 'gone'); END IF;
-  RETURN jsonb_build_object('transcript', coalesce(t, ''));
+  RETURN jsonb_build_object('transcript', coalesce(t, ''), 'films', CASE WHEN jsonb_typeof(f) = 'object' THEN f ELSE '{}'::jsonb END);
 END $$;
 
 -- The guide: each student of a group (or of every group) with their own practice link, if any.

@@ -200,3 +200,58 @@ test('a piece of homework done In Real Life keeps its kind (D, 2026-11-28)', asy
   const w = (await questPage(db)).weeks[0];
   assert.deepEqual(w.homework.map((h) => h.where), ['life', 'elsewhere']);
 });
+
+// Transcript highlights follow the student between this computer and go Sovran (2026-12-04, the owner: "ok, build it").
+// One change at a time here; the phone's changes come as sealed notes (takePhoneTmark); the phone reads the whole list
+// back from its sealed shelf (questShelf). A removed highlight never comes back from a late note, and of two changes to
+// one comment the later one stands.
+test('transcript highlights are shared with the phone, both ways', async () => {
+  const { changeTranscriptMark, takePhoneTmark, questShelf, setTranscriptMarks } = await import('../../quest.js');
+  const { db } = setup();
+  const add = (id, at) => ({ op: 'add', mark: { id, quote: 'notice the Tyrant', prefix: 'to ', suffix: '.', comment: '' } });
+  assert.equal(changeTranscriptMark(db, 'SQ01-1', add('c1'), '2026-12-04T10:00:00.000Z').length, 1);
+  // From the phone: a new highlight with a comment, then that comment changed.
+  assert.equal(takePhoneTmark(db, { kind: 'quest_tmark', op: 'add', k: 'SQ01-1', id: 'p1', quote: 'came out at work', prefix: 'Tyrant ', suffix: '.', comment: 'So true', at: '2026-12-04T10:05:00.000Z' }), true);
+  takePhoneTmark(db, { op: 'comment', k: 'SQ01-1', id: 'p1', comment: 'So very true', at: '2026-12-04T10:06:00.000Z' });
+  // An older comment arriving late does not undo the newer one.
+  takePhoneTmark(db, { op: 'comment', k: 'SQ01-1', id: 'p1', comment: 'old words', at: '2026-12-04T10:05:30.000Z' });
+  let shelf = questShelf(db).tmarks['SQ01-1'];
+  assert.deepEqual(shelf.map((m) => [m.id, m.comment]), [['c1', ''], ['p1', 'So very true']]);
+  assert.equal(shelf[1].updated_at, '2026-12-04T10:06:00.000Z');
+  // The same note twice adds nothing.
+  takePhoneTmark(db, { op: 'add', k: 'SQ01-1', id: 'p1', quote: 'came out at work', at: '2026-12-04T10:05:00.000Z' });
+  assert.equal(questShelf(db).tmarks['SQ01-1'].length, 2);
+  // Removed on the phone; the add arriving again later does not bring it back.
+  takePhoneTmark(db, { op: 'remove', k: 'SQ01-1', id: 'p1', at: '2026-12-04T10:07:00.000Z' });
+  takePhoneTmark(db, { op: 'add', k: 'SQ01-1', id: 'p1', quote: 'came out at work', at: '2026-12-04T10:05:00.000Z' });
+  shelf = questShelf(db).tmarks['SQ01-1'];
+  assert.deepEqual(shelf.map((m) => m.id), ['c1']);
+  // A lesson's transcript has its own key; a wrong key or a wrong note is refused quietly.
+  assert.equal(changeTranscriptMark(db, 'SQ01-2~film_9', add('l1')).length, 1);
+  assert.deepEqual(Object.keys(questShelf(db).tmarks).sort(), ['SQ01-1', 'SQ01-2~film_9']);
+  assert.equal(takePhoneTmark(db, { op: 'add', k: '../x', id: 'z', quote: 'x' }), false);
+  assert.equal(takePhoneTmark(db, { op: 'add', k: 'SQ01-1', id: 'z', quote: '   ' }), false);
+  assert.throws(() => changeTranscriptMark(db, 'SQ01-1', { op: 'paint' }), /Add, comment or remove/);
+  // A phone clock far ahead is not believed.
+  takePhoneTmark(db, { op: 'add', k: 'SQ01-1', id: 'f1', quote: 'x y', at: '2999-01-01T00:00:00.000Z' });
+  assert.ok(questShelf(db).tmarks['SQ01-1'].find((m) => m.id === 'f1').at < '2999');
+  // The older whole-list way still works, and a highlight it drops stays gone.
+  setTranscriptMarks(db, 'SQ01-1', [{ id: 'c1', quote: 'notice the Tyrant' }]);
+  takePhoneTmark(db, { op: 'add', k: 'SQ01-1', id: 'f1', quote: 'x y', at: '2026-12-04T11:00:00.000Z' });
+  assert.deepEqual(questShelf(db).tmarks['SQ01-1'].map((m) => m.id), ['c1']);
+});
+
+// What the phone shows (phone/quest-new.js uses My reports' own merge, phone/reports.js): the computer's copy with what
+// was done on the phone since laid over it, let go once the computer's copy shows it.
+test('the phone lays its own highlight changes over the computer’s copy', async () => {
+  const { withPending, stillPending } = await import('../../phone/reports.js');
+  const computer = [{ id: 'c1', quote: 'a', comment: '', at: '2026-12-04T10:00:00Z', updated_at: '2026-12-04T10:00:00Z' }];
+  const ops = [
+    { op: 'add', k: 'SQ01-1', id: 'p1', mark: { quote: 'b', prefix: '', suffix: '', comment: 'mine' }, at: '2026-12-04T10:05:00Z' },
+    { op: 'comment', k: 'SQ01-1', id: 'c1', comment: 'later', at: '2026-12-04T10:06:00Z' },
+  ];
+  assert.deepEqual(withPending(computer, ops).map((m) => [m.id, m.comment]), [['c1', 'later'], ['p1', 'mine']]);
+  assert.equal(stillPending(computer, ops).length, 2);
+  const after = [{ ...computer[0], comment: 'later', updated_at: '2026-12-04T10:06:00Z' }, { id: 'p1', quote: 'b', comment: 'mine', updated_at: '2026-12-04T10:05:00Z' }];
+  assert.equal(stillPending(after, ops).length, 0);
+});

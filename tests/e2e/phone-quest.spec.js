@@ -52,7 +52,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => server.close());
 
-async function phone(browser, testInfo, { guide = false, weeks = WEEKS, questLinks = {}, query = '' } = {}) {
+async function phone(browser, testInfo, { guide = false, weeks = WEEKS, questLinks = {}, query = '', tmarks = null } = {}) {
   const link = { box: randomB64(16), drop: randomB64(32), key: randomB64(32) };
   const phoneKey = `phone_${randomB64(32)}`;
   const cloud = fakeGroupCloud({ students: { sovran_madeupmadeupmadeupmadeup: { id: 'client-aaaaaaaaaaaa', name: 'Maya', group: 'SQ01' } },
@@ -67,7 +67,7 @@ async function phone(browser, testInfo, { guide = false, weeks = WEEKS, questLin
   const shelfAt = new Date(Date.now() - 3600_000).toISOString();
   const shelf = [
     { name: 'group', updated_at: shelfAt, sealed: await seal(link.key, { at: shelfAt, group: { key: phoneKey, url: GROUP } }) },
-    { name: 'quest', updated_at: shelfAt, sealed: await seal(link.key, { at: shelfAt, marks: [{ week: 'SQ01-2', piece: 1, done: true, entries: 1, last: '2026-11-24' }] }) },
+    { name: 'quest', updated_at: shelfAt, sealed: await seal(link.key, { at: shelfAt, marks: [{ week: 'SQ01-2', piece: 1, done: true, entries: 1, last: '2026-11-24' }], ...(tmarks ? { tmarks } : {}) }) },
   ];
   const notes = [];
   await page.route(READ, closedRead);
@@ -269,6 +269,9 @@ test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the c
     await page.getByRole('textbox', { name: 'Your comment' }).fill('Mine too, on Monday.');
     await page.getByRole('button', { name: 'Save comment' }).click();
     await expect(page.locator('mark.qn-hl-note')).toHaveText('came out at work');
+    // Both go to the computer, sealed (2026-12-04: the highlights follow the student).
+    await expect.poll(() => notes.filter((n) => n.kind === 'quest_tmark').map((n) => [n.op, n.k, n.quote, n.comment]))
+      .toEqual([['add', 'SQ01-2', 'notice the Tyrant', ''], ['add', 'SQ01-2', 'came out at work', 'Mine too, on Monday.']]);
     await page.locator('mark.qn-hl-note').click(); // a highlight opens its comment again
     await expect(page.getByRole('textbox', { name: 'Your comment' })).toHaveValue('Mine too, on Monday.');
     await page.getByRole('button', { name: 'Close', exact: true }).click();
@@ -298,6 +301,34 @@ test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the c
     await expect(page.locator('#quest, #quest-write, #quest-transcript')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(/Open today’s practice|Xperiencify/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});
+
+// The highlights follow the student (2026-12-04, the owner: "ok, build it"): one made on the computer shows on the phone
+// from the sealed shelf; changed or removed here, the change goes to the computer as a sealed note and shows at once.
+test('a highlight made on the computer shows on the phone, and a change made here goes back', async ({ browser }, testInfo) => {
+  const at = '2026-12-04T09:00:00.000Z';
+  const tmarks = { 'SQ01-2': [{ id: 'c1', quote: 'notice the Tyrant', prefix: '', suffix: '', comment: 'From my computer', at, updated_at: at }] };
+  const { page, context, errors, notes } = await phone(browser, testInfo, { weeks: NEW_WEEKS, tmarks });
+  try {
+    await page.locator('#quest-tile').click();
+    await page.locator('.qn-wl.qn-now').click();
+    await page.getByRole('button', { name: 'Group Calls ›' }).click();
+    await page.locator('.qn-call').click();
+    await page.locator('.qn-fold').click();
+    await expect(page.locator('mark.qn-hl-note')).toHaveText('notice the Tyrant');
+    await page.locator('mark.qn-hl-note').click();
+    await expect(page.getByRole('textbox', { name: 'Your comment' })).toHaveValue('From my computer');
+    await page.getByRole('textbox', { name: 'Your comment' }).fill('Changed on my phone');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect.poll(() => notes.filter((n) => n.kind === 'quest_tmark').map((n) => [n.op, n.k, n.id, n.comment])).toEqual([['comment', 'SQ01-2', 'c1', 'Changed on my phone']]);
+    await page.locator('mark.qn-hl-note').click();
+    await expect(page.getByRole('textbox', { name: 'Your comment' })).toHaveValue('Changed on my phone');
+    await page.getByRole('button', { name: 'Remove highlight' }).click();
+    await page.getByRole('button', { name: 'Tap again to remove' }).click();
+    await expect(page.locator('mark.qn-hl')).toHaveCount(0);
+    await expect.poll(() => notes.filter((n) => n.kind === 'quest_tmark').map((n) => n.op)).toEqual(['comment', 'remove']);
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });
@@ -361,6 +392,56 @@ test('a lesson plays through hls.js on Android, and with the phone’s own playe
       expect(errors).toEqual([]);
     } finally { await context.close(); }
   }
+});
+
+// A lesson's words (2026-12-04, the owner's wish): Daniel's script under the film, from the cloud only when opened; a
+// chapter's name over its paragraphs; a time plays from there; words are highlighted under the lesson's own key.
+test('a lesson shows its words: a time plays from there, words can be highlighted', async ({ browser }, testInfo) => {
+  const FILM = '0b9f6c1e-2d3a-4f5b-8c7d-9e0f1a2b3c4d';
+  const weeks = [{ ...NEW_WEEKS[0], films: [{ id: FILM, title: 'Center of the Head', duration: 195, chapters: [{ at: 0, title: 'Where it is' }, { at: 30, title: 'Finding it' }] }, ...NEW_WEEKS[0].films],
+    film_transcripts: { [FILM]: [{ at: 0, text: 'An aspect of your STOP training is called the Center of the Head.', chapter: 'Where it is' },
+      { at: 31.5, text: 'So it is right about here, and back a little bit.' }] } }];
+  const { page, context, errors } = await phone(browser, testInfo, { weeks });
+  try {
+    await page.locator('#quest-tile').click();
+    await page.locator('.qn-wl.qn-now').click();
+    await page.locator('.qn-film').first().click();
+    // Under the film: the chapters, then the transcript, each shut until tapped.
+    const folds = page.locator('.qn-lesson > .qn-trfold');
+    await expect(folds.locator('.qn-fold b')).toHaveText(['THE CHAPTERS OF THIS LESSON', 'THE TRANSCRIPT']);
+    await expect(page.locator('.qn-ch')).toHaveCount(2);
+    await expect(page.locator('.qn-ch').first()).toBeHidden();
+    await folds.nth(0).locator('.qn-fold').click();
+    await expect(page.locator('.qn-ch').first()).toBeVisible();
+    await folds.nth(0).locator('.qn-fold').click();
+    await expect(page.locator('.qn-ch').first()).toBeHidden();
+    const fold = folds.nth(1);
+    await fold.locator('.qn-fold').click();
+    await expect(page.locator('.qn-lesson')).toHaveClass(/qn-lesson-reading/);
+    await expect(fold.locator('h3.qn-trch')).toHaveText(['Where it is']);
+    await expect(fold.locator('.qn-at-go')).toHaveText(['0:00', '0:31']);
+    await expect(fold.getByPlaceholder('Search the lesson')).toBeVisible();
+    await fold.locator('.qn-at-go').nth(1).click();
+    expect(await page.locator('video.qn-video').evaluate((v) => v.currentTime)).toBe(31);
+    // The paragraph being said is marked.
+    await page.locator('video.qn-video').dispatchEvent('timeupdate');
+    await expect(fold.locator('p.qn-lsn.qn-now .qn-said')).toHaveText('So it is right about here, and back a little bit.');
+    // Select words and Highlight: kept on this phone under the lesson's key.
+    const words = fold.locator('p.qn-lsn .qn-said').nth(1);
+    await words.evaluate((node) => {
+      const text = node.firstChild;
+      const r = document.createRange(); r.setStart(text, 3); r.setEnd(text, 23);
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    await words.dispatchEvent('touchend').catch(() => {});
+    await words.dispatchEvent('mouseup').catch(() => {});
+    await page.locator('.qn-pick').getByRole('button', { name: 'Highlight' }).click();
+    await expect(fold.locator('mark.qn-hl')).toHaveText('it is right about here');
+    const kept = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('sovran.phone.qn-mark')).map((k) => localStorage.getItem(k)).join(' '));
+    expect(kept).toContain(`SQ01-2~${FILM}`);
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
 });
 
 // A lesson's own cover (2026-11-29, the owner's wish): fetched once with the phone's key from the cloud's picture store, on
