@@ -12,7 +12,7 @@
 :root {
   --white: #fbfbfb; --charcoal: #302d2d; --crimson: #c71f42; --gold: #d9c14b;
   --yellow: #ffe500; --violet: #733bc4; --turquoise: #2fc5c9; --turquoise-text: #177f82; --green: #059e30;
-  --bg: #fbfbfb; --text: #302d2d; --muted: #555151; --faint: #7b7777; --border: #d4d1d1;
+  --bg: #fbfbfb; --text: #302d2d; --muted: #555151; --faint: #7b7777; --border: #aaa6a6; /* section lines: clearly seen, still 1 px (the owner, 4 Dec 2026) */
   /* A box: its ground, the words on it, its quieter words, its hairline, a chip inside it, and its Save. */
   --card: #555151; --on-card: #fbfbfb; --on-card-muted: #eceaea; --card-line: #6f6a6a; --card-edge: transparent; --chip: #686363;
   --save: #c71f42; --on-save: #fbfbfb; --soft: #eceaea;
@@ -23,8 +23,8 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1f1d1d; --text: #eceaea; --muted: #aaa6a6; --faint: #8c8888; --border: #413d3d; --turquoise-text: #2fc5c9;
-    --card: #2a2727; --card-line: #3a3636; --card-edge: #3a3636; --chip: #363232; --save: #c71f42; --on-save: #fbfbfb; --soft: #363232;
+    --bg: #1f1d1d; --text: #eceaea; --muted: #aaa6a6; --faint: #8c8888; --border: #555151; --turquoise-text: #2fc5c9;
+    --card: #2a2727; --card-line: #555151; --card-edge: #3a3636; --chip: #363232; --save: #c71f42; --on-save: #fbfbfb; --soft: #363232;
   }
 }
 * { box-sizing: border-box; }
@@ -695,8 +695,8 @@ body.in-qn .page { padding-bottom: 0; }
    about 75% taller than before (the owner, 3 Dec 2026; it was "Talk to me." in the words' own colour). While writing,
    the box grows with the words up to half the screen, then the words scroll inside it (the owner, 30 Nov 2026).
    Where it goes and Save show once there are words. */
-:root { --home-card: #fbfbfb; --home-edge: #d4d1d1; --home-chip: #fbfbfb; --home-chip-edge: #d4d1d1; --home-arrow: #733bc4; }
-@media (prefers-color-scheme: dark) { :root { --home-card: #2a2727; --home-edge: #3a3636; --home-chip: #363232; --home-chip-edge: #363232; --home-arrow: #b48ef0; } }
+:root { --home-card: #fbfbfb; --home-edge: #aaa6a6; --home-chip: #fbfbfb; --home-chip-edge: #d4d1d1; --home-arrow: #733bc4; }
+@media (prefers-color-scheme: dark) { :root { --home-card: #2a2727; --home-edge: #555151; --home-chip: #363232; --home-chip-edge: #363232; --home-arrow: #b48ef0; } }
 .choose {
   --card: var(--home-card); --card-edge: var(--home-edge); --card-line: var(--home-edge); --chip: var(--home-chip);
   --on-card: var(--text); --on-card-muted: var(--muted); gap: 14px;
