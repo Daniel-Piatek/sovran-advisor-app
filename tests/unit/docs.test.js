@@ -50,6 +50,7 @@ test('every file a page names exists', () => {
 test('a page without a title is not a page; the header is read', () => {
   assert.equal(parseDoc('x', 'no header'), null);
   assert.deepEqual(parseDoc('x', '---\ntitle: X\nmodule: tasks\npaths: ^/x$\n---\nWords'), { id: 'x', title: 'X', module: 'tasks', paths: '^/x$', markdown: 'Words' });
+  assert.deepEqual(parseDoc('x', '---\r\ntitle: X\r\nmodule: tasks\r\n---\r\nWords\r\n'), { id: 'x', title: 'X', module: 'tasks', paths: '', markdown: 'Words' }, 'Windows line ends');
 });
 
 test('on in a new install; off: no pages and no docs_read; on, only the pages of modules that are on', () => {

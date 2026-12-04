@@ -64,10 +64,18 @@ export function localStatus(dataDir, env = process.env, which = 'ears') {
   return { state: 'missing' };
 }
 
+// On Windows, Windows' own tar (System32), not one from Git's Unix tools that may come first on the PATH: that GNU tar
+// reads C:\… as a computer to connect to, and the unpacking failed (Windows test, Dec 2026).
+export function tarProgram(platform = process.platform, env = process.env, exists = fs.existsSync) {
+  if (platform !== 'win32') return 'tar';
+  const own = path.win32.join(env.SystemRoot || env.windir || 'C:\\Windows', 'System32', 'tar.exe');
+  return exists(own) ? own : 'tar';
+}
+
 function untar(archive, into, members) {
   return new Promise((resolve, reject) => {
     // bsdtar (Mac, Windows) and GNU tar both read .tar.bz2 with -j, and take the members (files or folders) to keep.
-    const child = spawn('tar', ['-xjf', archive, '-C', into, ...members], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+    const child = spawn(tarProgram(), ['-xjf', archive, '-C', into, ...members], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
     let err = '';
     child.stderr.on('data', (d) => { err += d; });
     child.on('error', reject);

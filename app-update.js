@@ -108,7 +108,9 @@ export async function whereAmI({ appDir, gitPath }) {
   try { g = await gitIn(appDir, gitPath); } catch (err) { return { can: false, why: err.kind, message: err.message }; }
   const top = await g(['rev-parse', '--show-toplevel']);
   const same = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b); // C: or c:
-  if (top.code !== 0 || !same(fs.realpathSync(top.stdout.trim()), fs.realpathSync(appDir))) {
+  // realpathSync.native: on Windows a folder can be named the short way too (C:\Users\RUNNER~1\…); only the native
+  // one gives the same long name git does, so the same folder is not taken for a copy without git (Windows test, Dec 2026).
+  if (top.code !== 0 || !same(fs.realpathSync.native(top.stdout.trim()), fs.realpathSync.native(appDir))) {
     // A copy from a zip (no .git of its own): it can still update, by becoming a git copy first (adoptZipCopy).
     const zip = !fs.existsSync(path.join(appDir, '.git')) && fs.existsSync(path.join(appDir, 'app-update.js')) && fs.existsSync(path.join(appDir, '.gitignore'));
     return { can: false, why: 'no_git_copy', zip, message: 'This copy was installed without git (from a zip), so it cannot update itself.' };

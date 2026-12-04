@@ -22,7 +22,7 @@ import {
   localDay, isDay, listJournals, createJournal, deleteJournal, checkEntryInput, createEntry, getEntry,
   entriesOfDay, entriesBefore, entryDays, updateEntry, deleteEntry, restoreEntry, listDeletedEntries, searchEntries,
 } from './entries.js';
-import { storeFile, getFile, filesDir, showsInline } from './files.js';
+import { storeFile, getFile, filesDir, showsInline, MAX_FILE_BYTES } from './files.js';
 import { listTaskFiles, addTaskFile, removeTaskFile } from './task-files.js';
 import {
   checkCaptureInput, createCapture, getCapture, waitingCaptures, waitingCount, updateCapture, sortCapture, letGo,
@@ -591,6 +591,13 @@ export function startServer({
       if (!name) return sendJson(res, 400, { error: 'Send the file name in X-File-Name.' });
       let decoded;
       try { decoded = decodeURIComponent(name); } catch { return sendJson(res, 400, { error: 'X-File-Name is not valid.' }); }
+      // Too large by its own size: said at once, and what is still coming is read and dropped, so the page gets the
+      // answer. Cut off half way instead, a Windows browser got no answer and the note said nothing (Windows test, Dec 2026).
+      if (Number(req.headers['content-length']) > MAX_FILE_BYTES) {
+        req.resume();
+        res.setHeader('Connection', 'close');
+        return sendJson(res, 413, { error: `A file can be at most ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB.` });
+      }
       const { file, created } = await storeFile(db, dataDir, req, { name: decoded, type: req.headers['content-type'] });
       return sendJson(res, created ? 201 : 200, file);
     }

@@ -1,0 +1,154 @@
+# Sovran Central on a Windows computer (GitHub's free Windows 2022 machine), with a Linux machine beside it for
+# comparison: a test that fails on both is not a Windows problem.
+# The Windows job follows INSTALL.md "On Windows" step by step, as a student's AI would: clone into
+# %USERPROFILE%\Sovran Advisor (a folder name with a space), npm.cmd install --omit=dev, the shortcut, then
+# start-windows.cmd, and checks the app answers at http://127.0.0.1:3300. Then the unit tests and the browser tests.
+# Runs by hand (Actions › Windows test › Run workflow) and on pull requests that touch it.
+name: Windows test
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/windows-test.yml']
+permissions:
+  contents: read
+jobs:
+  install:
+    name: Install as a student (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: "Step 0: the computer can run it"
+        run: |
+          [Environment]::OSVersion.Version
+          [Environment]::Is64BitOperatingSystem
+          try { winget --version } catch { 'winget: not here (the guide then uses the download pages)' }
+      - name: "Steps 1-2: Node, Git, download the app"
+        run: |
+          node -v
+          git --version
+          git clone https://github.com/${{ github.repository }}.git "$env:USERPROFILE\Sovran Advisor"
+          cd "$env:USERPROFILE\Sovran Advisor"
+          # On main, as a student's copy is, but at this pull request's version, so Updates can be looked at too.
+          git checkout -q -B main ${{ github.event.pull_request.head.sha || github.sha }}
+          "line ends in the student's copy: $((git ls-files --eol docs/planner.md start-windows.cmd) -join ' | ')"
+      - name: "Step 3: install what it needs"
+        run: |
+          cd "$env:USERPROFILE\Sovran Advisor"
+          npm.cmd install --omit=dev
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: "Step 4: the shortcut"
+        run: |
+          cd "$env:USERPROFILE\Sovran Advisor"
+          node scripts\windows-shortcut.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $desk = [Environment]::GetFolderPath('Desktop'); $prog = [Environment]::GetFolderPath('Programs')
+          foreach ($f in @("$desk\Sovran Central.lnk", "$prog\Sovran Central.lnk")) {
+            if (Test-Path -LiteralPath $f) {
+              $s = (New-Object -ComObject WScript.Shell).CreateShortcut($f)
+              "FOUND $f -> $($s.TargetPath)"
+              if (-not (Test-Path -LiteralPath $s.TargetPath)) { "TARGET MISSING"; exit 1 }
+            } else { "MISSING $f" }
+          }
+      - name: "Step 6: double-click the shortcut, the app opens at 127.0.0.1:3300"
+        run: |
+          cd "$env:USERPROFILE\Sovran Advisor"
+          $p = Start-Process -FilePath cmd.exe -ArgumentList '/c', 'start-windows.cmd > "%TEMP%\sovran-window.txt" 2>&1' -WorkingDirectory (Get-Location) -PassThru -WindowStyle Hidden
+          $up = $false
+          for ($i = 0; $i -lt 120; $i++) {
+            try { $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3300/api/health -TimeoutSec 2; if ($r.StatusCode -eq 200) { $up = $true; break } } catch { }
+            Start-Sleep -Seconds 1
+          }
+          "--- the black window said:"; Get-Content "$env:TEMP\sovran-window.txt" -ErrorAction SilentlyContinue
+          if (-not $up) { "The app did not answer within 2 minutes."; exit 1 }
+          "health: $($r.Content)"
+          $page = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3300/ -TimeoutSec 10
+          "home page: HTTP $($page.StatusCode), $($page.Content.Length) characters"
+          if ($page.StatusCode -ne 200) { exit 1 }
+          "--- Help pages (the ? beside each page):"
+          $docs = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3300/api/docs -TimeoutSec 10).Content | ConvertFrom-Json
+          "help pages: $($docs.Count)"
+          if ($docs.Count -lt 10) { "Too few help pages."; exit 1 }
+          "--- Settings > Updates, Look for a new version:"
+          $look = (Invoke-WebRequest -UseBasicParsing -Method Post -ContentType 'application/json' -Body '{}' http://127.0.0.1:3300/api/update/check -TimeoutSec 120).Content
+          $look
+          if ($look -match 'without git|own branch') { "Updates do not work in this copy."; exit 1 }
+          "--- shortcut opened again while it runs (should only open the browser):"
+          cmd.exe /c start-windows.cmd
+          "--- Settings > Restart (app should come back in the same window):"
+          try { Invoke-WebRequest -UseBasicParsing -Method Post -ContentType 'application/json' -Body '{}' http://127.0.0.1:3300/api/restart -TimeoutSec 5 | Out-Null; "restart asked" } catch { "restart call: $($_.Exception.Message)" }
+          Start-Sleep -Seconds 3
+          $back = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            try { $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3300/api/health -TimeoutSec 2; if ($r.StatusCode -eq 200) { $back = $true; break } } catch { }
+            Start-Sleep -Seconds 1
+          }
+          "back after restart: $back"
+          "--- the black window said:"; Get-Content "$env:TEMP\sovran-window.txt" -ErrorAction SilentlyContinue
+          try { Invoke-WebRequest -UseBasicParsing -Method Post -ContentType 'application/json' -Body '{}' http://127.0.0.1:3300/api/quit -TimeoutSec 5 | Out-Null } catch { }
+          if (-not $back) { exit 1 }
+
+  tests:
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Unit tests
+        id: unit
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: bash
+        run: node --test --test-timeout=60000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=unit.xml "tests/unit/**/*.test.js"
+      - run: npx playwright install chromium --only-shell
+      - name: Browser tests (computer screen)
+        id: e2e
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 90
+        run: |
+          set +e
+          npx playwright test --project=desktop --reporter=line,json --retries=1 > e2e-run.txt 2>&1
+          code=$?
+          grep -E '^\s+[0-9]+\) |passed|failed|flaky|skipped|did not run' e2e-run.txt | grep -v '^\s\s\s\s' | tail -200
+          echo "--- why each failed (the first lines of its error):"
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync("e2e.json", "utf8"));
+            const walk = (s) => [...(s.specs || []).flatMap((sp) => sp.tests.map((t) => ({ sp, t }))), ...(s.suites || []).flatMap(walk)];
+            for (const { sp, t } of r.suites.flatMap(walk)) {
+              if (t.status !== "unexpected" || sp.title.includes("uses the accent")) continue; // the accent ones fail on Linux too
+              const res = t.results[t.results.length - 1] || {};
+              const msg = String(res.error?.message || "").replace(/\x1b\[[0-9;]*m/g, "").split("\n").slice(0, 8).join("\n    ");
+              console.log(`* ${sp.file}:${sp.line} ${sp.title}\n    ${msg}`);
+            }' | head -400
+          exit $code
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.os }}
+          path: |
+            unit.xml
+            e2e.json
+            e2e-run.txt
+          if-no-files-found: ignore
+      - name: Result
+        shell: bash
+        run: |
+          echo "unit: ${{ steps.unit.outcome }}  browser: ${{ steps.e2e.outcome }}"

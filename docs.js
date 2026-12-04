@@ -20,7 +20,8 @@ export const DOCS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 
 export const HOW_IT_WORKS = '## How it works';
 
 // Reads one page: its header and its words. A page without a title is not a page.
-export function parseDoc(id, text) {
+export function parseDoc(id, raw) {
+  const text = raw.replace(/\r\n/g, '\n'); // a Windows copy may have \r\n line ends (Git's default there)
   const match = text.match(/^---\n([\s\S]*?)\n---\n?/);
   const head = {};
   for (const line of (match?.[1] ?? '').split('\n')) {
