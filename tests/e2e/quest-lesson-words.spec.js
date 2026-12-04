@@ -44,6 +44,9 @@ test('a lesson shows its words; a time plays from there; words can be highlighte
     await page.locator('video.qd-video').dispatchEvent('timeupdate');
     await expect(lines.locator('p.qd-lsn.qd-now')).toHaveCount(1);
     await expect(lines.locator('p.qd-lsn.qd-now .qd-at-go')).toHaveText('1:15');
+    // The gold stripe sits inside the scroll box, so it is seen (a stripe outside it was cut off, the owner, 4 Dec).
+    const inside = await lines.locator('p.qd-lsn.qd-now').evaluate((p) => p.getBoundingClientRect().left >= p.closest('.qd-lines').getBoundingClientRect().left && getComputedStyle(p).borderLeftColor !== 'rgba(0, 0, 0, 0)');
+    expect(inside).toBe(true);
 
     // Searching marks the words.
     await fold.getByPlaceholder('Search the lesson').fill('awareness');
