@@ -53,11 +53,16 @@ to paste into Terminal (Mac) or PowerShell (Windows) themselves.
    https://github.com/Daniel-Piatek/sovran-advisor-app/archive/refs/heads/main.zip and unzip it
    to `~/Sovran Advisor`; see "Installed from a zip" under updating.)
 3. **Install what it needs:** `cd "$HOME/Sovran Advisor" && npm install --omit=dev`.
-4. **The app icon**, from the app's folder:
-   `cd "$HOME/Sovran Advisor" && npm run desktop:build && mkdir -p ~/Applications && cp -R "build/Sovran Central.app" ~/Applications/`.
-   This needs the command line developer tools (`xcode-select --install` if `xcrun` is
-   missing). Then `open "$HOME/Applications/Sovran Central.app"`. The person can drag the icon
-   to the Dock. Opening it the first time also asks the Mac to look after the app (`scripts/login-agent.js`):
+4. **The app, in Applications and the Dock:** `cd "$HOME/Sovran Advisor" && npm run desktop:install`.
+   It builds the Sovran Central app with the crown icon, puts it in the Applications folder and in
+   the Dock, and opens it (`scripts/mac-app.js`). It asks the person for nothing: no password and no
+   window. The Dock blinks once while the icon is added; tell the person that is expected. Read out
+   what it prints: if this Mac user may not add apps to the main Applications folder, the app goes
+   to their own Applications folder (`~/Applications`) instead, and still opens the same way. It
+   needs the command line developer tools, which git already brought in step 2
+   (`xcode-select --install` if `xcrun` is missing). Updates never need this step again: the icon
+   always opens the app's folder as it is now, and finds Node.js again after Node.js is upgraded.
+   Opening it the first time also asks the Mac to look after the app (`scripts/login-agent.js`):
    from then on it starts when the person logs in, stops when they log out, and starts again if it ever
    stops. macOS may show a notice "Background Items Added" for Sovran Central: tell the person that is
    expected and to leave it allowed in System Settings › General › Login Items. (Without it, the icon
@@ -224,13 +229,13 @@ said yes to losing that exact change.
      Offer: keep mine, take the new one (then make their change again on top, if they want),
      combine them (show the result before saving), or not now (`git merge --abort`, which puts
      everything back as it was). Wait for their answer, then finish with `git commit`.
-5. On a Mac, rebuild the icon (step 4 above) if the update notes say so, and also after Node.js
-   was upgraded or moved (for example by `brew upgrade node`): the icon remembers where Node.js
-   was when it was built, and does not start without it.
-   **The new name (22 Nov 2026):** if `~/Applications/Sovran Advisor.app` is there, build the icon
-   again (step 4 above), which makes `Sovran Central.app`, then move the old `Sovran Advisor.app` to
-   the Trash (it is only the old icon; nothing of theirs is in it). Tell the person to drag the new
-   icon into their Dock, and to remove the old one from the Dock if it still shows. On Windows, if the
+5. On a Mac, run `npm run desktop:install` (step 4 above) if the update notes say so, or if the icon
+   says it could not open after Node.js was upgraded or moved (icons built before 2 Dec 2026
+   remember where Node.js was and do not start without it; newer ones find it again by themselves).
+   Run it too if the icon is still only in the person's own `~/Applications`, is still called
+   `Sovran Advisor.app`, or is not in the Dock: it puts the app in the main Applications folder and
+   the Dock, removes the older icon of this same copy (it is only an icon; nothing of theirs is in
+   it), and takes the old icon out of the Dock. It asks the person for nothing. On Windows, if the
    desktop shortcut is still called "Sovran Advisor", rename it "Sovran Central".
 6. Start it again (on a Mac: open the icon, which also sets up or refreshes its start at log-in) and check that the person's own changes still work. A database from an older
    version is upgraded by the app itself, after it keeps a whole copy next to it; there is also a
