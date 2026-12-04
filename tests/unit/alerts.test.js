@@ -105,6 +105,7 @@ test('Daniel replied: an alert that opens the report, and a line in the Inbox', 
   assert.equal(inbox.length, 1);
   assert.match(inbox[0], /Daniel replied to what you told him: “It is the part of you that keeps you safe\.” .*on Help, in your sidebar/);
   setAlertSwitch(db, { id: 'answer', on: false });
+  await tick(); // the next reply must come after the moment just asked (same millisecond: the cloud counts it as seen)
   cloud.state.tells[0].messages.push({ id: 2, from_daniel: true, body: 'And one more thing.', created_at: justNow() });
   await tick();
   assert.deepEqual((await takeAlerts(db, { addToInbox: (t) => inbox.push(t) })).items, []);
