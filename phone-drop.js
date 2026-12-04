@@ -21,7 +21,7 @@ import { saveChatPart } from './chat-saves.js';
 import { libraryKey } from './sovran-library.js';
 import { takePhoneMark } from './report-marks.js';
 import { syncShelf } from './phone-shelf.js';
-import { takePhoneDone, takePhoneEntry } from './quest.js';
+import { takePhoneDone, takePhoneEntry, takePhoneTmark } from './quest.js';
 import { getProvider } from './ai.js';
 import { askCloud, groupOn, hasGroupKey, groupKeyOf, isGuideApp, GROUP_URL } from './group-feed.js';
 
@@ -192,6 +192,8 @@ function keepIncomingNote(db, box, id, note) {
         if (!note.saved) takePhoneMark(db, note);
       } else if (note.kind === 'quest_done') { // Done on a piece of Sovran Quest homework, on the phone (quest.js)
         if (!note.saved) takePhoneDone(db, note);
+      } else if (note.kind === 'quest_tmark') { // a highlight on a Quest transcript made, changed or removed on the phone (quest.js)
+        if (!note.saved) takePhoneTmark(db, note);
       } else if (body) { // the glossary's fixes now, the punctuation by the assistant soon after (tidy.js)
         const words = fixPhoneWords(db, body);
         if (note.kind === 'journal') {

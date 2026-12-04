@@ -11,9 +11,10 @@
 //   marks            { at, marks: [{ id, report, version, section_key, quote, prefix, suffix, comment, created_at,
 //                      updated_at, asks: [{ role, text }] }] }   the highlights and comments (report-marks.js)
 //   group            { at, group: { key, url } }   the phone's own Group Circle key (phone-drop.js), while Group Circle is on
-//   quest            { at, marks: [{ week, piece, done, entries, last }] }   the student's own Sovran Quest Done and journal
-//                    entries (quest.js questShelf), while Sovran Quest and Group Circle are on; Done and entries made on the phone come back
-//                    as sealed notes (phone-drop.js → takePhoneDone, takePhoneEntry)
+//   quest            { at, marks: [{ week, piece, done, entries, last }], tmarks: { key: [mark] } }   the student's own Sovran
+//                    Quest Done, journal entries and transcript highlights (quest.js questShelf), while Sovran Quest and Group
+//                    Circle are on; Done, entries and highlights made on the phone come back as sealed notes (phone-drop.js →
+//                    takePhoneDone, takePhoneEntry, takePhoneTmark)
 // Highlights and comments made on the phone come back as sealed notes (kind mark, phone-drop.js → takePhoneMark).
 // So a new report, or a highlight made on the computer, reaches the phone once this computer has been on.
 
