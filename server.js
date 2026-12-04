@@ -106,7 +106,7 @@ import { getCourse, setCourseUrl } from './course.js';
 import { listDocs, readDoc } from './docs.js';
 import { listReports, readReport, reportFile, useReports, reportsOn } from './reports.js';
 import * as group from './group-feed.js';
-import { useQuest, questOn, questPage, startWork, setDone, setTick, setFilm, setTranscriptMarks, readTranscript, cloudWeeks } from './quest.js';
+import { useQuest, questOn, questPage, startWork, setDone, setTick, setFilm, setTranscriptMarks, changeTranscriptMark, readTranscript, cloudWeeks } from './quest.js';
 import { takeAlerts, alertSwitches, setAlertSwitch } from './alerts.js';
 import { tellDaniel, listTells, markTell, tellOn, appVersion, replyOnTell, myTells, unreadTells, seenTell, askClaude } from './tell-daniel.js';
 import { listMarksWithAsks, addMark, changeMark, removeMark, restoreMark, getMark, setMarkConversation, askNote } from './report-marks.js';
@@ -1757,7 +1757,9 @@ export function startServer({
     //   PUT  /api/quest/weeks/:n/homework/:p/done         { on }
     //   PUT  /api/quest/ticks                             { week, day, practice, count }: a ring on Every day
     //   PUT  /api/quest/films/:id                         { at, max, done, week }: where a lesson was left
-    //   PUT  /api/quest/marks/:weekKey                    { marks }: the highlights on that call's transcript
+    //   PUT  /api/quest/marks/:key                        { marks }: all the highlights on that transcript (the older way)
+    //   POST /api/quest/marks/:key                        { mark }: one highlight added → { marks } (shared with the phone)
+    //   PATCH/DELETE /api/quest/marks/:key/:id            { comment } / nothing: its comment changed, or it removed → { marks }
     //   GET  /api/quest/covers/<group>/<name>.jpg         a lesson's cover picture (kept on this computer once fetched)
     if (url.pathname === '/api/quest' || url.pathname.startsWith('/api/quest/')) {
       if (!questOn(db)) return sendJson(res, 409, { error: 'Quest is switched off in Settings › Modules.' });
@@ -1780,8 +1782,11 @@ export function startServer({
         if (url.pathname === '/api/quest/ticks' && req.method === 'PUT') return sendJson(res, 200, setTick(db, await readJson(req)));
         hit = m(/^\/api\/quest\/films\/([A-Za-z0-9_.:-]{1,80})$/);
         if (hit && req.method === 'PUT') return sendJson(res, 200, setFilm(db, hit[1], await readJson(req)));
-        hit = m(/^\/api\/quest\/marks\/([A-Za-z0-9_-]{1,20}-\d{1,3})$/);
-        if (hit && req.method === 'PUT') return sendJson(res, 200, { marks: setTranscriptMarks(db, hit[1], (await readJson(req)).marks) });
+        hit = m(/^\/api\/quest\/marks\/([A-Za-z0-9_-]{1,20}-\d{1,3}(?:~[A-Za-z0-9_.:-]{1,80})?)(?:\/([A-Za-z0-9_.:-]{1,80}))?$/);
+        if (hit && !hit[2] && req.method === 'PUT') return sendJson(res, 200, { marks: setTranscriptMarks(db, hit[1], (await readJson(req)).marks) });
+        if (hit && !hit[2] && req.method === 'POST') return sendJson(res, 200, { marks: changeTranscriptMark(db, hit[1], { op: 'add', mark: (await readJson(req)).mark }) });
+        if (hit && hit[2] && req.method === 'PATCH') return sendJson(res, 200, { marks: changeTranscriptMark(db, hit[1], { op: 'comment', id: hit[2], comment: (await readJson(req)).comment }) });
+        if (hit && hit[2] && req.method === 'DELETE') return sendJson(res, 200, { marks: changeTranscriptMark(db, hit[1], { op: 'remove', id: hit[2] }) });
         return sendJson(res, 404, { error: 'Not found' });
       } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message, code: err.code }); throw err; }
     }

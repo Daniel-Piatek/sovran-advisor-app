@@ -13,7 +13,8 @@
 //   /quest/week-<n>/transcript      (an older link) that week's call, with the transcript open
 //
 // What is kept where: ticks, where each lesson was left and the transcript highlights are kept on this computer
-// (PUT /api/quest/ticks, /films/:id, /marks/:week; quest.js on the server); homework Done as before.
+// (PUT /api/quest/ticks, /films/:id; POST, PATCH, DELETE /marks/:key; quest.js on the server); homework Done as before.
+// The highlights are shared with go Sovran on the phone (2026-12-04), through its sealed shelf and notes.
 
 import { el, icon, request } from './ui.js';
 import { screen, app, navigate, openAssistantWith, onLeave } from './shell.js';
@@ -190,6 +191,19 @@ async function load() {
   }
 }
 const sampleKept = { ticks: {}, films: {}, tmarks: {} };
+// While a transcript is open, highlights made on go Sovran meanwhile show on it (2026-12-04), never while words are
+// being chosen or a box is open.
+async function freshMarks() {
+  const lines = document.querySelector('.qd-lines[data-week]');
+  if (sample || !lines || document.querySelector('.quest-dialog') || !window.getSelection()?.isCollapsed) return;
+  try {
+    const got = (await request('GET', '/api/quest')).kept?.tmarks ?? {};
+    const k = lines.dataset.week;
+    if (JSON.stringify(got[k] ?? []) === JSON.stringify(marksOf(k))) return;
+    kept.tmarks = got;
+    if (!document.querySelector('.quest-dialog') && window.getSelection()?.isCollapsed) lines.redraw?.();
+  } catch { /* offline for a moment: next time */ }
+}
 
 // ---- The screens ----
 export async function showQuestNew(sub) {
@@ -204,7 +218,11 @@ export async function showQuestNew(sub) {
   draw(String(sub ?? ''));
   clearInterval(timer);
   // The call's box comes and goes by the clock: look again each half minute while a Quest screen is open.
-  timer = setInterval(() => { if (!location.pathname.startsWith('/quest')) { clearInterval(timer); return; } if (!/\/lesson\/|\/how\//.test(location.pathname) && !document.querySelector('.qd-trbody:not([hidden])')) draw(location.pathname.replace(/^\/quest\/?/, '')); }, 30_000);
+  timer = setInterval(() => {
+    if (!location.pathname.startsWith('/quest')) { clearInterval(timer); return; }
+    if (document.querySelector('.qd-trbody:not([hidden])')) { freshMarks(); return; }
+    if (!/\/lesson\/|\/how\//.test(location.pathname)) draw(location.pathname.replace(/^\/quest\/?/, ''));
+  }, 30_000);
   onLeave(() => { stopPlayer(); hidePick(); clearInterval(timer); });
 }
 
@@ -634,11 +652,20 @@ function fillTranscript(w, k, body, tools) {
 
 // ---- Selected words: Highlight, Comment, Save to my Inbox, Ask Sovran Advisor ----
 const marksOf = (k) => kept.tmarks[k] ?? [];
-async function saveMarks(k, list) {
+// One change at a time (2026-12-04): the computer answers with the transcript's whole list, which also brings in what
+// was done on go Sovran meanwhile (quest.js changeTranscriptMark).
+async function saveMarks(k, list, change) {
   const was = marksOf(k);
   kept.tmarks = { ...kept.tmarks, [k]: list };
   if (sample) return;
-  try { await request('PUT', `/api/quest/marks/${encodeURIComponent(k)}`, { marks: list }); } catch { kept.tmarks = { ...kept.tmarks, [k]: was }; document.querySelector('.qd-lines[data-week]')?.redraw?.(); }
+  const path = `/api/quest/marks/${encodeURIComponent(k)}`;
+  try {
+    const answer = change.op === 'add' ? await request('POST', path, { mark: change.mark })
+      : change.op === 'comment' ? await request('PATCH', `${path}/${encodeURIComponent(change.id)}`, { comment: change.comment })
+        : await request('DELETE', `${path}/${encodeURIComponent(change.id)}`);
+    if (Array.isArray(answer?.marks)) kept.tmarks = { ...kept.tmarks, [k]: answer.marks };
+  } catch { kept.tmarks = { ...kept.tmarks, [k]: was }; }
+  document.querySelector('.qd-lines[data-week]')?.redraw?.();
 }
 function drawMarks(lines, k) {
   for (const m of marksOf(k)) {
@@ -706,7 +733,8 @@ window.addEventListener('scroll', () => { if (pick && !pick.hidden) hidePick(); 
 function keepMark(comment) {
   if (!chosen) return;
   const { k, quote, prefix, suffix, lines } = chosen;
-  saveMarks(k, [...marksOf(k), { id: newId(), quote, prefix, suffix, comment: comment.trim(), at: new Date().toISOString() }]);
+  const mark = { id: newId(), quote, prefix, suffix, comment: comment.trim(), at: new Date().toISOString() };
+  saveMarks(k, [...marksOf(k), mark], { op: 'add', mark });
   window.getSelection()?.removeAllRanges();
   closeDialog(); hidePick();
   lines.redraw?.();
@@ -730,7 +758,7 @@ function markDialog({ quote, comment = '', save, mark = null, k = null }) {
   let sure = false;
   const remove = mark ? el('button', { type: 'button', class: 'button', onclick: () => {
     if (!sure) { sure = true; remove.textContent = 'Click again to remove'; return; }
-    saveMarks(k, marksOf(k).filter((m) => m.id !== mark.id));
+    saveMarks(k, marksOf(k).filter((m) => m.id !== mark.id), { op: 'remove', id: mark.id });
     closeDialog();
     document.querySelector('.qd-lines[data-week]')?.redraw?.();
   } }, 'Remove highlight') : null;
@@ -774,7 +802,7 @@ document.addEventListener('click', (event) => {
   const m = marksOf(k).find((x) => x.id === hit.dataset.qmark);
   if (!m) return;
   markDialog({ quote: m.quote, comment: m.comment, mark: m, k, save: (words) => {
-    saveMarks(k, marksOf(k).map((x) => (x.id === m.id ? { ...x, comment: words.trim() } : x)));
+    saveMarks(k, marksOf(k).map((x) => (x.id === m.id ? { ...x, comment: words.trim() } : x)), { op: 'comment', id: m.id, comment: words.trim() });
     closeDialog();
     lines.redraw?.();
   } });

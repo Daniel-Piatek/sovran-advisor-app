@@ -52,7 +52,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => server.close());
 
-async function phone(browser, testInfo, { guide = false, weeks = WEEKS, questLinks = {}, query = '' } = {}) {
+async function phone(browser, testInfo, { guide = false, weeks = WEEKS, questLinks = {}, query = '', tmarks = null } = {}) {
   const link = { box: randomB64(16), drop: randomB64(32), key: randomB64(32) };
   const phoneKey = `phone_${randomB64(32)}`;
   const cloud = fakeGroupCloud({ students: { sovran_madeupmadeupmadeupmadeup: { id: 'client-aaaaaaaaaaaa', name: 'Maya', group: 'SQ01' } },
@@ -67,7 +67,7 @@ async function phone(browser, testInfo, { guide = false, weeks = WEEKS, questLin
   const shelfAt = new Date(Date.now() - 3600_000).toISOString();
   const shelf = [
     { name: 'group', updated_at: shelfAt, sealed: await seal(link.key, { at: shelfAt, group: { key: phoneKey, url: GROUP } }) },
-    { name: 'quest', updated_at: shelfAt, sealed: await seal(link.key, { at: shelfAt, marks: [{ week: 'SQ01-2', piece: 1, done: true, entries: 1, last: '2026-11-24' }] }) },
+    { name: 'quest', updated_at: shelfAt, sealed: await seal(link.key, { at: shelfAt, marks: [{ week: 'SQ01-2', piece: 1, done: true, entries: 1, last: '2026-11-24' }], ...(tmarks ? { tmarks } : {}) }) },
   ];
   const notes = [];
   await page.route(READ, closedRead);
@@ -269,6 +269,9 @@ test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the c
     await page.getByRole('textbox', { name: 'Your comment' }).fill('Mine too, on Monday.');
     await page.getByRole('button', { name: 'Save comment' }).click();
     await expect(page.locator('mark.qn-hl-note')).toHaveText('came out at work');
+    // Both go to the computer, sealed (2026-12-04: the highlights follow the student).
+    await expect.poll(() => notes.filter((n) => n.kind === 'quest_tmark').map((n) => [n.op, n.k, n.quote, n.comment]))
+      .toEqual([['add', 'SQ01-2', 'notice the Tyrant', ''], ['add', 'SQ01-2', 'came out at work', 'Mine too, on Monday.']]);
     await page.locator('mark.qn-hl-note').click(); // a highlight opens its comment again
     await expect(page.getByRole('textbox', { name: 'Your comment' })).toHaveValue('Mine too, on Monday.');
     await page.getByRole('button', { name: 'Close', exact: true }).click();
@@ -298,6 +301,34 @@ test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the c
     await expect(page.locator('#quest, #quest-write, #quest-transcript')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(/Open today’s practice|Xperiencify/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});
+
+// The highlights follow the student (2026-12-04, the owner: "ok, build it"): one made on the computer shows on the phone
+// from the sealed shelf; changed or removed here, the change goes to the computer as a sealed note and shows at once.
+test('a highlight made on the computer shows on the phone, and a change made here goes back', async ({ browser }, testInfo) => {
+  const at = '2026-12-04T09:00:00.000Z';
+  const tmarks = { 'SQ01-2': [{ id: 'c1', quote: 'notice the Tyrant', prefix: '', suffix: '', comment: 'From my computer', at, updated_at: at }] };
+  const { page, context, errors, notes } = await phone(browser, testInfo, { weeks: NEW_WEEKS, tmarks });
+  try {
+    await page.locator('#quest-tile').click();
+    await page.locator('.qn-wl.qn-now').click();
+    await page.getByRole('button', { name: 'Group Calls ›' }).click();
+    await page.locator('.qn-call').click();
+    await page.locator('.qn-fold').click();
+    await expect(page.locator('mark.qn-hl-note')).toHaveText('notice the Tyrant');
+    await page.locator('mark.qn-hl-note').click();
+    await expect(page.getByRole('textbox', { name: 'Your comment' })).toHaveValue('From my computer');
+    await page.getByRole('textbox', { name: 'Your comment' }).fill('Changed on my phone');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect.poll(() => notes.filter((n) => n.kind === 'quest_tmark').map((n) => [n.op, n.k, n.id, n.comment])).toEqual([['comment', 'SQ01-2', 'c1', 'Changed on my phone']]);
+    await page.locator('mark.qn-hl-note').click();
+    await expect(page.getByRole('textbox', { name: 'Your comment' })).toHaveValue('Changed on my phone');
+    await page.getByRole('button', { name: 'Remove highlight' }).click();
+    await page.getByRole('button', { name: 'Tap again to remove' }).click();
+    await expect(page.locator('mark.qn-hl')).toHaveCount(0);
+    await expect.poll(() => notes.filter((n) => n.kind === 'quest_tmark').map((n) => n.op)).toEqual(['comment', 'remove']);
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });
