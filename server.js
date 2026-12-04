@@ -45,6 +45,7 @@ import { createBoard, getBoard, renameBoard, setBackground, addItem, changeItem,
 import { addStroke, removeStroke, strokesToText, clearStrokes, restoreStrokes } from './ink.js';
 import { listVersions, getVersion, compareVersions, latestVersion } from './versions.js';
 import { makeUpdater, updateStatus, checkForUpdate, readState as readUpdateState, CHECK_EVERY_MS } from './app-update.js';
+import { recoverUpdate } from './update-recover.js';
 import { saveWithMerge, listClashes, resolveClash, takeClashNotes } from './merge.js';
 import { createComment, replyTo, listThreads as listCommentThreads, changeComment, deleteComment, getComment, askText } from './comments.js';
 import { listBlocks, setFolded, searchBullets, bulletDetail, usedIn } from './blocks.js';
@@ -2642,6 +2643,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       } catch (err) { console.error(`Could not open the Sovran Central window: ${err.message}`); }
     }
   }
+  // An update or a going back that was cut off (the computer switched off half way) is put back before the notes are
+  // opened (update-recover.js); Settings › Updates says what was done.
+  try {
+    const root = path.dirname(fileURLToPath(import.meta.url));
+    const recovered = recoverUpdate({ appDir: root, dataDir: process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(root, 'data') });
+    if (recovered) console.log(recovered.message);
+  } catch (err) { console.error(`An update that was cut off could not be put back: ${err.message}`); }
   let app = null; // set once started: going back from an update closes it before the version before starts
   // Ends the app with the database closed. Never hangs on the way out: what is saved is saved.
   const stop = async (code) => {

@@ -7,6 +7,7 @@
 import { el, request, shortDate, clockTime } from './ui.js';
 
 const STILL_MS = 3 * 60 * 1000; // a step unchanged this long: say what to do
+const RECOVERED_SHOWN_MS = 7 * 24 * 60 * 60 * 1000; // a cut-off update put back: said for a week
 const SHOWN = 8; // what is new: the first few, then "and N more"
 const MARKS = { waiting: '○', doing: '…', done: '✓', skipped: '–', failed: '✕' };
 const HELP_LINE = 'Still stuck? Post in the Sovran WhatsApp group with a screenshot of this page.';
@@ -149,6 +150,13 @@ export function updatesSection() {
 
     if (!progress?.running && !progress?.result?.restarting) {
       if (s.problem) parts.push(say(s.problem, 'capture-problem'));
+      // An update or a going back cut off half way (the computer switched off), put back at the next start
+      // (update-recover.js, 2026-12-04): said for a week after.
+      if (s.recovered && Date.now() - Date.parse(s.recovered.at) < RECOVERED_SHOWN_MS) {
+        if (s.recovered.ok) parts.push(say(s.recovered.message));
+        else parts.push(el('div', { class: 'ai-check-result', 'data-result': 'stuck', role: 'alert' },
+          el('p', { class: 'ai-check-title' }, s.recovered.message), el('p', {}, OPEN_AI), pasteLine(s.update_line), el('p', { class: 'empty' }, HELP_LINE)));
+      }
       const lookButton = button(s.check ? 'Check again' : 'Check for updates', () => look(lookButton), 'button-quiet');
       if (ready()) {
         parts.push(say(`A new version is ready, with ${s.check.behind === 1 ? 'one change' : `${s.check.behind} changes`}:`), newsList(s.check.news));

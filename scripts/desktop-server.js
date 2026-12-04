@@ -6,7 +6,6 @@ import path from 'node:path';
 import net from 'node:net';
 import os from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { SCHEMA_VERSION } from '../db.js';
 
 // What the running app says about itself: null when nothing (of ours) answers.
 export async function health(url) {
@@ -84,6 +83,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const { url, port, dataDir } = launchers[demo ? 'demo' : 'personal'];
     // The personal app on a Mac: the Mac starts it and keeps it to this log-in (login-agent.js). If that can't be
     // set up (for example it was switched off in System Settings › Login Items), it starts as before.
+    // An update cut off half way (the Mac switched off) may have left files the app cannot start with: put them back
+    // first (update-recover.js uses only Node's own modules), while nothing answers.
+    if (!demo && !(await health(url))) {
+      try {
+        const { recoverUpdate } = await import('../update-recover.js');
+        const recovered = recoverUpdate({ appDir: root, dataDir: path.join(root, dataDir) });
+        if (recovered) console.log(recovered.message);
+      } catch (error) { console.log(error.message); }
+    }
     let agent = null;
     if (!demo && process.platform === 'darwin') {
       const { ensureAgent, startAgent, steadyNode } = await import('./login-agent.js');
@@ -106,6 +114,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         const db = new DatabaseSync(file, { readOnly: true });
         const version = db.prepare('PRAGMA user_version').get().user_version;
         db.close();
+        // db.js is read only here, so a click still gets this far when an update cut off half way left it broken.
+        const { SCHEMA_VERSION } = await import('../db.js');
         if (version > SCHEMA_VERSION) throw new Error('Your data was made by a newer Sovran Central. Ask Claude to update Sovran Central, then open it again.');
       }
       const env = { ...process.env, PATH: launchPath(), PORT: port, DATA_DIR: path.join(root, dataDir) };

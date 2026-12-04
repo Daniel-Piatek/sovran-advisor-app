@@ -266,6 +266,19 @@ must answer `{"ok":true,...}` (it starts the app once on that copy, with nothing
 Then remove the `stuck` entry from `data/update.json`, start the app, and tell the person in plain words
 what happened and that it can try the update again.
 
+**If the computer switched off during an update, or while going back** (since 4 Dec 2026): the app
+puts it back by itself the next time it starts or its Mac icon is clicked (`update-recover.js`), and
+Settings › Updates says what it did. While an update runs, `data/update.json` has a `busy` entry; one
+left there means it was cut off. If the app does not open, or the person asks to "put Sovran Central
+back after an update that was cut off": stop the app (`npm run stop`), then in the app's folder run
+`node update-recover.js`; it prints what it did. An update goes back to the version before it, a going
+back that was under way stays on the update, and a going back that had finished but not yet put the
+notes from before the update in place does that. If it says it could not put things back fully, follow
+"If an update stopped half way" above. One gap: going back to a version from before 4 Dec 2026 does not
+know about this, so if that going back was cut off just before the end and the app then says its notes
+were saved by a newer version, finish step 3 of "To undo an update" by hand with `data/app.db.undo-ready`
+as the copy.
+
 **Installed from a zip (no `.git` folder in the app's folder):** never download again over it: that
 would wipe the person's changes. Make it a git copy in place instead; this changes none of its files.
 (Versions from 18 Nov 2026 on do this themselves at Settings › Updates › Check for updates; `adoptZipCopy`

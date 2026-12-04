@@ -17,6 +17,8 @@ What is kept: everything you wrote (notes, journal, people, tasks), your setting
 
 **To go back** to the version before, press **Go back to the version before** under "Updated". If the update also moved your notes forward, it says so first: your notes then go back to how they were just before the update, and anything you wrote since is kept in a copy in your backups folder, so nothing is lost. Going back is checked the same way: the version before must start on the notes it will open, or nothing changes. An older version never opens notes that a newer one moved forward: it says so instead.
 
+If your computer switches off in the middle of an update, or while going back, the app puts things back by itself the next time it starts: the version you had before, with your notes as they were. This page then says what it did, and you can try again.
+
 **Installed from a zip?** The button works for you too: the first time it looks, it makes your copy able to update itself, without changing any of your files.
 
 **If the button can't do it** (for example the update clashes with a change you made to the app yourself, or git is not on your computer), it puts everything back as it was and shows this one line. Open **Claude Code**, start a new chat, paste it and press Enter. With ChatGPT, Codex must run on your own computer, not in the cloud (in the cloud it cannot find the app): open **Terminal**, type `cd ~/"Sovran Advisor"; codex`, press Enter, then paste the line:
