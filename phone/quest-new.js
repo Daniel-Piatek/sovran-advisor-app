@@ -21,13 +21,17 @@
 //   practice ticks     this phone, for now (the summary for Daniel comes with its own step); STOP Training's count
 //                      for the day also goes to the cloud, so a time already ticked is not reminded
 //   homework Done      as before: a sealed note to the student's computer, and the computer's word back on the shelf
-//   transcript marks   this phone, for now: highlights and comments on a call's transcript (the owner, 28 Nov: "highlight
-//                      something in the transcript and make a comment if they want, and add it to their inbox or ask
-//                      Sovran Advisor about it"). Save to my Inbox sends the words to the computer's Inbox as a note.
+//   transcript marks   the student's computer, shared with this phone (2026-12-04, the owner: "ok, build it"): highlights
+//                      and comments on a transcript (the owner, 28 Nov: "highlight something in the transcript and make a
+//                      comment if they want, and add it to their inbox or ask Sovran Advisor about it"). What is done here
+//                      shows at once, travels sealed to the computer (a note, kind quest_tmark) and waits here until the
+//                      computer's copy on the shelf shows it; the computer's copy brings back what was done there.
+//                      Save to my Inbox sends the words to the computer's Inbox as a note.
 
 import { richText, plainText, transcriptLines, standing, weekKey } from './quest.js';
 import { textIndex, offsetOf, locate, wrap, wholeWords } from './anchor.js';
 import { alertsHere, allowAlerts, firstKinds } from './push.js';
+import { withPending, stillPending } from './reports.js';
 
 const $ = (id) => document.getElementById(id);
 const WEEKS = 'sovran.phone.quest-weeks';
@@ -37,7 +41,11 @@ const TICKS = 'sovran.phone.qn-ticks';   // { weekKey: { day: { practiceId: coun
 const TICK_WAIT = 'sovran.phone.qn-tick-wait'; // [{ week, day, practice, count, stop }]: rings not yet in the cloud, oldest first,
                                                // and [{ action: 'quest_mark', week, kind, item, done }]: a lesson watched, a homework Done
 const TICKS_UP = 'sovran.phone.qn-ticks-up';   // the rings made before they were shared have been sent once
-const QMARKS = 'sovran.phone.qn-marks'; // { weekKey: [{ id, quote, prefix, suffix, comment, at }] }: transcript highlights
+const QMARKS = 'sovran.phone.qn-marks'; // { key: [{ id, quote, prefix, suffix, comment, at, updated_at }] }: transcript highlights,
+                                        // as the computer last showed them (before they were shared: the ones made here)
+const QMARK_OPS = 'sovran.phone.qn-mark-ops'; // [{ op, k, id, mark?, comment?, at, sent? }]: highlights made, changed or removed
+                                              // here that the computer's copy does not show yet, oldest first
+const QMARKS_UP = 'sovran.phone.qn-marks-up'; // the highlights made before they were shared have been sent once
 const REMIND = 'sovran.phone.qn-remind'; // Training Reminders: { remind, days (0 Sunday to 6 Saturday), times ['08:00', …], sent }
 const REMIND_START = { remind: true, days: [1, 2, 3, 4, 5], times: ['08:00', '13:00', '20:00'] };
 const NTH = ['1st', '2nd', '3rd', '4th', '5th'];
@@ -182,6 +190,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   let tickWait = read(TICK_WAIT, []);
   let tried = read(TRIED, {});
   let qmarks = read(QMARKS, {});
+  let markOps = read(QMARK_OPS, []);
   let remind = { ...REMIND_START, ...read(REMIND, {}) };
   let where = { s: 'week' };   // the screen on show
   let dayChosen = null;        // the day picked on Every day
@@ -194,6 +203,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     shelf = await openShelf('quest').catch(() => null);
     if (shelf && !Array.isArray(shelf.marks)) shelf = null;
     keepPending();
+    if (shelf?.tmarks && typeof shelf.tmarks === 'object') takeComputerMarks(shelf);
     let list = read(WEEKS, []);
     if (available()) {
       try {
@@ -835,8 +845,46 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   }
 
   // ---- Selecting words in a transcript: Highlight, Comment, Save to my Inbox, Ask my Sovran Advisor ----
-  const marksOf = (k) => qmarks[k] ?? [];
-  const saveMarks = (k, list) => { qmarks = { ...qmarks, [k]: list }; write(QMARKS, qmarks); };
+  // The highlights as they stand: the computer's copy, with what was done here since laid over it (as My reports does).
+  const marksOf = (k) => withPending(qmarks[k] ?? [], markOps.filter((o) => o.k === k));
+  const sendOp = (o) => {
+    if (/^SAMPLE-/.test(o.k)) return; // the sample weeks' highlights stay on this phone
+    const { mark, sent: _s, ...rest } = o;
+    leave({ kind: 'quest_tmark', ...rest, ...(mark ?? {}), id: o.id, at: o.at }); // sealed, to the computer; kept here until there is signal
+  };
+  function didMark(op) {
+    const o = { ...op, at: new Date().toISOString() };
+    o.sent = o.at;
+    markOps = [...markOps, o];
+    write(QMARK_OPS, markOps);
+    sendOp(o);
+  }
+  // The computer's copy came (the quest shelf): what it shows is let go here, and what it still lacks long after it was
+  // sent is sent again (a computer that was not yet up to date when the note came). The highlights made here before
+  // they were shared go up once.
+  function takeComputerMarks(s) {
+    const base = s.tmarks;
+    if (!read(QMARKS_UP, null)) {
+      const time = new Date().toISOString();
+      for (const [k, list] of Object.entries(qmarks)) {
+        for (const m of Array.isArray(list) ? list : []) {
+          if (!m?.id || (base[k] ?? []).some((x) => x.id === m.id) || markOps.some((o) => o.id === m.id)) continue;
+          markOps.push({ op: 'add', k, id: m.id, mark: { quote: m.quote, prefix: m.prefix ?? '', suffix: m.suffix ?? '', comment: m.comment ?? '', at: m.at ?? time }, at: time, sent: '' });
+        }
+      }
+      write(QMARKS_UP, { at: time });
+    }
+    const left = new Set();
+    for (const k of new Set(markOps.map((o) => o.k))) for (const o of stillPending(base[k] ?? [], markOps.filter((x) => x.k === k))) left.add(o);
+    markOps = markOps.filter((o) => left.has(o));
+    const shelfAt = Date.parse(s.at ?? '') || 0;
+    for (const o of markOps) {
+      if (shelfAt - (Date.parse(o.sent || '') || 0) > 10 * 60_000) { o.sent = new Date().toISOString(); sendOp(o); }
+    }
+    qmarks = base;
+    write(QMARKS, qmarks);
+    write(QMARK_OPS, markOps);
+  }
   // The highlights drawn on their words, over what the search marked.
   function drawMarks(lines, k) {
     const index = textIndex(lines);
@@ -921,7 +969,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   function keepMark(comment) {
     if (!chosen) return;
     const { k, quote, prefix, suffix, lines } = chosen;
-    saveMarks(k, [...marksOf(k), { id: newId(), quote, prefix, suffix, comment: comment.trim(), at: new Date().toISOString() }]);
+    didMark({ op: 'add', k, id: newId(), mark: { quote, prefix, suffix, comment: comment.trim() } });
     window.getSelection()?.removeAllRanges();
     closeSheet();
     hidePick();
@@ -937,7 +985,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     let sure = false;
     const remove = mark ? el('button', { type: 'button', class: 'sheet-quiet', onclick: () => {
       if (!sure) { sure = true; remove.textContent = 'Tap again to remove'; return; }
-      saveMarks(k, marksOf(k).filter((m) => m.id !== mark.id));
+      didMark({ op: 'remove', k, id: mark.id });
       closeSheet();
       document.querySelector('#qn .qn-lines[data-week]')?.redraw?.();
     } }, 'Remove highlight') : el('button', { type: 'button', class: 'sheet-quiet', onclick: () => { closeSheet(); hidePick(); } }, 'Cancel');
@@ -981,7 +1029,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     const m = marksOf(k).find((x) => x.id === hit.dataset.qmark);
     if (!m) return;
     markSheet({ quote: m.quote, comment: m.comment, mark: m, k, save: (words) => {
-      saveMarks(k, marksOf(k).map((x) => (x.id === m.id ? { ...x, comment: words.trim() } : x)));
+      didMark({ op: 'comment', k, id: m.id, comment: words.trim() });
       closeSheet();
       lines.redraw?.();
     } });

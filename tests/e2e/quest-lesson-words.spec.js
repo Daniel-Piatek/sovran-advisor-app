@@ -57,7 +57,7 @@ test('a lesson shows its words; a time plays from there; words can be highlighte
     await page.mouse.up();
     const bar = page.locator('.qd-pick');
     await expect(bar).toBeVisible();
-    const saved = page.waitForResponse((r) => r.url().includes(`/api/quest/marks/SQ01-2~${FILM}`) && r.request().method() === 'PUT');
+    const saved = page.waitForResponse((r) => decodeURIComponent(r.url()).includes(`/api/quest/marks/SQ01-2~${FILM}`) && r.request().method() === 'POST');
     await bar.getByRole('button', { name: 'Highlight' }).click();
     expect((await saved).status()).toBe(200);
     await expect(lines.locator('mark.qd-hl')).toHaveText('it is right about here');

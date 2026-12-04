@@ -170,6 +170,20 @@ test.describe('the new Quest on the computer', () => {
     // Clicking the highlight opens its comment box.
     await page.locator('mark.qd-hl').click();
     await expect(page.getByRole('dialog', { name: 'Your highlight' })).toBeVisible();
+    // A comment, kept one change at a time with the time it was changed, so go Sovran gets it too (2026-12-04).
+    await page.getByRole('textbox', { name: 'Your comment' }).fill('Mine on Tuesday');
+    await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.locator('mark.qd-hl-note')).toHaveText('notice the Tyrant');
+    let kept = (await (await page.request.get(`${app.url}/api/quest`)).json()).kept.tmarks['SQ01-1'];
+    expect(kept.map((m) => m.comment)).toEqual(['Mine on Tuesday']);
+    expect(kept[0].updated_at > kept[0].at).toBe(true);
+    // Removed: gone here, and remembered as removed.
+    await page.locator('mark.qd-hl').click();
+    await page.getByRole('button', { name: 'Remove highlight' }).click();
+    await page.getByRole('button', { name: 'Click again to remove' }).click();
+    await expect(page.locator('mark.qd-hl')).toHaveCount(0);
+    kept = (await (await page.request.get(`${app.url}/api/quest`)).json()).kept.tmarks['SQ01-1'];
+    expect(kept).toEqual([]);
     expect(errors).toEqual([]);
   });
 

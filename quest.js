@@ -122,7 +122,8 @@ function standing(done, work) {
 // What this student did is kept on this computer, in settings, like the phone keeps its own:
 //   quest.ticks   { weekKey: { day: { practiceId: count } } }      the rings on Every day (shared with the phone: syncTicks)
 //   quest.films   { filmId: { at, max, done }, last: { week, film } }  where each lesson was left, and which was last
-//   quest.tmarks  { weekKey: [{ id, quote, prefix, suffix, comment, at }] }  highlights on a call's transcript
+//   quest.tmarks  { key: [{ id, quote, prefix, suffix, comment, at, updated_at }] }  highlights on a transcript (shared
+//                 with the phone: changeTranscriptMark, takePhoneTmark, questShelf)
 const readKept = (db, key, fallback) => {
   const row = db.prepare('SELECT value FROM settings WHERE key = ? AND deleted_at IS NULL').get(key);
   try { const v = row ? JSON.parse(row.value) : null; return v && typeof v === 'object' ? v : fallback; } catch { return fallback; }
@@ -222,19 +223,75 @@ export function setFilm(db, id, { at, max, done, week } = {}) {
   if (next.done && !was.done) waitMark(db, week, 'film', id, true); // watched to the end: Daniel sees it on his summary
   return next;
 }
-// The highlights on one call's transcript, all at once (they are few). → the list kept
-// A lesson film's highlights go under its own key: the week's, then ~ and the film's id (2026-12-04).
-export const MARK_RE = /^[A-Za-z0-9_-]{1,20}-\d{1,3}(?:~[0-9a-f-]{36})?$/;
+// The highlights on one transcript (2026-12-04, the owner's "ok, build it": they follow the student between this computer
+// and go Sovran). Kept here, under quest.tmarks, by the transcript's key: a call's is its week key ("SQ01-2"); a lesson's,
+// once lessons have transcripts, is the week key, "~" and the film's id ("SQ01-2~abc"). Each mark: { id, quote, prefix,
+// suffix, comment, at (made), updated_at (last changed) }. The phone sends what it did as sealed notes (takePhoneTmark)
+// and reads the whole list back from its sealed shelf (questShelf); nothing of it is ever kept in the cloud unsealed.
+// A removed highlight's id is remembered (quest.tmarks-gone), so a late note from the phone never brings it back.
+export const TKEY_RE = /^[A-Za-z0-9_-]{1,20}-\d{1,3}(?:~[A-Za-z0-9_.:-]{1,80})?$/;
+const GONE = 'quest.tmarks-gone';
+const cleanMark = (m, time = now()) => ({
+  id: String(m?.id ?? '').slice(0, 80), quote: String(m?.quote ?? '').slice(0, 2000), prefix: String(m?.prefix ?? '').slice(0, 64),
+  suffix: String(m?.suffix ?? '').slice(0, 64), comment: String(m?.comment ?? '').trim().slice(0, 4000),
+  at: String(m?.at ?? time).slice(0, 40), updated_at: String(m?.updated_at ?? m?.at ?? time).slice(0, 40),
+});
+const marksAll = (db) => readKept(db, 'quest.tmarks', {});
+const keepWeekMarks = (db, k, list) => { writeKept(db, 'quest.tmarks', { ...marksAll(db), [k]: list }); return list; };
+function forget(db, id, time) {
+  const gone = readKept(db, GONE, {});
+  const next = Object.entries({ ...gone, [id]: time }).sort((a, b) => String(b[1]).localeCompare(String(a[1]))).slice(0, 3000);
+  writeKept(db, GONE, Object.fromEntries(next));
+}
+const checkKey = (k) => { if (!TKEY_RE.test(String(k))) throw fail(400, 'Which transcript?'); };
+
+// All the highlights on one transcript at once (the older way, kept for a page not yet reloaded). → the list kept
 export function setTranscriptMarks(db, week, marks) {
-  if (!MARK_RE.test(String(week))) throw fail(400, 'Which call?');
+  checkKey(week);
   if (!Array.isArray(marks) || marks.length > 500) throw fail(400, 'A list of highlights.');
-  const clean = marks.map((m) => ({
-    id: String(m?.id ?? '').slice(0, 80), quote: String(m?.quote ?? '').slice(0, 2000), prefix: String(m?.prefix ?? '').slice(0, 64),
-    suffix: String(m?.suffix ?? '').slice(0, 64), comment: String(m?.comment ?? '').slice(0, 4000), at: String(m?.at ?? now()).slice(0, 40),
-  })).filter((m) => m.id && m.quote);
-  const all = readKept(db, 'quest.tmarks', {});
-  writeKept(db, 'quest.tmarks', { ...all, [week]: clean });
-  return clean;
+  const time = now();
+  const had = new Map((marksAll(db)[week] ?? []).map((m) => [m.id, m]));
+  const clean = marks.map((m) => cleanMark(m, time)).filter((m) => m.id && m.quote)
+    .map((m) => { const was = had.get(m.id); return was && was.comment === m.comment ? { ...m, updated_at: was.updated_at ?? was.at ?? m.updated_at } : { ...m, updated_at: was ? time : m.updated_at }; });
+  for (const id of had.keys()) if (!clean.some((m) => m.id === id)) forget(db, id, time);
+  return keepWeekMarks(db, week, clean);
+}
+// One highlight added, its comment changed, or removed: on this page (server.js) and from the phone alike.
+// op: { op: 'add', mark } | { op: 'comment', id, comment } | { op: 'remove', id }; at: when it was done. → the transcript's list
+export function changeTranscriptMark(db, k, op, at = now()) {
+  checkKey(k);
+  const time = String(at).slice(0, 40);
+  const list = [...(marksAll(db)[k] ?? [])];
+  if (op?.op === 'add') {
+    const m = cleanMark({ ...op.mark, updated_at: time }, time);
+    if (!m.id || !ID_RE.test(m.id) || !m.quote.trim()) throw fail(400, 'A highlight is some words of the transcript.');
+    if (list.length >= 500) throw fail(400, 'That transcript has 500 highlights already.');
+    if (list.some((x) => x.id === m.id) || readKept(db, GONE, {})[m.id]) return list; // already here, or removed since
+    return keepWeekMarks(db, k, [...list, m]);
+  }
+  const i = list.findIndex((x) => x.id === String(op?.id ?? ''));
+  if (op?.op === 'comment') {
+    if (typeof op.comment !== 'string') throw fail(400, 'A comment is words.');
+    if (i < 0) return list;
+    if (String(list[i].updated_at ?? list[i].at ?? '') > time) return list; // changed again since, elsewhere: the later word stands
+    list[i] = { ...list[i], comment: op.comment.trim().slice(0, 4000), updated_at: time };
+    return keepWeekMarks(db, k, list);
+  }
+  if (op?.op === 'remove') {
+    forget(db, String(op.id ?? '').slice(0, 80), time);
+    return i < 0 ? list : keepWeekMarks(db, k, list.filter((_, n) => n !== i));
+  }
+  throw fail(400, 'Add, comment or remove.');
+}
+// A highlight made, changed or removed on go Sovran (a sealed note, kind quest_tmark, phone-drop.js).
+// note: { k, op, id, quote?, prefix?, suffix?, comment?, at }
+export function takePhoneTmark(db, note) {
+  if (!note || !TKEY_RE.test(String(note.k ?? ''))) return false;
+  const when = new Date(note.at);
+  const at = Number.isNaN(when.getTime()) || when > new Date(Date.now() + 60_000) ? now() : when.toISOString(); // a phone's clock can be wrong
+  const op = note.op === 'add' ? { op: 'add', mark: { id: note.id, quote: note.quote, prefix: note.prefix, suffix: note.suffix, comment: note.comment ?? '', at } }
+    : { op: note.op, id: note.id, comment: note.comment };
+  try { changeTranscriptMark(db, note.k, op, at); return true; } catch { return false; }
 }
 
 // The page: every week, newest first, with this student's own marks and links. Never a week before it opens.
@@ -390,7 +447,8 @@ export async function questText(db, { week = null, words = '' } = {}) {
 // ---- go Sovran (phone/quest.js) ----
 // The phone shows the same Done and "Your work" as this page. This computer leaves them on the phone's sealed shelf
 // (phone-shelf.js, item "quest"): for each piece with something on it, whether it is Done and how many journal entries
-// were started from it. → { marks: [{ week, piece, done, entries, last }] }   week: the week key, e.g. "SQ01-2"
+// were started from it, and the transcript highlights.
+// → { marks: [{ week, piece, done, entries, last }], tmarks: { key: [mark] } }   week: the week key, e.g. "SQ01-2"
 export function questShelf(db) {
   const marks = new Map();
   const at = (week, piece) => {
@@ -402,7 +460,10 @@ export function questShelf(db) {
   const work = db.prepare(`SELECT w.week_key, w.piece, e.day FROM quest_work w JOIN journal_entries e ON e.id = w.item_id AND e.deleted_at IS NULL
     WHERE w.kind = 'entry' AND w.deleted_at IS NULL ORDER BY e.day`).all();
   for (const w of work) { const m = at(w.week_key, w.piece); m.entries++; m.last = w.day; }
-  return { marks: [...marks.values()].sort((a, b) => a.week.localeCompare(b.week) || a.piece - b.piece) };
+  // The transcript highlights too (2026-12-04), so a highlight made on this computer shows on the phone.
+  const tmarks = Object.fromEntries(Object.entries(marksAll(db)).filter(([k, list]) => TKEY_RE.test(k) && Array.isArray(list) && list.length)
+    .map(([k, list]) => [k, list.map((m) => cleanMark(m))]));
+  return { marks: [...marks.values()].sort((a, b) => a.week.localeCompare(b.week) || a.piece - b.piece), tmarks };
 }
 
 const GROUP_CODE = /^[A-Za-z0-9_-]{1,20}$/;
