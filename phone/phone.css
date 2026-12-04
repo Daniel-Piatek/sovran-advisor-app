@@ -601,6 +601,12 @@ body.in-qn .page { padding-bottom: 0; }
 .qn-lines p { margin: 0 0 14px; font-size: 0.9375rem; line-height: 1.44; }
 .qn-lines b { display: flex; justify-content: space-between; gap: 8px; font-family: var(--ui); font-size: 0.8125rem; line-height: 1.36; }
 .qn-at { font-weight: 500; font-size: 0.75rem; color: var(--faint); }
+/* A lesson's words (2026-12-04): a chapter's name after a thin line, each paragraph's time a quiet button that plays from there */
+.qn-lines h3.qn-trch { margin: 16px 0 12px; padding-top: 16px; border-top: 1px solid var(--qn-line); font-family: var(--ui); font-size: 0.8125rem; font-weight: 700; line-height: 1.36; }
+.qn-lines h3.qn-trch:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.qn-at-go { margin-right: 6px; padding: 1px 8px; background: none; border: 1px solid var(--qn-line); border-radius: 999px; font-family: var(--ui); font-size: 0.75rem; line-height: 1.36; color: var(--qn-quiet); vertical-align: 1px; -webkit-user-select: none; user-select: none; }
+.qn-lesson-words { margin-top: 12px; }
+.qn-lesson-words .qn-trfold { border-top: 0; margin-top: 0; padding-top: 0; }
 .qn-lines mark { background: var(--gold); color: var(--charcoal); border-radius: 3px; padding: 0 2px; }
 .qn-lines .qn-foot { color: var(--muted); border: 0; }
 

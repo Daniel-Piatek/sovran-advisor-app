@@ -50,13 +50,13 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
       // The Quest shelf (cloud/quest.sql): a student's own group's weeks, newest first, never with the transcript
       case 'quest_weeks': {
         const mine = state.questWeeks.filter((w) => (s.guide ? !msg.group || w.group === msg.group : w.group === (s.group ?? group)));
-        return json(200, { weeks: mine.sort((a, b) => b.number - a.number).map(({ transcript, ...w }) => ({ ...w, has_transcript: Boolean(transcript) })),
+        return json(200, { weeks: mine.sort((a, b) => b.number - a.number).map(({ transcript, film_transcripts: lessons, ...w }) => ({ ...w, has_transcript: Boolean(transcript), lesson_transcripts: Object.keys(lessons ?? {}) })),
           practice_url: s.guide ? null : state.questLinks.get(s.id) ?? null });
       }
       case 'quest_transcript': {
         const g = s.guide ? msg.group : s.group ?? group;
         const w = state.questWeeks.find((x) => x.group === g && x.number === msg.number);
-        return w ? json(200, { transcript: w.transcript ?? '' }) : err('gone', 404);
+        return w ? json(200, { transcript: w.transcript ?? '', films: w.film_transcripts ?? {} }) : err('gone', 404);
       }
       case 'latest': return s.guide && state.oldGuideLatest ? json(200, { me: meOf(s), flags: openFlags().length }) // the cloud before the guide-phone change
         : s.guide ? json(200, { me: meOf(s), flags: openFlags().length, news_new_ids: [],

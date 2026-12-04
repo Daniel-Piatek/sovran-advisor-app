@@ -5385,6 +5385,12 @@ html[data-theme="dark"] .qd-crumbs a { color: var(--qd-advisor); }
 .qd-lines p > b { display: block; font-family: var(--font-ui); font-size: var(--text-sm); color: var(--qd-on-muted); }
 .qd-lines p.qd-guide > b { color: var(--qd-guide); } /* Daniel's own lines: his name in a quiet colour of its own */
 .qd-at { font-weight: var(--weight-regular); }
+.qd-lesson-words { margin-top: var(--space-4); }
+/* A lesson's words (2026-12-04): a chapter's name over its paragraphs after a thin line, and each paragraph's time a quiet button that plays the film from there */
+.qd-lines h3.qd-trch { margin: var(--space-4) 0 var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--qd-line); font-family: var(--font-ui); font-size: var(--text-sm); font-weight: var(--weight-bold); color: var(--qd-on); letter-spacing: 0.02em; }
+.qd-lines h3.qd-trch:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.qd-at-go { margin-right: var(--space-2); padding: 0 var(--space-2); background: none; border: 1px solid var(--qd-line); border-radius: 999px; font-family: var(--font-ui); font-size: var(--text-xs); line-height: 1.36; color: var(--qd-on-muted); cursor: pointer; vertical-align: 1px; user-select: none; }
+.qd-at-go:hover { color: var(--qd-on); border-color: var(--qd-on-muted); }
 .qd-lines ::selection { background: var(--qd-select); color: var(--qd-on); }
 mark.qd-hit { background: var(--qd-on); color: var(--qd-ground); border-radius: 2px; padding: 0 1px; }
 mark.qd-hit.qd-hit-now { outline: 2px solid var(--qd-pattern); }
