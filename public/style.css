@@ -5391,6 +5391,11 @@ html[data-theme="dark"] .qd-crumbs a { color: var(--qd-advisor); }
 .qd-lines h3.qd-trch:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .qd-at-go { margin-right: var(--space-2); padding: 0 var(--space-2); background: none; border: 1px solid var(--qd-line); border-radius: 999px; font-family: var(--font-ui); font-size: var(--text-xs); line-height: 1.36; color: var(--qd-on-muted); cursor: pointer; vertical-align: 1px; user-select: none; }
 .qd-at-go:hover { color: var(--qd-on); border-color: var(--qd-on-muted); }
+/* The paragraph being said while a lesson plays: a thin gold stripe, never a filled box. */
+.qd-lines p.qd-lsn { border-left: 2px solid transparent; padding-left: var(--space-3); margin-left: calc(-1 * var(--space-3) - 2px); transition: border-color 0.2s; }
+.qd-lines p.qd-lsn.qd-now { border-left-color: #D9C14B; }
+.qd-follow { display: block; margin: var(--space-2) auto var(--space-3); border: 0; border-radius: 999px; padding: var(--space-2) var(--space-4); background: var(--qd-on); color: var(--qd-deep, #302D2D); font-family: var(--font-ui); font-weight: var(--weight-bold); font-size: var(--text-sm); cursor: pointer; }
+.qd-follow[hidden] { display: none; }
 .qd-lines ::selection { background: var(--qd-select); color: var(--qd-on); }
 mark.qd-hit { background: var(--qd-on); color: var(--qd-ground); border-radius: 2px; padding: 0 1px; }
 mark.qd-hit.qd-hit-now { outline: 2px solid var(--qd-pattern); }

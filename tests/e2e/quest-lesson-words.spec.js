@@ -40,6 +40,10 @@ test('a lesson shows its words; a time plays from there; words can be highlighte
     // A time moves the film there.
     await lines.locator('.qd-at-go').nth(2).click();
     expect(await page.locator('video.qd-video').evaluate((v) => v.currentTime)).toBe(75);
+    // The paragraph being said is marked (a thin stripe), so the words follow the film.
+    await page.locator('video.qd-video').dispatchEvent('timeupdate');
+    await expect(lines.locator('p.qd-lsn.qd-now')).toHaveCount(1);
+    await expect(lines.locator('p.qd-lsn.qd-now .qd-at-go')).toHaveText('1:15');
 
     // Searching marks the words.
     await fold.getByPlaceholder('Search the lesson').fill('awareness');

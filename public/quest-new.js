@@ -453,7 +453,7 @@ function drawLesson(w, id) {
       (f.chapters ?? []).length > 1 ? el('div', { class: 'qd-lesson-side' }, part('THE CHAPTERS', 'Click one to jump to it.'), chapters) : null),
     // The lesson's words (2026-12-04, the owner's wish): Daniel's own script, read and marked like a call's transcript,
     // and a paragraph's time jumps the film there.
-    f.has_transcript ? el('div', { class: 'qd-panel qd-lesson-words' }, transcriptFold(w, false, { film: f, seek })) : null,
+    f.has_transcript ? el('div', { class: 'qd-panel qd-lesson-words' }, transcriptFold(w, false, { film: f, seek, video: f.sample ? null : video })) : null,
   );
 }
 async function keepFilm(w, f, at, duration) {
@@ -643,7 +643,7 @@ function fillTranscript(w, k, body, tools, lesson = null) {
         const from = Number.isFinite(l.at) ? Math.floor(l.at) : null; // a moment early rather than late
         const time = from == null ? '' : clock(from);
         return [l.chapter ? el('h3', { class: 'qd-trch' }, l.chapter) : null,
-          el('p', { 'data-who': '', 'data-at': time, class: 'qd-lsn' }, time ? el('button', { type: 'button', class: 'qd-at-go', title: `Play from ${time}`, onclick: () => lesson.seek(from) }, time) : null, '\n', words, '\n')].filter(Boolean);
+          el('p', { 'data-who': '', 'data-at': time, 'data-t': Number.isFinite(l.at) ? String(l.at) : '', class: 'qd-lsn' }, time ? el('button', { type: 'button', class: 'qd-at-go', title: `Play from ${time}`, onclick: () => lesson.seek(from) }, time) : null, '\n', words, '\n')].filter(Boolean);
       }
       return [el('p', { 'data-who': l.who || '', 'data-at': l.at || '', class: isGuide(l.who) ? 'qd-guide' : null }, el('b', {}, l.who || ' ', l.at ? el('span', { class: 'qd-at' }, ` ${l.at}`) : null), '\n', words, '\n')];
     }) : [el('p', { class: 'qd-foot' }, lesson ? 'This lesson has no transcript yet.' : 'This call has no transcript.')]));
@@ -651,7 +651,9 @@ function fillTranscript(w, k, body, tools, lesson = null) {
     hits = [...lines.querySelectorAll('mark.qd-hit')];
     found.replaceChildren(want ? (hits.length ? '' : 'Not found') : '');
     if (hits.length) { found.replaceChildren(el('span', {}), step(-1, 'The place before'), step(1, 'The next place')); show(0); }
+    follower?.mark(!want);
   };
+  const follower = lesson?.video ? followFilm(lesson.video, lines, body) : null;
   lines.redraw = () => fill(transcripts.get(k) ?? [], search.value);
   (async () => {
     if (!transcripts.has(k)) {
@@ -665,6 +667,34 @@ function fillTranscript(w, k, body, tools, lesson = null) {
   let typing = 0;
   search.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { if (transcripts.has(k)) fill(transcripts.get(k), search.value); }, 200); });
   search.addEventListener('keydown', (e) => { if (e.key === 'Enter' && hits.length) { e.preventDefault(); show(at + (e.shiftKey ? -1 : 1)); } });
+}
+
+// While a lesson plays, the paragraph being said is marked (qd-now) and the words scroll to keep it in sight (2026-12-04, the
+// owner's wish). Following stops the moment the student scrolls, clicks or selects in the words; Follow the film brings it
+// back. → { mark(jump) }
+function followFilm(video, lines, body) {
+  let following = true;
+  let now = null;
+  const again = el('button', { type: 'button', class: 'qd-follow', hidden: true, onclick: () => { following = true; again.hidden = true; mark(true); } }, '▶ Follow the film');
+  body.append(again);
+  const stop = (e) => { if (!following || video.paused || e?.target?.closest?.('.qd-at-go')) return; following = false; again.hidden = false; };
+  const mark = (jump = false) => {
+    const t = video.currentTime;
+    let at = null;
+    for (const p of lines.querySelectorAll('p.qd-lsn[data-t]')) { if (p.dataset.t !== '' && Number(p.dataset.t) < t + 1) at = p; else if (p.dataset.t !== '') break; }
+    if (video.paused && t < 0.5) at = null; // not started yet: nothing is being said
+    const moved = at !== now;
+    if (moved) { now?.classList.remove('qd-now'); at?.classList.add('qd-now'); now = at; }
+    if (at && following && !body.hidden && !video.paused && (moved || jump)) {
+      const top = lines.scrollTop + at.getBoundingClientRect().top - lines.getBoundingClientRect().top - 12;
+      lines.scrollTo({ top, behavior: 'smooth' });
+    }
+  };
+  video.addEventListener('timeupdate', () => mark());
+  video.addEventListener('seeked', () => mark(true));
+  video.addEventListener('play', () => mark(true));
+  for (const e of ['wheel', 'touchmove', 'pointerdown']) lines.addEventListener(e, stop, { passive: true });
+  return { mark };
 }
 
 // ---- Selected words: Highlight, Comment, Save to my Inbox, Ask Sovran Advisor ----
