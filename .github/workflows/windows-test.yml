@@ -102,14 +102,21 @@ jobs:
       - name: Unit tests
         id: unit
         continue-on-error: true
+        timeout-minutes: 15
         shell: bash
-        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=unit.xml "tests/unit/**/*.test.js"
+        run: node --test --test-timeout=60000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=unit.xml "tests/unit/**/*.test.js"
       - run: npx playwright install chromium --only-shell
       - name: Browser tests (computer screen)
         id: e2e
         continue-on-error: true
         shell: bash
-        run: npx playwright test --project=desktop --reporter=list,json --retries=1 > e2e-run.txt 2>&1; code=$?; tail -150 e2e-run.txt; exit $code
+        timeout-minutes: 90
+        run: |
+          set +e
+          npx playwright test --project=desktop --reporter=line,json --retries=1 > e2e-run.txt 2>&1
+          code=$?
+          grep -E '^\s+[0-9]+\) |passed|failed|flaky|skipped|did not run' e2e-run.txt | grep -v '^\s\s\s\s' | tail -200
+          exit $code
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e.json
       - uses: actions/upload-artifact@v4
