@@ -12,6 +12,9 @@ import { unseal, randomB64 } from '../../phone/seal.js';
 const folder = fileURLToPath(new URL('../../phone/', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
 const DROP = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/phone-drop';
+// Notes and Journal's door (phone/read-source.js): closed, as on a student's phone, so no test reaches the real one.
+const READ = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/go-sovran-read';
+const closedRead = (route) => route.fulfill({ status: 403, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"error":"closed"}' });
 const IPHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' };
 const { defaultBrowserType: _, ...ANDROID } = devices['Pixel 7'];
 
@@ -39,6 +42,7 @@ async function phone(browser, testInfo, { answer = () => ({ status: 200, body: {
   page.on('pageerror', (err) => errors.push(err.message));
   page.on('console', (msg) => { if (msg.type() === 'error' && !/Failed to load resource/.test(msg.text())) errors.push(msg.text()); });
   const dropped = [];
+  await page.route(READ, closedRead);
   await page.route(DROP, async (route) => {
     const msg = JSON.parse(route.request().postData());
     if (msg.action === 'shelf') return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"shelf":[]}' }); // nothing on the shelf
@@ -71,9 +75,12 @@ test('go Sovran opens on the writing box, then Ask my Sovran Advisor and My Repo
   expect(Math.abs(lineBox.x + lineBox.width - (logoBox.x + logoBox.width))).toBeLessThan(12);
   expect(lineBox.y - (logoBox.y + logoBox.height)).toBeLessThan(10);
   await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeAttached();
-  // The writing box comes first ("Talk to me.", the owner, 30 Nov 2026): the three kinds on one row, From Me chosen,
-  // and where it goes and Save wait for words.
-  await expect(page.locator('#text')).toHaveAttribute('placeholder', 'Talk to me.');
+  // The writing box comes first ("Tell me...", in the brand's middle grey, and about 75% taller when it opens: the owner,
+  // 3 Dec 2026; it was "Talk to me."): the three kinds on one row, From Me chosen, and where it goes and Save wait for words.
+  await expect(page.locator('#text')).toHaveAttribute('placeholder', 'Tell me...');
+  expect(await page.locator('#text').evaluate((t) => getComputedStyle(t, '::placeholder').color)).toBe('rgb(123, 119, 119)');
+  expect((await page.locator('#text').boundingBox()).height).toBeGreaterThanOrEqual(120);
+  expect((await page.locator('#form').boundingBox()).height).toBeGreaterThanOrEqual(200);
   await expect(page.getByRole('radio')).toHaveText(['From Me', 'From Other', 'Journal']);
   await expect(page.getByRole('radio', { name: 'From Me' })).toBeChecked();
   expect(new Set(await page.getByRole('radio').evaluateAll((all) => all.map((c) => Math.round(c.getBoundingClientRect().top)))).size).toBe(1);
@@ -282,6 +289,7 @@ test('after the main screen the logo is small and flush right with no tagline; b
 test('on a fresh open the splash screen plays once, a tap skips it, and a reload does not show it again', async ({ browser }, testInfo) => {
   const context = await browser.newContext(testInfo.project.name === 'phone' ? ANDROID : IPHONE);
   const page = await context.newPage();
+  await page.route(READ, closedRead);
   await page.route(DROP, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"shelf":[]}' }));
   const link = `${origin}/#v1.${randomB64(16)}.${randomB64(32)}.${randomB64(32)}`;
   await page.goto(link);
@@ -295,6 +303,7 @@ test('on a fresh open the splash screen plays once, a tap skips it, and a reload
   // A new open shows it again, and a tap skips it at once.
   const again = await browser.newContext(testInfo.project.name === 'phone' ? ANDROID : IPHONE);
   const fresh = await again.newPage();
+  await fresh.route(READ, closedRead);
   await fresh.route(DROP, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"shelf":[]}' }));
   await fresh.goto(link);
   await fresh.locator('#splash').tap();

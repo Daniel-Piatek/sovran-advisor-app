@@ -15,6 +15,9 @@ import { fakeGroupCloud } from '../fake-group-cloud.js';
 const folder = fileURLToPath(new URL('../../phone/', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
 const DROP = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/phone-drop';
+// Notes and Journal's door (phone/read-source.js): closed, as on a student's phone, so no test reaches the real one.
+const READ = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/go-sovran-read';
+const closedRead = (route) => route.fulfill({ status: 403, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"error":"closed"}' });
 const GROUP = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/group-feed';
 const IPHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' };
 const { defaultBrowserType: _, ...ANDROID } = devices['Pixel 7'];
@@ -55,6 +58,7 @@ async function phone(browser, testInfo, { withGroup = true, guide = false, befor
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));
   const shelf = withGroup ? [{ name: 'group', updated_at: '2026-11-22T20:00:00+00:00', sealed: await seal(link.key, { at: new Date().toISOString(), group: { key: phoneKey, url: GROUP } }) }] : [];
+  await page.route(READ, closedRead);
   await page.route(DROP, async (route) => {
     const msg = JSON.parse(route.request().postData());
     const reply = (status, body) => route.fulfill({ status, contentType: 'application/json', headers: CORS, body: JSON.stringify(body) });

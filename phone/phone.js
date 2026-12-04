@@ -5,12 +5,15 @@
 // own app. What is written is sealed (seal.js) and left in the Sovran drop box. The person's own computer collects it (a journal entry into the Journal, a thought into the Inbox) and
 // the box forgets it. Without signal, the words wait on this phone and go later. My reports (reports.js) reads the
 // sealed copies of the person's reports that their computer puts on the box's shelf. Group Circle (group.js) uses the
-// phone's own Group Circle key, which the computer also leaves on the shelf.
+// phone's own Group Circle key, which the computer also leaves on the shelf. Notes and Journal (read.js, read only)
+// show only on a phone their source lets read: today Daniel's own phone, from the cloud copy of Daniel's own Notes and Journal.
 
 import { seal, readLinkPart } from './seal.js';
 import { setupReports } from './reports.js';
 import { setupGroup } from './group.js';
 import { setupQuestNew } from './quest-new.js';
+import { setupRead } from './read.js';
+import { cloudSource, checkOpen } from './read-source.js';
 
 export const DROP_URL = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/phone-drop';
 const LINK = 'sovran.phone.link';
@@ -72,7 +75,7 @@ const say = (words) => { $('status').textContent = words; };
 const waits = (n) => `${n} ${n === 1 ? 'waits' : 'wait'} on this phone for signal.`;
 
 function show(name) {
-  for (const id of ['choose', 'done', 'setup', 'nolink', 'reports', 'report', 'group', 'qn']) $(id).hidden = id !== name;
+  for (const id of ['choose', 'done', 'setup', 'nolink', 'reports', 'report', 'group', 'qn', 'read']) $(id).hidden = id !== name;
   if (name !== 'qn') document.body.classList.remove('in-qn');
   document.body.classList.toggle('choosing', name === 'choose');
   document.body.classList.toggle('inner', !['choose', 'setup', 'nolink'].includes(name)); // after the main screen: a small logo, top right, no tagline
@@ -170,6 +173,14 @@ function start() {
     $('ask-daniel').hidden = !group.available(); // Daniel's phone too, to see what students see (29 Nov 2026)
   };
   $('ask-daniel').addEventListener('click', () => questNew.openStuck());
+  // Notes and Journal (read.js): the two side by side at the top of the Advisor's box, only where the source says
+  // this phone may read (a student's phone never may). Remembered, so they show without signal too.
+  const source = cloudSource({ link });
+  const read = setupRead({ source, show });
+  const checkRead = async () => { $('read-pair').hidden = !(await checkOpen({ source, store })).open; };
+  $('notes-tile').addEventListener('click', () => { history.pushState({ view: 'notes' }, ''); read.showNotes(); });
+  $('journal-tile').addEventListener('click', () => { history.pushState({ view: 'journal' }, ''); read.showJournal(); });
+  checkRead();
   $('quest-tile').addEventListener('click', () => questNew.open());
   // From an alert (sw.js): ?open=group&tab=…&post=… opens Group Circle at that post once the key is known.
   const asked = new URLSearchParams(location.search);
@@ -189,11 +200,13 @@ function start() {
   addEventListener('popstate', () => {
     const to = history.state;
     if (to?.view !== 'qn') questNew.leaving();
+    if (!read.views.includes(to?.view)) read.leaving();
     if (to?.view === 'qn') questNew.render(to);
+    else if (read.views.includes(to?.view)) read.render(to);
     else if (to?.view === 'group') group.open();
     else if (to?.view === 'report') reports.showReport(to.report);
     else if (to?.view === 'reports') reports.showList();
-    else { reports.leaveReports(); choose(); group.check().then(() => checkQuest()); }
+    else { reports.leaveReports(); choose(); group.check().then(() => checkQuest()); checkRead(); }
   });
   $('another').addEventListener('click', choose); // Continue: back to the first screen, the box empty
 
