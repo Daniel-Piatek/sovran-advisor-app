@@ -133,6 +133,10 @@ export function updatesSection() {
             pasteLine(s.update_line));
         } else if (r.kind === 'offline') {
           box.append(el('p', {}, 'Check the internet connection, then try again.'));
+        } else if (r.kind === 'stuck') {
+          // Not all put back (2026-12-02): Claude Code or Codex finishes it from the mark kept (INSTALL.md, "If an update stopped half way").
+          box.append(el('p', {}, `Don’t restart the app yet. Claude Code or Codex can finish it from the mark that was kept. ${OPEN_AI}`), pasteLine(s.update_line));
+          if (r.detail) box.append(el('pre', { class: 'update-detail' }, r.detail));
         } else {
           box.append(el('p', {}, `Nothing you wrote was changed. To update another way: ${OPEN_AI}`), pasteLine(s.update_line));
           if (r.detail) box.append(el('pre', { class: 'update-detail' }, r.detail));

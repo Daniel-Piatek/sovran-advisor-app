@@ -2673,7 +2673,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     onRestart: async (beforeStart) => {
       if (beforeStart) {
         try { await app.close(); } catch { /* closing is best effort: what is saved is saved */ }
-        beforeStart();
+        // If the swap fails, the version before still never opens the newer notes (db.js NewerDatabaseError): it says so.
+        try { beforeStart(); } catch (err) { console.error(`Your notes from before the update could not be put back: ${err.message}`); }
       }
       // Started by the Mac: end with the code that asks the Mac to start it again, so the new one still belongs to
       // this log-in (a copy started here would outlive a log-out and lose the Claude sign-in). The Windows window

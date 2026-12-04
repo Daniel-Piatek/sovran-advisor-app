@@ -499,7 +499,23 @@ export function pruneUpgradeCopies(dir, base = 'app.db', keep = UPGRADE_COPIES_K
   return removed;
 }
 
+// A database moved forward by a newer version of the app is never opened by an older one (2026-12-02): the older one would
+// work on tables it does not know and could spoil them. Nothing is written to it; the app says so and stops.
+export class NewerDatabaseError extends Error {
+  constructor(version) {
+    super(`Your notes were saved by a newer version of Sovran Central (database version ${version}; this version knows up to ${SCHEMA_VERSION}). This version does not open them, so nothing was changed. Update Sovran Central (Settings › Updates, or ask Claude or Codex to "update Sovran Central"), then open it again.`);
+    this.name = 'NewerDatabaseError';
+    this.kind = 'newer_database';
+    this.version = version;
+  }
+}
+
 export function prepareDatabase(db, { file } = {}) {
+  const found = db.prepare('PRAGMA user_version').get().user_version; // read before anything is written
+  if (found > SCHEMA_VERSION) {
+    try { db.close(); } catch { /* already closed */ }
+    throw new NewerDatabaseError(found);
+  }
   db.exec('PRAGMA journal_mode = WAL');
   db.exec('PRAGMA foreign_keys = ON');
   const version = db.prepare('PRAGMA user_version').get().user_version;

@@ -5,14 +5,22 @@
 //   3. a mark (git tag before-update-<day>) to come back to,
 //   4. the new version, merged with git (a clash: everything is put back as it was, and Claude Code takes over),
 //   5. what the new version needs (npm install), only when that changed,
-//   6. a restart, after which the new version moves the database forward itself (db.js keeps its own copy too).
-// Going back: the files return to the mark; when the update moved the database forward, the copy from step 1 comes back
-// too and the database as it is now is kept beside it (data/backups/before-undo-<time>.db).
+//   6. a trial start of the new version on a copy of the database, with every background job off (scripts/trial-start.js):
+//      only when it opens the copy and shows its page does the update count as done; otherwise the files and what they
+//      need go back to the mark by themselves, and the app stays as it was (2026-12-02),
+//   7. a restart, after which the new version moves the database forward itself (db.js keeps its own copy too).
+// Going back: the files return to the mark, with what they need, and the version before must pass the same trial start
+// on the database it will use; if anything fails on the way, the app stays on the update, as it was. When the update moved
+// the database forward, the copy from step 1 comes back too (swapped in whole, once the app has let go of it) and the
+// database as it is now is kept beside it (data/backups/before-undo-<time>.db). An older version never opens a newer
+// database (db.js NewerDatabaseError).
 // What it knows is kept in data/update.json: the last look (checked_at, behind, news) and the last update.
 // Nothing here ever touches data/ except data/backups/ and data/update.json.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { execFile } from 'node:child_process';
 import { checkBackup, rowCounts, backupsDir } from './backup.js';
 
@@ -30,6 +38,7 @@ export const STEPS = [
   ['mark', 'A mark to come back to'],
   ['bring', 'The new version'],
   ['install', 'What the new version needs'],
+  ['trial', 'Checking the new version starts'],
   ['restart', 'Starting it again'],
 ];
 
@@ -198,6 +207,7 @@ export async function updateStatus({ appDir, dataDir, gitPath, canRestart }) {
     ...(!able ? { why: where.why, message: where.message } : !canRestart ? { why: 'no_restart', message: 'This copy was not started from its icon, so it cannot restart itself after an update.' } : {}),
     update_line: UPDATE_LINE, undo_line: UNDO_LINE,
     check: state.check ?? null, last, undo,
+    ...(state.stuck ? { stuck: state.stuck } : {}), // an update or going back that could not put things back fully
   };
 }
 
@@ -233,6 +243,48 @@ async function npmInstall(appDir, npm) {
   const done = await run(command, [...before, 'install', '--omit=dev', '--no-audit', '--no-fund'], { cwd: appDir, env, shell, timeout: 15 * 60_000 });
   if (done.code !== 0) throw fail('install', 'What the new version needs could not be installed.', { detail: (done.stderr || done.stdout).trim().split('\n').slice(-5).join('\n') });
 }
+
+// A trial start of the version now in appDir (its scripts/trial-start.js) on a copy of dbFile, in a folder of its own that
+// is thrown away after. → { ok: true, schema } | { ok: true, skipped: true } (a version without a trial start: one from
+// before 2 Dec 2026) | { ok: false, problem }
+export async function trialStart({ appDir, dbFile, timeout = 120_000 }) {
+  const script = path.join(appDir, 'scripts', 'trial-start.js');
+  if (!fs.existsSync(script)) return { ok: true, skipped: true };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sovran-trial-'));
+  try {
+    fs.copyFileSync(dbFile, path.join(dir, 'app.db'));
+    const env = { ...process.env, PATH: [path.dirname(process.execPath), process.env.PATH].filter(Boolean).join(path.delimiter) };
+    for (const name of ['PORT', 'DATA_DIR', 'SOVRAN_AGENT', 'RESTART_WAIT', 'HOSTS']) delete env[name];
+    const done = await run(process.execPath, [script, dir], { cwd: appDir, env, timeout });
+    let answer = null;
+    const line = done.stdout.trim().split('\n').reverse().find((l) => l.trim().startsWith('{'));
+    try { answer = JSON.parse(line); } catch { /* no answer: it fell over before it could say */ }
+    if (done.code === 0 && answer?.ok === true) return { ok: true, schema: answer.schema };
+    const said = answer?.problem || (done.stderr || done.stdout).trim().split('\n').slice(-5).join('\n');
+    return { ok: false, problem: said || 'It did not start.' };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// The schema number a database file says it has (read only). → number, or -1 when it can't be read.
+export function schemaOfFile(file) {
+  try {
+    const db = new DatabaseSync(file, { readOnly: true });
+    try { return db.prepare('PRAGMA user_version').get().user_version; } finally { db.close(); }
+  } catch { return -1; }
+}
+
+// Puts the app's files back at a version and, when they need it, what that version needs. → '' when done, else what failed.
+async function putBack(g, appDir, npm, commit, needs) {
+  if ((await g(['reset', '--hard', '-q', commit])).code !== 0) return 'The app’s files could not be put back.';
+  if (needs) {
+    try { await npmInstall(appDir, npm); } catch (err) { return ['What the app needs could not be installed again.', err.detail].filter(Boolean).join('\n'); }
+  }
+  return '';
+}
+
+const STUCK = 'The update could not finish, and the app could not be put back fully by itself, so it may not open. Your notes are safe: a whole copy was made first.';
 
 // One update at a time. progress: { steps: [{ id, label, state: waiting|doing|done|skipped|failed }], result }.
 export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remoteUrl }) {
@@ -297,27 +349,42 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
       set('bring', 'done');
 
       doing('install');
-      if (await needsInstall(g, before, after)) {
+      const needs = await needsInstall(g, before, after);
+      if (needs) {
         try { await npmInstall(appDir, npm); } catch (err) {
-          await g(['reset', '--hard', '-q', before]);
-          try { await npmInstall(appDir, npm); } catch { /* the version before keeps what it had */ }
+          const left = await putBack(g, appDir, npm, before, true);
+          if (left) throw fail('stuck', STUCK, { keepMark: true, detail: [err.detail, left].filter(Boolean).join('\n'), before, after });
           throw err;
         }
         set('install', 'done');
       } else set('install', 'skipped');
 
+      // The new version must really start, on a copy of the notes, before this counts as done.
+      doing('trial');
+      const trial = await trialStart({ appDir, dbFile: backup });
+      if (!trial.ok) {
+        const left = await putBack(g, appDir, npm, before, needs);
+        if (left) throw fail('stuck', STUCK, { keepMark: true, detail: [trial.problem, left].filter(Boolean).join('\n'), before, after });
+        throw fail('trial', 'The new version did not start on a copy of your notes, so it was taken out again. The app is as it was before, and nothing you wrote was changed.', { detail: trial.problem });
+      }
+      set('trial', trial.skipped ? 'skipped' : 'done');
+
       doing('restart');
       const schemaAfter = schemaOf((await g(['show', 'HEAD:db.js'])).stdout);
       writeState(dataDir, {
         check: { checked_at: new Date().toISOString(), behind: 0, news: [], db_upgrade: false },
+        stuck: null,
         last_update: { at: new Date().toISOString(), before_tag: tag, before_commit: before, after_commit: after, backup: path.basename(backup), schema_before: schemaBefore, schema_after: schemaAfter, news },
       });
       set('restart', 'done');
-      finish({ ok: true, kind: 'updated', restarting: true, message: 'Updated. The app is starting again.' });
+      finish({ ok: true, kind: 'updated', restarting: true, message: trial.skipped ? 'Updated. The app is starting again.' : 'Updated, and the new version started on a copy of your notes. The app is starting again.' });
       setTimeout(() => onRestart(), 300);
     } catch (err) {
       if (current) set(current, 'failed');
-      if (tag && g) await g(['tag', '-d', tag]); // nothing changed (or it was all put back): no mark needed
+      if (err.keepMark) {
+        // Not all put back: the mark stays, and data/update.json says where things stand, for Claude, Codex or a person.
+        writeState(dataDir, { stuck: { at: new Date().toISOString(), kind: 'update', before_tag: tag, before_commit: err.before, after_commit: err.after } });
+      } else if (tag && g) await g(['tag', '-d', tag]); // nothing changed (or it was all put back): no mark needed
       finish({ ok: false, kind: err.kind ?? 'problem', message: err.kind ? err.message : `Something went wrong: ${err.message}`, ...(err.files ? { files: err.files } : {}), ...(err.detail ? { detail: err.detail } : {}) });
     }
   }
@@ -343,22 +410,55 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
 
       doing('keep');
       const kept = copyDatabase(db, dataDir, 'before-undo-');
+      // The notes from before the update, made ready beside the database now (never in its place while the app has it
+      // open), and checked to be readable and never newer than the version the app goes back to.
+      const ready = path.join(dataDir, 'app.db.undo-ready');
+      fs.rmSync(ready, { force: true });
+      if (restoreDb) {
+        fs.copyFileSync(backup, ready);
+        const copyAt = schemaOfFile(ready);
+        if (copyAt < 0 || copyAt > last.schema_before) {
+          fs.rmSync(ready, { force: true });
+          throw fail('no_copy', 'The copy of your notes from before the update could not be read, or is newer than that version can open, so nothing was changed.');
+        }
+      }
       set('keep', 'done');
 
+      // From here on, anything that fails puts the update back as it was: the old files never stay beside the newer notes.
+      const needs = await needsInstall(g, last.after_commit, last.before_commit);
+      const stayOnUpdate = async (message, detail) => {
+        fs.rmSync(ready, { force: true });
+        const left = await putBack(g, appDir, npm, last.after_commit, needs);
+        if (left) {
+          writeState(dataDir, { stuck: { at: new Date().toISOString(), kind: 'undo', before_tag: last.before_tag, before_commit: last.before_commit, after_commit: last.after_commit } });
+          return fail('stuck', 'Going back could not finish, and the app could not be put back fully by itself, so it may not open. Your notes are safe: a whole copy was made first.', { detail: [detail, left].filter(Boolean).join('\n') });
+        }
+        return fail(current === 'trial' ? 'trial' : 'files', message, { detail });
+      };
+
       doing('files');
-      if ((await g(['reset', '--hard', '-q', last.before_commit])).code !== 0) throw fail('files', 'The app’s files could not be put back.');
-      if (await needsInstall(g, last.after_commit, last.before_commit)) await npmInstall(appDir, npm);
+      if ((await g(['reset', '--hard', '-q', last.before_commit])).code !== 0) throw await stayOnUpdate('The version before could not be put back, so the app stays on the update, as it was. Nothing was changed.');
+      if (needs) {
+        try { await npmInstall(appDir, npm); } catch (err) { throw await stayOnUpdate('What the version before needs could not be installed, so the app stays on the update, as it was. Nothing was changed.', err.detail); }
+      }
       set('files', 'done');
 
+      // The version before must really start, on the notes it will open, before going back counts as done.
+      doing('trial');
+      const trial = await trialStart({ appDir, dbFile: restoreDb ? ready : kept });
+      if (!trial.ok) throw await stayOnUpdate('The version before did not start on a copy of your notes, so the app stays on the update, as it was. Nothing was changed.', trial.problem);
+      set('trial', trial.skipped ? 'skipped' : 'done');
+
       doing('restart');
-      writeState(dataDir, { last_update: null, check: null, last_undo: { at: new Date().toISOString(), kept: path.basename(kept), restored_db: restoreDb } });
+      writeState(dataDir, { last_update: null, check: null, stuck: null, last_undo: { at: new Date().toISOString(), kept: path.basename(kept), restored_db: restoreDb } });
       set('restart', 'done');
       finish({ ok: true, kind: 'undone', restarting: true, restored_db: restoreDb, message: 'Going back to the version before. The app is starting again.' });
-      // The database is swapped only once this app has let go of it, just before the version before starts.
+      // The database is swapped only once this app has let go of it, just before the version before starts: the checked
+      // copy made ready above takes its place in one move.
       const swap = restoreDb ? () => {
         const file = path.join(dataDir, 'app.db');
         for (const extra of ['-wal', '-shm']) fs.rmSync(`${file}${extra}`, { force: true });
-        fs.copyFileSync(backup, file);
+        fs.renameSync(ready, file);
       } : null;
       setTimeout(() => onRestart(swap), 300);
     } catch (err) {
@@ -378,7 +478,7 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
     },
     startUndo() {
       if (progress?.running) return false;
-      begin([['check', 'Checking it can go back'], ['keep', 'A whole copy of your notes as they are now'], ['files', 'The version before'], ['restart', 'Starting it again']]);
+      begin([['check', 'Checking it can go back'], ['keep', 'A whole copy of your notes as they are now'], ['files', 'The version before'], ['trial', 'Checking the version before starts'], ['restart', 'Starting it again']]);
       undo();
       return true;
     },

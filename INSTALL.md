@@ -236,12 +236,30 @@ said yes to losing that exact change.
    version is upgraded by the app itself, after it keeps a whole copy next to it; there is also a
    daily copy in `data/backups/`.
 
-**To undo an update** ("undo the last Sovran Central update"): stop the app and run
-`git reset --hard before-update-YYYY-MM-DD` with the latest such tag, after saying in one
-sentence that this puts the app's files back as they were before that update (their notes are
-not touched). If the update upgraded the database, tell the person before going back, because
-the older version may not open the newer database: the copy it kept is
-`data/app.db.before-v<N>.bak`.
+**To undo an update** ("undo the last Sovran Central update"): first say in one sentence that this
+puts the app's files back as they were before that update, and, if the update moved the database
+forward, their notes too, to how they were just before it (what they wrote since is kept in a copy).
+The button in Settings › Updates does all of this by itself; these are the same steps by hand.
+1. Stop the app (`npm run stop`). Read `data/update.json`: `last_update` names the tag (`before_tag`),
+   the copy of the notes made just before the update (`backup`, in `data/backups/`), and the database
+   version before and after (`schema_before`, `schema_after`).
+2. `git reset --hard <before_tag>`, then `npm install --omit=dev` (`npm.cmd` in Windows PowerShell),
+   so the older files get the packages they were made with. Never stop after the reset alone.
+3. Only if `schema_after` is bigger than `schema_before`: the older version cannot open the newer
+   database (since 2 Dec 2026 it refuses to, and says so). Keep the database as it is now, then put
+   the copy from before the update in its place: copy `data/app.db` to `data/backups/before-undo-<today>.db`,
+   delete `data/app.db-wal` and `data/app.db-shm` if they are there, and copy
+   `data/backups/<backup>` to `data/app.db`.
+4. Start it again and check it opens with their notes.
+
+**If an update stopped half way** (Settings › Updates said it "could not be put back fully", and
+`data/update.json` has a `stuck` entry): their notes are safe, and the files are somewhere between
+two versions. Stop the app. If `stuck.kind` is `update`, run `git reset --hard <stuck.before_tag>` and
+`npm install --omit=dev`; if it is `undo`, run `git reset --hard <stuck.after_commit>` and
+`npm install --omit=dev`. Then `node scripts/trial-start.js <a new empty folder with a copy of data/app.db in it>`
+must answer `{"ok":true,...}` (it starts the app once on that copy, with nothing sent anywhere).
+Then remove the `stuck` entry from `data/update.json`, start the app, and tell the person in plain words
+what happened and that it can try the update again.
 
 **Installed from a zip (no `.git` folder in the app's folder):** never download again over it: that
 would wipe the person's changes. Make it a git copy in place instead; this changes none of its files.

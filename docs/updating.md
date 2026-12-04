@@ -8,12 +8,14 @@ To get the newest version of Sovran Central (an update, an upgrade, a new versio
 
 1. Open **Settings** and find **Updates** near the top. When a new version is out, it says **Update ready** beside the title. The app looks once a day by itself; it never installs anything without you.
 2. To look now, press **Check for updates**. You see what is new, in a short list.
-3. Press **Update now**. Each step gets a tick as it goes: a whole copy of your notes, your own changes to the app kept, a mark to come back to, the new version, what it needs, and starting again. It takes a minute or two.
+3. Press **Update now**. Each step gets a tick as it goes: a whole copy of your notes, your own changes to the app kept, a mark to come back to, the new version, what it needs, a check that the new version starts, and starting again. It takes a minute or two.
 4. The app restarts and the page comes back by itself, showing what came in.
+
+Before it says **Updated**, the new version is started once on a copy of your notes, with nothing sent anywhere. If it does not start, the update is taken out again by itself and your app stays exactly as it was.
 
 What is kept: everything you wrote (notes, journal, people, tasks), your settings, and any changes you made to your own copy. A newer version upgrades your database by itself, after keeping a whole copy of it.
 
-**To go back** to the version before, press **Go back to the version before** under "Updated". If the update also moved your notes forward, it says so first: your notes then go back to how they were just before the update, and anything you wrote since is kept in a copy in your backups folder, so nothing is lost.
+**To go back** to the version before, press **Go back to the version before** under "Updated". If the update also moved your notes forward, it says so first: your notes then go back to how they were just before the update, and anything you wrote since is kept in a copy in your backups folder, so nothing is lost. Going back is checked the same way: the version before must start on the notes it will open, or nothing changes. An older version never opens notes that a newer one moved forward: it says so instead.
 
 **Installed from a zip?** The button works for you too: the first time it looks, it makes your copy able to update itself, without changing any of your files.
 
