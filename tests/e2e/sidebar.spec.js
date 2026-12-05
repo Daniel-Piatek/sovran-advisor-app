@@ -9,6 +9,8 @@ test('the sidebar shows Capture and every section, and marks where you are', asy
   await expect(sections(page).getByRole('link')).toHaveText(isMobile
     ? ['Notes', 'Journal', 'Tasks', 'Planner', 'Calendar', 'Inbox']
     : ['Notes', 'Journal', 'Tasks', 'Planner', 'Calendar', 'Timeline', 'People', 'My Life', 'Reports', 'Inbox', 'Mail', 'Sovran Advisor', 'Group Circle', 'Tour', 'Help', 'Settings']);
+  const inboxIcon = sections(page).getByRole('link', { name: 'Inbox', exact: true }).locator('[data-icon="inbox_disc"] svg.kind-disc');
+  await expect(inboxIcon).toBeVisible();
   if (!isMobile) await expect(sections(page).getByRole('link', { name: 'Group Circle' }).locator('[data-icon="group"]')).toBeVisible();
   await expect(sections(page).getByRole('button', { name: 'More' })).toHaveCount(isMobile ? 1 : 0);
   await expect(sections(page).getByRole('button', { name: /Capture/ })).toBeVisible();

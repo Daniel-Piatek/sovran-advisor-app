@@ -217,7 +217,7 @@ export function giveCursorBack(place = document) {
 // The colours come from style.css (--kind, --kind-ink, set by data-icon), never from here.
 const disc = (inner) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="kind-disc"><circle cx="12" cy="12" r="12" style="fill: var(--kind)"/><g fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="stroke: var(--kind-ink)">${inner}</g></svg>`;
 const discs = {
-  save_inbox: disc(`<g transform="translate(4 3.6)">${inboxDrawing}</g>`),
+  inbox_disc: disc(`<g transform="translate(4 3.6)">${inboxDrawing}</g>`),
   notes: disc('<path d="M8.5 6.5h5l2.5 2.5v8.5h-7.5z"/><path d="M13.5 6.5V9H16"/>'),
   journal: disc('<path d="M12 8.6c-1.4-1.1-3.2-1.5-5-1.3v8.8c1.8-.2 3.6.2 5 1.3 1.4-1.1 3.2-1.5 5-1.3V7.3c-1.8-.2-3.6.2-5 1.3z"/><path d="M12 8.6v8.8"/>'),
   task: disc('<path d="M7.6 12.4l3 3 5.8-6.4"/>'),

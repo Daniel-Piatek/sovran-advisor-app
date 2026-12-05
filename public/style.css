@@ -3939,8 +3939,8 @@ textarea.board-edit { resize: none; font-family: var(--font-body); }
 /* ---- Kinds (2026-11-09, the owner's wish; colours in tokens.css) ----
    A kind's icon is a disc of its colour with a bold drawing inside (ui.js, discs), the same on every screen:
    in the sidebar, in a list, on a chip. A section's screen has a thin
-   line of its colour along its top. Inbox, Settings and Library have no kind and stay grey. */
-.icon[data-icon="save_inbox"] { --kind: var(--color-accent); --kind-ink: var(--kind-people-ink); }
+   line of its colour along its top. Inbox, Settings and Library have neutral page headings. */
+.icon[data-icon="inbox_disc"] { --kind: var(--color-accent); --kind-ink: var(--kind-people-ink); }
 .icon[data-icon="notes"] { --kind: var(--kind-notes); --kind-ink: var(--kind-notes-ink); }
 .icon[data-icon="journal"] { --kind: var(--kind-journal); --kind-ink: var(--kind-journal-ink); }
 .icon[data-icon="task"] { --kind: var(--kind-tasks); --kind-ink: var(--kind-tasks-ink); }
