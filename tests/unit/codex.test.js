@@ -12,6 +12,7 @@ import { createConversation, getConversation, sendMessage } from '../../assistan
 import { asClaudeEvents, codexArgs, codexEnv, TOKEN_ENV } from '../../codex.js';
 import { getProvider, setProvider } from '../../ai.js';
 import { startServer } from '../../server.js';
+import { saveChatPart } from '../../chat-saves.js';
 
 const fakeCodex = [process.execPath, fileURLToPath(new URL('../fake-codex.js', import.meta.url))];
 const fakeClaude = [process.execPath, fileURLToPath(new URL('../fake-claude.js', import.meta.url))];
@@ -106,6 +107,77 @@ test('a conversation with ChatGPT carries on its own thread; switching AI starts
   assert.match(failed.text, /not signed in to ChatGPT/);
   delete process.env.CODEX_HOME;
   db.close();
+});
+
+test('an imported chat gives ChatGPT complete recent messages and marks history omitted for length', async (t) => {
+  const dataDir = scratch();
+  const db = openDatabase(dataDir);
+  t.after(() => { db.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
+  const reflection = 'First pattern.\n' + 'Long second pattern. '.repeat(350) + '\nFinal pattern: make useful things.';
+  const older = [
+    { n: 1, asked: 'Oldest question', answer: 'First old message. '.repeat(3000).trimEnd() },
+    { n: 2, asked: 'Second oldest question', answer: 'Second old message. '.repeat(3000).trimEnd() },
+  ];
+  const recent = Array.from({ length: 7 }, (_, index) => ({
+    n: index + 3, asked: `Recent question ${index + 1}`, answer: `Recent answer ${index + 1}`,
+  }));
+  saveChatPart(db, { chat_id: 'historytest1', assistant: 'ChatGPT', turns: [
+    ...older, ...recent, { n: 10, asked: 'Write a reflection', answer: reflection },
+  ] });
+  const [chat] = db.prepare("SELECT id FROM conversations WHERE origin = 'imported'").all();
+  const question = 'Use the full reflection to explore work.';
+  const answer = await sendMessage(db, chat.id, question, { dataDir, command: fakeCodex, provider: 'codex' });
+  assert.equal(answer.state, 'done');
+  const current = getConversation(db, chat.id);
+  const [prompt] = JSON.parse(fs.readFileSync(path.join(dataDir, current.folder, `.fake-codex-${current.session_id.slice(6)}.json`), 'utf8'));
+  assert.ok(prompt.includes(reflection), 'the reflection reaches the provider word for word');
+  assert.match(prompt, /Older saved messages were omitted/);
+  assert.match(prompt, /Owner: Recent question 1/);
+  assert.ok(prompt.indexOf('Owner: Recent question 1') < prompt.indexOf('Owner: Write a reflection'));
+  assert.doesNotMatch(prompt, /Oldest question|First old message|Second old message/);
+  assert.ok(prompt.endsWith(question));
+  assert.equal(current.messages[1].text, older[0].answer, 'the full transcript stays in the app');
+});
+
+test('upgrading an imported chat rebuilds its provider session once and keeps its messages', async (t) => {
+  const dataDir = scratch();
+  let db = openDatabase(dataDir);
+  t.after(() => { db.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
+  saveChatPart(db, { chat_id: 'historytest2', assistant: 'ChatGPT', turns: [
+    { n: 1, asked: 'Stage 1', answer: 'Long reflection. '.repeat(180) + 'Full reflection ending.' },
+  ] });
+  const [chat] = db.prepare("SELECT id FROM conversations WHERE origin = 'imported'").all();
+  const ordinary = createConversation(db, dataDir);
+  db.prepare("UPDATE conversations SET started = 1, session_id = 'codex:old-imported-session' WHERE id = ?").run(chat.id);
+  db.prepare("UPDATE conversations SET started = 1, session_id = 'codex:ordinary-session' WHERE id = ?").run(ordinary.id);
+  const oldChat = getConversation(db, chat.id);
+  const oldFolder = path.join(dataDir, oldChat.folder);
+  const previous = oldChat.messages;
+  fs.mkdirSync(oldFolder, { recursive: true });
+  fs.writeFileSync(path.join(oldFolder, '.fake-codex-old-imported-session.json'), JSON.stringify([
+    previous[1].text.slice(0, 2000),
+  ]));
+  db.exec('PRAGMA user_version = 82');
+  db.close();
+
+  db = openDatabase(dataDir);
+  assert.equal(getConversation(db, ordinary.id).session_id, 'codex:ordinary-session');
+  assert.equal(getConversation(db, ordinary.id).started, true);
+  assert.deepEqual(getConversation(db, chat.id).messages, previous);
+
+  const first = await sendMessage(db, chat.id, 'Use Stage 1.', { dataDir, command: fakeCodex, provider: 'codex' });
+  assert.equal(first.state, 'done');
+  const rebuilt = getConversation(db, chat.id);
+  assert.notEqual(rebuilt.session_id, 'codex:old-imported-session');
+  assert.ok(!lastRun(dataDir, rebuilt).args.includes('resume'));
+  const [prompt] = JSON.parse(fs.readFileSync(path.join(dataDir, rebuilt.folder, `.fake-codex-${rebuilt.session_id.slice(6)}.json`), 'utf8'));
+  assert.ok(prompt.includes(previous[1].text));
+
+  db.close();
+  db = openDatabase(dataDir);
+  const second = await sendMessage(db, chat.id, 'What did I ask?', { dataDir, command: fakeCodex, provider: 'codex' });
+  assert.equal(second.text, 'You asked: Use Stage 1.');
+  assert.equal(getConversation(db, chat.id).session_id, rebuilt.session_id);
 });
 
 test('through the app: Settings chooses ChatGPT, and it uses the app’s tools end to end', async (t) => {

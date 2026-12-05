@@ -30,6 +30,7 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
 export const MAX_MESSAGE_LENGTH = 20_000;
 export const DEFAULT_COMMAND = ['claude'];
 const SAVE_EVERY_MS = 1000;
+const MAX_HISTORY_LENGTH = 64_000; // prior text sent when a provider starts a new session
 const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
 // The one line a student pastes into Claude Code or Codex to update (INSTALL.md, "updating it"); docs/updating.md says the same.
 export const UPDATE_LINE = 'Update Sovran Central by following https://github.com/Daniel-Piatek/sovran-advisor-app/blob/main/INSTALL.md';
@@ -194,6 +195,33 @@ export const isAnswering = (id) => running.has(id);
 // What the app's tools need for the answer under way in a conversation (mcp.js).
 export const toolsFor = (conversationId) => running.get(conversationId)?.tools ?? { conversationId };
 
+// When no provider session can be resumed, pass the latest complete messages in order.
+function handoffHistory(conversation) {
+  const earlier = conversation.messages.filter((message) => message.text && message.state !== 'answering');
+  if (!earlier.length) return '';
+
+  const messages = [];
+  let remaining = MAX_HISTORY_LENGTH;
+  for (const message of earlier.toReversed()) {
+    const entry = `${message.role === 'user' ? 'Owner' : 'Assistant'}: ${message.text}`;
+    if (entry.length + 2 > remaining) break;
+    messages.push(entry);
+    remaining -= entry.length + 2;
+  }
+  const origin = conversation.origin === 'imported'
+    ? 'this conversation began in the owner’s own AI app (Claude or ChatGPT), which kept it here with the Sovran Library'
+    : 'this conversation began with the owner’s other assistant';
+  const omitted = messages.length < earlier.length
+    ? ' Older saved messages were omitted because of the history length limit.'
+    : '';
+  return [
+    `(Note from the app: ${origin}. The following is saved chat history.${omitted})`,
+    ...messages.reverse(),
+    '(End of saved chat history. The current request follows.)',
+    '',
+  ].join('\n\n');
+}
+
 // Sends a message and starts the answer. send(event) gets each part as it arrives:
 // { type: 'text', text }, { type: 'step', step }, { type: 'step_done', id, error },
 // { type: 'card', card }, then { type: 'done', message }. Resolves with the finished
@@ -218,7 +246,6 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
     db.prepare('UPDATE conversations SET started = 0, session_id = ? WHERE id = ?').run(randomUUID(), id);
     conversation = { ...conversation, started: false, session_id: db.prepare('SELECT session_id FROM conversations WHERE id = ?').get(id).session_id };
   }
-  const earlier = sameAI ? [] : conversation.messages.filter((m) => m.text && m.state !== 'answering').slice(-12);
 
   let answer = '';
   const steps = [];
@@ -250,11 +277,7 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
   }
   const asked = context ? `${words}\n\n(Asked on this page of the app: “${context.title || context.path}”, ${context.path}.)` : words;
   const noted = notes.length ? `${asked}\n\n${notes.map((n) => `(Note from the app: ${n})`).join('\n')}` : asked; // what it should know since last time, not shown as something the owner wrote
-  const prompt = earlier.length
-    ? `(Note from the app: ${conversation.origin === 'imported'
-      ? 'this conversation began in the owner’s own AI app (Claude or ChatGPT), which kept it here with the Sovran Library'
-      : 'this conversation began with the owner’s other assistant'}. What was said so far:)\n${earlier.map((m) => `${m.role === 'user' ? 'Owner' : 'Assistant'}: ${m.text.slice(0, 2000)}`).join('\n')}\n\n${noted}`
-    : noted;
+  const prompt = sameAI ? noted : handoffHistory(conversation) + noted;
 
   const instructions = `${guide()}${lifeContext(db)}`;
   const args = provider === 'codex' ? codexArgs(command, {
