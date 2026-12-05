@@ -316,6 +316,7 @@ mark.report-mark.has-ask { text-decoration: underline solid var(--rule); text-de
 .g-comment-box { display: flex; gap: 8px; align-items: flex-end; width: 100%; }
 .g-write { width: 100%; font: inherit; font-size: 1rem; line-height: 1.44; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); resize: vertical; }
 .g-write-small { min-height: 44px; }
+.g-edit { display: flex; flex-direction: column; gap: 8px; } /* changing words in place (2026-12-05) */
 .g-send, .g-add { flex: none; font-family: var(--ui); font-weight: 700; font-size: 0.9375rem; padding: 10px 14px; border-radius: 10px; border: 1.5px solid var(--border); background: none; color: var(--text); cursor: pointer; }
 .g-composer { display: flex; flex-direction: column; gap: 10px; }
 .g-composer-row { display: flex; gap: 10px; align-items: center; }

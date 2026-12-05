@@ -339,3 +339,40 @@ test('alerts blocked in the phone’s settings: go Sovran says where to switch t
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });
+
+// Editing on the phone (2026-12-05, the owner's wish): Maya her own comment and post, nobody else's; the guide anyone's.
+test('on the phone, Maya edits her own words and nobody else’s; the guide edits anyone’s', async ({ browser }, testInfo) => {
+  const student = await phone(browser, testInfo);
+  try {
+    const { page, cloud, errors } = student;
+    cloud.state.posts.find((p) => p.id === 2).comments.push({ id: 60, student: 'client-aaaaaaaaaaaa', body: 'Which ridge?', created_at: ago(5) },
+      { id: 61, student: 'client-bbbbbbbbbbbb', body: 'The long one.', created_at: ago(4) });
+    await page.reload();
+    await page.locator('#group-circle').click();
+    await page.getByRole('button', { name: 'Circle', exact: true }).click();
+    const jons = page.locator('.g-post[data-post="2"]');
+    await expect(jons.locator('.g-actions').first().getByRole('button', { name: 'Edit' })).toHaveCount(0); // Jon's post
+    await expect(jons.locator('.g-comment', { hasText: 'The long one.' }).getByRole('button', { name: 'Edit' })).toHaveCount(0);
+    await jons.locator('.g-comment', { hasText: 'Which ridge?' }).getByRole('button', { name: 'Edit' }).click();
+    await jons.getByLabel('Change the words').fill('Which ridge? I would love to walk it.');
+    await jons.getByRole('button', { name: 'Save' }).click();
+    await expect(jons.locator('.g-comment').first()).toContainText('I would love to walk it.');
+    expect(cloud.state.posts.find((p) => p.id === 2).comments.find((c) => c.id === 60).body).toBe('Which ridge? I would love to walk it.');
+    expect(errors).toEqual([]);
+  } finally { await student.context.close(); }
+
+  const guide = await phone(browser, testInfo, { guide: true });
+  try {
+    const { page, cloud, errors } = guide;
+    await page.locator('#group-circle').click();
+    await page.getByRole('button', { name: 'Circle', exact: true }).click();
+    const jons = page.locator('.g-post[data-post="2"]');
+    await jons.locator('.g-actions').first().getByRole('button', { name: 'Edit' }).click();
+    await jons.getByLabel('Change the words').fill('Took my Tyrant for a walk.');
+    await jons.getByRole('button', { name: 'Save' }).click();
+    await expect(jons.locator('.g-body')).toHaveText('Took my Tyrant for a walk.');
+    await expect(jons.locator('.g-by')).toContainText('edited');
+    expect(cloud.state.posts.find((p) => p.id === 2)).toMatchObject({ body: 'Took my Tyrant for a walk.', student: 'client-bbbbbbbbbbbb' });
+    expect(errors).toEqual([]);
+  } finally { await guide.context.close(); }
+});

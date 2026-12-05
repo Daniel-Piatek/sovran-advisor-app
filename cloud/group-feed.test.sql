@@ -57,6 +57,15 @@ BEGIN
   PERFORM pg_temp.ok((group_feed.like(B, p1, true)->>'likes')::int = 1, 'liking twice still counts once');
   r := group_feed.read(A, 'feed', NULL, NULL, 20)->'posts'->0;
   PERFORM pg_temp.ok((r->>'mine')::boolean AND r->>'author' = 'Maya' AND jsonb_array_length(r->'comments') = 1, 'the author sees it as theirs, with the comment');
+  -- Editing (2026-12-05): everyone their own post and comment; the guide anyone's; a student nobody else's.
+  PERFORM pg_temp.ok(group_feed.edit_comment(A, c1, 'not mine')->>'error' = 'notyours', 'a student cannot edit someone else''s comment');
+  PERFORM pg_temp.ok(group_feed.edit_comment(B, c1, 'Love this, truly')->>'id' IS NOT NULL, 'a student edits their own comment');
+  PERFORM pg_temp.ok(group_feed.edit_comment(G, c1, 'Love this')->>'id' IS NOT NULL
+    AND (SELECT edited_at IS NOT NULL AND student_id = 'client-bbbbbbbbbbbb' FROM group_feed.comments WHERE id = c1), 'the guide edits a student''s comment; it stays theirs, marked edited');
+  PERFORM pg_temp.ok(group_feed.edit_post(G, p1, 'Took my Tyrant for a walk.', '{}', NULL, NULL)->>'id' IS NOT NULL
+    AND (SELECT student_id FROM group_feed.posts WHERE id = p1) = 'client-aaaaaaaaaaaa', 'the guide edits a student''s post; it stays theirs');
+  PERFORM pg_temp.ok(group_feed.edit_post(C, p1, 'x', '{}', NULL, NULL)->>'error' = 'notyours', 'another group cannot edit it');
+  PERFORM group_feed.edit_post(A, p1, 'Took my Tyrant for a walk', '{}', NULL, NULL);
   -- Replies (2026-11-22): under the comment they answer, one level deep, never across posts.
   PERFORM pg_temp.ok((group_feed.comment(A, p1, 'Thank you', c1)->>'id') IS NOT NULL, 'a reply under a comment');
   PERFORM pg_temp.ok((group_feed.comment(B, p1, 'You are welcome', (SELECT max(id) FROM group_feed.comments))->>'id') IS NOT NULL, 'a reply to a reply');
@@ -93,6 +102,8 @@ BEGIN
   PERFORM pg_temp.ok(NOT group_feed.picture_ok(C, pic), 'another group may not');
   PERFORM pg_temp.ok(group_feed.post(A, 'feed', 'post', NULL, 'again', ARRAY[pic], NULL, NULL)->>'error' = 'pictures', 'a picture is on one post only');
   PERFORM pg_temp.ok(group_feed.post(A, 'feed', 'post', NULL, '', '{}', NULL, NULL)->>'error' = 'bad', 'an empty post is refused');
+  PERFORM pg_temp.ok(group_feed.edit_post(G, p2, 'A word from the guide', ARRAY[pic], NULL, NULL)->>'id' IS NOT NULL, 'the guide can edit a student''s picture post and keep its picture');
+  PERFORM pg_temp.ok(group_feed.edit_post(A, p2, '', ARRAY[pic], NULL, NULL)->>'id' IS NOT NULL, 'the student still can too');
 
   -- flags and the guide's tools
   PERFORM group_feed.flag(B, p2, NULL);

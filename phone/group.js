@@ -143,10 +143,33 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
     return el('div', { class: 'g-comment-box' }, text, send);
   }
 
+  // Changing words in place (5 Dec 2026, the owner's wish): everyone their own post or comment, the guide anyone's.
+  // what: the post or comment; shown: the words on screen, put back on Cancel; save(body) sends the change.
+  function editBox(shown, what, save) {
+    const text = el('textarea', { class: 'g-write', rows: 3, maxlength: what.comment ? 2000 : 5000, 'aria-label': 'Change the words' });
+    text.value = what.body ?? '';
+    const keep = el('button', { type: 'button', class: 'g-send' }, 'Save');
+    const cancel = el('button', { type: 'button', class: 'g-link' }, 'Cancel');
+    const box = el('div', { class: 'g-edit' }, text, el('div', { class: 'g-actions' }, keep, cancel));
+    cancel.addEventListener('click', () => box.replaceWith(shown));
+    keep.addEventListener('click', async () => {
+      const body = text.value.trim();
+      if (!body && !what.pictures?.length) { text.focus(); return; }
+      keep.disabled = true;
+      try { await save(body); await draw(); } catch (err) { say(err.message); keep.disabled = false; }
+    });
+    shown.replaceWith(box);
+    text.focus();
+  }
+  const editLink = (onClick) => { const b = el('button', { type: 'button', class: 'g-link' }, 'Edit'); b.addEventListener('click', onClick); return b; };
+
   function comment(post, c, canWrite) {
-    const row = el('div', { class: c.reply_to ? 'g-comment g-reply' : 'g-comment' },
-      el('p', { class: 'g-bubble' }, el('strong', {}, c.author), c.by_guide ? el('span', { class: 'g-badge' }, 'Guide') : null, ' ', c.body),
-      el('span', { class: 'g-when' }, ago(c.created_at)));
+    const bubble = el('p', { class: 'g-bubble' }, el('strong', {}, c.author), c.by_guide ? el('span', { class: 'g-badge' }, 'Guide') : null, ' ', c.body);
+    const row = el('div', { class: c.reply_to ? 'g-comment g-reply' : 'g-comment' }, bubble,
+      el('span', { class: 'g-when' }, ago(c.created_at), c.edited_at ? ' · edited' : ''));
+    if (canWrite && (c.mine || me?.guide)) {
+      row.append(editLink(() => editBox(bubble, { ...c, comment: true }, (body) => ask({ action: 'edit_comment', id: c.id, body }))));
+    }
     if (me?.guide) row.append(guide.commentButtons(c));
     if (canWrite && post.comments_on !== false) {
       const reply = el('button', { type: 'button', class: 'g-link' }, 'Reply');
@@ -158,15 +181,16 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
 
   function card(p, canWrite) {
     const isGuide = Boolean(me?.guide);
+    const body = el('p', { class: 'g-body', hidden: !p.body }, p.body ?? '');
     const like = el('button', { type: 'button', class: 'g-like', 'aria-pressed': String(Boolean(p.liked)) }, p.liked ? '♥' : '♡', ` ${p.likes || ''}`);
     like.addEventListener('click', async () => { like.disabled = true; try { await ask({ action: 'like', post: p.id, on: !p.liked }); await draw(); } catch (err) { say(err.message); like.disabled = false; } });
     const parts = [
-      el('header', { class: 'g-by' }, el('strong', {}, p.author), p.by_guide ? el('span', { class: 'g-badge' }, 'Guide') : null, el('span', { class: 'g-when' }, ago(p.created_at))),
+      el('header', { class: 'g-by' }, el('strong', {}, p.author), p.by_guide ? el('span', { class: 'g-badge' }, 'Guide') : null, el('span', { class: 'g-when' }, ago(p.created_at), p.edited_at ? ' · edited' : '')),
       isGuide && p.hidden ? el('p', { class: 'g-note' }, 'Hidden from the group') : null,
       isGuide && (groups?.length ?? 0) > 1 ? el('p', { class: 'g-note' }, p.group ? groupTitle(p.group) : 'Every group') : null,
       isGuide && p.flagged ? el('p', { class: 'g-note' }, `${p.flagged} asked you to look at this`) : null,
       p.tab === 'news' && KINDS[p.kind] ? el('span', { class: `g-kind g-kind-${p.kind}` }, KINDS[p.kind]) : null,
-      p.body ? el('p', { class: 'g-body' }, p.body) : null,
+      body,
       p.pictures?.length ? el('div', { class: 'g-pictures' }, ...p.pictures.map(picture)) : null,
       p.kind === 'homework' && p.due_on ? el('p', { class: 'g-due' }, `Due ${dueWords(p.due_on)}`) : null,
     ];
@@ -176,6 +200,10 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
       const done = el('input', { type: 'checkbox', id: `g-done-${p.id}`, checked: p.done ? true : null });
       done.addEventListener('change', async () => { try { await ask({ action: 'done', post: p.id, on: done.checked }); } catch (err) { say(err.message); done.checked = !done.checked; } });
       actions.append(el('label', { class: 'g-done', for: `g-done-${p.id}` }, done, ' Mark as done'));
+    }
+    if (canWrite && (p.mine || isGuide)) {
+      actions.append(editLink(() => editBox(body, p, (words) => ask({ action: 'edit_post', id: p.id, body: words, pictures: p.pictures ?? [],
+        due_on: p.due_on ?? null, comments_on: p.comments_on !== false }))));
     }
     parts.push(actions);
     if (isGuide) parts.push(guide.postButtons(p));
