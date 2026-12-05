@@ -3940,6 +3940,7 @@ textarea.board-edit { resize: none; font-family: var(--font-body); }
    A kind's icon is a disc of its colour with a bold drawing inside (ui.js, discs), the same on every screen:
    in the sidebar, in a list, on a chip. A section's screen has a thin
    line of its colour along its top. Inbox, Settings and Library have no kind and stay grey. */
+.icon[data-icon="save_inbox"] { --kind: var(--color-accent); --kind-ink: var(--kind-people-ink); }
 .icon[data-icon="notes"] { --kind: var(--kind-notes); --kind-ink: var(--kind-notes-ink); }
 .icon[data-icon="journal"] { --kind: var(--kind-journal); --kind-ink: var(--kind-journal-ink); }
 .icon[data-icon="task"] { --kind: var(--kind-tasks); --kind-ink: var(--kind-tasks-ink); }
@@ -4227,12 +4228,33 @@ html[data-section]:not([data-section=""]) { --page-title-color: var(--section); 
 
 .keys-modal:not([open]) { display: none; }
 
-/* Under an Assistant reply: keep it as a Note or send it to the Inbox. */
-.chat-keep { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+/* Give reply actions their own row between the answer and its sources. */
+.chat-keep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+  padding-block: var(--space-2);
+  border-block: var(--line);
+}
 
-.chat-keep .button { padding: 0 var(--space-2); font-size: var(--text-xs); }
+.chat-keep > :is(.save-chat-to-inbox, .share-to-group) {
+  background: var(--color-bg);
+  border-color: currentColor;
+}
 
-.chat-keep-result { font-size: var(--text-xs); color: var(--color-text-muted); }
+.chat-keep > .save-chat-to-inbox { color: var(--color-accent); }
+
+.chat-keep > .share-to-group { color: var(--kind-people); }
+
+[data-theme="dark"] .chat-keep > .share-to-group {
+  color: color-mix(in srgb, var(--kind-people) 55%, var(--color-text));
+}
+
+.chat-keep > .tell-daniel { padding: 0 var(--space-2); font-size: var(--text-xs); }
+
+.chat-keep-result:not(:empty) { flex-basis: 100%; font-size: var(--text-sm); color: var(--color-text-muted); }
 
 /* Mail like the Inbox and the Assistant (2026-11-11, the owner's wish): a low white bar across the top with the title,
    New email (the screen's one accent) level with the conversation's panel and Import and sync on the right; below it

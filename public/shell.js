@@ -32,7 +32,7 @@ const sections = [
   // The Sovran Quest page (quest.js, public/quest.js; module quest): your group's weeks, there while you are in a Quest group.
   { name: 'Quest', quest: true, href: '/quest', icon: 'quest-expressive', more: true, module: 'quest', owns: (path) => /^\/quest(\/|$)/.test(path) },
   // Group Circle (group-feed.js, public/group.js; module group, on in a new install): your Quest group's Announcements and Circle.
-  { name: 'Group Circle', quest: true, href: '/group', icon: 'group-circle', more: true, module: 'group', owns: (path) => /^\/group(\/|$)/.test(path) },
+  { name: 'Group Circle', quest: true, href: '/group', icon: 'group', more: true, module: 'group', owns: (path) => /^\/group(\/|$)/.test(path) },
   // The course's own page online (course.js), in a new tab; there while the module is on and an address is known.
   { name: 'Course', module: 'course', external: true, href: '#', icon: 'course', more: true, owns: () => false },
   // The Tour (tour.js): short films of the app, and of the parts you can switch on (2026-11-16, the owner's wish).
