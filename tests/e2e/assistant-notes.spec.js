@@ -90,3 +90,58 @@ test('Ask your notes on a journal entry: the question carries the page, and the 
   await expect(answer.locator('.citation')).toHaveAttribute('href', `/journal/entries/${entry.id}`);
   await expect(page.getByRole('textbox', { name: 'Ask your notes' })).toBeHidden(); // not on the Assistant itself
 });
+
+test('save and share stand apart from a group of journal sources', async ({ page, app }, info) => {
+  const titles = ['Monday planning', 'Workshop follow-up', 'A week at home', 'Notes from the journey', 'Autumn reflections', 'Sunday review'];
+  const entries = await Promise.all(titles.map(async (title) => {
+    const response = await fetch(`${app.url}/api/entries`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, body: 'A made-up journal entry for the browser test.' }),
+    });
+    expect(response.ok).toBe(true);
+    return response.json();
+  }));
+  const links = entries.map(({ id }, index) => `[${titles[index]}](/journal/entries/${id})`).join(' · ');
+  await page.goto(`${app.url}/assistant`);
+  const answer = await ask(page, `These entries mark the stages of the project.\n\n${links}`);
+  const actions = answer.getByRole('group', { name: 'Reply actions' });
+  const save = actions.getByRole('button', { name: 'Send to Inbox' });
+  const share = actions.getByRole('button', { name: 'Share to Group Circle' });
+  const sources = answer.locator('.citations');
+  await expect(sources.getByRole('link')).toHaveCount(titles.length);
+  for (const button of [save, share]) {
+    await expect(button).toBeVisible();
+    const [control, citation] = await Promise.all([button.boundingBox(), sources.getByRole('link').first().boundingBox()]);
+    expect(control.height).toBeGreaterThan(citation.height);
+    expect(control.y + control.height).toBeLessThan(citation.y);
+  }
+  const tokenColor = (token) => page.evaluate((name) => {
+    const sample = document.createElement('span');
+    sample.style.color = `var(${name})`;
+    document.body.append(sample);
+    const color = getComputedStyle(sample).color;
+    sample.remove();
+    return color;
+  }, token);
+  const checkOutlines = async () => {
+    const background = await tokenColor('--color-bg');
+    const crimson = await tokenColor('--color-accent');
+    await expect(save).toHaveCSS('color', crimson);
+    const inboxIcon = save.locator('svg.kind-disc');
+    await expect(inboxIcon.locator('circle')).toHaveCSS('fill', crimson);
+    await expect(inboxIcon.locator('g').first()).toHaveCSS('stroke', await tokenColor('--kind-people-ink'));
+    const violet = await share.evaluate((button) => getComputedStyle(button).color);
+    await expect(save).not.toHaveCSS('color', violet);
+    for (const button of [save, share]) {
+      await expect(button).toHaveCSS('background-color', background);
+      await expect(button).toHaveCSS('border-top-color', await button.evaluate((element) => getComputedStyle(element).color));
+    }
+  };
+  await expect(share).toHaveCSS('color', await tokenColor('--kind-people'));
+  await checkOutlines();
+  await answer.screenshot({ path: info.outputPath('reply-actions.png') });
+  await page.getByRole('button', { name: 'Dark', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await checkOutlines();
+  await answer.screenshot({ path: info.outputPath('reply-actions-dark.png') });
+});

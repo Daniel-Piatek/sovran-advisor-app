@@ -9,6 +9,7 @@ test('the sidebar shows Capture and every section, and marks where you are', asy
   await expect(sections(page).getByRole('link')).toHaveText(isMobile
     ? ['Notes', 'Journal', 'Tasks', 'Planner', 'Calendar', 'Inbox']
     : ['Notes', 'Journal', 'Tasks', 'Planner', 'Calendar', 'Timeline', 'People', 'My Life', 'Reports', 'Inbox', 'Mail', 'Sovran Advisor', 'Group Circle', 'Tour', 'Help', 'Settings']);
+  if (!isMobile) await expect(sections(page).getByRole('link', { name: 'Group Circle' }).locator('[data-icon="group"]')).toBeVisible();
   await expect(sections(page).getByRole('button', { name: 'More' })).toHaveCount(isMobile ? 1 : 0);
   await expect(sections(page).getByRole('button', { name: /Capture/ })).toBeVisible();
   await expect(sections(page).getByRole('link', { name: 'Notes' })).toHaveAttribute('aria-current', 'page');
@@ -65,6 +66,7 @@ test('on a phone, More opens People, My Life, Reports, Assistant and Settings, a
   await sections(page).getByRole('button', { name: 'More' }).click();
   const menu = page.getByRole('menu', { name: 'More' });
   await expect(menu.getByRole('menuitem')).toHaveText(['Timeline', 'People', 'My Life', 'Reports', 'Mail', 'Sovran Advisor', 'Group Circle', 'Tour', 'Help', 'Settings']);
+  await expect(menu.getByRole('menuitem', { name: 'Group Circle' }).locator('[data-icon="group"]')).toBeVisible();
   await menu.getByRole('menuitem', { name: 'My Life' }).click();
   await expect(page).toHaveURL(`${app.url}/life`);
   await expect(menu).toBeHidden();

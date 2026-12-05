@@ -127,6 +127,7 @@ export function el(tag, attrs = {}, ...children) {
 
 // Fixed drawings, in the text colour.
 const svg = (inner) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+const inboxDrawing = '<path d="M2 9.5l1.8-6A1 1 0 0 1 4.8 2.8h6.4a1 1 0 0 1 1 .7l1.8 6M2 9.5V13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9.5M2 9.5h3.5l1 2h3l1-2H14"/>';
 const icons = {
   grid: svg('<rect x="1.5" y="1.5" width="5" height="5" rx="1"/><rect x="9.5" y="1.5" width="5" height="5" rx="1"/><rect x="1.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/>'),
   rows: svg('<path d="M2 3.5h12M2 8h12M2 12.5h12"/>'),
@@ -149,7 +150,7 @@ const icons = {
   world_inner: svg('<circle cx="8" cy="8" r="5.5"/>'),
   world_outer: svg('<rect x="2.5" y="2.5" width="11" height="11" rx="1"/>'),
   link: svg('<path d="M6.5 9.5l3-3M7 4.5l.8-.8a2.5 2.5 0 0 1 3.5 3.5l-.8.8M9 11.5l-.8.8a2.5 2.5 0 0 1-3.5-3.5l.8-.8"/>'),
-  inbox: svg('<path d="M2 9.5l1.8-6A1 1 0 0 1 4.8 2.8h6.4a1 1 0 0 1 1 .7l1.8 6M2 9.5V13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9.5M2 9.5h3.5l1 2h3l1-2H14"/>'),
+  inbox: svg(inboxDrawing),
   plus: svg('<path d="M8 3v10M3 8h10"/>'),
   // Group Circle (2026-11-19): three people in a circle.
   group: svg('<circle cx="8" cy="4.6" r="1.9"/><circle cx="3.9" cy="10.4" r="1.7"/><circle cx="12.1" cy="10.4" r="1.7"/><path d="M5.2 13.9c.8-.7 1.7-1 2.8-1s2 .3 2.8 1"/>'),
@@ -216,6 +217,7 @@ export function giveCursorBack(place = document) {
 // The colours come from style.css (--kind, --kind-ink, set by data-icon), never from here.
 const disc = (inner) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="kind-disc"><circle cx="12" cy="12" r="12" style="fill: var(--kind)"/><g fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="stroke: var(--kind-ink)">${inner}</g></svg>`;
 const discs = {
+  save_inbox: disc(`<g transform="translate(4 3.6)">${inboxDrawing}</g>`),
   notes: disc('<path d="M8.5 6.5h5l2.5 2.5v8.5h-7.5z"/><path d="M13.5 6.5V9H16"/>'),
   journal: disc('<path d="M12 8.6c-1.4-1.1-3.2-1.5-5-1.3v8.8c1.8-.2 3.6.2 5 1.3 1.4-1.1 3.2-1.5 5-1.3V7.3c-1.8-.2-3.6.2-5 1.3z"/><path d="M12 8.6v8.8"/>'),
   task: disc('<path d="M7.6 12.4l3 3 5.8-6.4"/>'),
@@ -233,9 +235,8 @@ const discs = {
   assistant: disc('<path d="M12 5.6v2"/><rect x="7" y="7.6" width="10" height="8.6" rx="2.2"/><path d="M10 11.2v.6M14 11.2v.6M10.2 14h3.6"/>'),
 };
 
-// The Sovran Quest's own icons, the small-display versions the owner had made for the sidebar (2026-11-23), only resized:
-// the expressive one (violet ring) on Quest, the simple disc on Group Circle. Never redrawn.
-const pictures = { 'quest-expressive': '/brand/sovran-quest-expressive-small.png', 'quest-simple': '/brand/sovran-quest-simple-small.png', 'group-circle': '/brand/sovran-group-circle-small.png' };
+// The Sovran Quest's own icons, the small-display versions the owner had made, only resized.
+const pictures = { 'quest-expressive': '/brand/sovran-quest-expressive-small.png', 'quest-simple': '/brand/sovran-quest-simple-small.png' };
 
 export function icon(name) {
   const span = el('span', { class: 'icon', 'data-icon': name }); // style.css colours a kind's icon (Kinds, tokens.css)

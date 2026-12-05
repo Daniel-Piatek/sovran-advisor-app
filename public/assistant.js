@@ -160,13 +160,13 @@ function keepOf(message, body) {
 function keepButtons(message, body, question = '') {
   const result = el('span', { class: 'chat-keep-result', role: 'status' });
   const done = (text, href) => result.replaceChildren(text, ...(href ? [' ', el('a', { href }, 'Open')] : []));
-  const inbox = el('button', { type: 'button', class: 'button button-quiet', title: 'Send this reply (or the part you selected) to the Inbox', onclick: async () => {
+  const inbox = el('button', { type: 'button', class: 'button save-chat-to-inbox', title: 'Send this reply (or the part you selected) to the Inbox', onclick: async () => {
     const { text } = keepOf(message, body);
     try { await request('POST', '/api/captures', { body: text, world: 'inner' }); done('Sent to the Inbox.', '/inbox'); } catch (err) { done(`Couldn't send: ${err.message}`); }
-  } }, 'Send to Inbox');
+  } }, icon('save_inbox'), 'Send to Inbox');
   // Share to Group Circle (2026-11-19, the owner's wish): the reply (or the part you selected), to check before posting.
-  const share = moduleOn('group') ? el('button', { type: 'button', class: 'button button-quiet share-to-group', title: 'Share this reply (or the part you selected) with your group',
-    onclick: () => startGroupDraft(keepOf(message, body).text, 'Sovran Advisor') }, 'Share to Group Circle') : null;
+  const share = moduleOn('group') ? el('button', { type: 'button', class: 'button share-to-group', title: 'Share this reply (or the part you selected) with your group',
+    onclick: () => startGroupDraft(keepOf(message, body).text, 'Sovran Advisor') }, icon('group'), 'Share to Group Circle') : null;
   // Tell Daniel (2026-11-19, the owner's wish): this answer (or the part you selected) with its question and what it used.
   const tell = tellDanielButton({ place: 'assistant', items: () => {
     const { text, part } = keepOf(message, body);
@@ -178,7 +178,7 @@ function keepButtons(message, body, question = '') {
       { key: 'model', label: 'Answered by', value: [message.ai, message.model].filter(Boolean).join(' ') },
     ];
   } });
-  return el('div', { class: 'chat-keep' }, inbox, share, tell, result);
+  return el('div', { class: 'chat-keep', role: 'group', 'aria-label': 'Reply actions' }, inbox, share, tell, result);
 }
 
 // How a turn of a call went (advanced/voice/3-6), under your words and under its answer: said on a call, where the answer
