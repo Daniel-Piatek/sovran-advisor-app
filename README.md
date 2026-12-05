@@ -41,6 +41,9 @@ notes, and an AI assistant that knows them, all on your own computer.
   your Inbox, one item per chat, sealed so that only your computer can read it.
   On your computer it is tidied: names and course words spelled right (your glossary and the Sovran
   glossary, `sovran-glossary.json`), and commas and full stops added by your own assistant.
+  **Carry on a saved chat**: when you go on with a saved chat in Sovran Advisor, it reads the whole recent conversation,
+  up to 64,000 characters, newest first, and is told if older messages were left out. Chats you already carried on
+  pick this up on their next reply.
 
 ## Before you start
 

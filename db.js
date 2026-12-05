@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const schema = fs.readFileSync(fileURLToPath(new URL('./schema.sql', import.meta.url)), 'utf8');
 
-export const SCHEMA_VERSION = 82;
+export const SCHEMA_VERSION = 83;
 
 // Each step moves the database from version N-1 to N.
 const steps = {
@@ -415,6 +415,13 @@ const steps = {
   81() {},
   // 82: phone_drop_receipts is new (made from schema.sql). Nothing else changes.
   82() {},
+  // 83: rebuild provider sessions for imported chats. They may have been started with clipped history.
+  83(db) {
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversations'").get()) return;
+    const imported = db.prepare("SELECT id FROM conversations WHERE origin = 'imported' AND started = 1").all();
+    const reset = db.prepare('UPDATE conversations SET started = 0, session_id = ? WHERE id = ?');
+    for (const { id } of imported) reset.run(randomUUID(), id);
+  },
 };
 
 // board_items as schema.sql has it now, every row kept. No table points at it.
