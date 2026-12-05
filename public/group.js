@@ -25,7 +25,7 @@ const EXTRA_TABS = [];
 export function addGuideTab(tab) { EXTRA_TABS.push(tab); }
 const guideTabs = () => [...GUIDE_TABS, ...EXTRA_TABS.filter((t) => !t.module || moduleOn(t.module))];
 const PICK_KEY = 'group.pick'; // the guide's chosen group in this browser: a code, or ALL
-const readPick = () => { try { return sessionStorage.getItem(PICK_KEY) || 'ALL'; } catch { return 'ALL'; } };
+const readPick = () => { try { return sessionStorage.getItem(PICK_KEY); } catch { return null; } };
 const keepPick = (code) => { try { sessionStorage.setItem(PICK_KEY, code); } catch { /* fine */ } };
 const KINDS = { homework: 'Homework', reminder: 'Reminder', announcement: 'Announcement' };
 const MAX_PICTURES = 4;
@@ -181,7 +181,11 @@ function showNamePicker(top, state, tabPath) {
 function drawTab(top, state, tab, groups = []) {
   const me = state.me;
   const guide = Boolean(me.guide);
-  const pick = guide ? (groups.some((g) => g.code === readPick()) ? readPick() : 'ALL') : me.group;
+  // The guide opens on the one group still running when there is only one (the owner's wish of 5 Dec 2026: no step
+  // before a student's post shows, or before answering it); with more, on every group until one is picked.
+  const open = groups.filter((g) => !g.closed);
+  const asked = readPick();
+  const pick = !guide ? me.group : asked === 'ALL' || groups.some((g) => g.code === asked) ? asked : open.length === 1 ? open[0].code : 'ALL';
   const tabs = el('nav', { class: 'group-tabs', 'aria-label': 'Group Circle' }, ...(guide ? guideTabs() : TABS).map((t) => {
     const count = t.id === tab.id ? 0 : state.counts[t.id];
     return el('a', { class: 'group-tab', href: `/group/${t.path}`, 'aria-current': t.id === tab.id ? 'page' : 'false' },
@@ -424,12 +428,13 @@ function postCard(p, { me, canWrite, reload, showGroup: withGroup = false }) {
 function commentRow(c, p, { me, reload, onReply = null }) {
   const row = el('div', { class: c.hidden ? 'group-comment group-hidden' : 'group-comment' }, avatar(c.author, c.by_guide, true));
   const bubble = el('div', { class: 'group-bubble' }, el('span', { class: 'group-name' }, c.author, c.by_guide ? el('span', { class: 'group-badge' }, 'Guide') : null), ' ', bodyText(c.body));
+  const edit = { label: c.mine ? 'Edit' : `Edit ${c.author}’s comment`, run: () => editComment(row, bubble, c, reload) };
   const items = me.guide
-    ? [...(c.by_guide ? [] : [{ label: c.hidden ? 'Bring back' : 'Hide from students', run: async () => { await request('POST', `/api/group/comments/${c.id}/hide`, { on: !c.hidden }); reload(); } }]),
+    ? [edit, ...(c.by_guide ? [] : [{ label: c.hidden ? 'Bring back' : 'Hide from students', run: async () => { await request('POST', `/api/group/comments/${c.id}/hide`, { on: !c.hidden }); reload(); } }]),
       ...(c.student ? [pauseItem(c.student, c.author, reload)] : []),
       { label: 'Delete comment', danger: true, run: () => confirmThen(row, 'Delete this comment for everyone?', async () => { await request('DELETE', `/api/group/comments/${c.id}`); reload(); }) }]
     : c.mine
-    ? [{ label: 'Delete my comment', danger: true, run: () => confirmThen(row, 'Delete this comment?', async () => { await request('DELETE', `/api/group/comments/${c.id}`); reload(); }) }]
+    ? [edit, { label: 'Delete my comment', danger: true, run: () => confirmThen(row, 'Delete this comment?', async () => { await request('DELETE', `/api/group/comments/${c.id}`); reload(); }) }]
     : [{ label: 'Let Daniel know about this comment', run: async () => {
       await request('POST', `/api/group/posts/${p.id}/flag`, { comment: c.id }).catch(() => {});
       row.append(el('span', { class: 'group-status', role: 'status' }, 'Thank you. Daniel will take a look.'));
@@ -437,6 +442,24 @@ function commentRow(c, p, { me, reload, onReply = null }) {
   const reply = onReply ? el('button', { type: 'button', class: 'button button-quiet group-reply', onclick: onReply }, 'Reply') : null;
   row.append(el('div', { class: 'group-comment-main' }, bubble, reply), moreMenu('More', items));
   return row;
+}
+
+// Changing a comment in place (5 Dec 2026): everyone their own, the guide anyone's. Enter makes a new line here;
+// Save keeps it.
+function editComment(row, bubble, c, reload) {
+  const text = el('textarea', { class: 'group-text group-edit-comment', rows: 2, maxlength: 2000, 'aria-label': 'Change the comment' });
+  text.value = c.body;
+  const problem = el('span', { class: 'group-status', role: 'status' });
+  const form = el('form', { class: 'group-edit-form', onsubmit: async (event) => {
+    event.preventDefault();
+    if (!text.value.trim()) { text.focus(); return; }
+    try { await request('PATCH', `/api/group/comments/${c.id}`, { body: text.value }); reload(); } catch (err) { problem.textContent = err.message; }
+  } }, text, el('div', { class: 'group-composer-row' }, problem, el('span', { class: 'group-spacer' }),
+    el('button', { type: 'button', class: 'button button-quiet', onclick: () => form.replaceWith(bubble) }, 'Cancel'),
+    el('button', { type: 'submit', class: 'button button-primary' }, 'Save')));
+  bubble.replaceWith(form);
+  text.focus();
+  text.setSelectionRange(text.value.length, text.value.length);
 }
 
 // A yes/no inside the page (the browser's own confirm boxes aren't used in this app).
@@ -453,7 +476,7 @@ function pauseItem(student, name, reload) {
 }
 function guideItems(p, card, me, reload) {
   const items = [];
-  if (p.mine) items.push({ label: 'Edit', run: () => card.replaceWith(makeComposer(me, reload, p)) });
+  items.push({ label: p.mine ? 'Edit' : `Edit ${p.author}’s post`, run: () => card.replaceWith(makeComposer(me, reload, p)) });
   if (!p.by_guide) items.push({ label: p.hidden ? 'Bring back' : 'Hide from students', run: async () => { await request('POST', `/api/group/posts/${p.id}/hide`, { on: !p.hidden }); reload(); } });
   if (p.student) items.push(pauseItem(p.student, p.author, reload));
   items.push({ label: p.mine ? 'Delete' : 'Delete for everyone', danger: true, run: () => confirmThen(card, 'Delete this post for everyone?', async () => { await request('DELETE', `/api/group/posts/${p.id}`); reload(); }) });

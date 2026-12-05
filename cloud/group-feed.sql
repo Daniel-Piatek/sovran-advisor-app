@@ -273,13 +273,15 @@ BEGIN
   RETURN jsonb_build_object('path', p_path);
 END $$;
 
--- Pictures a post may carry: the asker's own uploads, not already on another post.
+-- Pictures a post may carry: the asker's own uploads, or ones already on this post (the guide changing a student's post,
+-- 2026-12-05), not already on another post.
 CREATE OR REPLACE FUNCTION group_feed.own_pictures(w jsonb, p_pictures text[], p_post bigint) RETURNS boolean
 LANGUAGE sql STABLE AS $$
   SELECT cardinality(coalesce(p_pictures, '{}')) <= 4 AND NOT EXISTS (
     SELECT 1 FROM unnest(coalesce(p_pictures, '{}')) x
-    WHERE NOT EXISTS (SELECT 1 FROM group_feed.pictures pic WHERE pic.path = x
-                      AND pic.uploader = CASE WHEN (w->>'guide')::boolean THEN 'guide' ELSE w->>'student' END)
+    WHERE NOT (EXISTS (SELECT 1 FROM group_feed.pictures pic WHERE pic.path = x
+                       AND pic.uploader = CASE WHEN (w->>'guide')::boolean THEN 'guide' ELSE w->>'student' END)
+               OR EXISTS (SELECT 1 FROM group_feed.posts p WHERE p.id = p_post AND x = ANY (p.pictures)))
        OR EXISTS (SELECT 1 FROM group_feed.posts p WHERE x = ANY (p.pictures) AND p.id IS DISTINCT FROM p_post)) $$;
 
 -- A new post. Students: Feed tab only, their own group. Guide: any tab and kind, one group or every group (p_group NULL/'ALL').
@@ -310,14 +312,15 @@ BEGIN
 EXCEPTION WHEN check_violation OR invalid_text_representation THEN RETURN jsonb_build_object('error', 'bad');
 END $$;
 
--- Edit one's own post (words and pictures; the guide also the due date and comments switch).
+-- Edit a post: a student their own; the guide any post (the owner's wish of 5 Dec 2026, "I want to be able to edit
+-- anybody's post as the guide"). Words and pictures; the guide also the due date and comments switch.
 CREATE OR REPLACE FUNCTION group_feed.edit_post(p_key_hash text, p_id bigint, p_body text, p_pictures text[], p_due_on date, p_comments_on boolean)
 RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE w jsonb := group_feed.who(p_key_hash); why text := group_feed.may_write(w); p group_feed.posts;
 BEGIN
   IF why IS NOT NULL THEN RETURN jsonb_build_object('error', why); END IF;
   p := group_feed.visible_post(w, p_id);
-  IF p.id IS NULL OR NOT (CASE WHEN (w->>'guide')::boolean THEN p.student_id IS NULL ELSE p.student_id = w->>'student' END) THEN
+  IF p.id IS NULL OR NOT ((w->>'guide')::boolean OR p.student_id = w->>'student') THEN
     RETURN jsonb_build_object('error', 'notyours'); END IF;
   IF NOT group_feed.own_pictures(w, p_pictures, p.id) THEN RETURN jsonb_build_object('error', 'pictures'); END IF;
   UPDATE group_feed.posts SET body = coalesce(p_body, ''), pictures = coalesce(p_pictures, '{}'), edited_at = now(),
@@ -367,6 +370,7 @@ BEGIN
 EXCEPTION WHEN check_violation OR not_null_violation THEN RETURN jsonb_build_object('error', 'bad');
 END $$;
 
+-- Edit a comment or reply: a student their own; the guide any (5 Dec 2026, as edit_post).
 CREATE OR REPLACE FUNCTION group_feed.edit_comment(p_key_hash text, p_id bigint, p_body text) RETURNS jsonb
 LANGUAGE plpgsql AS $$
 DECLARE w jsonb := group_feed.who(p_key_hash); why text := group_feed.may_write(w); c group_feed.comments;
@@ -374,7 +378,7 @@ BEGIN
   IF why IS NOT NULL THEN RETURN jsonb_build_object('error', why); END IF;
   SELECT * INTO c FROM group_feed.comments WHERE id = p_id AND deleted_at IS NULL;
   IF c.id IS NULL OR (group_feed.visible_post(w, c.post_id)).id IS NULL
-     OR NOT (CASE WHEN (w->>'guide')::boolean THEN c.student_id IS NULL ELSE c.student_id = w->>'student' END) THEN
+     OR NOT ((w->>'guide')::boolean OR c.student_id = w->>'student') THEN
     RETURN jsonb_build_object('error', 'notyours'); END IF;
   UPDATE group_feed.comments SET body = p_body, edited_at = now() WHERE id = c.id;
   RETURN jsonb_build_object('id', c.id);
