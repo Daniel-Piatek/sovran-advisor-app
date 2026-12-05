@@ -163,7 +163,7 @@ function keepButtons(message, body, question = '') {
   const inbox = el('button', { type: 'button', class: 'button save-chat-to-inbox', title: 'Send this reply (or the part you selected) to the Inbox', onclick: async () => {
     const { text } = keepOf(message, body);
     try { await request('POST', '/api/captures', { body: text, world: 'inner' }); done('Sent to the Inbox.', '/inbox'); } catch (err) { done(`Couldn't send: ${err.message}`); }
-  } }, icon('save_inbox'), 'Send to Inbox');
+  } }, icon('inbox_disc'), 'Send to Inbox');
   // Share to Group Circle (2026-11-19, the owner's wish): the reply (or the part you selected), to check before posting.
   const share = moduleOn('group') ? el('button', { type: 'button', class: 'button share-to-group', title: 'Share this reply (or the part you selected) with your group',
     onclick: () => startGroupDraft(keepOf(message, body).text, 'Sovran Advisor') }, icon('group'), 'Share to Group Circle') : null;
