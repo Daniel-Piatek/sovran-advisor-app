@@ -1,7 +1,8 @@
 // The assistant's tools (assistant/2), offered over MCP by the app's own server (mcp.js).
 // Each runs the same code the app runs, so what the assistant changes shows in the app at
 // once, and what it makes is marked as made by the assistant (origin 'assistant').
-//   search_notes, read_note, list_tasks       read
+//   search_notes, read_note, list_journal,    read
+//   list_tasks
 //   add_task, append_to_journal               what you asked for in so many words: goes
 //                                             straight in, with Undo on its card
 //   propose_note_edit, propose_task_change    anything else (tidying a note, ticking a
@@ -22,7 +23,7 @@ const BLOCK_NAMES = { deep: 'Deep Work', shallow: 'Shallow', routine: 'Routine',
 import { closeDay, reopenDay, dayClose } from './reviews.js';
 import { eventsBetween } from './events.js';
 import { calendarEventsBetween, ownEvent } from './calendars.js';
-import { searchEntries, getEntry, createEntry, deleteEntry, localDay } from './entries.js';
+import { searchEntries, entriesBetween, getEntry, createEntry, deleteEntry, localDay } from './entries.js';
 import { listPeople, listCompanies, getPerson, getCompany } from './people.js';
 import { getLifeItem, lifeSummary, lifeChains, kindName } from './life.js';
 import { waitingCaptures } from './captures.js';
@@ -62,8 +63,20 @@ export const offeredTools = (db) => TOOLS.filter((tool) => !MODULE_TOOLS[tool.na
 export const TOOLS = [
   {
     name: 'search_notes',
-    description: 'Search the owner’s notes, journal entries, people, companies and My Life by words. Returns each match with its id, kind, title, path in the app and the start of its text. Use read_note for the whole text.',
+    description: 'Search the owner’s notes, journal entries, people, companies and My Life by words. Returns each match with its id, kind, title, path in the app and the start of its text, and at most 10 journal entries: to go through the whole journal or a period of it, use list_journal. Use read_note for the whole text.',
     inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Words to look for' } }, required: ['query'] },
+  },
+  {
+    name: 'list_journal',
+    description: 'List the owner’s journal entries by date, oldest first, 100 to a page: each with its id, day, title, journal and the start of its text, and how many entries there are in all. Leave out from and to for the whole journal. Use it for a timeline, a period (“what was going on in 2019?”) or anything that needs every entry, then read_note the ones that matter. Reading only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', description: 'First day, YYYY-MM-DD (optional)' },
+        to: { type: 'string', description: 'Last day, YYYY-MM-DD (optional)' },
+        page: { type: 'number', description: 'Page number, from 1 (optional)' },
+      },
+    },
   },
   {
     name: 'read_note',
@@ -254,6 +267,24 @@ function search(db, query) {
   const life = db.prepare(`SELECT id, kind, title FROM life_items WHERE deleted_at IS NULL AND title LIKE ? ESCAPE '\\' LIMIT 5`)
     .all(`%${words.replace(/[\\%_]/g, '\\$&')}%`).map((i) => ({ id: i.id, kind: i.kind.replace('_', ' '), title: i.title, path: PATHS.life(i.id) }));
   return [...notes, ...entries, ...people, ...companies, ...life];
+}
+
+// The journal by date, one page of entries at a time (list_journal).
+const JOURNAL_PAGE = 100;
+function journalPage(db, args) {
+  const from = String(args.from ?? '').trim();
+  const to = String(args.to ?? '').trim();
+  if ((from && !isDay(from)) || (to && !isDay(to))) throw fail(400, 'from and to are days, written YYYY-MM-DD.');
+  const page = Math.max(1, Math.floor(Number(args.page) || 1));
+  const { total, first, last, entries } = entriesBetween(db, { from, to, limit: JOURNAL_PAGE, offset: (page - 1) * JOURNAL_PAGE });
+  const pages = Math.max(1, Math.ceil(total / JOURNAL_PAGE));
+  return {
+    total, first_day: first, last_day: last, page, pages,
+    ...(page < pages ? { next: `call list_journal again with page ${page + 1}` } : {}),
+    entries: entries.map((e) => ({
+      id: e.id, day: e.day, title: e.title || `Journal, ${e.day}`, journal: e.journal_name, path: PATHS.entry(e.id), start: e.preview.slice(0, 160),
+    })),
+  };
 }
 
 // One page by its id, whatever its kind (null: none).
@@ -448,7 +479,7 @@ async function approveStep(db, args, run) {
 }
 
 // The tools that only read: all the Inbox reader may use (assistant/3).
-export const READ_TOOLS = ['docs_read', 'reports_read', 'quest_read', 'search_notes', 'read_note', 'my_life', 'read_life_item', 'list_tasks', 'list_inbox', 'read_week', 'read_day', 'reconnect_list'];
+export const READ_TOOLS = ['docs_read', 'reports_read', 'quest_read', 'search_notes', 'read_note', 'list_journal', 'my_life', 'read_life_item', 'list_tasks', 'list_inbox', 'read_week', 'read_day', 'reconnect_list'];
 
 // Runs one tool. run: { conversationId, messageId, folder, read(page), card(card), readOnly }
 // for the answer under way. Returns text for the assistant (or a promise of it).
@@ -459,6 +490,7 @@ export function runTool(db, name, args = {}, run = {}) {
     const found = search(db, args.query);
     return found.length ? text(found) : 'Nothing found for those words.';
   }
+  if (name === 'list_journal') return text(journalPage(db, args));
   if (name === 'read_note') {
     const page = findPage(db, String(args.id ?? ''));
     if (!page) throw fail(404, 'There is no page with that id.');
