@@ -44,6 +44,28 @@ test('search and read: notes, journal entries and people, by the same code the a
   assert.throws(() => runTool(db, 'read_note', { id: 'nope' }, run), (err) => err.status === 404);
 });
 
+test('list_journal: the whole journal or one period, oldest first, a page at a time, past the 10 a search returns', () => {
+  const db = emptyDb();
+  for (let i = 0; i < 230; i += 1) {
+    createEntry(db, { day: `20${String(10 + Math.floor(i / 12)).padStart(2, '0')}-${String((i % 12) + 1).padStart(2, '0')}-01`, body: `Entry ${i} about life.` });
+  }
+  const { run } = withConversation(db);
+  assert.equal(JSON.parse(runTool(db, 'search_notes', { query: 'life' }, run)).length, 10);
+  const first = JSON.parse(runTool(db, 'list_journal', {}, run));
+  assert.deepEqual([first.total, first.page, first.pages, first.first_day, first.last_day], [230, 1, 3, '2010-01-01', '2029-02-01']);
+  assert.equal(first.entries.length, 100);
+  assert.equal(first.entries[0].day, '2010-01-01');
+  assert.ok(first.next);
+  const last = JSON.parse(runTool(db, 'list_journal', { page: 3 }, run));
+  assert.equal(last.entries.length, 30);
+  assert.equal(last.next, undefined);
+  const year = JSON.parse(runTool(db, 'list_journal', { from: '2019-01-01', to: '2019-12-31' }, run));
+  assert.equal(year.total, 12);
+  assert.ok(year.entries.every((e) => e.day.startsWith('2019-') && e.path === `/journal/entries/${e.id}`));
+  assert.throws(() => runTool(db, 'list_journal', { from: '2019' }, run), (err) => err.status === 400);
+  assert.equal(runTool(db, 'list_journal', {}, { ...run, readOnly: true }).length > 0, true);
+});
+
 test('switched to Does it alone, what you asked for goes straight in, marked as made by the assistant, and Undo takes it back', () => {
   const db = emptyDb();
   setPermission(db, 'add_task', 'alone');
@@ -141,7 +163,7 @@ test('MCP: only with the app’s secret; tools listed and called; the stand-in C
   assert.ok(run.args.includes('--strict-mcp-config') && run.args.includes('mcp__app'));
   const listed = await (await post('/api/mcp', { jsonrpc: '2.0', id: 2, method: 'tools/list' }, config.headers)).json();
   assert.deepEqual(listed.result.tools.map((tool) => tool.name),
-    ['search_notes', 'read_note', 'docs_read', 'reports_read', 'quest_read', 'list_tasks', 'list_inbox', 'add_task', 'reconnect_list', 'log_interaction', 'calendar_list', 'calendar_propose', 'board_read', 'board_draw', 'list_comments', 'reply_to_comment', 'add_note', 'append_to_journal', 'propose_note_edit', 'approve_step', 'read_week', 'read_day', 'propose_plan', 'propose_close_day', 'propose_task_change']);
+    ['search_notes', 'list_journal', 'read_note', 'docs_read', 'reports_read', 'quest_read', 'list_tasks', 'list_inbox', 'add_task', 'reconnect_list', 'log_interaction', 'calendar_list', 'calendar_propose', 'board_read', 'board_draw', 'list_comments', 'reply_to_comment', 'add_note', 'append_to_journal', 'propose_note_edit', 'approve_step', 'read_week', 'read_day', 'propose_plan', 'propose_close_day', 'propose_task_change']);
 
   await fetch(`${app.url}/api/assistant/permissions`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'add_task', mode: 'alone' }) });
   const { lines, message: added } = await ask('Add a task: call the venue on 2026-10-30');

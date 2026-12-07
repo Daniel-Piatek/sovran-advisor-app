@@ -183,6 +183,21 @@ export function listDeletedEntries(db) {
     WHERE e.deleted_at IS NOT NULL ORDER BY e.deleted_at DESC, e.rowid DESC`).all());
 }
 
+// Entries between two days (both included, either may be left out), oldest first, one
+// page at a time, with how many there are in all: so the assistant can go through the
+// whole journal or one period of it, not only what a word search finds.
+export function entriesBetween(db, { from = '', to = '', limit = 100, offset = 0 } = {}) {
+  const where = ['e.deleted_at IS NULL'];
+  const args = [];
+  if (from) { where.push('e.day >= ?'); args.push(from); }
+  if (to) { where.push('e.day <= ?'); args.push(to); }
+  const sql = where.join(' AND ');
+  const { total, first, last } = db.prepare(`SELECT count(*) AS total, min(e.day) AS first, max(e.day) AS last ${FROM_ENTRIES} WHERE ${sql}`).get(...args);
+  const entries = plain(db.prepare(`SELECT ${ENTRY_COLUMNS} ${FROM_ENTRIES} WHERE ${sql}
+    ORDER BY e.day, e.written_at, e.rowid LIMIT ? OFFSET ?`).all(...args, limit, offset));
+  return { total, first, last, entries };
+}
+
 // Search entries by any word, best match first; deleted entries are left out.
 export function searchEntries(db, text) {
   const query = searchQuery(text);
