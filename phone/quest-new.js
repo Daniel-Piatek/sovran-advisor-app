@@ -83,6 +83,8 @@ const short = (text, n = 140) => { const t = String(text).replace(/\s+/g, ' ').t
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
 const titleCase = (s) => String(s ?? '').toUpperCase();
 const pictureSrc = (key) => (key ? `brand/quest/${key}.png` : '');
+// A phone held sideways: the same test as the landscape rule in phone.css.
+const SIDEWAYS = '(orientation: landscape) and (max-height: 540px)';
 const filmSrc = (f) => `https://stream.mux.com/${encodeURIComponent(f.playback_id)}.m3u8?token=${encodeURIComponent(f.token)}`;
 const thumbSrc = (f) => (f?.playback_id && f.thumb ? `https://image.mux.com/${encodeURIComponent(f.playback_id)}/thumbnail.jpg?token=${encodeURIComponent(f.thumb)}` : '');
 // A lesson's own cover picture (2026-11-29, the owner's wish: "each Quest film should show its own cover picture ... Mux's
@@ -602,7 +604,11 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     if (!f) return drawWeek();
     const s = filmState(f);
     const n = list.indexOf(f) + 1;
-    const video = el('video', { class: 'qn-video', controls: true, playsinline: true, preload: 'metadata', poster: thumbSrc(f) || null });
+    // No full-screen mode (2026-12-09, the owner's wish): on Android, Chrome's full screen lays its own notice over the film
+    // ("Drag from top and swipe from the left or right edge to exit full screen"), which no page can reword. controlslist
+    // nofullscreen takes the player's full-screen button away and also stops Chrome going full screen when the phone is
+    // turned sideways. Turned sideways, the film fills the screen by the page's own layout instead (phone.css, qn-lesson).
+    const video = el('video', { class: 'qn-video', controls: true, controlslist: 'nofullscreen', playsinline: true, preload: 'metadata', poster: thumbSrc(f) || null });
     coverOf(f, access).then((url) => { if (url) video.poster = url; });
     const chapters = el('div', { class: 'qn-chapters' });
     const drawChapters = (at) => {
@@ -655,6 +661,15 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     return el('div', { class: 'qn-trfold' }, head, inside);
   }
   const hasWords = (w, f) => (Array.isArray(w.lesson_transcripts) ? w.lesson_transcripts : Object.keys(w.film_transcripts ?? {})).includes(f.id);
+
+  // Turned sideways while a lesson's film plays, the page brings the film to the top so it fills the screen (2026-12-09).
+  if (!window.__qnSideways && window.matchMedia) {
+    window.__qnSideways = true;
+    window.matchMedia(SIDEWAYS).addEventListener?.('change', (e) => {
+      const v = document.querySelector('.qn-lesson .qn-videobox video');
+      if (e.matches && v && !v.paused) setTimeout(() => v.closest('.qn-videobox')?.scrollIntoView({ block: 'start' }), 250);
+    });
+  }
 
   // A signed Mux film in a video element: an iPhone plays it as it is, every other browser through hls.js (loaded only then).
   function attach(video, f, { start = 0, progress }) {
