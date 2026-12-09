@@ -313,6 +313,26 @@ mark.report-mark.has-ask { text-decoration: underline solid var(--rule); text-de
 .g-bubble { margin: 0; font-size: 0.9375rem; line-height: 1.36; background: rgba(127, 127, 127, 0.1); padding: 8px 12px; border-radius: 12px; overflow-wrap: anywhere; }
 .g-bubble .g-badge { margin-left: 6px; }
 .g-link { background: none; border: 0; padding: 2px 0; font-family: var(--ui); font-weight: 700; font-size: 0.8125rem; color: var(--muted); cursor: pointer; }
+/* The buttons under a post or comment (9 Dec 2026, the owner's wish): one quiet row, each at least 40 px tall to tap,
+   the same look for all, no underlines. Under a comment the row starts with the time. Delete sits apart at the far
+   end with a small bin, and turns red on the first tap: it deletes only on the second. */
+.g-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0 2px; margin: 0 -10px; }
+.g-act {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 999px;
+  background: none; color: var(--muted); font-family: var(--ui); font-weight: 700; font-size: 0.875rem; line-height: 1.36;
+  text-decoration: none; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent;
+}
+.g-act:hover, .g-act:active { background: rgba(127, 127, 127, 0.18); }
+.g-act:disabled { opacity: 0.55; cursor: default; }
+.g-act-delete { margin-left: auto; }
+.g-act.g-armed { background: var(--crimson); color: var(--white); }
+.g-icon { width: 16px; height: 16px; flex: none; }
+.g-row .g-like { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 10px; border-radius: 999px; font-size: 1rem; line-height: 1.36; }
+.g-row .g-done { padding: 0 10px; min-height: 40px; }
+.g-comment-foot { align-self: stretch; margin: 0 -10px 0 2px; }
+.g-comment-foot .g-when { padding: 0 4px 0 10px; }
+.g-comment > .g-comment-box { margin-top: 4px; }
+.g-act:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .g-comment-box { display: flex; gap: 8px; align-items: flex-end; width: 100%; }
 .g-write { width: 100%; font: inherit; font-size: 1rem; line-height: 1.44; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); resize: vertical; }
 .g-write-small { min-height: 44px; }

@@ -15,38 +15,57 @@ const asText = (value) => (Array.isArray(value) ? value.join('\n') : typeof valu
 
 // tools: { el, ask, say, ago, redraw }
 export function guideTools({ el, ask, say, ago, redraw }) {
-  // A button that needs a second tap for something that can't be undone from here.
-  function sure(label, again, run) {
-    const button = el('button', { type: 'button', class: 'g-link g-danger' }, label);
+  // A button that needs a second tap for something that can't be undone from here. Under posts and comments it sits
+  // on its own at the end of the row, a small bin and the word (9 Dec 2026, the owner's wish: tidy, hard to hit by
+  // mistake). The first tap turns it red and asks again; nothing is deleted until the second, within 5 seconds.
+  // label: what it says; name: what it is called for a screen reader, when the label alone says too little.
+  function sure(label, again, run, { name = label, row = false } = {}) {
+    const words = el('span', {}, label);
+    const button = el('button', { type: 'button', class: row ? 'g-act g-act-delete' : 'g-link g-danger', 'aria-label': name },
+      row ? bin() : null, words);
     let armed = null;
+    const reset = () => { armed = null; words.textContent = label; button.setAttribute('aria-label', name); button.classList.remove('g-armed'); };
     button.addEventListener('click', async () => {
-      if (!armed) { button.textContent = again; armed = setTimeout(() => { armed = null; button.textContent = label; }, 4000); return; }
+      if (!armed) {
+        words.textContent = again; button.setAttribute('aria-label', again); button.classList.add('g-armed');
+        armed = setTimeout(reset, 5000); return;
+      }
       clearTimeout(armed); armed = null; button.disabled = true;
-      try { await run(); await redraw(); } catch (err) { say(err.message); button.disabled = false; button.textContent = label; }
+      try { await run(); await redraw(); } catch (err) { say(err.message); button.disabled = false; reset(); }
     });
     return button;
   }
-  function act(label, run) {
-    const button = el('button', { type: 'button', class: 'g-link' }, label);
+  // The small bin drawn in front of Delete: lines only, in the colour of the words around it.
+  function bin() {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'g-icon');
+    svg.innerHTML = '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+    return svg;
+  }
+  function act(label, run, row = false) {
+    const button = el('button', { type: 'button', class: row ? 'g-act' : 'g-link' }, label);
     button.addEventListener('click', async () => {
       button.disabled = true;
       try { await run(); await redraw(); } catch (err) { say(err.message); button.disabled = false; }
     });
     return button;
   }
-  const pause = (student, name) => act(`Pause ${name}`, () => ask({ action: 'manage', what: 'pause', student }));
+  const pause = (student, name, row = false) => act(`Pause ${name}`, () => ask({ action: 'manage', what: 'pause', student }), row);
 
-  // Under a post: hide or bring back (students' posts), pause its writer, delete.
+  // Under a post: hide or bring back (students' posts), pause its writer, delete. Given back as buttons, for the
+  // post's or comment's one row of actions (group.js); Delete is always the last.
   function postButtons(p) {
-    return el('div', { class: 'g-actions g-guide' },
-      !p.by_guide ? act(p.hidden ? 'Bring back' : 'Hide', () => ask({ action: 'hide', what: 'post', id: p.id, on: !p.hidden })) : null,
-      p.student ? pause(p.student, p.author) : null,
-      sure(p.mine ? 'Delete' : 'Delete for everyone', 'Tap again to delete', () => ask({ action: 'delete_post', id: p.id })));
+    return [
+      !p.by_guide ? act(p.hidden ? 'Bring back' : 'Hide', () => ask({ action: 'hide', what: 'post', id: p.id, on: !p.hidden }), true) : null,
+      p.student ? pause(p.student, p.author, true) : null,
+      sure('Delete', 'Tap again to delete', () => ask({ action: 'delete_post', id: p.id }), { name: p.mine ? 'Delete' : 'Delete for everyone', row: true }),
+    ].filter(Boolean);
   }
   function commentButtons(c) {
-    return el('div', { class: 'g-actions g-guide' },
-      !c.by_guide ? act(c.hidden ? 'Bring back' : 'Hide', () => ask({ action: 'hide', what: 'comment', id: c.id, on: !c.hidden })) : null,
-      sure('Delete', 'Tap again to delete', () => ask({ action: 'delete_comment', id: c.id })));
+    return [
+      !c.by_guide ? act(c.hidden ? 'Bring back' : 'Hide', () => ask({ action: 'hide', what: 'comment', id: c.id, on: !c.hidden }), true) : null,
+      sure('Delete', 'Tap again to delete', () => ask({ action: 'delete_comment', id: c.id }), { row: true }),
+    ].filter(Boolean);
   }
 
   // Flags: what students let you know about. It's fine, hide it, or pause who wrote it.
