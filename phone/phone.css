@@ -818,3 +818,12 @@ body.in-qn .page { padding-bottom: 0; }
 .read-words th, .read-words td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; }
 .read-daynav { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 14px; border-top: var(--line) solid var(--border); }
 .read-daynav .read-quiet { align-self: auto; }
+
+/* A lesson's film with the phone turned sideways (2026-12-09, the owner's wish): no full-screen mode, so no browser notice
+   over the film. The film fills the screen by the page's own layout, edge to edge, letterboxed in black; scroll down for the
+   chapters and the words. Same test as SIDEWAYS in quest-new.js. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .qn-lesson .qn-videobox { margin-left: calc(-1 * max(16px, env(safe-area-inset-left))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right))); background: #000; }
+  .qn-lesson .qn-video { width: 100%; height: 100vh; height: 100dvh; aspect-ratio: auto; object-fit: contain; border-radius: 0; background: #000; }
+  .qn-lesson.qn-lesson-reading .qn-videobox { position: static; padding-top: 0; margin-top: 0; }
+}
