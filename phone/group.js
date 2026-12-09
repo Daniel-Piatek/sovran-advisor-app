@@ -161,21 +161,23 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
     shown.replaceWith(box);
     text.focus();
   }
-  const editLink = (onClick) => { const b = el('button', { type: 'button', class: 'g-link' }, 'Edit'); b.addEventListener('click', onClick); return b; };
+  // The buttons under a post or comment (9 Dec 2026, the owner's wish): one quiet row, each easy to tap, no underlines.
+  // Under a comment the row starts with when it was written; Delete (the guide's) sits on its own at the far end.
+  const rowButton = (label, onClick) => { const b = el('button', { type: 'button', class: 'g-act' }, label); b.addEventListener('click', onClick); return b; };
+  const editLink = (onClick) => rowButton('Edit', onClick);
 
   function comment(post, c, canWrite) {
     const bubble = el('p', { class: 'g-bubble' }, el('strong', {}, c.author), c.by_guide ? el('span', { class: 'g-badge' }, 'Guide') : null, ' ', c.body);
-    const row = el('div', { class: c.reply_to ? 'g-comment g-reply' : 'g-comment' }, bubble,
-      el('span', { class: 'g-when' }, ago(c.created_at), c.edited_at ? ' · edited' : ''));
-    if (canWrite && (c.mine || me?.guide)) {
-      row.append(editLink(() => editBox(bubble, { ...c, comment: true }, (body) => ask({ action: 'edit_comment', id: c.id, body }))));
-    }
-    if (me?.guide) row.append(guide.commentButtons(c));
+    const foot = el('div', { class: 'g-row g-comment-foot' }, el('span', { class: 'g-when' }, ago(c.created_at), c.edited_at ? ' · edited' : ''));
     if (canWrite && post.comments_on !== false) {
-      const reply = el('button', { type: 'button', class: 'g-link' }, 'Reply');
-      reply.addEventListener('click', () => { reply.replaceWith(commentBox(post, c.reply_to ?? c.id, `Reply to ${c.author}`)); row.querySelector('textarea')?.focus(); });
-      row.append(reply);
+      const reply = rowButton('Reply', () => { foot.after(commentBox(post, c.reply_to ?? c.id, `Reply to ${c.author}`)); reply.remove(); row.querySelector('textarea')?.focus(); });
+      foot.append(reply);
     }
+    if (canWrite && (c.mine || me?.guide)) {
+      foot.append(editLink(() => editBox(bubble, { ...c, comment: true }, (body) => ask({ action: 'edit_comment', id: c.id, body }))));
+    }
+    if (me?.guide) foot.append(...guide.commentButtons(c));
+    const row = el('div', { class: c.reply_to ? 'g-comment g-reply' : 'g-comment' }, bubble, foot);
     return row;
   }
 
@@ -194,7 +196,7 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
       p.pictures?.length ? el('div', { class: 'g-pictures' }, ...p.pictures.map(picture)) : null,
       p.kind === 'homework' && p.due_on ? el('p', { class: 'g-due' }, `Due ${dueWords(p.due_on)}`) : null,
     ];
-    const actions = el('div', { class: 'g-actions' }, like);
+    const actions = el('div', { class: 'g-actions g-row' }, like);
     if (p.kind === 'homework' && isGuide) actions.append(el('span', { class: 'g-done' }, `${Number(p.done) || 0} done`));
     else if (p.kind === 'homework') {
       const done = el('input', { type: 'checkbox', id: `g-done-${p.id}`, checked: p.done ? true : null });
@@ -205,8 +207,8 @@ export function setupGroup({ store, show, openShelf, refreshShelf, ios = false, 
       actions.append(editLink(() => editBox(body, p, (words) => ask({ action: 'edit_post', id: p.id, body: words, pictures: p.pictures ?? [],
         due_on: p.due_on ?? null, comments_on: p.comments_on !== false }))));
     }
+    if (isGuide) actions.append(...guide.postButtons(p));
     parts.push(actions);
-    if (isGuide) parts.push(guide.postButtons(p));
     const top = (p.comments ?? []).filter((c) => !c.reply_to);
     const thread = el('div', { class: 'g-comments' });
     for (const c of top) {
