@@ -5320,7 +5320,8 @@ html[data-theme="dark"] .qd-pill-gc { color: var(--qd-advisor); border-color: va
 .qd-ring[aria-pressed="true"] { background: var(--k, var(--qd-good)); border-color: var(--k, var(--qd-good)); color: var(--qd-on); }
 .qd-ring:disabled { border-color: var(--qd-line); color: var(--qd-on-faint); cursor: default; }
 /* This week: the homework cards */
-.qd-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: var(--space-3); }
+/* One card per row, in a single column (the owner, 10 Dec 2026). */
+.qd-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .qd-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); background: var(--qd-raised); border-radius: var(--radius-md); padding: var(--space-4); }
 .qd-card.qd-kind { border-left: 4px solid var(--k); }
 .qd-num { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--qd-on); color: var(--qd-ground); display: grid; place-items: center; font-family: var(--font-ui); font-weight: var(--weight-bold); font-size: var(--text-sm); }
