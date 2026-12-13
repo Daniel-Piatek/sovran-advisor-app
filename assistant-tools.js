@@ -22,7 +22,7 @@ const BLOCK_NAMES = { deep: 'Deep Work', shallow: 'Shallow', routine: 'Routine',
 import { closeDay, reopenDay, dayClose } from './reviews.js';
 import { eventsBetween } from './events.js';
 import { calendarEventsBetween, ownEvent } from './calendars.js';
-import { searchEntries, getEntry, createEntry, deleteEntry, localDay, entryDays, entriesOfDay } from './entries.js';
+import { searchEntries, getEntry, createEntry, deleteEntry, localDay, entriesBetween } from './entries.js';
 import { listPeople, listCompanies, getPerson, getCompany } from './people.js';
 import { getLifeItem, lifeSummary, lifeChains, kindName } from './life.js';
 import { waitingCaptures } from './captures.js';
@@ -62,7 +62,7 @@ export const offeredTools = (db) => TOOLS.filter((tool) => !MODULE_TOOLS[tool.na
 export const TOOLS = [
   {
     name: 'search_notes',
-    description: 'Search the owner’s notes, journal entries, people, companies and My Life by words. Returns each match with its id, kind, title, path in the app and the start of its text. Use read_note for the whole text.',
+    description: 'Search the owner’s notes, journal entries, people, companies and My Life by words. Returns each match with its id, kind, title, path in the app and the start of its text, and at most 10 journal entries: for a day, a period or the whole journal, use read_journal. Use read_note for the whole text.',
     inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Words to look for' } }, required: ['query'] },
   },
   {
@@ -72,8 +72,12 @@ export const TOOLS = [
   },
   {
     name: 'read_journal',
-    description: 'Read the owner’s journal entries in full for a stretch of days, oldest first (from, to: YYYY-MM-DD; by default the last 7 days up to today; at most 31 days). Use it when they point you to what they wrote on a day or in a week (“on Sunday”, “this week”), instead of searching for words.',
-    inputSchema: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } } },
+    description: 'Read the owner’s journal by date, oldest first, with how many entries there are. With no dates: the last 7 days. For a stretch of up to 31 days (“on Sunday”, “this week”, “in March”) every entry comes in full, 30 to a page. For a longer stretch, or all: true for the whole journal (a timeline, “what was going on in 2019?”), it lists the entries 100 to a page with the start of each; then read_note the ones that matter, and say how much you read. Use it whenever they point to a day or a period, instead of searching for words.',
+    inputSchema: { type: 'object', properties: {
+      from: { type: 'string', description: 'First day, YYYY-MM-DD' },
+      to: { type: 'string', description: 'Last day, YYYY-MM-DD (today by default)' },
+      all: { type: 'boolean', description: 'The whole journal, from its first entry' },
+      page: { type: 'integer', description: 'Page number, from 1' } } },
   },
   {
     name: 'my_life',
@@ -261,17 +265,27 @@ function search(db, query) {
   return [...notes, ...entries, ...people, ...companies, ...life];
 }
 
-// The journal entries of a stretch of days, in full (read_journal): what the owner wrote "on Sunday" or "this week".
+// The journal by date (read_journal): up to 31 days in full ("this week"), longer stretches or the whole journal as a list to page through.
 const DAY_MS = 86400000;
 const shiftDay = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+const FULL_DAYS = 31;
 function readJournal(db, args, run) {
-  const to = isDay(args.to) ? args.to : localDay();
-  const from = isDay(args.from) ? args.from : shiftDay(to, -6);
-  if (from > to) throw fail(400, 'from must not come after to.');
-  if (shiftDay(from, 30) < to) throw fail(400, 'At most 31 days at a time.');
-  const pages = entryDays(db, from, to).flatMap(({ day }) => entriesOfDay(db, day)).map((e) => findPage(db, e.id)).filter(Boolean);
-  for (const page of pages) run.read?.(page);
-  return pages.length ? text({ from, to, entries: pages }) : `There are no journal entries from ${from} to ${to}.`;
+  const given = (d) => String(d ?? '').trim();
+  if ((given(args.from) && !isDay(given(args.from))) || (given(args.to) && !isDay(given(args.to)))) throw fail(400, 'from and to are days, written YYYY-MM-DD.');
+  const to = args.all ? '' : given(args.to) || localDay();
+  const from = args.all ? '' : given(args.from) || shiftDay(to, -6);
+  if (from && to && from > to) throw fail(400, 'from must not come after to.');
+  const full = Boolean(from && to && shiftDay(from, FULL_DAYS - 1) >= to);
+  const size = full ? 30 : 100;
+  const page = Math.max(1, Math.floor(Number(args.page) || 1));
+  const { total, first, last, entries } = entriesBetween(db, { from, to, limit: size, offset: (page - 1) * size });
+  if (!total) return `There are no journal entries ${from ? `from ${from} to ${to}` : 'yet'}.`;
+  const pages = Math.max(1, Math.ceil(total / size));
+  const shown = full
+    ? entries.map((e) => findPage(db, e.id)).filter(Boolean)
+    : entries.map((e) => ({ id: e.id, day: e.day, title: e.title || `Journal, ${e.day}`, journal: e.journal_name, path: PATHS.entry(e.id), start: e.preview.slice(0, 160) }));
+  if (full) for (const p of shown) run.read?.(p);
+  return text({ from: from || first, to: to || last, total, page, pages, in_full: full, ...(page < pages ? { next: `call read_journal again with page ${page + 1}` } : {}), entries: shown });
 }
 
 // One page by its id, whatever its kind (null: none).
