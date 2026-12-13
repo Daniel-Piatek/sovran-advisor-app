@@ -130,6 +130,8 @@ const STEP_NAMES = {
   mcp__app__add_task: 'Added a task', mcp__app__append_to_journal: 'Wrote in your journal', mcp__app__log_interaction: 'Logged an interaction', mcp__app__reconnect_list: 'Looked at who is due to reconnect',
   mcp__app__calendar_list: 'Looked at your calendar', mcp__app__calendar_propose: 'Proposed an event', mcp__app__board_read: 'Read a board', mcp__app__board_draw: 'Drew on a board', mcp__app__list_comments: 'Looked at the comments left for it', mcp__app__reply_to_comment: 'Answered a comment', mcp__app__mail_search: 'Searched your mail for', mcp__app__mail_read: 'Read a conversation', mcp__app__mail_draft: 'Drafted a mail', mcp__app__mail_to_task: 'Made a task of a mail',
   mcp__app__propose_note_edit: 'Proposed a change to a note', mcp__app__propose_task_change: 'Proposed a change to a task',
+  mcp__library__library_overview: 'Read the Sovran Library’s overview', mcp__library__ask_library: 'Asked the Sovran Library', mcp__library__open_part: 'Opened a part of your design',
+  mcp__library__search_teaching: 'Searched Daniel’s teaching for', mcp__library__read_teaching: 'Read one of Daniel’s teachings',
 };
 
 // The steps under an answer, folded: what it did, and the files it made.
@@ -141,7 +143,8 @@ function stepsNode(steps) {
     el('ol', { class: 'chat-step-list' }, ...steps.map((s) => el('li', { class: 'chat-step', 'data-state': s.state },
       el('span', { class: 'chat-step-tool' }, STEP_NAMES[s.tool] ?? s.tool),
       s.detail ? el('code', { class: 'chat-step-detail' }, s.detail) : null,
-      s.state === 'failed' ? el('span', { class: 'plan-free' }, ' · failed') : null))),
+      s.state === 'failed' ? el('span', { class: 'plan-free' }, ' · failed') : null,
+      s.warning ? el('span', { class: 'plan-free chat-step-warning' }, ` · ${s.warning}`) : null))),
     ...(files.length ? [el('p', { class: 'chat-files' }, icon('notes'), files.join(', '))] : []));
 }
 

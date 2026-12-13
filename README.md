@@ -13,7 +13,9 @@ notes, and an AI assistant that knows them, all on your own computer.
   **Send to Inbox** and **Share to Group Circle** sit in their own row beneath a reply, above the source links.
   The Inbox button and navigation use the same white tray inside a red circle, and Group Circle uses the same purple three-circle icon as the sidebar.
 - **The Sovran Library.** Paste the key you were given in Settings, and Sovran Advisor can also
-  search the Sovran teaching and, if you have them, your own decodes.
+  search the Sovran teaching and, if you have them, your own decodes. At the start of every chat it
+  reads Daniel's guide for how to answer from the Library, fresh; when the Library can't be reached it
+  uses the last copy it got (and knows how old it is), and without a key a short guide built in.
 - **More when you want it.** Tasks, Planner, Calendar and My Life are built in and switched off.
   Switch them on in Settings › Modules. The Calendar shows a day, three days or a week.
   Also off until you switch them on: **My Life in depth** (Habits, a rhythm you keep, such as

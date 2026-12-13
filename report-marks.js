@@ -37,7 +37,7 @@ export function askNote({ quote, sectionTitle, report, reportTitle, first }) {
   return [
     `The owner selected these words in ${where} and asks about them: “${words}”.`,
     `First read the report with reports_read (report: ${report}). It gives their own highlights, comments and earlier questions first, then the whole report: answer about these words in the context of the whole report.`,
-    'If the report alone does not answer it, look in their own decodes with the Sovran Library tools, if you have them (search_my_decodes, then read_my_decode_section), and follow the reading note that comes with them. Where the report names the decode parts a section was written from, look there first.',
+    'If the report alone does not answer it, look in their own design with the Sovran Library, if you have it, as the Sovran guide says (open_part with a code, or ask_library), and follow the reading note that comes with it. Where the report names the decode parts a section was written from, look there first.',
     'Do not name a decode, a system, a gene key, gate or planet, or say where an answer comes from, unless they ask where it comes from.',
     'Answer briefly, in plain words and a few short paragraphs: it shows in a narrow column beside the words.',
   ].join(' ');

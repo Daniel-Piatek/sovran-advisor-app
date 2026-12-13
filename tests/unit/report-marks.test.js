@@ -86,7 +86,7 @@ test('Ask about this: a highlight’s own chat, beside the words and read with t
   const first = askNote({ quote: 'notice  things', sectionTitle: 'Your Gifts', report: 'pattern', reportTitle: 'Sovran Pattern Report', first: true });
   assert.match(first, /selected these words in “Your Gifts” in their Sovran Pattern Report and asks about them: “notice things”/);
   assert.match(first, /reports_read \(report: pattern\)/);
-  assert.match(first, /search_my_decodes/);
+  assert.match(first, /open_part with a code, or ask_library/);
   assert.match(first, /unless they ask where it comes from/, 'D’s rule: no source named unless asked');
   assert.match(askNote({ quote: 'x', sectionTitle: 'S', report: 'pattern', reportTitle: 'R', first: false }), /still asking about the words/);
 });

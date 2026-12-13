@@ -23,6 +23,8 @@ import { moduleOn } from './modules.js';
 import { lifeSummary } from './life.js';
 import { codexArgs, codexEnv, codexModel, lineReader } from './codex.js';
 import { pickArgs } from './ai-pick.js';
+import { guideInstructions } from './library-guide.js';
+import { namesIn } from './people-names.js';
 
 const now = () => new Date().toISOString();
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -30,6 +32,7 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
 export const MAX_MESSAGE_LENGTH = 20_000;
 export const DEFAULT_COMMAND = ['claude'];
 const SAVE_EVERY_MS = 1000;
+const SAVE_TOOL = 'mcp__library__save_to_my_sovran_advisor'; // inside the app the chat is kept already
 const MAX_HISTORY_LENGTH = 64_000; // prior text sent when a provider starts a new session
 const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
 // The one line a student pastes into Claude Code or Codex to update (INSTALL.md, "updating it"); docs/updating.md says the same.
@@ -46,9 +49,12 @@ export const guide = () => [
   'Steps of your own outside this conversation’s folder may need the owner’s yes; if they say no, do not try another way.',
   'To plan the week or the day with the owner: read_week or read_day, say plainly when a day holds too much, then propose each move (a task to another day, a Highlight, a time block) with propose_plan and a one-line reason. Nothing moves until they apply it.',
   'To close the day with them: read_day, ask what became of the Highlight if you do not know, then suggest the day’s line with propose_close_day. It is saved only when they approve it.',
-  'With the Sovran Library connected (mcp__library__…), it holds the teaching of the owner’s mentor and, for a client, their own decodes: search it for questions about the Sovran teaching or their decodes, follow any reading note it gives, and say when an answer comes from the library.',
+  'With the Sovran Library connected (mcp__library__…), it holds the teaching of the owner’s mentor and, for a client, their own decodes: use its tools as the Sovran guide below says, and follow any reading note it gives.',
+  // The Sovran guide (D, 13 Dec 2026; library-guide.js): when the owner brings their life, it decides, not these lines.
+  'When the owner brings something from their own life, or asks about the Sovran teaching or their design, the Sovran guide below decides how you answer and when you look anything up (often: meet them and ask first, before opening anything); where it and these lines differ, the guide wins. These lines keep questions about the app, their notes, tasks, calendar and Planner.',
+  'You are already inside Sovran Central: this chat is kept here. Never offer to save it to Sovran Central, and never use save_to_my_sovran_advisor.',
   // Where to look (2026-11-23, the owner's wish): the owner never has to say which place holds the answer.
-  'Choose where to look yourself from the question; never ask the owner which place to search. The Sovran Quest (quest_read, when offered): their group’s weeks, each week’s homework, and what Daniel and the group said on the weekly call (search its transcripts with words). The Sovran Library: the Sovran teaching and meanings, and their own decodes. reports_read: their own Sovran reports with their highlights. The app’s own tools: their notes, journal, tasks and people. When a question spans places (homework about their own decode, say), look in each: the week first, then the library, then their own notes.',
+  'Choose where to look yourself from the question (within what the Sovran guide says about looking things up); never ask the owner which place to search. The Sovran Quest (quest_read, when offered): their group’s weeks, each week’s homework, and what Daniel and the group said on the weekly call (search its transcripts with words). The Sovran Library: the Sovran teaching and meanings, and their own decodes. reports_read: their own Sovran reports with their highlights. The app’s own tools: their notes, journal, tasks and people. When a question spans places (homework about their own decode, say), look in each: the week first, then the library, then their own notes.',
   'When the owner asks how a part of this app works (a view, a button, a key), and docs_read is offered, read the help page with docs_read, answer from it in a few sentences and cite it as the link it gives; never guess how the app works.',
   'For the owner’s own Sovran reports (their Sovran Pattern and later ones), use reports_read when it is offered, not the library’s report reads: it gives the report with the owner’s own highlights and comments, which show what struck them. When they ask on a report’s page (/reports/<name>), that is the report they mean. Speak about a report as a mirror, not a definition.',
   // Updating (2026-11-12, the owner's wish): always known, Help pages on or off, so "how do I update?" gets the exact steps.
@@ -227,7 +233,7 @@ function handoffHistory(conversation) {
 // { type: 'card', card }, then { type: 'done', message }. Resolves with the finished
 // answer. mcp: { url, secret } of the app's tools; context: { path, title } of the page
 // the question was asked on.
-export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, provider = 'claude', send = () => {}, mcp = null, context = null, notes = [], library = null, images = [], pick = null }) {
+export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, provider = 'claude', send = () => {}, mcp = null, context = null, notes = [], library = null, images = [], pick = null, libraryGuide = null }) {
   let conversation = getConversation(db, id);
   if (!conversation) throw fail(404, 'There is no such conversation.');
   if (running.has(id)) throw fail(409, 'Sovran Advisor is still answering here. Stop it first.');
@@ -279,7 +285,7 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
   const noted = notes.length ? `${asked}\n\n${notes.map((n) => `(Note from the app: ${n})`).join('\n')}` : asked; // what it should know since last time, not shown as something the owner wrote
   const prompt = sameAI ? noted : handoffHistory(conversation) + noted;
 
-  const instructions = `${guide()}${lifeContext(db)}`;
+  const instructions = `${guide()}${guideInstructions(libraryGuide)}${lifeContext(db)}`;
   const args = provider === 'codex' ? codexArgs(command, {
     instructions, sandbox: 'workspace-write', images,
     servers: { ...(mcp ? { app: { url: `${mcp.url}?conversation=${id}`, token: true } } : {}), ...(mcp && library ? { library: { url: library.url } } : {}) },
@@ -293,7 +299,7 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
     // An allow-list of built-ins, by name (assistant/1): reading, finding, searching and writing its own
     // files. No shell, no web, no slash commands: the app's own tools come over MCP above.
     '--tools=Read,Glob,Grep,Write', '--disable-slash-commands',
-    '--disallowedTools', ...NEVER_TOOLS,
+    '--disallowedTools', ...NEVER_TOOLS, ...(library ? [SAVE_TOOL] : []),
     ...(conversation.started ? ['--resume', conversation.session_id] : ['--session-id', conversation.session_id]),
   ];
   return new Promise((resolve) => {
@@ -342,6 +348,14 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
         for (const part of event.message?.content ?? []) {
           if (part.type !== 'tool_use' || steps.some((s) => s.id === part.id)) continue;
           const step = { id: part.id, ...describe(part.name, part.input, folderReal), state: 'working', after: answer.length };
+          // A Library search may carry the student's own words, never a name (D, 13 Dec 2026): a name from People is flagged.
+          if (part.name.startsWith('mcp__library__')) {
+            const names = namesIn(db, part.input);
+            if (names.length) {
+              step.warning = `This search to the Sovran Library carried a name: ${names.join(', ')}.`;
+              logActivity(db, { kind: 'privacy', what: `A Sovran Library search carried a name from People (${names.join(', ')}).`, conversation_id: id });
+            }
+          }
           steps.push(step);
           send({ type: 'step', step });
         }
