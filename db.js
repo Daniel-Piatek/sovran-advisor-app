@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const schema = fs.readFileSync(fileURLToPath(new URL('./schema.sql', import.meta.url)), 'utf8');
 
-export const SCHEMA_VERSION = 83;
+export const SCHEMA_VERSION = 84;
 
 // Each step moves the database from version N-1 to N.
 const steps = {
@@ -421,6 +421,12 @@ const steps = {
     const imported = db.prepare("SELECT id FROM conversations WHERE origin = 'imported' AND started = 1").all();
     const reset = db.prepare('UPDATE conversations SET started = 0, session_id = ? WHERE id = ?');
     for (const { id } of imported) reset.run(randomUUID(), id);
+  },
+  // 84: folders for Sovran Advisor chats (chat-folders.js): chat_folders, chat_folder_links and chat_links are new (made from schema.sql), and a chat
+  // keeps the folder it is in (conversations.chat_folder_id, NULL for every chat so far).
+  84(db) {
+    const columns = db.prepare("SELECT name FROM pragma_table_info('conversations')").all().map((c) => c.name);
+    if (columns.length && !columns.includes('chat_folder_id')) db.exec('ALTER TABLE conversations ADD COLUMN chat_folder_id TEXT REFERENCES chat_folders (id)');
   },
 };
 

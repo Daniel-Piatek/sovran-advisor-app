@@ -7,6 +7,7 @@
 
 import { tagRow, tagFilter } from './tags.js';
 import { createEditor, catchPageDrops, showTaskAt } from './editor.js';
+import { advisorChatsSection } from './chat-folders.js';
 import { api, el, icon, request, makeSaver, undoBar, linkedFromSection } from './ui.js';
 import { createTimeline } from './timeline.js';
 import { mailRow } from './mail.js';
@@ -320,6 +321,7 @@ export async function showContact(kind, id) {
         : el('p', { class: 'empty' }, 'Nobody yet. A person’s page can put them here.'),
     ]),
     ...(moduleOn('mail') ? [mailSection(kind, id, item)] : []),
+    advisorChatsSection(kind, id),
     linkedFromSection(kind, id, { without: 'event', title: 'Mentioned in', none: `Nothing mentions ${isPerson ? 'them' : 'it'} yet. Type ${isPerson ? '@' : '@@'} and the name in a note or journal entry.` }),
     ...(isPerson && moduleOn('calendar-plus') ? [linkedFromSection(kind, id, { only: 'event', title: `Events with ${item.name.split(' ')[0]}`, none: `No events with ${item.name.split(' ')[0]} yet. Press ⌘K in the Calendar and type, for example, “lunch with ${item.name.split(' ')[0]} thu 12:30 1h”.` })] : []),
   );

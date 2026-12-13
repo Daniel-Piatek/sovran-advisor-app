@@ -88,7 +88,7 @@ export function lifeContext(db) {
     'Use it to know what matters to them; my_life gives the whole summary and read_life_item one item with its chain and open tasks.', summary].join('\n');
 }
 
-const CONVERSATION_COLUMNS = 'id, title, origin, folder, session_id, started, created_at, updated_at, deleted_at';
+const CONVERSATION_COLUMNS = 'id, title, origin, folder, session_id, started, chat_folder_id, created_at, updated_at, deleted_at';
 const MESSAGE_COLUMNS = 'id, conversation_id, role, text, steps, sources, context, state, ai, model, created_at, updated_at';
 const message = (row) => ({ ...row, steps: JSON.parse(row.steps), sources: JSON.parse(row.sources), context: row.context ? JSON.parse(row.context) : null });
 
@@ -121,13 +121,14 @@ export function getConversation(db, id, { deleted = false } = {}) {
 }
 
 // A new conversation, with its own folder.
-export function createConversation(db, dataDir) {
+// chatFolderId: the chat folder it starts in (chat-folders.js), when it was started inside one.
+export function createConversation(db, dataDir, { chatFolderId = null } = {}) {
   const id = randomUUID();
   const folder = path.join('assistant', id);
   fs.mkdirSync(path.join(dataDir, folder), { recursive: true });
   const time = now();
-  db.prepare('INSERT INTO conversations (id, created_at, updated_at, folder, session_id) VALUES (?, ?, ?, ?, ?)')
-    .run(id, time, time, folder, randomUUID());
+  db.prepare('INSERT INTO conversations (id, created_at, updated_at, folder, session_id, chat_folder_id) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, time, time, folder, randomUUID(), chatFolderId);
   return getConversation(db, id);
 }
 

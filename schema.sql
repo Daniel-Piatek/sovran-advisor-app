@@ -537,8 +537,54 @@ CREATE TABLE IF NOT EXISTS conversations (
   title TEXT NOT NULL DEFAULT '',
   folder TEXT NOT NULL,
   session_id TEXT NOT NULL,
-  started INTEGER NOT NULL DEFAULT 0
+  started INTEGER NOT NULL DEFAULT 0,
+  chat_folder_id TEXT REFERENCES chat_folders (id) -- the folder it is kept in (chat-folders.js, schema 84); NULL: not in a folder
 );
+
+-- Folders for Sovran Advisor chats (chat-folders.js, schema 84; D, 13 Dec 2026): your own folders, to keep chats
+-- in order. A folder holds chats and other folders (parent_id; NULL at the top), at most three levels deep.
+-- position is its place among its sisters, in your own order. Deleting a folder only marks it: what it held
+-- moves up one level, and nothing in it is deleted; Undo puts it back as it was.
+CREATE TABLE IF NOT EXISTS chat_folders (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  origin TEXT NOT NULL DEFAULT 'typed' CHECK (origin IN ('typed', 'captured', 'imported', 'assistant')),
+  name TEXT NOT NULL,
+  parent_id TEXT REFERENCES chat_folders (id),
+  position INTEGER NOT NULL DEFAULT 0,
+  moved_out TEXT NOT NULL DEFAULT '{}' -- when deleted: JSON { folders, chats } it held, so Undo puts them back
+);
+
+-- What a chat folder is linked to (chat-folders.js, schema 84; D, 14 Dec 2026: "attach a particular folder ... to a
+-- client, or a company, or a note. Back-link kind of thing"): a person, company, note or My Life item. A folder can
+-- be linked to several; the page it is linked to lists it under Advisor chats. Unlinking only marks the row.
+CREATE TABLE IF NOT EXISTS chat_folder_links (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  origin TEXT NOT NULL DEFAULT 'typed' CHECK (origin IN ('typed', 'captured', 'imported', 'assistant')),
+  folder_id TEXT NOT NULL REFERENCES chat_folders (id),
+  to_kind TEXT NOT NULL CHECK (to_kind IN ('note', 'person', 'company', 'life')),
+  to_id TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chat_folder_links_to ON chat_folder_links (to_kind, to_id);
+
+-- The same for one chat (D, 14 Dec 2026): a chat linked to a person, company, note or My Life item, shown under
+-- Advisor chats on that page wherever the chat is kept.
+CREATE TABLE IF NOT EXISTS chat_links (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  origin TEXT NOT NULL DEFAULT 'typed' CHECK (origin IN ('typed', 'captured', 'imported', 'assistant')),
+  conversation_id TEXT NOT NULL REFERENCES conversations (id),
+  to_kind TEXT NOT NULL CHECK (to_kind IN ('note', 'person', 'company', 'life')),
+  to_id TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chat_links_to ON chat_links (to_kind, to_id);
 
 -- One message of a conversation: yours (user) or the assistant's, with the steps it took
 -- (JSON: the tools it used and the files it made), the pages it used (sources, JSON: the

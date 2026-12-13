@@ -48,6 +48,10 @@ notes, and an AI assistant that knows them, all on your own computer.
   **Carry on a saved chat**: when you go on with a saved chat in Sovran Advisor, it reads the whole recent conversation,
   up to 64,000 characters, newest first, and is told if older messages were left out. Chats you already carried on
   pick this up on their next reply.
+- **Folders for your Sovran Advisor chats.** Keep chats in your own folders, up to three levels deep. **+ Folder** makes one;
+  drag a chat onto a folder, or use **Move to…** above the open chat. **Find a chat** searches every folder.
+  Deleting a folder deletes no chats: what it held moves up one level, and Undo puts it back.
+  **Link to…** links a folder or one chat to a person, company, note or My Life item; that page then lists it under **Advisor chats**.
 
 ## Before you start
 

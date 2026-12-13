@@ -4340,7 +4340,7 @@ html[data-section] .page.mail-app-page { border-top: 0; }
 .chat-pane.is-wide .chat-bubble { max-width: min(100%, 72rem); }
 /* In wide view an answer uses the whole width (2026-11-11, the owner's wish); your own questions stay on the right. */
 .chat-pane.is-wide .chat-bubble.is-assistant { max-width: 100%; }
-@media (max-width: 899px) { .chat-pane-bar { display: none; } }
+@media (max-width: 899px) { .chat-pane-bar .chat-wide-toggle { display: none; } .chat-pane-bar:has(.chat-where[hidden]) { display: none; } }
 
 /* The welcome (public/welcome.js) */
 .welcome-words { padding-bottom: var(--space-3); }
@@ -5438,3 +5438,75 @@ mark.qd-hl.qd-hl-note::after { content: "✎"; font-size: var(--text-xs); margin
   .qd-grid { overflow-x: auto; }
   .qd-grid-row { min-width: 44rem; }
 }
+
+/* Folders for the chats (public/chat-folders.js, 2026-12-13, D's sketch): a tree in the Chats column, each level
+   indented a step a level (indent() sets the left padding), a thin line between rows as for the chats; no new colour. */
+.chat-search { width: 100%; margin-bottom: var(--space-2); padding: var(--space-1) var(--space-2); font: inherit; font-size: var(--text-sm);
+  border: var(--line); border-radius: var(--radius-sm); background: var(--color-bg); color: var(--color-text); }
+.chat-list-path { display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); color: var(--color-text-muted); line-height: var(--line-height-short); }
+.chat-list-path .icon svg { width: 12px; height: 12px; }
+.chat-folder { display: flex; align-items: center; gap: var(--space-1); border-bottom: var(--line); }
+.chat-folder:first-of-type, .chat-search-row + .chat-folder { border-top: var(--line); }
+.chat-folder.is-new { padding-top: var(--space-1); padding-bottom: var(--space-1); padding-right: var(--space-2); color: var(--color-text-muted); }
+.chat-folder-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2);
+  border: 0; background: none; font: inherit; font-size: var(--text-sm); font-weight: var(--weight-bold); color: var(--color-text); text-align: left; cursor: pointer; }
+.chat-folder-toggle:hover { background: var(--color-surface); }
+.chat-folder-toggle .icon { color: var(--color-text-muted); flex: none; }
+.chat-folder-chevron { display: inline-flex; transition: transform 0.12s; }
+.chat-folder-chevron.is-open { transform: rotate(90deg); }
+.chat-folder-chevron svg { width: 12px; height: 12px; }
+.chat-folder-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-folder-count { font-weight: normal; font-size: var(--text-xs); color: var(--color-text-muted); }
+.chat-folder .group-more { padding: 0 var(--space-2); border-color: transparent; background: none; font-size: var(--text-xs); color: var(--color-text-muted); opacity: 0; }
+.chat-folder:hover .group-more, .chat-folder:focus-within .group-more, .chat-folder .group-more[aria-expanded="true"] { opacity: 1; }
+@media (hover: none), (max-width: 899px) { .chat-folder .group-more { opacity: 1; } }
+.chat-folder .group-menu, .chat-move-menu { min-width: 12rem; font-size: var(--text-sm); }
+.chat-folder .group-menu-item, .chat-move-menu .group-menu-item { padding: var(--space-1) var(--space-3); }
+.chat-search-row { display: flex; gap: var(--space-2); align-items: center; margin-bottom: var(--space-2); }
+.chat-search-row .chat-search { flex: 1; min-width: 0; margin: 0; }
+.chat-search-row .button { flex: none; padding: 0 var(--space-2); font-size: var(--text-xs); }
+.chat-folder.is-drop, .chat-loose-title.is-drop { outline: 2px dashed var(--kind-assistant); outline-offset: -2px;
+  background: color-mix(in srgb, var(--kind-assistant) 12%, var(--color-bg)); }
+.chat-loose-title { margin: var(--space-4) 0 0; padding: var(--space-4) var(--space-2) var(--space-2); border-top: var(--line);
+  font-size: var(--text-xs); font-weight: normal; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); }
+.chat-loose-title + .chat-list-item { border-top: var(--line); }
+.chat-loose-empty { font-size: var(--text-xs); padding: 0 var(--space-2); }
+.chat-list.is-dragging .chat-loose-title { color: var(--color-text); }
+.chat-list-item[draggable="true"] { cursor: pointer; }
+/* Above the open chat: the folder it is in and Move to… */
+.chat-where { flex: 1; display: flex; align-items: center; gap: var(--space-1); margin: 0; font-size: var(--text-xs); color: var(--color-text-muted); }
+.chat-where[hidden] { display: none; }
+.chat-where b { color: var(--color-text); }
+.chat-where .button { margin-left: var(--space-2); padding: 0 var(--space-2); font-size: var(--text-xs); }
+.chat-move-wrap { position: relative; display: inline-flex; }
+.chat-move-menu { z-index: 60; max-height: 60vh; overflow-y: auto; }
+.chat-move-head { margin: 0; padding: var(--space-1) var(--space-3); font-size: var(--text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); }
+.chat-move-item { display: flex; align-items: center; gap: var(--space-2); }
+.chat-move-item .icon { color: var(--color-text-muted); }
+.chat-move-item[disabled] { color: var(--color-text-muted); cursor: default; }
+.chat-move-item.is-here { font-weight: var(--weight-bold); }
+.chat-move-here { margin-left: auto; font-size: var(--text-xs); font-weight: normal; color: var(--color-text-muted); }
+.chat-move-line { border: 0; border-top: var(--line); margin: var(--space-1) 0; width: 100%; }
+/* A folder's links (D, 14 Dec 2026): a small link mark with the count on the folder's row, opening a pop-up of the
+   pages; the Advisor chats section on a linked page. */
+.chat-folder-links-mark { display: inline-flex; align-items: center; gap: 2px; flex: none; padding: 0 var(--space-1); border: 0; background: none;
+  font: inherit; font-size: var(--text-xs); color: var(--color-text-muted); cursor: pointer; border-radius: var(--radius-sm); }
+.chat-folder-links-mark:hover, .chat-folder-links-mark:focus-visible { background: var(--color-surface); color: var(--color-text); }
+.chat-folder-links-mark .icon svg { width: 13px; height: 13px; }
+.chat-links-menu { width: 18rem; }
+.chat-links-row { display: flex; align-items: center; }
+.chat-links-row .group-menu-item { flex: 1; min-width: 0; color: var(--color-text); text-decoration: none; }
+.chat-link-unlink { border: 0; background: none; color: var(--color-text-muted); font: inherit; cursor: pointer; padding: 0 var(--space-2); }
+.chat-link-unlink:hover { color: var(--color-text); }
+.chat-link-menu { width: 18rem; }
+.chat-link-menu .chat-search { margin: var(--space-1) 0; }
+.chat-link-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.advisor-chats-folder + .advisor-chats-folder { margin-top: var(--space-3); padding-top: var(--space-3); border-top: var(--line); }
+.advisor-chats-path, .advisor-chats-sub { display: flex; align-items: center; gap: var(--space-1); margin: 0 0 var(--space-1); font-size: var(--text-sm); font-weight: var(--weight-bold); }
+.advisor-chats-sub { font-weight: normal; color: var(--color-text-muted); margin-top: var(--space-2); }
+.advisor-chats-chat { padding-left: var(--space-4); }
+/* A chat linked one by one: its link mark at the end of its row in the list, and above it when open. */
+.chat-list-item:has(.chat-folder-links-mark) { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); }
+.chat-list-item:has(.chat-folder-links-mark) .chat-list-name { flex: 1; min-width: 0; }
+.chat-list-item:has(.chat-folder-links-mark) .chat-list-path { order: 3; flex-basis: 100%; }
+.chat-where .chat-folder-links-mark { margin-left: var(--space-2); }

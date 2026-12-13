@@ -18,6 +18,7 @@ import { app, screen, onLeave, takeQuestion, takeDraft } from './shell.js';
 import { startGroupDraft } from './group.js';
 import { tellDanielButton } from './tell-daniel.js';
 import { moduleOn } from './modules.js';
+import { chatTree } from './chat-folders.js';
 import { dueLabel } from './due.js';
 import { firstWordWords } from './spoken.js';
 import { callControls } from './call.js';
@@ -35,7 +36,7 @@ markdown.renderer.rules.link_open = (tokens, i, options, env, self) => {
 
 export const assistantApi = {
   list: () => request('GET', '/api/conversations'),
-  create: () => request('POST', '/api/conversations', {}),
+  create: (folderId = null) => request('POST', '/api/conversations', folderId ? { chat_folder_id: folderId } : {}),
   get: (id) => request('GET', `/api/conversations/${id}`),
   rename: (id, title) => request('PATCH', `/api/conversations/${id}`, { title }),
   remove: (id) => request('DELETE', `/api/conversations/${id}`),
@@ -229,6 +230,8 @@ export async function showAssistant(id) {
   let answering = false;
   let left = false;
   let chosen = ''; // the AI chosen in Settings now (claude or codex)
+  // A new chat started with New chat here on a folder (/assistant?folder=<id>) goes into that folder.
+  const startFolder = id ? null : new URLSearchParams(location.search).get('folder');
   onLeave(() => { left = true; });
 
   const list = el('nav', { class: 'chat-list', 'aria-label': 'Your chats' });
@@ -265,6 +268,7 @@ export async function showAssistant(id) {
   modelBox.addEventListener('change', savePick);
   effortBox.addEventListener('change', savePick);
   const undoPlace = el('div', {});
+  const where = el('div', { class: 'chat-where', hidden: true }); // the folder the open chat is in, Move to… and Link to… (drawWhere)
   // Wide view (2026-11-11, the owner's wish): the conversation in a large window over the page, its size
   // dragged at the corner, closed with the button, Esc or a click beside it. Remembered on this computer.
   const wideButton = el('button', { type: 'button', class: 'button button-quiet chat-wide-toggle', 'aria-pressed': 'false', onclick: () => setWide(!wide) });
@@ -279,7 +283,7 @@ export async function showAssistant(id) {
     conversationId: () => conversation?.id ?? null,
     ensureConversation: async () => {
       if (!conversation) {
-        conversation = { ...(await assistantApi.create()), messages: [] };
+        conversation = { ...(await assistantApi.create(startFolder)), messages: [] };
         history.replaceState(null, '', `/assistant/${conversation.id}`);
       }
       return conversation.id;
@@ -302,7 +306,7 @@ export async function showAssistant(id) {
     el('div', { class: 'chat-layout' },
       list,
       backdrop,
-      el('section', { class: 'chat-pane', 'aria-label': 'Chat' }, el('div', { class: 'chat-pane-bar' }, wideButton), thread,
+      el('section', { class: 'chat-pane', 'aria-label': 'Chat' }, el('div', { class: 'chat-pane-bar' }, where, wideButton), thread,
         call.widget,
         pickRow,
         el('div', { class: 'chat-composer' }, input, el('span', { class: 'chat-buttons' }, call.button, stopButton, sendButton)), problem)),
@@ -338,16 +342,38 @@ export async function showAssistant(id) {
   }
 
   let renaming = false; // the chat's name is being changed in the list: the list is not drawn over the box
+  // Folders (public/chat-folders.js, 2026-12-14, as in APP Daniel): the Chats column is a tree of your folders, then the chats in none.
+  const tree = chatTree({
+    getCurrent: () => conversation,
+    changed: async () => {
+      if (conversation?.id) {
+        const fresh = await assistantApi.get(conversation.id).catch(() => null);
+        if (fresh) { conversation.chat_folder_id = fresh.chat_folder_id; conversation.links = fresh.links; }
+      }
+      await drawList();
+    },
+    problem: (text) => { problem.textContent = text; },
+    undoPlace,
+  });
   async function drawList() {
     let chats = [];
     try { chats = await assistantApi.list(); } catch { return; }
-    if (renaming) return;
-    list.replaceChildren(
-      el('div', { class: 'chat-list-head' }, el('h2', { class: 'chat-list-title' }, 'Chats'), actions),
-      ...(chats.length ? chats.map((c) => el('a', {
-        class: 'chat-list-item', href: `/assistant/${c.id}`, ...(c.id === conversation?.id ? { 'aria-current': 'page' } : {}),
-      }, el('span', { class: 'chat-list-name' }, c.title || 'New chat'))) : [el('p', { class: 'plan-empty' }, 'No chats yet.')]));
+    if (renaming || tree.isEditing()) return;
+    const head = el('div', { class: 'chat-list-head' }, el('h2', { class: 'chat-list-title' }, 'Chats'), actions);
+    await tree.draw(list, head, chats);
+    drawWhere();
     showPicked(list);
+  }
+  // Where the chat open now is kept, above it: "In Clients › 2026" (a new chat from New chat here: the folder it goes into).
+  // A chat with words in it also has Move to… and Link to… there.
+  function drawWhere() {
+    const folderId = conversation ? conversation.chat_folder_id : startFolder;
+    const path = folderId ? tree.pathOf(folderId) : '';
+    const movable = Boolean(conversation?.messages?.length);
+    where.hidden = !path && !movable;
+    where.replaceChildren(
+      ...(path ? [icon('folder'), el('span', {}, conversation ? 'In ' : 'New chat in '), el('b', {}, path)] : movable ? [el('span', {}, 'Not in a folder')] : []),
+      ...(movable ? [tree.moveButton(conversation), ...tree.chatLinkControls(conversation)] : []));
   }
 
   function drawThread() {
@@ -394,6 +420,7 @@ export async function showAssistant(id) {
     thread.scrollTop = thread.scrollHeight;
     title.textContent = 'Sovran Advisor'; // always the section's name; the chat open is marked in the list (2026-11-11, the owner's wish)
     document.title = conversation?.title ? `Sovran Advisor · ${conversation.title}` : 'Sovran Advisor';
+    drawWhere();
     actions.replaceChildren(...(conversation?.messages.length ? [
       el('button', { type: 'button', class: 'button button-quiet', 'aria-label': 'Rename chat', onclick: () => startRename() }, 'Rename'),
       el('button', { type: 'button', class: 'button button-quiet', 'aria-label': 'Delete chat', onclick: () => remove() }, 'Delete'),
@@ -461,7 +488,7 @@ export async function showAssistant(id) {
     if (answering || !text.trim()) return null;
     problem.textContent = '';
     if (!conversation) {
-      conversation = { ...(await assistantApi.create()), messages: [] };
+      conversation = { ...(await assistantApi.create(startFolder)), messages: [] };
       history.replaceState(null, '', `/assistant/${conversation.id}`);
       if (pickOn) await savePick(); // the choice made before the chat existed is now this chat's own
     }
