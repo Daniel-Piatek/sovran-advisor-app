@@ -22,7 +22,7 @@ const BLOCK_NAMES = { deep: 'Deep Work', shallow: 'Shallow', routine: 'Routine',
 import { closeDay, reopenDay, dayClose } from './reviews.js';
 import { eventsBetween } from './events.js';
 import { calendarEventsBetween, ownEvent } from './calendars.js';
-import { searchEntries, getEntry, createEntry, deleteEntry, localDay } from './entries.js';
+import { searchEntries, getEntry, createEntry, deleteEntry, localDay, entryDays, entriesOfDay } from './entries.js';
 import { listPeople, listCompanies, getPerson, getCompany } from './people.js';
 import { getLifeItem, lifeSummary, lifeChains, kindName } from './life.js';
 import { waitingCaptures } from './captures.js';
@@ -69,6 +69,11 @@ export const TOOLS = [
     name: 'read_note',
     description: 'Read one page in full by its id: a note, a journal entry, a person, a company or a My Life item.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'read_journal',
+    description: 'Read the owner’s journal entries in full for a stretch of days, oldest first (from, to: YYYY-MM-DD; by default the last 7 days up to today; at most 31 days). Use it when they point you to what they wrote on a day or in a week (“on Sunday”, “this week”), instead of searching for words.',
+    inputSchema: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } } },
   },
   {
     name: 'my_life',
@@ -254,6 +259,19 @@ function search(db, query) {
   const life = db.prepare(`SELECT id, kind, title FROM life_items WHERE deleted_at IS NULL AND title LIKE ? ESCAPE '\\' LIMIT 5`)
     .all(`%${words.replace(/[\\%_]/g, '\\$&')}%`).map((i) => ({ id: i.id, kind: i.kind.replace('_', ' '), title: i.title, path: PATHS.life(i.id) }));
   return [...notes, ...entries, ...people, ...companies, ...life];
+}
+
+// The journal entries of a stretch of days, in full (read_journal): what the owner wrote "on Sunday" or "this week".
+const DAY_MS = 86400000;
+const shiftDay = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+function readJournal(db, args, run) {
+  const to = isDay(args.to) ? args.to : localDay();
+  const from = isDay(args.from) ? args.from : shiftDay(to, -6);
+  if (from > to) throw fail(400, 'from must not come after to.');
+  if (shiftDay(from, 30) < to) throw fail(400, 'At most 31 days at a time.');
+  const pages = entryDays(db, from, to).flatMap(({ day }) => entriesOfDay(db, day)).map((e) => findPage(db, e.id)).filter(Boolean);
+  for (const page of pages) run.read?.(page);
+  return pages.length ? text({ from, to, entries: pages }) : `There are no journal entries from ${from} to ${to}.`;
 }
 
 // One page by its id, whatever its kind (null: none).
@@ -448,7 +466,7 @@ async function approveStep(db, args, run) {
 }
 
 // The tools that only read: all the Inbox reader may use (assistant/3).
-export const READ_TOOLS = ['docs_read', 'reports_read', 'quest_read', 'search_notes', 'read_note', 'my_life', 'read_life_item', 'list_tasks', 'list_inbox', 'read_week', 'read_day', 'reconnect_list'];
+export const READ_TOOLS = ['docs_read', 'reports_read', 'quest_read', 'search_notes', 'read_note', 'read_journal', 'my_life', 'read_life_item', 'list_tasks', 'list_inbox', 'read_week', 'read_day', 'reconnect_list'];
 
 // Runs one tool. run: { conversationId, messageId, folder, read(page), card(card), readOnly }
 // for the answer under way. Returns text for the assistant (or a promise of it).
@@ -465,6 +483,7 @@ export function runTool(db, name, args = {}, run = {}) {
     run.read?.(page);
     return text(page);
   }
+  if (name === 'read_journal') return readJournal(db, args, run);
   if (name === 'my_life' || name === 'read_life_item') {
     if (!moduleOn(db, 'life')) throw fail(403, 'My Life is switched off in Settings › Modules.');
     if (name === 'my_life') {

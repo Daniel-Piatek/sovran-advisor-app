@@ -35,5 +35,8 @@ export function setLibraryKey(db, key) {
 // The library as one more server for the claude command, or null without a key.
 export const libraryServer = (db) => {
   const key = libraryKey(db);
-  return key ? { type: 'http', url: `${LIBRARY_URL}/${encodeURIComponent(key)}` } : null;
+  // ?in_app=1: inside Sovran Central the AI already holds the Sovran guide (library-guide.js), so the Library's overview
+  // can leave it out (asked of Sovran Reports Rebuild, 13 Dec 2026; a Library that doesn't know the mark ignores it).
+  // SOVRAN_LIBRARY_URL (as reports.js and library-guide.js) points a test copy at the Library's test version.
+  return key ? { type: 'http', url: `${process.env.SOVRAN_LIBRARY_URL || LIBRARY_URL}/${encodeURIComponent(key)}?in_app=1` } : null;
 };

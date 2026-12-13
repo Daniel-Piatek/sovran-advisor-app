@@ -130,3 +130,18 @@ test('“plan my week with me”, end to end with the stand-in claude: a card wi
   const board = await (await fetch(`${app.url}/api/assistant-actions/plans`)).json();
   assert.deepEqual(board.map((c) => c.id), [message.cards[0].id]);
 });
+
+test('read_journal gives the entries of a stretch of days in full, so "this week" needs no word search', async () => {
+  const { createEntry } = await import('../../entries.js');
+  const db = emptyDb();
+  const read = [];
+  createEntry(db, { day: '2026-12-06', body: 'Lunch at Mum’s. I said fine.' });
+  createEntry(db, { day: '2026-12-08', body: 'Put 120. Changed it to 90.' });
+  createEntry(db, { day: '2026-12-10', body: 'Noticed in the shower.' });
+  const week = JSON.parse(runTool(db, 'read_journal', { from: '2026-12-07', to: '2026-12-13' }, { read: (p) => read.push(p.id) }));
+  assert.deepEqual(week.entries.map((e) => [e.day, e.text]), [['2026-12-08', 'Put 120. Changed it to 90.'], ['2026-12-10', 'Noticed in the shower.']]);
+  assert.equal(read.length, 2, 'each entry shows as read');
+  assert.match(runTool(db, 'read_journal', { from: '2026-11-01', to: '2026-11-03' }, {}), /no journal entries from 2026-11-01 to 2026-11-03/);
+  assert.throws(() => runTool(db, 'read_journal', { from: '2026-10-01', to: '2026-12-13' }, {}), /31 days/);
+  assert.ok(JSON.parse(runTool(db, 'read_journal', {}, {})).to, 'by default the last 7 days to today');
+});

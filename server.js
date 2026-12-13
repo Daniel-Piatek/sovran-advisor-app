@@ -101,7 +101,8 @@ import { findCodex, codexEnv } from './codex.js';
 import { startable } from './scripts/windows-program.js';
 import { startBackups, listBackups, checkAllBackups } from './backup.js';
 import { writeMoveFile, moveFileName, receiveMoveFile, moveStatus, cancelMove, confirmMove, applyPendingMove } from './move.js';
-import { getLibrary, setLibraryKey, libraryServer } from './sovran-library.js';
+import { getLibrary, setLibraryKey, libraryServer, libraryKey } from './sovran-library.js';
+import { libraryGuide } from './library-guide.js';
 import { getCourse, setCourseUrl } from './course.js';
 import { listDocs, readDoc } from './docs.js';
 import { listReports, readReport, reportFile, useReports, reportsOn } from './reports.js';
@@ -148,7 +149,7 @@ const contentTypes = {
 const MAX_REQUEST_BYTES = 4 * 1024 * 1024;
 
 export function startServer({
-  port = 3000, dataDir = path.join(appDir, 'data'), hosts = [], readCalendarsEvery = READ_EVERY_MS, assistantCommand = DEFAULT_COMMAND, codexCommand = null,
+  port = 3000, dataDir = path.join(appDir, 'data'), hosts = [], fetchGuide = fetch, readCalendarsEvery = READ_EVERY_MS, assistantCommand = DEFAULT_COMMAND, codexCommand = null,
   readCaptures = true, writeTitles = true, linkFetcher = fetchTitle, google = {}, mailSyncEvery = 20_000, googleCalendarEvery = 60_000, googleCalendarSendEvery = 2000, backupEvery = 60 * 60 * 1000, onQuit = null, onRestart = null,
   agent = null, // the Mac's login agent that started this app (scripts/login-agent.js); the Dock icon asks for it
   launcher = null, // 'windows' when the Windows window started it (scripts/windows-start.js); the shortcut asks for it
@@ -1109,8 +1110,9 @@ export function startServer({
       const problem = checkMessageInput(input);
       if (problem) return sendJson(res, 400, { error: problem });
       const line = (event) => { if (!res.writableEnded) res.write(`${JSON.stringify(event)}\n`); };
+      const guideNow = await libraryGuide({ key: libraryKey(db), dataDir, fetchGuide }); // the Sovran guide, fresh, kept or built in
       const answered = sendMessage(db, id, input.text, {
-        dataDir, ...ai(), send: line, mcp: { url: mcpUrl, secret: mcpSecret }, context: input.context ?? null, library: libraryServer(db),
+        dataDir, ...ai(), send: line, mcp: { url: mcpUrl, secret: mcpSecret }, context: input.context ?? null, library: libraryServer(db), libraryGuide: guideNow,
         notes: takeClashNotes(db), // which side won a clash since it last heard (Writing 5)
         pick: moduleOn(db, 'ai-pick') ? getPick(db, id, ai().provider) : null, // the model and effort chosen for this chat (ai-pick.js)
       });
@@ -1865,8 +1867,9 @@ export function startServer({
       if (isAnswering(mark.conversation_id)) return sendJson(res, 409, { error: 'The assistant is still answering here.' });
       const note = askNote({ quote: mark.quote, report: mark.report, reportTitle: label(input.report_title, 'report'), sectionTitle: label(input.section_title, mark.section_key), first });
       const line = (event) => { if (!res.writableEnded) res.write(`${JSON.stringify(event)}\n`); };
+      const guideNow = await libraryGuide({ key: libraryKey(db), dataDir, fetchGuide });
       const answered = sendMessage(db, mark.conversation_id, input.text, {
-        dataDir, ...ai(), send: line, mcp: { url: mcpUrl, secret: mcpSecret }, library: libraryServer(db), notes: [note],
+        dataDir, ...ai(), send: line, mcp: { url: mcpUrl, secret: mcpSecret }, library: libraryServer(db), notes: [note], libraryGuide: guideNow,
         context: { path: `/reports/${mark.report}`, title: label(input.report_title, 'Reports') },
         pick: moduleOn(db, 'ai-pick') ? getPick(db, mark.conversation_id, ai().provider) : null,
       });

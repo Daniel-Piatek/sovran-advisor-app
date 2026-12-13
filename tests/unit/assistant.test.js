@@ -134,3 +134,32 @@ test('the assistant API streams the answer as lines; the app restarted, the conv
   assert.equal((await send('DELETE', `/api/conversations/${conversation.id}`)).status, 200);
   assert.equal((await fetch(`${app.url}/api/conversations/${conversation.id}`)).status, 404);
 });
+
+test('a Sovran Library search that carries a name from People is flagged on its step and in the activity log; the guide reaches the AI', async () => {
+  const dataDir = scratch();
+  const db = openDatabase(dataDir);
+  const { createPerson } = await import('../../people.js');
+  createPerson(db, { name: 'Mira Kovač' });
+  // A stand-in claude that asks the library twice: once with the student's words only, once with a name.
+  const fakeFile = path.join(dataDir, 'fake-library-claude.mjs');
+  fs.writeFileSync(fakeFile, `const told = process.argv[process.argv.indexOf('--append-system-prompt') + 1];
+const say = (e) => console.log(JSON.stringify(e));
+say({ type: 'system', subtype: 'init', session_id: 's1' });
+say({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'mcp__library__ask_library', input: { situation: 'My sister planned the birthday and I said fine.', question: 'Why do I say fine when it is not?' } }] } });
+say({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] } });
+say({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't2', name: 'mcp__library__ask_library', input: { situation: 'Mira planned the birthday.', question: 'private' } }] } });
+say({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't2', content: 'ok' }] } });
+const text = told.includes('GUIDE FOR THIS TEST') ? 'had the guide' : 'no guide';
+say({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+say({ type: 'result', subtype: 'success', result: text, session_id: 's1' });
+`);
+  const conversation = createConversation(db, dataDir);
+  const answer = await sendMessage(db, conversation.id, 'It happened again with my sister.', {
+    dataDir, command: [process.execPath, fakeFile], libraryGuide: { kind: 'fresh', changed: '2026-12-13', guide: 'GUIDE FOR THIS TEST' },
+  });
+  assert.equal(answer.text, 'had the guide');
+  assert.deepEqual(answer.steps.map((s) => s.warning ?? ''), ['', 'This search to the Sovran Library carried a name: Mira.']);
+  const logged = db.prepare("SELECT what FROM assistant_activity WHERE kind = 'privacy'").all().map((r) => r.what);
+  assert.deepEqual(logged, ['A Sovran Library search carried a name from People (Mira).']);
+  db.close();
+});

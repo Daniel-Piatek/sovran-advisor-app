@@ -13,7 +13,9 @@ notes, and an AI assistant that knows them, all on your own computer.
   **Send to Inbox** and **Share to Group Circle** sit in their own row beneath a reply, above the source links.
   The Inbox button and navigation use the same white tray inside a red circle, and Group Circle uses the same purple three-circle icon as the sidebar.
 - **The Sovran Library.** Paste the key you were given in Settings, and Sovran Advisor can also
-  search the Sovran teaching and, if you have them, your own decodes.
+  search the Sovran teaching and, if you have them, your own decodes. At the start of every chat it
+  reads Daniel's guide for how to answer from the Library, fresh; when the Library can't be reached it
+  uses the last copy it got (and knows how old it is), and without a key a short guide built in.
 - **More when you want it.** Tasks, Planner, Calendar and My Life are built in and switched off.
   Switch them on in Settings › Modules. The Calendar shows a day, three days or a week.
   Also off until you switch them on: **My Life in depth** (Habits, a rhythm you keep, such as
@@ -62,8 +64,10 @@ notes, and an AI assistant that knows them, all on your own computer.
   - your **Sovran Quest** progress: the lessons you watched to the end, the homework you marked Done,
     and your practice ticks (never what you wrote).
 
-  With a Sovran Library key, the assistant searches Daniel's library for you. Your search words go to
-  Daniel's library and are kept there, but your notes do not. Thoughts you leave on your phone with
+  With a Sovran Library key, the assistant searches Daniel's library for you. A search can carry a
+  few of your own words, for example from your question or from a note. Your notes themselves are
+  not sent. The search is matched by meaning with the help of an AI service, and the library keeps
+  the question as one plain sentence, with nothing beside it that says who asked. Thoughts you leave on your phone with
   go Sovran wait in the Sovran drop box scrambled, so nobody but your own computer can read them,
   until your computer collects them, then they're deleted from the drop box.
 - **If something goes wrong:** message Daniel directly with a screenshot and a sentence on what you
