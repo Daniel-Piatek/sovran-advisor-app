@@ -173,6 +173,7 @@ const icons = {
   board: svg('<rect x="1.5" y="2.5" width="5" height="4" rx="1"/><rect x="9.5" y="9.5" width="5" height="4" rx="1"/><path d="M6.5 4.5h3a2 2 0 0 1 2 2v3"/>'),
   open: svg('<path d="M9 2.5h4.5V7M13.5 2.5L7 9M11.5 10v3.5h-9v-9H6"/>'),
   chevron: svg('<path d="M5 3l6 5-6 5"/>'),
+  folder: svg('<path d="M1.5 4.5v8a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1H7.8L6.3 3.5H2.5a1 1 0 0 0-1 1z"/>'), // a chat folder (2026-12-13)
   close: svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
   planner: svg('<rect x="2" y="2.5" width="12" height="11.5" rx="1.5"/><path d="M2 6h12M5 9h3M5 11.5h6"/>'),
   speedy: svg('<path d="M9 1.5L3.5 9h4l-1 5.5L12.5 7h-4z"/>'),

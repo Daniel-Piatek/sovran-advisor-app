@@ -17,6 +17,7 @@
 // asks for action; and lists the notes at home in it (a note's Home chip, public/home.js).
 
 import { createEditor, catchPageDrops, linkShape } from './editor.js';
+import { advisorChatsSection } from './chat-folders.js';
 import { api, el, icon, makeSaver, undoBar, linkedFromSection, dayOf, today, addDays, showPicked } from './ui.js';
 import { app, screen, navigate, onLeave, setFlash, takeFlash, setFooterLink, recentlyDeletedLink } from './shell.js';
 import { addBar, flagChip } from './quick-add.js';
@@ -567,6 +568,7 @@ function showItem(item, main, items, { changed, added }) {
       ...carriedBy,
       el('h3', { class: 'life-subheading' }, 'Thinking space'),
       thinkingPlace,
+      advisorChatsSection('life', item.id),
       linkedFromSection('life', item.id, { none: 'Nothing links here yet. Type [[ and its name in a note or journal entry.' })),
   );
 

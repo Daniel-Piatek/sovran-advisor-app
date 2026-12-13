@@ -8,6 +8,7 @@
 //             own devices. The server itself still listens only on this computer.
 //             The same names may sit in data/hosts.txt, one a line (hostsFile).
 
+import { chatsLinkedTo, linksOf, linkTo, unlinkFrom, createChatFolder, deleteChatFolder, folderForNewChat, foldersLinkedTo, linkChatFolder, linkTargets, listChatFolders, unlinkChatFolder, moveChat, orderChatFolders, restoreChatFolder, updateChatFolder } from './chat-folders.js';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -1076,9 +1077,103 @@ export function startServer({
     //   POST   /api/conversations/:id/messages    { text }: the answer streams back as lines of JSON
     //   POST   /api/conversations/:id/stop        end the answer under way
     if (url.pathname === '/api/conversations') {
-      if (req.method === 'GET') return sendJson(res, 200, listConversations(db));
-      if (req.method === 'POST') { await readJson(req); return sendJson(res, 201, createConversation(db, dataDir)); }
+      if (req.method === 'GET') return sendJson(res, 200, listConversations(db).map((c) => ({ ...c, links: linksOf(db, 'chat', c.id) })));
+      if (req.method === 'POST') {
+        const input = (await readJson(req)) ?? {};
+        return sendJson(res, 201, createConversation(db, dataDir, { chatFolderId: folderForNewChat(db, input.chat_folder_id) }));
+      }
       return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+    // Folders for the chats (chat-folders.js):
+    //   GET    /api/chat-folders                  every folder, with how many chats each holds
+    //   POST   /api/chat-folders                  { name, parent_id? }: a new folder
+    //   PATCH  /api/chat-folders/:id              { name } and/or { parent_id }: rename it, move it into another
+    //   DELETE /api/chat-folders/:id              what it holds moves up one level;  POST /api/chat-folders/:id/restore undoes it
+    //   PUT    /api/chat-folders/order            { ids }: folders side by side, in the order wanted
+    //   PUT    /api/conversations/:id/folder      { chat_folder_id }: put the chat in a folder (null: in none)
+    if (url.pathname === '/api/chat-folders') {
+      if (req.method === 'GET') return sendJson(res, 200, listChatFolders(db));
+      if (req.method === 'POST') {
+        const made = createChatFolder(db, (await readJson(req)) ?? {});
+        if (!made) return sendJson(res, 404, { error: 'Not found' });
+        return made.error ? sendJson(res, 400, made) : sendJson(res, 201, made);
+      }
+      return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+    //   GET    /api/chat-folders/targets?q=       people, companies, My Life items and notes a folder can be linked to
+    //   GET    /api/chat-folders/linked?kind=&id= the folders linked to one page, with their chats
+    //   POST   /api/chat-folders/:id/links        { kind, ref_id }: link the folder to that page
+    //   DELETE /api/chat-folders/:id/links/:link  unlink it
+    if (url.pathname === '/api/chat-folders/targets' && req.method === 'GET') return sendJson(res, 200, linkTargets(db, url.searchParams.get('q') ?? ''));
+    if (url.pathname === '/api/chat-folders/linked' && req.method === 'GET') {
+      const [kind, id] = [url.searchParams.get('kind') ?? '', url.searchParams.get('id') ?? ''];
+      return sendJson(res, 200, { folders: foldersLinkedTo(db, kind, id), chats: chatsLinkedTo(db, kind, id) });
+    }
+    //   POST   /api/conversations/:id/links        { kind, ref_id }: link one chat to that page;  DELETE …/links/:link unlinks it
+    const chatLinkMatch = url.pathname.match(/^\/api\/conversations\/([0-9a-f-]{36})\/links(?:\/([0-9a-f-]{36}))?$/);
+    if (chatLinkMatch) {
+      const [, chatId, linkId] = chatLinkMatch;
+      if (!linkId && req.method === 'POST') {
+        const input = (await readJson(req)) ?? {};
+        const links = linkTo(db, 'chat', chatId, input.kind, input.ref_id);
+        if (!links) return sendJson(res, 404, { error: 'Not found' });
+        return links.error ? sendJson(res, 400, links) : sendJson(res, 200, links);
+      }
+      if (linkId && req.method === 'DELETE') {
+        const links = unlinkFrom(db, 'chat', chatId, linkId);
+        return links ? sendJson(res, 200, links) : sendJson(res, 404, { error: 'Not found' });
+      }
+      return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+    const folderLinkMatch = url.pathname.match(/^\/api\/chat-folders\/([0-9a-f-]{36})\/links(?:\/([0-9a-f-]{36}))?$/);
+    if (folderLinkMatch) {
+      const [, folderId, linkId] = folderLinkMatch;
+      if (!linkId && req.method === 'POST') {
+        const input = (await readJson(req)) ?? {};
+        const links = linkChatFolder(db, folderId, input.kind, input.ref_id);
+        if (!links) return sendJson(res, 404, { error: 'Not found' });
+        return links.error ? sendJson(res, 400, links) : sendJson(res, 200, links);
+      }
+      if (linkId && req.method === 'DELETE') {
+        const links = unlinkChatFolder(db, folderId, linkId);
+        return links ? sendJson(res, 200, links) : sendJson(res, 404, { error: 'Not found' });
+      }
+      return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+    if (url.pathname === '/api/chat-folders/order') {
+      if (req.method !== 'PUT') return sendJson(res, 405, { error: 'Method not allowed' });
+      const ordered = orderChatFolders(db, ((await readJson(req)) ?? {}).ids);
+      if (!ordered) return sendJson(res, 404, { error: 'Not found' });
+      return ordered.error ? sendJson(res, 400, ordered) : sendJson(res, 200, ordered);
+    }
+    const chatFolderMatch = url.pathname.match(/^\/api\/chat-folders\/([0-9a-f-]{36})(\/restore)?$/);
+    if (chatFolderMatch) {
+      const [, id, restore] = chatFolderMatch;
+      if (restore) {
+        if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+        await readJson(req);
+        const restored = restoreChatFolder(db, id);
+        return restored ? sendJson(res, 200, restored) : sendJson(res, 404, { error: 'Not found' });
+      }
+      if (req.method === 'PATCH') {
+        const changed = updateChatFolder(db, id, (await readJson(req)) ?? {});
+        if (!changed) return sendJson(res, 404, { error: 'Not found' });
+        return changed.error ? sendJson(res, 400, changed) : sendJson(res, 200, changed);
+      }
+      if (req.method === 'DELETE') {
+        const deleted = deleteChatFolder(db, id);
+        return deleted ? sendJson(res, 200, deleted) : sendJson(res, 404, { error: 'Not found' });
+      }
+      return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+    const chatMoveMatch = url.pathname.match(/^\/api\/conversations\/([0-9a-f-]{36})\/folder$/);
+    if (chatMoveMatch) {
+      if (req.method !== 'PUT') return sendJson(res, 405, { error: 'Method not allowed' });
+      const input = (await readJson(req)) ?? {};
+      const folderId = input.chat_folder_id ?? null;
+      if (folderId !== null && typeof folderId !== 'string') return sendJson(res, 400, { error: 'Choose a folder, or none.' });
+      const moved = moveChat(db, chatMoveMatch[1], folderId);
+      return moved ? sendJson(res, 200, moved) : sendJson(res, 404, { error: 'Not found' });
     }
     const conversationMatch = url.pathname.match(/^\/api\/conversations\/([0-9a-f-]{36})(?:\/(messages|stop|restore))?$/);
     if (conversationMatch) {
@@ -1086,7 +1181,7 @@ export function startServer({
       if (!part) {
         if (req.method === 'GET') {
           const conversation = getConversation(db, id);
-          return conversation ? sendJson(res, 200, { ...conversation, answering: isAnswering(id), call_marks: callMarks(db, id) }) : sendJson(res, 404, { error: 'Not found' });
+          return conversation ? sendJson(res, 200, { ...conversation, links: linksOf(db, 'chat', id), answering: isAnswering(id), call_marks: callMarks(db, id) }) : sendJson(res, 404, { error: 'Not found' });
         }
         if (req.method === 'PATCH') {
           const input = await readJson(req);

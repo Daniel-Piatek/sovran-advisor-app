@@ -12,6 +12,7 @@ import { tellDanielButton } from './tell-daniel.js';
 import { commentsPane } from './comments.js';
 import { openVersions, clockButton } from './versions.js';
 import { setComments } from './comment-marks.js';
+import { advisorChatsSection } from './chat-folders.js';
 import { api, request, el, icon, titleOf, wordsLabel, shortDate, timeAgo, makeSaver, undoBar, titleField, dateOf, linkedFromSection } from './ui.js';
 
 const shortDay = (day) => dateOf(day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -352,6 +353,7 @@ export async function showNote(id) {
         el('dt', {}, 'Edited'), edited,
         ...(note.source_key ? [el('dt', {}, 'Imported from'), el('dd', {}, note.source_key.replace(/^obsidian:/, ''))] : []),
       )),
+    advisorChatsSection('note', note.id),
     linkedFromSection('note', note.id),
   );
   title.grow();

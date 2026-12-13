@@ -7,6 +7,12 @@ A chat with Sovran Advisor, your own AI, inside the app. It can read and write y
 ## How you use it
 
 - **New chat** starts a conversation. Earlier chats are listed beside it.
+- **Folders** keep the chats in order. **+ Folder** (beside *Find a chat*) makes one. A folder can hold chats and other folders, up to three levels deep (for example Clients › 2026 › one client). Click a folder to open or close it.
+- **Move a chat**: drag it onto a folder, or press **Move to…** above the open chat. Drag it onto *Not in a folder* to take it out. A chat is in one folder at a time.
+- A folder's **•••** menu: **New chat here** (the new chat starts in that folder), **New folder inside**, **Rename**, **Move up** and **Move down** (your own order), **Move to…**, **Link to…** and **Delete folder**. Deleting a folder deletes no chat: what it held moves up one level, and **Undo** puts it back.
+- **Link to…** links a folder to a person, company, note or My Life item. A small link mark with the count sits on the folder's row; it opens a pop-up of the linked pages (click one to open it, × unlinks it, Link to… adds another), and that page gets an **Advisor chats** section with the folder and its chats.
+- **Link to…** above the open chat links that one chat the same way. A folder's link covers every chat in it, the chats in the folders inside it too; a chat's own link covers only that chat, never its folder.
+- **Find a chat** finds a chat by its name in any folder, and shows which folder it is in.
 - Type and press **Enter** to send; **Shift+Enter** starts a new line. **Stop** ends an answer early.
 - Under an answer, **Citations** are the pages it used: click one to open it.
 - When it does something for you, it shows a card. A task you asked for is added at once (with **Undo**). A change you did not ask for in so many words waits for **Apply** or **Dismiss**.
@@ -16,6 +22,6 @@ A chat with Sovran Advisor, your own AI, inside the app. It can read and write y
 
 ## How it works
 
-The assistant is Claude Code (or OpenAI's Codex) running on your own computer with your own plan; no API key is needed. `assistant.js` starts it, each conversation in its own folder. It reaches your data only through the app's own tools in `assistant-tools.js`, served to it by `mcp.js`. What it may do alone is checked by `permissions.js` at every step. The model and effort are kept by `ai-pick.js` and passed to Claude Code as `--model` and `--effort`, and to Codex as `--model` and `model_reasoning_effort`. The page is `public/assistant.js`.
+The assistant is Claude Code (or OpenAI's Codex) running on your own computer with your own plan; no API key is needed. `assistant.js` starts it, each conversation in its own folder. It reaches your data only through the app's own tools in `assistant-tools.js`, served to it by `mcp.js`. What it may do alone is checked by `permissions.js` at every step. The model and effort are kept by `ai-pick.js` and passed to Claude Code as `--model` and `--effort`, and to Codex as `--model` and `model_reasoning_effort`. The page is `public/assistant.js`. Folders are `chat-folders.js` (tables `chat_folders` and `chat_folder_links`, and `conversations.chat_folder_id`; schema 84) and `public/chat-folders.js`; which folders are open is kept in this browser.
 
 How it answers when you bring something from your life, or ask about the Sovran teaching or your design, comes from Daniel's guide in the Sovran Library. `library-guide.js` fetches it fresh at the start of every chat with your Library key and hands it to the AI whole; each good copy is kept in your data folder for when the Library can't be reached (the AI is told it is a kept copy, and the day its words last changed). Without a key, or before a first copy, it gets a short guide built into the app. A search sent to the Library that carries a name from your People is marked on its step under the answer and in Settings › Activity (`people-names.js`).

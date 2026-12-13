@@ -74,7 +74,7 @@ function bodyText(text) {
 }
 
 // A small menu under a ••• button. items: [{ label, danger?, run }]
-function moreMenu(label, items) {
+export function moreMenu(label, items) {
   if (!items.length) return null;
   const list = el('div', { class: 'group-menu', role: 'menu', hidden: true });
   const button = el('button', { type: 'button', class: 'button button-quiet group-more', 'aria-label': label, 'aria-haspopup': 'menu', 'aria-expanded': 'false',
@@ -83,7 +83,10 @@ function moreMenu(label, items) {
     list.append(el('button', { type: 'button', role: 'menuitem', class: item.danger ? 'group-menu-item group-menu-danger' : 'group-menu-item',
       onclick: () => { list.hidden = true; button.setAttribute('aria-expanded', 'false'); item.run(); } }, item.label));
   }
-  const close = (event) => { if (!wrap.contains(event.target)) { list.hidden = true; button.setAttribute('aria-expanded', 'false'); } };
+  const close = (event) => {
+    if (!wrap.isConnected) { document.removeEventListener('pointerdown', close); return; } // drawn over: let it go
+    if (!wrap.contains(event.target)) { list.hidden = true; button.setAttribute('aria-expanded', 'false'); }
+  };
   const wrap = el('span', { class: 'group-more-wrap' }, button, list);
   document.addEventListener('pointerdown', close);
   return wrap;
