@@ -64,10 +64,10 @@ notes, and an AI assistant that knows them, all on your own computer.
   - your **Sovran Quest** progress: the lessons you watched to the end, the homework you marked Done,
     and your practice ticks (never what you wrote).
 
-  Your journal and notes stay on your computer. When you talk about your life, the Advisor sends
-  Daniel's Library a short description of your situation, in your own words, with names left out, so
-  it can find the teaching that fits. That description is matched by an AI service and then discarded.
-  The Library keeps only a count of searches, never your words. Thoughts you leave on your phone with
+  With a Sovran Library key, the assistant searches Daniel's library for you. A search can carry a
+  few of your own words, for example from your question or from a note. Your notes themselves are
+  not sent. The search is matched by meaning with the help of an AI service, and the library keeps
+  the question as one plain sentence, with nothing beside it that says who asked. Thoughts you leave on your phone with
   go Sovran wait in the Sovran drop box scrambled, so nobody but your own computer can read them,
   until your computer collects them, then they're deleted from the drop box.
 - **If something goes wrong:** message Daniel directly with a screenshot and a sentence on what you
