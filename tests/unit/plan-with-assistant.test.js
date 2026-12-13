@@ -141,7 +141,31 @@ test('read_journal gives the entries of a stretch of days in full, so "this week
   const week = JSON.parse(runTool(db, 'read_journal', { from: '2026-12-07', to: '2026-12-13' }, { read: (p) => read.push(p.id) }));
   assert.deepEqual(week.entries.map((e) => [e.day, e.text]), [['2026-12-08', 'Put 120. Changed it to 90.'], ['2026-12-10', 'Noticed in the shower.']]);
   assert.equal(read.length, 2, 'each entry shows as read');
+  assert.equal(week.in_full, true);
   assert.match(runTool(db, 'read_journal', { from: '2026-11-01', to: '2026-11-03' }, {}), /no journal entries from 2026-11-01 to 2026-11-03/);
-  assert.throws(() => runTool(db, 'read_journal', { from: '2026-10-01', to: '2026-12-13' }, {}), /31 days/);
-  assert.ok(JSON.parse(runTool(db, 'read_journal', {}, {})).to, 'by default the last 7 days to today');
+  assert.throws(() => runTool(db, 'read_journal', { from: '2019' }, {}), (err) => err.status === 400);
+  assert.match(runTool(db, 'read_journal', {}, {}), /no journal entries|"to"/, 'by default the last 7 days to today');
+});
+
+test('read_journal goes through a longer stretch or the whole journal as a list, a page at a time, past the 10 a search returns', async () => {
+  const { createEntry } = await import('../../entries.js');
+  const db = emptyDb();
+  for (let i = 0; i < 230; i += 1) {
+    createEntry(db, { day: `20${String(10 + Math.floor(i / 12)).padStart(2, '0')}-${String((i % 12) + 1).padStart(2, '0')}-01`, body: `Entry ${i} about life.` });
+  }
+  assert.equal(JSON.parse(runTool(db, 'search_notes', { query: 'life' }, {})).length, 10);
+  const first = JSON.parse(runTool(db, 'read_journal', { all: true }, {}));
+  assert.deepEqual([first.total, first.page, first.pages, first.from, first.to, first.in_full], [230, 1, 3, '2010-01-01', '2029-02-01', false]);
+  assert.equal(first.entries.length, 100);
+  assert.ok(first.entries[0].start && !first.entries[0].text, 'a list: the start of each entry, not its whole text');
+  assert.ok(first.next);
+  const last = JSON.parse(runTool(db, 'read_journal', { all: true, page: 3 }, {}));
+  assert.equal(last.entries.length, 30);
+  assert.equal(last.next, undefined);
+  const year = JSON.parse(runTool(db, 'read_journal', { from: '2019-01-01', to: '2019-12-31' }, {}));
+  assert.equal(year.total, 12);
+  assert.ok(year.entries.every((e) => e.day.startsWith('2019-') && e.path === `/journal/entries/${e.id}`));
+  const month = JSON.parse(runTool(db, 'read_journal', { from: '2019-03-01', to: '2019-03-31' }, {}));
+  assert.deepEqual([month.total, month.in_full, month.entries[0].text], [1, true, 'Entry 110 about life.']);
+  assert.ok(runTool(db, 'read_journal', { all: true }, { readOnly: true }).length > 0, 'the Inbox reader may use it');
 });
