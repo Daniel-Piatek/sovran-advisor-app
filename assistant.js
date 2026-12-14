@@ -21,7 +21,7 @@ import { NEVER_TOOLS, judgeStep, logActivity } from './permissions.js';
 import { localDay } from './entries.js';
 import { moduleOn } from './modules.js';
 import { lifeSummary } from './life.js';
-import { codexArgs, codexEnv, codexModel, lineReader } from './codex.js';
+import { codexArgs, codexEnv, codexModel, lineReader, LIBRARY_ENV } from './codex.js';
 import { pickArgs } from './ai-pick.js';
 import { guideInstructions } from './library-guide.js';
 import { namesIn } from './people-names.js';
@@ -291,7 +291,7 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
   const instructions = `${guide()}${guideInstructions(libraryGuide)}${lifeContext(db)}`;
   const args = provider === 'codex' ? codexArgs(command, {
     instructions, sandbox: 'workspace-write', images,
-    servers: { ...(mcp ? { app: { url: `${mcp.url}?conversation=${id}`, token: true } } : {}), ...(mcp && library ? { library: { url: library.url } } : {}) },
+    servers: { ...(mcp ? { app: { url: `${mcp.url}?conversation=${id}`, token: true } } : {}), ...(mcp && library ? { library: { url: library.url, token: LIBRARY_ENV } } : {}) },
     resume: sameAI ? codexThread : null,
     model: pick?.model ?? '', effort: pick?.effort ?? '', // chosen for this chat (ai-pick.js)
   }) : [
@@ -308,7 +308,7 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn(command[0], args, { cwd: folder, env: provider === 'codex' ? codexEnv(mcp?.secret) : claudeEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
+      child = spawn(command[0], args, { cwd: folder, env: provider === 'codex' ? codexEnv(mcp?.secret, library?.headers?.Authorization?.slice(7) ?? '') : claudeEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (err) {
       answer = 'Sovran Advisor could not start.';
       save('failed');

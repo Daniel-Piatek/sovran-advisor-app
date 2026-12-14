@@ -16,6 +16,7 @@ notes, and an AI assistant that knows them, all on your own computer.
   search the Sovran teaching and, if you have them, your own decodes. At the start of every chat it
   reads Daniel's guide for how to answer from the Library, fresh; when the Library can't be reached it
   uses the last copy it got (and knows how old it is), and without a key a short guide built in.
+  Your key goes to the Library in a hidden header, never in the web address (since 14 Dec 2026).
 - **More when you want it.** Tasks, Planner, Calendar and My Life are built in and switched off.
   Switch them on in Settings › Modules. The Calendar shows a day, three days or a week.
   Also off until you switch them on: **My Life in depth** (Habits, a rhythm you keep, such as

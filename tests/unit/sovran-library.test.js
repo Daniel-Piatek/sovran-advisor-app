@@ -15,7 +15,7 @@ const config = process.argv[process.argv.indexOf('--mcp-config') + 1];
 const allowed = process.argv[process.argv.indexOf('--allowedTools') + 1];
 const told = process.argv[process.argv.indexOf('--append-system-prompt') + 1];
 const never = process.argv.slice(process.argv.indexOf('--disallowedTools') + 1);
-const text = JSON.stringify({ servers: Object.keys(JSON.parse(fs.readFileSync(config, 'utf8')).mcpServers), url: JSON.parse(fs.readFileSync(config, 'utf8')).mcpServers.library?.url ?? '', allowed,
+const text = JSON.stringify({ servers: Object.keys(JSON.parse(fs.readFileSync(config, 'utf8')).mcpServers), url: JSON.parse(fs.readFileSync(config, 'utf8')).mcpServers.library?.url ?? '', auth: JSON.parse(fs.readFileSync(config, 'utf8')).mcpServers.library?.headers?.Authorization ?? '', allowed,
   guide: told.includes('FRESH GUIDE WORDS') ? 'fresh' : told.includes('the short version built into Sovran Central') ? 'built-in' : 'none',
   noSave: never.includes('mcp__library__save_to_my_sovran_advisor'), noOffer: told.includes('Never offer to save it to Sovran Central') });
 console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 's1' }));
@@ -49,7 +49,8 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', result: text, s
   assert.equal((await send('GET', '/api/library')).text.includes(key), false); // the whole key never goes back to a page
   const withLibrary = await ask();
   assert.deepEqual(withLibrary.servers, ['app', 'library']);
-  assert.equal(withLibrary.url, `${LIBRARY_URL}/${key}?in_app=1`, 'marked as the app, so the overview can leave out the guide it already has');
+  assert.equal(withLibrary.url, `${LIBRARY_URL}?in_app=1`, 'marked as the app, so the overview can leave out the guide it already has; the key is not in the web address');
+  assert.equal(withLibrary.auth, `Bearer ${key}`, 'the key goes in a header (Supabase keeps every web address it serves)');
   assert.equal(withLibrary.allowed, 'mcp__app,mcp__library');
   assert.equal(withLibrary.guide, 'fresh', 'the guide, fresh from the Library, in its own instructions');
   assert.deepEqual(guideAsks.at(-1), [`${LIBRARY_URL}/guide`, `Bearer ${key}`]);
