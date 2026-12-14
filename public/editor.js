@@ -33,7 +33,7 @@ import { slashMenu } from './slash-menu.js';
 import { formatBar, openPalette } from './format-bar.js';
 import { COLOURS, markdownSpans } from './markdown-spans.js';
 import { linkMenu } from './link-menu.js';
-import { api, icon } from './ui.js';
+import { api, icon, request } from './ui.js';
 import { askAboutFile, canReadWords, readingLine } from './file-choice.js';
 import { parseDue, dueLabel } from './due.js';
 
@@ -407,11 +407,12 @@ const keys = keymap({
   }),
 });
 
-// "Start writing" while the note has no text.
+// "Start writing" while the note has nothing in it. A line holding only a link, picture or chip has no text but is not
+// empty: the hint was drawn over it (D, 14 Dec 2026: a link to the note of a PDF's words, alone in a new note).
+const isEmptyDoc = (state) => state.doc.childCount <= 1 && state.doc.firstChild?.type === schema.nodes.paragraph && state.doc.firstChild.childCount === 0;
 const placeholder = new Plugin({
   props: {
-    attributes: (state) => (state.doc.textContent === '' && state.doc.childCount <= 1 && state.doc.firstChild?.type === schema.nodes.paragraph
-      ? { class: 'is-empty' } : {}),
+    attributes: (state) => (isEmptyDoc(state) ? { class: 'is-empty' } : {}),
   },
 });
 
@@ -428,8 +429,11 @@ const hasFiles = (event) => [...(event.dataTransfer?.types ?? [])].includes('Fil
 // A PDF or a picture asks first what to do with it (public/file-choice.js; D, 14 Dec 2026): keep it, keep it and make a
 // note of its words, or make a note of its words only. A note of the words goes in as a link to it, on its own line after
 // the file (or where the file would have gone). One file is asked about at a time.
+// A blank new note (no title, no text; fillPage, given by the note page) takes the words itself instead, and the file's
+// name as its title, so there is no second note (D, 14 Dec 2026: "I clicked New Note… and dragged a PDF onto it").
 async function insertFiles(view, files, pos) {
-  const { onProblem } = filesKey.get(view.state).spec;
+  const { onProblem, fillPage } = filesKey.get(view.state).spec;
+  const blank = () => Boolean(fillPage?.canFill()) && isEmptyDoc(view.state);
   for (const file of files) {
     const id = nextFile++;
     view.dispatch(view.state.tr.setMeta(filesKey, { add: id, pos }));
@@ -450,7 +454,21 @@ async function insertFiles(view, files, pos) {
     let note = null;
     if (choice !== 'keep') {
       const done = readingLine(file.name || 'the file');
-      try { note = (await api.fileWords(file, kept?.url ?? null)).note; } catch (err) { onProblem?.(`The words of “${file.name}” couldn't be read: ${err.message}`); }
+      try {
+        if (blank()) {
+          const got = await api.fileWords(file, kept?.url ?? null, { make: false });
+          if (view.isDestroyed) { done(); return; }
+          if (blank()) {
+            done();
+            fillWith(view, id, kept, got);
+            fillPage.fill(got.title);
+            continue;
+          }
+          note = await request('POST', '/api/notes', { title: got.title, body: got.body }); // written in meanwhile: a note of its own
+        } else {
+          note = (await api.fileWords(file, kept?.url ?? null)).note;
+        }
+      } catch (err) { onProblem?.(`The words of “${file.name}” couldn't be read: ${err.message}`); }
       done();
     }
     if (view.isDestroyed) return;
@@ -485,6 +503,15 @@ function placeFile(view, id, kept, note) {
   }
   if (note) tr = linkNoteAfter(tr, after, note);
   view.dispatch(tr.setMeta(filesKey, { remove: id }));
+}
+
+// A blank note takes the words itself: the kept file first (a picture, or a file card), then the words.
+function fillWith(view, id, kept, { body }) {
+  const picture = kept && kept.type.startsWith('image/');
+  const name = (kept?.name ?? '').replace(/[\\[\]"]/g, '');
+  const top = !kept ? '' : picture ? `![${name}](${kept.url} "${name}")\n\n` : `[${name}](${kept.url})\n\n`;
+  const doc = fromMarkdown(`${top}${body}`);
+  view.dispatch(view.state.tr.replaceWith(0, view.state.doc.content.size, doc.content).setMeta(filesKey, { remove: id }));
 }
 
 // A line with a link to the note of a file's words, after the block that holds pos (or at the end).
@@ -540,10 +567,11 @@ export function catchPageDrops(view) {
   };
 }
 
-function filesPlugin(onProblem) {
+function filesPlugin(onProblem, fillPage = null) {
   return new Plugin({
     key: filesKey,
     onProblem,
+    fillPage,
     state: {
       init: () => new Map(),
       apply(tr, spots) {
@@ -912,7 +940,7 @@ function fileCardView(node) {
 // plain text and the slash menu has no Todo list. With `compact: true` (a box in a form, such as a piece of homework):
 // how words look, and lists, but no headings, pictures, files or links to the app's pages. Returns the view.
 export function createEditor(place, markdown, {
-  onChange, onSubmit, onFileProblem, label = 'Text', placeholderText = 'Start writing', className = 'note-body', tasks = true, outline = null, comments = null, boards = null, compact = false,
+  onChange, onSubmit, onFileProblem, fillPage = null, label = 'Text', placeholderText = 'Start writing', className = 'note-body', tasks = true, outline = null, comments = null, boards = null, compact = false,
 } = {}) {
   if (compact) return compactEditor(place, markdown, { onChange, label, placeholderText, className });
   const rules = inputRules({ rules: [...baseRules, ...(tasks ? [taskRule, dueRule] : [])] });
@@ -925,7 +953,7 @@ export function createEditor(place, markdown, {
     // win over the editor's own.
     state: EditorState.create({
       doc: fromMarkdown(markdown),
-      plugins: [slashMenu(schema, { pickFiles, makeTask: tasks ? makeTask : null, makeBoard: boards ? makeBoardCommand(boards) : null, openPalette }), ...linkMenu(schema), ...(submit ? [submit] : []), ...(outline ? outlinePlugins(outline) : []), ...(comments ? [commentPlugin(comments)] : []), blockRefPlugin(), rules, keys, keymap(baseKeymap), history(), placeholder, filesPlugin(onFileProblem), formatBar()],
+      plugins: [slashMenu(schema, { pickFiles, makeTask: tasks ? makeTask : null, makeBoard: boards ? makeBoardCommand(boards) : null, openPalette }), ...linkMenu(schema), ...(submit ? [submit] : []), ...(outline ? outlinePlugins(outline) : []), ...(comments ? [commentPlugin(comments)] : []), blockRefPlugin(), rules, keys, keymap(baseKeymap), history(), placeholder, filesPlugin(onFileProblem, fillPage), formatBar()],
     }),
     attributes: {
       class: className, role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, 'data-placeholder': placeholderText,

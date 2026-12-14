@@ -328,6 +328,11 @@ export async function showNote(id) {
     } : null,
     onChange: (markdown, text) => { words.textContent = wordsLabel(text); saver.change('body', markdown); },
     onFileProblem: (message) => { status.textContent = message; },
+    // A blank new note takes a PDF's or picture's words itself, and the file's name (public/editor.js, D 14 Dec 2026).
+    fillPage: {
+      canFill: () => !title.field.value.trim(),
+      fill: (name) => { title.field.value = name; title.grow(); document.title = titleOf({ title: name }); saver.change('title', name); },
+    },
   });
   // A file let go anywhere on the page goes into the text.
   const stopDrops = catchPageDrops(editor);
