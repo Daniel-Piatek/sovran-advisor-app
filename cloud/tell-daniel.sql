@@ -172,6 +172,11 @@ ALTER TABLE tell_daniel.reports ADD COLUMN IF NOT EXISTS asked_at timestamptz;
 ALTER TABLE tell_daniel.reports ADD COLUMN IF NOT EXISTS claude_answer text CHECK (claude_answer IS NULL OR length(claude_answer) <= 20000);
 ALTER TABLE tell_daniel.reports ADD COLUMN IF NOT EXISTS claude_draft text CHECK (claude_draft IS NULL OR length(claude_draft) <= 4000);
 ALTER TABLE tell_daniel.reports ADD COLUMN IF NOT EXISTS answered_at timestamptz;
+-- For the student reports desk (2026-12-14, cloud/tell-desk.sql), here so group-alerts.sql can read them: the automatic
+-- "Got it" message on a new report (never counted as Daniel's reply), and a report Claude marked urgent.
+ALTER TABLE tell_daniel.messages ADD COLUMN IF NOT EXISTS auto boolean NOT NULL DEFAULT false;
+ALTER TABLE tell_daniel.reports ADD COLUMN IF NOT EXISTS urgent_at timestamptz;
+ALTER TABLE tell_daniel.reports ADD COLUMN IF NOT EXISTS urgent_why text CHECK (urgent_why IS NULL OR length(urgent_why) <= 300);
 
 -- The student a key belongs to: their library key, or their phone's own key. NULL: none (or switched off).
 CREATE OR REPLACE FUNCTION tell_daniel.student_of(p_key_hash text) RETURNS text
@@ -184,7 +189,7 @@ $$;
 -- The conversation on one report, oldest first.
 CREATE OR REPLACE FUNCTION tell_daniel.thread(p_report bigint) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
-  SELECT coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'from_daniel', m.from_daniel, 'body', m.body,
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'from_daniel', m.from_daniel, 'auto', m.auto, 'body', m.body,
     'created_at', m.created_at, 'read_at', m.read_at) ORDER BY m.id), '[]'::jsonb)
   FROM tell_daniel.messages m WHERE m.report_id = p_report
 $$;

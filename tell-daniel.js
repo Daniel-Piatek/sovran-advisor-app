@@ -57,8 +57,10 @@ function cleanContext(value, depth = 0) {
 }
 
 // A student's report. input: { kind, why, place, context }
+// Since 2026-12-14 (the owner's wish: "make it as simple as possible for them to send that") the kind is optional: a
+// report with none is "Something seems off here", and Claude sorts it.
 export async function tellDaniel(db, input) {
-  const kind = Object.hasOwn(KINDS, input?.kind) ? input.kind : null;
+  const kind = input?.kind == null || input.kind === '' ? 'off' : Object.hasOwn(KINDS, input.kind) ? input.kind : null;
   if (!kind) throw fail(400, 'Pick what kind of thing this is.');
   const why = typeof input?.why === 'string' ? input.why.replace(/\r\n/g, '\n').trim() : '';
   if (why.length > 4000) throw fail(400, 'Say it in at most 4,000 characters.');
@@ -137,6 +139,28 @@ export async function markTell(db, id, input) {
   if (!Object.hasOwn(STATUSES, input?.status)) throw fail(400, 'Pick New, Needs digging or Dealt with.');
   const note = typeof input?.note === 'string' ? input.note.trim().slice(0, 4000) : '';
   return askCloud(db, { action: 'tell_status', id: n, status: input.status, note: note || null });
+}
+
+// ---- The student reports desk (2026-12-14, the owner's wish, cloud/tell-desk.sql): APP Daniel only ----
+// Everything at once: what needs Daniel, the fixes waiting for his yes, the problems, the helpers and their switches.
+export const deskTells = async (db) => askCloud(db, { action: 'tell_desk' });
+// Send the reply (Claude's draft, changed or not): it reaches the student and the report is dealt with.
+export const sendTell = async (db, id, input) => askCloud(db, { action: 'tell_send', id: reportId(id), body: cleanBody(input?.body) });
+// Keep a report for Sunday, or bring it back.
+export const laterTell = async (db, id, input) => askCloud(db, { action: 'tell_later', id: reportId(id), later: input?.later !== false });
+// Yes, or not now, to a fix waiting on a problem.
+export async function approveFix(db, problem, input) {
+  const n = Number(problem);
+  if (!Number.isSafeInteger(n) || n <= 0) throw fail(404, 'There is no such problem.');
+  const words = typeof input?.words === 'string' ? input.words.trim().slice(0, 600) : '';
+  return askCloud(db, { action: 'tell_approve', problem: n, yes: input?.yes === true, words: words || null });
+}
+// Switch a helper (the hourly check, "Got it", urgent alerts, the Sunday summary) on or off.
+export const HELPERS = ['check', 'got_it', 'urgent', 'summary'];
+export async function switchHelper(db, name, input) {
+  if (!HELPERS.includes(name)) throw fail(404, 'There is no such helper.');
+  if (typeof input?.on !== 'boolean') throw fail(400, 'Say on or off.');
+  return askCloud(db, { action: 'tell_switch', name, on: input.on });
 }
 
 // Once a day, while new reports wait, a line in the guide's Inbox: "3 new student reports". addToInbox(text) is the

@@ -64,7 +64,9 @@ notes, and an AI assistant that knows them, all on your own computer.
   to write the answer, under your own account, the same as any chat there. Your notes, journal and
   contacts are never sent to Daniel. Daniel sees only what you choose to share with him:
   - what you send with **Tell Daniel** (the window shows exactly what goes with it before you send:
-    your words, and for example the answer, report or note you sent it from);
+    your words, and for example the answer, report or note you sent it from; the whole chat only if
+    you tick **Add the whole chat**). Claude, which helps Daniel, reads it first to find out what
+    went wrong, under Daniel's own account;
   - what you post in **Group Circle**, which your Quest group sees too;
   - your **Sovran Quest** progress: the lessons you watched to the end, the homework you marked Done,
     and your practice ticks (never what you wrote).

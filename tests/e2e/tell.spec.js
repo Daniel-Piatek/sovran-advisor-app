@@ -1,5 +1,5 @@
-// Tell Daniel (module tell, 2026-11-19): from a journal entry and from Help, pick what it is, say why, see what goes with
-// it, and send. The app runs here with a stand-in for the Sovran cloud (tests/fake-group-cloud.js).
+// Tell Daniel (module tell, 2026-11-19; one tap since 2026-12-14): from a journal entry, from Help and from a Sovran Advisor
+// answer: send it as it is or with a few words, leave a part out, add the whole chat, and see the "Got it" message. The app runs here with a stand-in for the Sovran cloud (tests/fake-group-cloud.js).
 
 import { test, expect } from '@playwright/test';
 import { startServer } from '../../server.js';
@@ -17,7 +17,7 @@ async function start(testInfo) {
   return { app, cloud };
 }
 
-test('Tell Daniel from a journal entry: what goes with it is shown, then sent', async ({ page }, testInfo) => {
+test('Tell Daniel from a journal entry: what goes with it is shown, a part can be left out, then sent', async ({ page }, testInfo) => {
   const { app, cloud } = await start(testInfo);
   try {
     const made = await (await fetch(`${app.url}/api/entries`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -25,31 +25,37 @@ test('Tell Daniel from a journal entry: what goes with it is shown, then sent', 
     await page.goto(`${app.url}/journal/entries/${made.id}`);
     await page.getByRole('button', { name: 'Tell Daniel' }).click();
     const box = page.getByRole('dialog', { name: 'Tell Daniel' });
-    await expect(box.getByRole('button', { name: 'Send to Daniel' })).toBeDisabled();
-    await box.getByLabel(/I have a question about this/).check();
-    await box.getByLabel('Tell Daniel why').fill('Is the Tyrant always this loud in week 2?');
+    await expect(box.getByRole('button', { name: 'Send to Daniel' })).toBeEnabled(); // nothing to pick first
+    await box.getByLabel('Anything to add').fill('Is the Tyrant always this loud?');
     await expect(box.locator('.tell-preview')).toContainText('The Tyrant was loud today.');
     await expect(box.locator('.tell-preview')).toContainText(/\d+\.\d+\.\d+/); // the app's version
+    await box.getByRole('button', { name: /^Leave out title/ }).click();
+    await expect(box.locator('.tell-preview')).not.toContainText('By the lake');
     await box.getByRole('button', { name: 'Send to Daniel' }).click();
     await expect(box.getByRole('heading', { name: 'Sent to Daniel' })).toBeVisible();
+    await expect(box).toContainText('Claude, who helps Daniel, is looking into it now');
     const sent = cloud.state.tells[0];
-    expect(sent).toMatchObject({ kind: 'question', place: 'journal', why: 'Is the Tyrant always this loud in week 2?', context: { title: 'By the lake', words: 'The Tyrant was loud today.' } });
+    expect(sent).toMatchObject({ kind: 'off', place: 'journal', why: 'Is the Tyrant always this loud?', context: { words: 'The Tyrant was loud today.' } });
+    expect(sent.context.title).toBeUndefined();
     expect(sent.app_version).toMatch(/^\d+\.\d+\.\d+/);
   } finally { await app.close(); }
 });
 
-test('Tell Daniel from Help: Other needs words', async ({ page }, testInfo) => {
+test('Tell Daniel from Help: one tap, no words needed; the "Got it" shows as an automatic reply', async ({ page }, testInfo) => {
   const { app, cloud } = await start(testInfo);
   try {
     await page.goto(`${app.url}/help`);
     await page.getByRole('button', { name: 'Tell Daniel about a problem or a question' }).click();
     const box = page.getByRole('dialog', { name: 'Tell Daniel' });
-    await box.getByLabel(/^Other/).check();
-    await box.getByRole('button', { name: 'Send to Daniel' }).click();
-    await expect(box.getByRole('status')).toHaveText('Say what it’s about first.');
-    await box.getByLabel('Tell Daniel why').fill('The Planner page is blank on my PC.');
     await box.getByRole('button', { name: 'Send to Daniel' }).click();
     await expect(box.getByRole('heading', { name: 'Sent to Daniel' })).toBeVisible();
-    expect(cloud.state.tells[0]).toMatchObject({ kind: 'other', place: 'app' });
+    expect(cloud.state.tells[0]).toMatchObject({ kind: 'off', place: 'app', why: '' });
+    await box.getByRole('button', { name: 'Done' }).click();
+    await page.reload();
+    const card = page.locator('.told-daniel-report').first();
+    await expect(card).toContainText('Automatic reply');
+    await expect(card).toContainText('Got it, thank you.');
+    await expect(card).not.toContainText('New reply');
+    if (testInfo.project.name === 'desktop') await page.screenshot({ path: testInfo.outputPath('told-daniel-got-it.png'), fullPage: true });
   } finally { await app.close(); }
 });

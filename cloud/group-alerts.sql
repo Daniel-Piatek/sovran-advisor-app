@@ -12,6 +12,7 @@
 --                       it (reply: true, with Daniel's words; 2026-11-24)
 --   the guide:  report  a new Tell Daniel report, or a student's answer to Daniel's reply on one (followup: true)
 --               claude  Claude answered Daniel's question about a report (Ask Claude, 2026-11-24)
+--               urgent  Claude marked a report urgent (the student reports desk, 2026-12-14)
 --               flag    a student let Daniel know about a post or comment
 --               reply   a student commented on one of Daniel's posts
 -- Words are cut to 160 characters: enough for an alert, the rest is read in the app.
@@ -40,6 +41,11 @@ BEGIN
           'author', coalesce((SELECT name FROM group_feed.members WHERE student_id = r.student_id), 'A student'),
           'text', left(r.claude_answer, 160), 'at', r.answered_at)
           FROM tell_daniel.reports r WHERE r.answered_at > since
+        UNION ALL -- Claude marked a report urgent (the student reports desk, 2026-12-14): it can't wait
+        SELECT jsonb_build_object('kind', 'urgent', 'report', r.id, 'report_kind', r.kind,
+          'author', coalesce((SELECT name FROM group_feed.members WHERE student_id = r.student_id), 'A student'),
+          'text', left(r.urgent_why, 160), 'at', r.urgent_at)
+          FROM tell_daniel.reports r WHERE r.urgent_at > since
         UNION ALL
         SELECT jsonb_build_object('kind', 'flag', 'post', f.post_id, 'comment', f.comment_id, 'tab', p.tab, 'group', p.group_code,
           'author', CASE WHEN f.comment_id IS NULL THEN group_feed.author_name(p.student_id, p.guide_name)
@@ -94,7 +100,7 @@ BEGIN
       SELECT jsonb_build_object('kind', 'answer', 'reply', true, 'report', r.id, 'report_kind', r.kind, 'place', r.place,
         'text', left(m.body, 160), 'at', m.created_at)
         FROM tell_daniel.messages m JOIN tell_daniel.reports r ON r.id = m.report_id
-        WHERE r.student_id = me AND m.from_daniel AND m.created_at > since
+        WHERE r.student_id = me AND m.from_daniel AND NOT m.auto AND m.created_at > since
     ) a ORDER BY (x->>'at') DESC LIMIT 30) b;
   RETURN jsonb_build_object('now', now(), 'items', items);
 END $$;

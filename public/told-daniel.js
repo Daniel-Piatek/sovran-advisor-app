@@ -11,9 +11,9 @@
 import { el, request, timeAgo } from './ui.js';
 import { navigate, refreshHelpCount } from './shell.js';
 
-const KINDS = { broken: 'Something isn’t working', off: 'Something seems off here', question: 'A question', other: 'Other' };
+const KINDS = { broken: 'Something isn’t working', off: 'Something’s off', question: 'A question', other: 'Other' };
 const PLACES = { assistant: 'a Sovran Advisor answer', note: 'a note', journal: 'a journal entry', report: 'a report', group: 'Group Circle', app: 'the app' };
-const STATUS = { new: 'Sent', digging: 'Daniel is looking into it', done: 'Dealt with' };
+const STATUS = { new: 'Sent', digging: 'Being looked into', done: 'Dealt with' };
 
 // Help's Tell Daniel part (public/help.js): draws into its box.
 export async function drawToldDaniel(box) {
@@ -61,9 +61,9 @@ function card(r, again) {
     el('p', { class: 'student-report-who' }, `On ${PLACES[r.place] ?? r.place} · ${STATUS[r.status] ?? ''}`),
     r.why ? el('div', { class: 'group-body' }, r.why) : null,
     messages.length ? el('ol', { class: 'tell-thread', 'aria-label': `Replies on report ${r.id}` }, ...messages.map((m) => el('li', { class: `tell-message${m.from_daniel ? '' : ' tell-message-mine'}` },
-      el('p', { class: 'tell-message-head' }, el('strong', {}, m.from_daniel ? 'Daniel' : 'You'),
+      el('p', { class: 'tell-message-head' }, el('strong', {}, m.auto ? 'Automatic reply' : m.from_daniel ? 'Daniel' : 'You'),
         el('span', { class: 'group-when', title: new Date(m.created_at).toLocaleString() }, ` · ${timeAgo(m.created_at)}`)),
-      el('div', { class: 'tell-message-body' }, m.body)))) : el('p', { class: 'group-when' }, 'No reply yet. Daniel reads every one of these.'),
+      el('div', { class: 'tell-message-body' }, m.body)))) : el('p', { class: 'group-when' }, 'No reply yet. Claude, who helps Daniel, looks into each one first.'),
     el('form', { class: 'tell-reply', onsubmit: async (event) => {
       event.preventDefault();
       if (!answer.value.trim()) { said.textContent = 'Write something first.'; answer.focus(); return; }

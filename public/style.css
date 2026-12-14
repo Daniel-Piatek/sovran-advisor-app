@@ -4905,11 +4905,7 @@ mark.report-mark.has-ask { text-decoration: underline solid var(--kind-assistant
 /* ---- Tell Daniel (public/tell-daniel.js, module tell; 2026-11-19) ---- */
 .tell-dialog { max-width: 36rem; margin-top: var(--space-6); max-height: calc(100dvh - 2 * var(--space-6)); overflow-y: auto; }
 .tell-form { display: flex; flex-direction: column; gap: var(--space-3); }
-.tell-kinds { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.tell-kinds legend { font-family: var(--font-ui); font-weight: var(--weight-bold); margin-bottom: var(--space-2); }
-.tell-kind { display: flex; align-items: flex-start; gap: var(--space-2); line-height: var(--line-height-short); cursor: pointer; }
-.tell-kind input { margin-top: 0.2em; }
-.tell-kind > span { display: flex; flex-direction: column; }
+.tell-lead { margin: 0; line-height: var(--line-height-short); color: var(--color-text-muted); }
 .tell-hint { font-size: var(--text-sm); color: var(--color-text-muted); font-weight: var(--weight-regular); }
 .tell-why-label { display: flex; flex-direction: column; gap: var(--space-1); font-family: var(--font-ui); font-weight: var(--weight-bold); }
 .tell-why { width: 100%; resize: vertical; font: inherit; font-weight: var(--weight-regular); color: var(--color-text); background: var(--color-bg);
@@ -4917,7 +4913,12 @@ mark.report-mark.has-ask { text-decoration: underline solid var(--kind-assistant
 .tell-preview { font-size: var(--text-sm); background: var(--color-surface); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
 .tell-preview summary { cursor: pointer; font-family: var(--font-ui); font-weight: var(--weight-medium); }
 .tell-preview dl { margin: var(--space-2) 0 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.tell-preview dt { color: var(--color-text-muted); }
+.tell-preview dt { color: var(--color-text-muted); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.tell-remove { display: inline-flex; padding: var(--space-1); border: 0; background: none; color: var(--color-heading); cursor: pointer; border-radius: var(--radius-sm); }
+.tell-remove:hover { background: var(--color-bg); }
+.tell-whole-label { display: flex; align-items: flex-start; gap: var(--space-2); line-height: var(--line-height-short); cursor: pointer; font-family: var(--font-ui); font-weight: var(--weight-bold); }
+.tell-whole-label > span { display: flex; flex-direction: column; }
+.tell-whole { margin-top: 0.2em; }
 .tell-preview dd { margin: 0 0 var(--space-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9rem; overflow: auto; line-height: var(--line-height-short); }
 .tell-status:empty { display: none; }
 .tell-status { margin: 0; font-size: var(--text-sm); color: var(--color-accent); }
