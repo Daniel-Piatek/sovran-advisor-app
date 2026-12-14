@@ -33,7 +33,8 @@ notes, and an AI assistant that knows them, all on your own computer.
 - **Reports** (on from the start; switch it off in Settings › Modules): your own Sovran reports from your Sovran Library (with your Library key),
   to read section by section, with the PDF and the file for your AI to download. Highlight words and add your own comments:
   they stay only in your app, the report itself is never changed, and Sovran Advisor reads them with the report.
-- **A daily backup** of your database is kept in `data/backups` (the last 14 days).
+- **A daily backup** of your database is kept in `data/backups` (the last 14 days), and every picture and file you add gets one copy in `data/backups/files`. If a kept file goes missing, the app puts its copy back.
+- **The words of a PDF or picture** (on a Mac): when you add one to a note, journal entry or task, you're asked whether to keep it, make a note of its words, or both. The words are read by the Mac itself, on your computer; nothing is sent anywhere. A kept picture has **Lift the words** under it.
 - **Backups and moving** (off until you switch it on): your daily backups each checked, and one
   moving file that takes everything to a new computer. No cloud account, nothing to pay.
 - **go Sovran** (on in a new install; it was called Sovran Go, and before that Phone capture): Sovran Central, with the crown icon, on your iPhone or

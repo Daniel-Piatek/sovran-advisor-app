@@ -34,6 +34,7 @@ import { formatBar, openPalette } from './format-bar.js';
 import { COLOURS, markdownSpans } from './markdown-spans.js';
 import { linkMenu } from './link-menu.js';
 import { api, icon } from './ui.js';
+import { askAboutFile, canReadWords, readingLine } from './file-choice.js';
 import { parseDue, dueLabel } from './due.js';
 
 // The kinds of thing a note's text can hold: Markdown's, plus a file card. A file card
@@ -424,40 +425,78 @@ let nextFile = 0;
 
 const hasFiles = (event) => [...(event.dataTransfer?.types ?? [])].includes('Files');
 
-function insertFiles(view, files, pos) {
+// A PDF or a picture asks first what to do with it (public/file-choice.js; D, 14 Dec 2026): keep it, keep it and make a
+// note of its words, or make a note of its words only. A note of the words goes in as a link to it, on its own line after
+// the file (or where the file would have gone). One file is asked about at a time.
+async function insertFiles(view, files, pos) {
   const { onProblem } = filesKey.get(view.state).spec;
   for (const file of files) {
     const id = nextFile++;
     view.dispatch(view.state.tr.setMeta(filesKey, { add: id, pos }));
-    api.uploadFile(file).then((kept) => {
-      if (view.isDestroyed) return;
-      const at = filesKey.getState(view.state).get(id);
-      const picture = kept.type.startsWith('image/');
-      const node = picture
-        ? schema.nodes.image.create({ src: kept.url, alt: kept.name, title: kept.name })
-        : schema.nodes.file_card.create({ href: kept.url, name: kept.name });
-      const end = view.state.doc.content.size;
-      const atEnd = () => view.state.tr.insert(end, picture ? schema.nodes.paragraph.create(null, node) : node);
-      let tr;
+    const forget = () => { if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(filesKey, { remove: id })); };
+    const choice = await askAboutFile(file);
+    if (view.isDestroyed) return;
+    if (!choice) { forget(); continue; }
+    let kept = null;
+    if (choice !== 'words') {
       try {
-        if (at === null) tr = atEnd();
-        else tr = picture ? view.state.tr.insert(at, node) : view.state.tr.replaceRangeWith(at, at, node);
-      } catch {
-        tr = atEnd();
+        kept = await api.uploadFile(file);
+      } catch (err) {
+        forget();
+        onProblem?.(`“${file.name}” couldn't be added: ${err.message}`);
+        continue;
       }
-      if (tr.doc.lastChild?.type === schema.nodes.file_card) {
-        tr = tr.insert(tr.doc.content.size, schema.nodes.paragraph.create());
-      }
-      // Writing goes on right after what was added.
-      const after = tr.mapping.map(at ?? end, 1);
-      try { tr = tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(after + (picture ? 0 : 1), tr.doc.content.size)))); } catch { /* keep the cursor */ }
-      view.dispatch(tr.setMeta(filesKey, { remove: id }));
-    }).catch((err) => {
-      if (view.isDestroyed) return;
-      view.dispatch(view.state.tr.setMeta(filesKey, { remove: id }));
-      onProblem?.(`“${file.name}” couldn't be added: ${err.message}`);
-    });
+    }
+    let note = null;
+    if (choice !== 'keep') {
+      const done = readingLine(file.name || 'the file');
+      try { note = (await api.fileWords(file, kept?.url ?? null)).note; } catch (err) { onProblem?.(`The words of “${file.name}” couldn't be read: ${err.message}`); }
+      done();
+    }
+    if (view.isDestroyed) return;
+    placeFile(view, id, kept, note);
   }
+}
+
+// Puts a kept file (and a link to the note of its words) where it was dropped, then forgets the spot.
+function placeFile(view, id, kept, note) {
+  const at = filesKey.getState(view.state).get(id);
+  let tr = view.state.tr;
+  let after = at ?? tr.doc.content.size;
+  if (kept) {
+    const picture = kept.type.startsWith('image/');;
+    const node = picture
+      ? schema.nodes.image.create({ src: kept.url, alt: kept.name, title: kept.name })
+      : schema.nodes.file_card.create({ href: kept.url, name: kept.name });
+    const end = tr.doc.content.size;
+    const atEnd = () => tr.insert(end, picture ? schema.nodes.paragraph.create(null, node) : node);
+    try {
+      if (at === null) tr = atEnd();
+      else tr = picture ? tr.insert(at, node) : tr.replaceRangeWith(at, at, node);
+    } catch {
+      tr = atEnd();
+    }
+    if (tr.doc.lastChild?.type === schema.nodes.file_card) {
+      tr = tr.insert(tr.doc.content.size, schema.nodes.paragraph.create());
+    }
+    after = tr.mapping.map(at ?? end, 1);
+    // Writing goes on right after what was added.
+    try { tr = tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(after + (picture ? 0 : 1), tr.doc.content.size)))); } catch { /* keep the cursor */ }
+  }
+  if (note) tr = linkNoteAfter(tr, after, note);
+  view.dispatch(tr.setMeta(filesKey, { remove: id }));
+}
+
+// A line with a link to the note of a file's words, after the block that holds pos (or at the end).
+function linkNoteAfter(tr, pos, note) {
+  const line = schema.nodes.paragraph.create(null, schema.nodes.page_link.create({ kind: 'note', id: note.id, label: note.title }));
+  let at = tr.doc.content.size;
+  try {
+    const $pos = tr.doc.resolve(Math.min(pos, tr.doc.content.size));
+    if ($pos.depth >= 1) at = $pos.after(1);
+    else if ($pos.nodeAfter) at = pos + $pos.nodeAfter.nodeSize;
+  } catch { /* at the end */ }
+  return tr.insert(at, line);
 }
 
 // Opens the computer's file picker (the slash menu's Image, File and PDF) and puts what
@@ -575,7 +614,7 @@ const make = (tag, className, text) => {
 
 // A picture: as wide as the text allows and at most a set height, its name under it.
 // Clicking it opens it full size in a new tab.
-function pictureView(node) {
+function pictureView(node, view, getPos) {
   const dom = make('span', 'note-picture');
   dom.contentEditable = 'false';
   const img = make('img');
@@ -585,7 +624,35 @@ function pictureView(node) {
   const caption = make('span', 'note-picture-name', node.attrs.alt || node.attrs.title || '');
   dom.append(img, caption);
   img.addEventListener('click', () => window.open(node.attrs.src, '_blank', 'noopener'));
-  return { dom, ignoreMutation: () => true };
+  // A kept picture has a quiet "Lift the words" under it (D, 14 Dec 2026): a note of the words in it, linked on the
+  // line after. Only where this computer can read words, and only while the page can be written in.
+  const kept = /^\/files\/([0-9a-f]{64})$/.exec(node.attrs.src ?? '');
+  if (kept && view?.editable && typeof getPos === 'function') {
+    canReadWords().then((ready) => {
+      if (!ready || view.isDestroyed) return;
+      const lift = make('button', 'button button-quiet note-picture-lift', 'Lift the words');
+      lift.type = 'button';
+      lift.title = 'Makes a note of the words in this picture. The picture stays.';
+      lift.addEventListener('mousedown', (event) => event.preventDefault());
+      lift.addEventListener('click', async () => {
+        lift.disabled = true;
+        lift.textContent = 'Reading the words…';
+        try {
+          const { note } = await api.fileWordsOfKept(kept[1]);
+          if (view.isDestroyed) return;
+          const pos = getPos();
+          if (typeof pos === 'number') view.dispatch(linkNoteAfter(view.state.tr, pos, note));
+          lift.textContent = 'Note made';
+        } catch (err) {
+          lift.disabled = false;
+          lift.textContent = 'Lift the words';
+          lift.title = `The words couldn't be read: ${err.message}`;
+        }
+      });
+      dom.append(lift);
+    });
+  }
+  return { dom, ignoreMutation: () => true, stopEvent: (event) => Boolean(event.target.closest?.('.note-picture-lift')) };
 }
 
 // A link to a page: a small shape for what it points at (▭ a note, 31 the journal) and

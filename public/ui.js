@@ -110,6 +110,22 @@ export const api = {
     }
     return res.json();
   },
+
+  // The words of a PDF or picture, made into a note on this computer (file-words.js). original: the kept file's address.
+  fileWordsReady: () => request('GET', '/api/file-words'),
+  async fileWords(file, original = null) {
+    const res = await fetch(`/api/file-words${original ? `?original=${encodeURIComponent(original)}` : ''}`, {
+      method: 'POST',
+      headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name || 'file') },
+      body: file,
+    });
+    if (!res.ok) {
+      const detail = await res.json().catch(() => ({}));
+      throw Object.assign(new Error(detail.error ?? `The words couldn't be read (${res.status}).`), { status: res.status });
+    }
+    return res.json();
+  },
+  fileWordsOfKept: (sha256) => request('POST', `/api/file-words?file=${sha256}`, {}),
 };
 
 // ---- Elements ----

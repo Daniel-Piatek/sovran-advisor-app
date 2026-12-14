@@ -100,7 +100,8 @@ import { chosenAI, getAssistantChoice, setProvider, checkAssistant } from './ai.
 import { getPick, setPick, pickState, checkPickInput } from './ai-pick.js';
 import { findCodex, codexEnv } from './codex.js';
 import { startable } from './scripts/windows-program.js';
-import { startBackups, listBackups, checkAllBackups } from './backup.js';
+import { startBackups, listBackups, checkAllBackups, restoreFile } from './backup.js';
+import { wordsReader, wordsNoteFromUpload, wordsNoteFromKept } from './file-words.js';
 import { writeMoveFile, moveFileName, receiveMoveFile, moveStatus, cancelMove, confirmMove, applyPendingMove } from './move.js';
 import { getLibrary, setLibraryKey, libraryServer, libraryKey } from './sovran-library.js';
 import { libraryGuide } from './library-guide.js';
@@ -602,6 +603,37 @@ export function startServer({
       }
       const { file, created } = await storeFile(db, dataDir, req, { name: decoded, type: req.headers['content-type'] });
       return sendJson(res, created ? 201 : 200, file);
+    }
+
+    // The words of a PDF or a picture, made into a note (file-words.js; D, 14 Dec 2026), read on this computer:
+    //   GET  /api/file-words                    { ready }: can this computer read them (the page asks only then)
+    //   POST /api/file-words?original=<url>     the file itself as the body (X-File-Name, Content-Type); original is the
+    //                                           kept file's address when it was kept too. Answers { note: { id, title }, how }.
+    //   POST /api/file-words?file=<sha256>      the same for a file already kept here (a picture's Lift the words)
+    if (url.pathname === '/api/file-words') {
+      const command = wordsReader();
+      if (req.method === 'GET') return sendJson(res, 200, { ready: Boolean(command) });
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      try {
+        const sha = url.searchParams.get('file');
+        if (sha) {
+          if (!/^[0-9a-f]{64}$/.test(sha)) return sendJson(res, 400, { error: 'Say which file.' });
+          return sendJson(res, 201, await wordsNoteFromKept(db, dataDir, sha, { command }));
+        }
+        const name = req.headers['x-file-name'];
+        if (!name) return sendJson(res, 400, { error: 'Send the file name in X-File-Name.' });
+        let decoded;
+        try { decoded = decodeURIComponent(name); } catch { return sendJson(res, 400, { error: 'X-File-Name is not valid.' }); }
+        if (Number(req.headers['content-length']) > MAX_FILE_BYTES) {
+          req.resume();
+          res.setHeader('Connection', 'close');
+          return sendJson(res, 413, { error: `A file can be at most ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB.` });
+        }
+        return sendJson(res, 201, await wordsNoteFromUpload(db, dataDir, req, { name: decoded, type: req.headers['content-type'], original: url.searchParams.get('original'), command }));
+      } catch (err) {
+        if (err.status) return sendJson(res, err.status, { error: err.message });
+        throw err;
+      }
     }
 
     const fileRow = url.pathname.match(/^\/api\/files\/([0-9a-f]{64})$/);
@@ -2583,6 +2615,7 @@ export function startServer({
     if (kept) {
       const file = getFile(db, kept[1]);
       const onDisk = path.join(filesDir(dataDir), kept[1]);
+      if (file && !fs.existsSync(onDisk)) restoreFile(dataDir, kept[1]); // put back from the backup's copy (backup.js)
       if (!file || !fs.existsSync(onDisk)) return sendJson(res, 404, { error: 'No such file' });
       const inline = showsInline(file.type);
       res.writeHead(200, {
