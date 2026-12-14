@@ -28,9 +28,12 @@ test('a name that starts with the words ranks above one that only holds them', (
   createNote(db, { title: 'My mother', body: '' });
   createNote(db, { title: 'Mother and son', body: '' });
   createPerson(db, { name: 'Mo Farah' });
-  const found = chatPages(db, 'mo');
-  assert.equal(found.titles[0].title, 'Mo Farah');
-  assert.deepEqual(found.titles.map((t) => t.title).slice(1).sort(), ['Mother and son', 'My mother']);
+  const found = chatPages(db, 'mo').titles.map((t) => t.title);
+  // Both names that start with "mo" come before the one where it only starts a later word; which of the two is first
+  // depends on which was changed last, and both can be made in the same millisecond.
+  assert.equal(found.length, 3);
+  assert.equal(found[2], 'My mother');
+  assert.deepEqual(found.slice(0, 2).sort(), ['Mo Farah', 'Mother and son']);
   assert.equal(chatPages(db, 'mother s').titles[0].title, 'Mother and son');
 });
 
