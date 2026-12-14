@@ -23,7 +23,7 @@ test('a comment keeps the quoted words and which occurrence of them; the note is
   assert.equal(getNote(db, note.id).body, BODY);
   assert.throws(() => createComment(db, note.id, { anchor: '', body: 'x' }), /Select the words/);
   assert.throws(() => createComment(db, note.id, { anchor: 'x', body: '  ' }), /Write the comment/);
-  assert.throws(() => createComment(db, note.id, { anchor: 'x'.repeat(501), body: 'x' }), /at most 500/);
+  assert.throws(() => createComment(db, note.id, { anchor: 'x'.repeat(2001), body: 'x' }), /at most 2000/);
   assert.throws(() => createComment(db, '00000000-0000-4000-8000-000000000000', { anchor: 'x', body: 'x' }), (e) => e.status === 404);
 });
 

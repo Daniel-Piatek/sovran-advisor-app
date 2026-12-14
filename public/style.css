@@ -3596,9 +3596,15 @@ button.mic-pill:hover { color: var(--color-text); }
 .used-in-kind { color: var(--color-text-muted); }
 .note-body li.is-found { background: var(--color-surface); border-radius: var(--radius-sm); }
 
-/* Comments on a passage (Writing 3): a dotted underline on the words, a Comment button beside a selection, and threads under the text. */
+/* Comments on a passage (Writing 3): a dotted underline on the words, a small bar under a selection, and threads under the text. */
 .note-body .has-comment { text-decoration: underline dotted; text-underline-offset: var(--space-1); cursor: pointer; }
-.comment-button { position: fixed; z-index: 30; }
+/* The bar under selected words (D, 14 Dec 2026): Highlight, Comment, Ask about this; compact, flat, a thin line. */
+.mark-bar { position: fixed; z-index: 30; display: flex; gap: 2px; padding: 2px; border: var(--line); border-radius: var(--radius-md); background: var(--color-bg); }
+.mark-bar[hidden] { display: none; }
+.mark-bar .button { min-height: 0; border: 0; padding: var(--space-1) var(--space-2); font-size: var(--text-sm); gap: var(--space-1); }
+.mark-bar .button:hover { background: var(--color-surface); }
+.mark-bar .button[hidden] { display: none; }
+.mark-bar-swatch { display: inline-block; width: var(--space-3); height: var(--space-3); border-radius: 2px; }
 .comments-pane { margin: var(--space-6) 0; display: grid; gap: var(--space-3); }
 .comments-pane[hidden] { display: none; }
 .comments-title { font-family: var(--font-heading); font-size: var(--text-lg); font-weight: 400; margin: 0; }
@@ -3607,7 +3613,7 @@ button.mic-pill:hover { color: var(--color-text); }
 .comment-thread p { margin: 0; }
 .comment-thread.is-resolved { opacity: 0.7; }
 .comment-thread.is-found { background: var(--color-bg); }
-.comment-quote { margin: 0; padding-left: var(--space-3); border-left: var(--line); border-left-width: var(--space-1); color: var(--color-text-muted); font-size: var(--text-sm); }
+.comment-quote { margin: 0; white-space: pre-line; padding-left: var(--space-3); border-left: var(--line); border-left-width: var(--space-1); color: var(--color-text-muted); font-size: var(--text-sm); }
 .comment-when { color: var(--color-text-muted); font-size: var(--text-xs); }
 .comment-reply { padding-left: var(--space-3); }
 .comment-reply[data-author="assistant"] { border-left: var(--line); border-left-width: var(--space-1); }
@@ -5543,3 +5549,13 @@ mark.qd-hl.qd-hl-note::after { content: "✎"; font-size: var(--text-xs); margin
 .file-choice-foot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); padding-top: var(--space-4); border-top: var(--line); }
 .file-reading { position: fixed; left: 50%; bottom: var(--space-6); transform: translateX(-50%); margin: 0; padding: var(--space-2) var(--space-4); border: var(--line); border-radius: var(--radius-md); background: var(--color-bg); font-family: var(--font-ui); font-size: var(--text-sm); color: var(--color-text-muted); z-index: 50; }
 .note-picture-lift { align-self: flex-start; margin-top: var(--space-1); padding: 2px var(--space-2); border: var(--line); border-radius: var(--radius-sm); font-size: var(--text-xs); }
+
+/* [[ in Sovran Advisor's box (public/chat-pages.js): opens above the box; small grey headings,
+   a divider line before "In the words" and before the last line, a few words of each match under its name. */
+.chat-pages-menu { width: min(28rem, calc(100vw - var(--space-4) * 2)); }
+.chat-pages-head { padding: var(--space-2) var(--space-2) var(--space-1); font-size: var(--text-xs); color: var(--color-text-muted); }
+.chat-pages-head + .slash-menu-item { margin-top: 0; }
+.chat-pages-menu .slash-menu-item + .chat-pages-head,
+.chat-pages-menu .chat-pages-find { border-top: var(--line); margin-top: var(--space-1); border-radius: 0; }
+.chat-pages-menu .slash-menu-label { display: flex; flex-direction: column; min-width: 0; line-height: var(--line-height-short); }
+.chat-pages-piece { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); color: var(--color-text-muted); }

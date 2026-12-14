@@ -8,53 +8,60 @@ import { Decoration, DecorationSet } from '/vendor/prosemirror-view/dist/index.j
 export const commentKey = new PluginKey('comments');
 const GAP = '\u0000';
 
-// Each textblock's words with where every letter is in the document (anything that is not a letter, a picture or a link, is a gap).
-function textblocks(doc) {
-  const blocks = [];
+// The note's words as one stream, the textblocks joined by a line break, with where every letter is in the document
+// (null for the break between blocks; a line break inside one is a break too; anything else that is not a letter, a picture or a link, is a gap). An empty line is left out.
+function wordStream(doc) {
+  let text = '';
+  const at = [];
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true;
-    let text = '';
-    const at = [];
+    if (!node.content.size) return false;
+    if (text) { text += '\n'; at.push(null); }
     node.forEach((child, offset) => {
       if (child.isText) for (let i = 0; i < child.text.length; i++) { text += child.text[i]; at.push(pos + 1 + offset + i); }
+      else if (child.type.name === 'hard_break') { text += '\n'; at.push(pos + 1 + offset); } // a line of a PDF's words
       else { text += GAP; at.push(pos + 1 + offset); }
     });
-    blocks.push({ text, at });
     return false;
   });
-  return blocks;
+  return { text, at };
 }
 
-// The occurrence-th place the words are found, as { from, to }, or null (the words are gone or changed).
+// The occurrence-th place the words are found, as { from, to }, or null (the words are gone or changed). The words may run
+// over more than one line or paragraph (D, 14 Dec 2026: comments on the words of a PDF), joined by line breaks.
 export function findAnchor(doc, anchor, occurrence = 0) {
   if (!anchor) return null;
+  const { text, at } = wordStream(doc);
   let seen = 0;
-  for (const { text, at } of textblocks(doc)) {
-    let from = text.indexOf(anchor);
-    while (from !== -1) {
-      if (seen === occurrence) return { from: at[from], to: at[from + anchor.length - 1] + 1 };
-      seen += 1;
-      from = text.indexOf(anchor, from + anchor.length);
-    }
+  let from = text.indexOf(anchor);
+  while (from !== -1) {
+    if (seen === occurrence) return { from: at[from], to: at[from + anchor.length - 1] + 1 };
+    seen += 1;
+    from = text.indexOf(anchor, from + anchor.length);
   }
   return null;
 }
 
-// What a selection means for a comment: its words and which occurrence of them it is. null when it is not one line of words.
+export const MAX_ANCHOR = 2000;
+
+// What a selection means for a comment: its words (spaces at either end left out) and which occurrence of them it is.
+// null when nothing is selected, or it holds a picture or a link.
 export function selectionAnchor(state) {
   const { from, to, empty } = state.selection;
   if (empty) return null;
-  const $from = state.doc.resolve(from);
-  if (!$from.sameParent(state.doc.resolve(to)) || !$from.parent.isTextblock) return null;
-  const words = state.doc.textBetween(from, to, GAP, GAP);
-  if (!words.trim() || words.includes(GAP) || words.length > 500) return null;
+  const { text, at } = wordStream(state.doc);
+  let first = at.findIndex((p) => p !== null && p >= from);
+  let last = -1;
+  for (let i = at.length - 1; i >= 0; i--) if (at[i] !== null && at[i] < to) { last = i; break; }
+  if (first === -1 || last < first) return null;
+  while (first <= last && /\s/.test(text[first])) first += 1;
+  while (last >= first && /\s/.test(text[last])) last -= 1;
+  if (last < first) return null;
+  const words = text.slice(first, last + 1);
+  if (words.includes(GAP) || words.length > MAX_ANCHOR) return null;
   let occurrence = 0;
-  for (let n = 0; ; n++) {
-    const found = findAnchor(state.doc, words, n);
-    if (!found || found.from >= from) break;
-    occurrence = n + 1;
-  }
-  return { anchor: words, occurrence, from, to };
+  for (let i = text.indexOf(words); i !== -1 && i < first; i = text.indexOf(words, i + words.length)) occurrence += 1;
+  return { anchor: words, occurrence, from: at[first], to: at[last] + 1 };
 }
 
 export function setComments(view, threads) {
@@ -96,7 +103,7 @@ export function commentPlugin({ onSelect = () => {}, onClick = () => {} } = {}) 
           const key = info ? `${info.from}-${info.to}` : null;
           if (key === last) return;
           last = key;
-          onSelect(info ? { ...info, rect: view.coordsAtPos(info.to) } : null);
+          onSelect(info ? { ...info, rect: view.coordsAtPos(info.to), view } : null);
         },
       };
     },

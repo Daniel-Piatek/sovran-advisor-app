@@ -98,6 +98,9 @@ export function checkMessageInput(input) {
   if (input.text.length > MAX_MESSAGE_LENGTH) return `A message is at most ${MAX_MESSAGE_LENGTH} characters.`;
   if ('context' in input && input.context !== null && (typeof input.context !== 'object' || typeof input.context.path !== 'string'
     || input.context.path.length > 300 || typeof (input.context.title ?? '') !== 'string')) return 'context is { path, title }.';
+  if ('pages' in input && (!Array.isArray(input.pages) || input.pages.length > 20 || input.pages.some((id) => typeof id !== 'string' || id.length > 64))) {
+    return 'pages is a list of at most 20 page ids.';
+  }
   return null;
 }
 
