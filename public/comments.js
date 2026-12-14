@@ -2,6 +2,7 @@
 // every open comment one decision: ask Sovran Advisor now (its answer lands in the thread, signed) or leave it for later (its list).
 
 import { el, icon, request, timeAgo } from './ui.js';
+import { COLOURS } from './markdown-spans.js'; // COLOURS[5] is the yellow, as on the bar for how words look
 
 export const AUTHORS = { me: 'You', assistant: 'Sovran Advisor' };
 
@@ -36,7 +37,7 @@ export function commentsPane({ noteId, setThreads = () => {} }) {
   // Selecting words shows a small bar of its own under them (D, 14 Dec 2026), apart from the bar for how words look:
   // Highlight, Comment and Ask about this, as on a report, without Tell Daniel.
   const quiet = (attrs, ...kids) => el('button', { type: 'button', class: 'button button-quiet', ...attrs }, ...kids);
-  const highlightButton = quiet({ class: 'button button-quiet mark-bar-highlight', 'aria-label': 'Highlight the selected words' }, el('span', { class: 'mark-bar-swatch hl-yellow', 'aria-hidden': 'true' }), 'Highlight');
+  const highlightButton = quiet({ class: 'button button-quiet mark-bar-highlight', 'aria-label': 'Highlight the selected words' }, el('span', { class: `mark-bar-swatch hl-${COLOURS[5]}`, 'aria-hidden': 'true' }), 'Highlight');
   const button = quiet({ 'aria-label': 'Comment on the selected words' }, 'Comment');
   const askButton = quiet({ 'aria-label': 'Ask Sovran Advisor about the selected words' }, icon('assistant'), 'Ask about this');
   const bar = el('div', { class: 'mark-bar', role: 'group', 'aria-label': 'Highlight and comment', hidden: true }, highlightButton, button, askButton);
@@ -94,7 +95,7 @@ export function commentsPane({ noteId, setThreads = () => {} }) {
     if (!selected?.view) return;
     const { view, from, to } = selected;
     const type = view.state.schema.marks.highlight;
-    const tr = highlighted(selected) ? view.state.tr.removeMark(from, to, type) : view.state.tr.removeMark(from, to, type).addMark(from, to, type.create({ name: 'yellow' }));
+    const tr = highlighted(selected) ? view.state.tr.removeMark(from, to, type) : view.state.tr.removeMark(from, to, type).addMark(from, to, type.create({ name: COLOURS[5] }));
     view.dispatch(tr);
     bar.hidden = true;
   });
