@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 const now = () => new Date().toISOString();
 const fail = (status, message, code = '') => Object.assign(new Error(message), { status, code });
 const MAX_BODY = 5000;
-const MAX_ANCHOR = 500;
+const MAX_ANCHOR = 2000; // the words may run over several lines (D, 14 Dec 2026); public/comment-marks.js has the same
 
 const shape = (r) => ({ id: r.id, ref_table: r.ref_table, ref_id: r.ref_id, anchor: r.anchor, occurrence: r.occurrence, body: r.body, author: r.author, parent_id: r.parent_id,
   resolved: Boolean(r.resolved_at), ask: r.ask, created_at: r.created_at });
