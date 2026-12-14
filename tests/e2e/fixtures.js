@@ -14,6 +14,7 @@ import { startFakeGcal } from '../fake-gcal.js';
 const serverFile = fileURLToPath(new URL('../../server.js', import.meta.url));
 // The assistant answers with a stand-in for the claude command: no test uses a real AI model.
 const fakeClaude = fileURLToPath(new URL('../fake-claude.js', import.meta.url));
+const fakeReader = fileURLToPath(new URL('../fake-reader.js', import.meta.url));
 
 export const test = base.extend({
   // The ElevenLabs key of the test copy ('' means there is none): Dictation tests use a stand-in for the
@@ -21,7 +22,9 @@ export const test = base.extend({
   elevenKey: ['test-key', { option: true }],
   // What the free voice model "hears" (null: no stand-in, and the model is not on the computer; it is never really fetched).
   voiceHears: [null, { option: true }],
-  app: async ({ elevenKey, voiceHears }, use, testInfo) => {
+  // Reading the words of a PDF or picture (file-words.js): off unless a test asks, so a Mac's own reader never asks there.
+  readsWords: [false, { option: true }],
+  app: async ({ elevenKey, voiceHears, readsWords }, use, testInfo) => {
     const dataDir = testInfo.outputPath('data');
     const eleven = http.createServer((req, res) => {
       if (req.url.startsWith('/voice-model')) { res.writeHead(404); res.end(); return; } // the free voice model's download: not here
@@ -37,7 +40,7 @@ export const test = base.extend({
     const gcal = await startFakeGcal(); // Google Calendar's own API, stood in for; a test fills its `events`
     await new Promise((resolve) => eleven.listen(0, '127.0.0.1', resolve));
     const child = spawn(process.execPath, [serverFile], {
-      env: { ...process.env, PORT: '0', DATA_DIR: dataDir, ELEVENLABS_API_KEY: elevenKey, ELEVENLABS_API_BASE: `http://127.0.0.1:${eleven.address().port}`, VOICE_MODEL_URL: `http://127.0.0.1:${eleven.address().port}/voice-model.tar.bz2`, VOICE_SPEAKER_URL: `http://127.0.0.1:${eleven.address().port}/voice-model-speaker.tar.bz2`, VOICE_FAKE_SPEECH: '1', ...(voiceHears === null ? {} : { VOICE_FAKE_TRANSCRIPT: voiceHears }), ASSISTANT_COMMAND: JSON.stringify([process.execPath, fakeClaude]), CODEX_COMMAND: JSON.stringify([process.execPath, fakeClaude.replace('fake-claude.js', 'fake-codex.js')]), CODEX_HOME: path.join(dataDir, '.codex-home'), FAKE_LINK_TITLES: '1', UPDATE_CHECK: 'off', ...google.env, ...gmail.env, ...gcal.env, GOOGLE_KEY_STORE_DIR: keyStoreDir },
+      env: { ...process.env, PORT: '0', DATA_DIR: dataDir, ELEVENLABS_API_KEY: elevenKey, ELEVENLABS_API_BASE: `http://127.0.0.1:${eleven.address().port}`, VOICE_MODEL_URL: `http://127.0.0.1:${eleven.address().port}/voice-model.tar.bz2`, VOICE_SPEAKER_URL: `http://127.0.0.1:${eleven.address().port}/voice-model-speaker.tar.bz2`, VOICE_FAKE_SPEECH: '1', ...(voiceHears === null ? {} : { VOICE_FAKE_TRANSCRIPT: voiceHears }), ASSISTANT_COMMAND: JSON.stringify([process.execPath, fakeClaude]), CODEX_COMMAND: JSON.stringify([process.execPath, fakeClaude.replace('fake-claude.js', 'fake-codex.js')]), CODEX_HOME: path.join(dataDir, '.codex-home'), FAKE_LINK_TITLES: '1', UPDATE_CHECK: 'off', WORDS_READER: readsWords ? JSON.stringify([process.execPath, fakeReader]) : 'off', ...google.env, ...gmail.env, ...gcal.env, GOOGLE_KEY_STORE_DIR: keyStoreDir },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
