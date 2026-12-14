@@ -1,63 +1,67 @@
 // Tell Daniel (module tell, 2026-11-19, the owner's wish): a button beside Share to Group Circle on a Sovran Advisor answer,
-// a note, a journal entry, a report passage, and on Help. It opens a small window: what kind of thing is it (Something
-// isn't working, Something seems off here, I have a question about this, Other), a box to say why, and the words that go
-// with it, shown in full before anything is sent. The server (tell-daniel.js) sends it to the Sovran cloud with the
-// library key, adding this app's version.
+// a note, a journal entry, a report passage, and on Help. Since 2026-12-14 (the owner's wish: "make it as simple as
+// possible for them to send that") it is one tap: a small window with an optional box for a few words, what goes with it
+// shown in full (each part with a × to leave it out), and, on an answer, "Add the whole chat". Nothing to pick first:
+// Claude, who helps Daniel, works out what kind of thing it is. The server (tell-daniel.js) sends it to the Sovran cloud
+// with the library key, adding this app's version.
 //
-//   tellDanielButton({ place, items, label? })   items: () => [{ key, label, value }] (or a promise of them): what goes
-//                                                with it, read when pressed
+//   tellDanielButton({ place, items, label? })   items: () => [{ key, label, value, extra? }] (or a promise of them): what
+//                                                goes with it, read when pressed. An item with extra: true (the whole chat)
+//                                                is left out until the student ticks it.
 
-import { el, request } from './ui.js';
+import { el, request, icon } from './ui.js';
 import { moduleOn } from './modules.js';
 
-const KINDS = [
-  ['broken', 'Something isn’t working', 'The app did something wrong, or didn’t do what you asked.'],
-  ['off', 'Something seems off here', 'The words don’t sound right, or don’t fit you or your report.'],
-  ['question', 'I have a question about this', 'You’d like Daniel to explain something.'],
-  ['other', 'Other', 'Anything else. Say what it is below.'],
-];
+export const SENT_WORDS = 'Thank you. Claude, who helps Daniel, is looking into it now, and Daniel sees what it finds. You’ll hear back as an alert, and on Help in your sidebar.';
 
 export function tellDanielButton({ place, items, label = 'Tell Daniel' }) {
   if (!moduleOn('tell')) return null;
-  return el('button', { type: 'button', class: 'button button-quiet tell-daniel', title: 'Let Daniel know about a problem or a question here',
+  return el('button', { type: 'button', class: 'button button-quiet tell-daniel', title: 'Something off, or a question? Let Daniel know',
     onclick: async () => openTellDaniel({ place, items: await items() }) }, label);
 }
 
+const filled = (item) => item.value != null && String(item.value).trim() !== '' && !(Array.isArray(item.value) && !item.value.length);
+const shownText = (value) => (Array.isArray(value) ? value.join('\n') : String(value));
+
 export async function openTellDaniel({ place, items }) {
   document.querySelector('dialog.tell-dialog')?.remove();
-  const shown = items.filter((item) => item.value != null && String(item.value).trim() !== '' && !(Array.isArray(item.value) && !item.value.length));
+  const parts = items.filter(filled).filter((item) => !item.extra);
+  const extra = items.filter(filled).find((item) => item.extra);
   const finish = () => { dialog.close(); dialog.remove(); };
-  const why = el('textarea', { class: 'tell-why', rows: 4, maxlength: 4000, 'aria-label': 'Tell Daniel why', placeholder: 'What happened, or what you’d like to know…' });
+  const why = el('textarea', { class: 'tell-why', rows: 3, maxlength: 4000, 'aria-label': 'Anything to add', placeholder: 'What happened, or what you’d like to know (optional)…' });
   const status = el('p', { class: 'tell-status', role: 'status' });
-  const send = el('button', { type: 'submit', class: 'button button-primary', disabled: true }, 'Send to Daniel');
-  const choices = el('fieldset', { class: 'tell-kinds' }, el('legend', {}, 'What is it?'),
-    ...KINDS.map(([value, words, hint]) => el('label', { class: 'tell-kind' },
-      el('input', { type: 'radio', name: 'tell-kind', value, onchange: () => { send.disabled = false; why.placeholder = value === 'other' ? 'Say what it’s about (needed for Other)…' : 'What happened, or what you’d like to know…'; } }),
-      el('span', {}, el('strong', {}, words), el('span', { class: 'tell-hint' }, hint)))));
+  const send = el('button', { type: 'submit', class: 'button button-primary' }, 'Send to Daniel');
   const version = el('dd', {}, '…');
   request('GET', '/api/tell/version').then((r) => { version.textContent = r.version; }).catch(() => { version.textContent = 'this app’s version'; });
-  const preview = el('details', { class: 'tell-preview', open: shown.length <= 2 },
-    el('summary', {}, 'What goes with it'),
-    el('dl', {}, ...shown.flatMap((item) => [el('dt', {}, item.label), el('dd', {}, Array.isArray(item.value) ? item.value.join('\n') : String(item.value))]),
-      el('dt', {}, 'This app'), version));
+  const whole = extra ? el('input', { type: 'checkbox', class: 'tell-whole' }) : null;
+  const list = el('dl', {});
+  const draw = () => list.replaceChildren(...parts.flatMap((item) => [
+    el('dt', {}, item.label, el('button', { type: 'button', class: 'tell-remove', 'aria-label': `Leave out ${item.label.toLowerCase()}`, title: 'Leave this out',
+      onclick: () => { parts.splice(parts.indexOf(item), 1); draw(); } }, icon('close'))),
+    el('dd', {}, shownText(item.value))]),
+  ...(whole?.checked ? [el('dt', {}, extra.label), el('dd', {}, shownText(extra.value))] : []),
+  el('dt', {}, 'This app'), version);
+  draw();
+  whole?.addEventListener('change', draw);
+  const preview = el('details', { class: 'tell-preview', open: parts.length <= 2 }, el('summary', {}, 'What goes with it'), list);
   const form = el('form', { class: 'tell-form', onsubmit: async (event) => {
     event.preventDefault();
-    const kind = form.querySelector('input[name="tell-kind"]:checked')?.value;
-    if (!kind) { status.textContent = 'Pick what kind of thing this is.'; return; }
-    if (kind === 'other' && !why.value.trim()) { status.textContent = 'Say what it’s about first.'; why.focus(); return; }
     send.disabled = true;
     status.textContent = 'Sending…';
+    const sending = [...parts, ...(whole?.checked ? [extra] : [])];
     try {
-      await request('POST', '/api/tell', { kind, why: why.value, place, context: Object.fromEntries(shown.map((item) => [item.key, item.value])) });
+      await request('POST', '/api/tell', { why: why.value, place, context: Object.fromEntries(sending.map((item) => [item.key, item.value])) });
       form.replaceChildren(el('h2', { class: 'event-read-title' }, 'Sent to Daniel'),
-        el('p', { class: 'tell-done' }, 'Thank you. Daniel reads every one of these. His reply comes as an alert, and on Help, in your sidebar.'),
+        el('p', { class: 'tell-done' }, SENT_WORDS),
         el('div', { class: 'capture-foot' }, el('span'), el('button', { type: 'button', class: 'button button-primary', onclick: finish }, 'Done')));
     } catch (err) { status.textContent = err.message; send.disabled = false; }
   } },
   el('h2', { class: 'event-read-title' }, 'Tell Daniel'),
-  choices,
-  el('label', { class: 'tell-why-label' }, 'Why? ', el('span', { class: 'tell-hint' }, 'A few words are enough.'), why),
-  preview, status,
+  el('p', { class: 'tell-lead' }, 'Something off, not working, or a question? Send it as it is. Claude, who helps Daniel, looks into it first.'),
+  el('label', { class: 'tell-why-label' }, 'Anything to add? ', el('span', { class: 'tell-hint' }, 'Optional. A few words are enough.'), why),
+  preview,
+  whole ? el('label', { class: 'tell-whole-label' }, whole, el('span', {}, extra.ask ?? extra.label, el('span', { class: 'tell-hint' }, extra.hint ?? ''))) : null,
+  status,
   el('div', { class: 'capture-foot' }, el('span'),
     el('span', { class: 'event-actions' }, el('button', { type: 'button', class: 'button button-quiet', onclick: finish }, 'Cancel'), send)));
   const dialog = el('dialog', { class: 'capture-box event-dialog tell-dialog', 'aria-label': 'Tell Daniel',
@@ -65,5 +69,5 @@ export async function openTellDaniel({ place, items }) {
     onclick: (event) => { if (event.target === dialog) finish(); } }, form);
   document.body.append(dialog);
   dialog.showModal();
-  choices.querySelector('input').focus();
+  why.focus();
 }

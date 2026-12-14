@@ -236,7 +236,7 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
               items.push({ kind: 'due', post: p.id, tab: 'news', post_kind: p.kind, due_on: p.due_on, author: 'Daniel', text: cut(p.body), at: p.created_at });
           }
           for (const r of state.tells) if (r.student_id === s.id && r.status === 'done' && after(r.status_at)) items.push({ kind: 'answer', report: r.id, report_kind: r.kind, place: r.place, text: cut(r.why), at: r.status_at });
-          for (const r of state.tells) if (r.student_id === s.id) for (const m of r.messages ?? []) if (m.from_daniel && after(m.created_at)) items.push({ kind: 'answer', reply: true, report: r.id, report_kind: r.kind, place: r.place, text: cut(m.body), at: m.created_at });
+          for (const r of state.tells) if (r.student_id === s.id) for (const m of r.messages ?? []) if (m.from_daniel && !m.auto && after(m.created_at)) items.push({ kind: 'answer', reply: true, report: r.id, report_kind: r.kind, place: r.place, text: cut(m.body), at: m.created_at });
         }
         items.sort((a, b) => String(b.at).localeCompare(String(a.at)));
         return json(200, { now: new Date().toISOString(), items: items.slice(0, 30) });
@@ -248,6 +248,9 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
         const r = { id: ++state.nextId, student_id: s.id, student: s.name ?? s.id, group: s.group, kind: msg.kind, why: msg.why, place: msg.place, context: msg.context,
           app_version: msg.version, status: 'new', note: null, created_at: new Date().toISOString(), status_at: null, messages: [],
           ask_claude: null, asked_at: null, claude_answer: null, claude_draft: null, answered_at: null };
+        // The "Got it" message (cloud/tell-desk.sql, trigger got_it): at once, marked automatic and already read.
+        r.messages.push({ id: ++state.nextId, from_daniel: true, auto: true, created_at: r.created_at, read_at: r.created_at,
+          body: 'Got it, thank you. Claude, who helps Daniel, is looking into it now, and Daniel sees what it finds. You’ll hear back here.' });
         state.tells.push(r);
         return json(200, { id: r.id });
       }

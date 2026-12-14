@@ -160,6 +160,18 @@ function keepOf(message, body) {
   return { text, title: first.replace(/^[#>*\-\s\d.]+/, '').replace(/[*_`]/g, '').trim().slice(0, 80), part: Boolean(picked) };
 }
 
+// The whole chat up to this answer, for Tell Daniel (2026-12-14): only sent if the student ticks "Add the whole chat".
+// The most recent part is kept when it is long.
+function wholeChat(body) {
+  const mine = body.closest('.chat-bubble');
+  const all = mine?.parentElement ? [...mine.parentElement.querySelectorAll(':scope > .chat-bubble')] : [];
+  const upTo = all.slice(0, all.indexOf(mine) + 1);
+  if (upTo.length < 3) return { key: 'chat', value: null };
+  let text = upTo.map((b) => `${b.dataset.role === 'user' ? 'You' : 'Sovran Advisor'}: ${b.querySelector('.chat-text')?.textContent.trim() ?? ''}`).join('\n\n');
+  if (text.length > 18000) text = `…${text.slice(-18000)}`;
+  return { key: 'chat', label: 'The whole chat', ask: 'Add the whole chat', hint: `All ${upTo.length} messages, so Daniel sees how it got here.`, value: text, extra: true };
+}
+
 // Under a finished reply: send it to the Inbox to be sorted later. A selected part is kept alone.
 function keepButtons(message, body, question = '') {
   const result = el('span', { class: 'chat-keep-result', role: 'status' });
@@ -177,9 +189,11 @@ function keepButtons(message, body, question = '') {
     return [
       { key: 'question', label: 'Your question', value: question.trim().slice(0, 6000) },
       { key: part ? 'answer_part' : 'answer', label: part ? 'The part of the answer you selected' : 'The answer', value: text.slice(0, 12000) },
-      { key: 'used', label: 'What it looked at', value: [...(message.steps ?? []).map((s) => [STEP_NAMES[s.tool] ?? s.tool, s.detail].filter(Boolean).join(': ')),
+      { key: 'used', label: 'What it looked at', value: [...(message.steps ?? []).map((s) => [STEP_NAMES[s.tool] ?? s.tool, s.detail].filter(Boolean).join(': ') + (s.state === 'failed' ? ' (failed)' : '')),
         ...(message.sources ?? []).map((src) => src.title || src.path)].slice(0, 30) },
       { key: 'model', label: 'Answered by', value: [message.ai, message.model].filter(Boolean).join(' ') },
+      ...(message.state === 'failed' ? [{ key: 'ended', label: 'How it ended', value: 'The answer stopped with an error.' }] : []),
+      wholeChat(body),
     ];
   } });
   return el('div', { class: 'chat-keep', role: 'group', 'aria-label': 'Reply actions' }, inbox, share, tell, result);

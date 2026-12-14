@@ -44,6 +44,7 @@ export function findCodex({ env = process.env, platform = process.platform, home
   return DEFAULT_CODEX_COMMAND;
 }
 export const TOKEN_ENV = 'SOVRAN_APP_TOKEN';
+export const LIBRARY_ENV = 'SOVRAN_LIBRARY_KEY'; // the Sovran Library key, sent as a header (never in the web address)
 
 // Parts of Codex switched off for the app, where this version of Codex has them (an unknown
 // name stops Codex, so only those it lists are named).
@@ -66,7 +67,7 @@ export function featuresOff(command) {
 
 const toml = (value) => JSON.stringify(value); // a JSON string or list is a TOML one too
 
-// The arguments for one turn. servers: { name: { url, token? } } (token: the app's secret, sent
+// The arguments for one turn. servers: { name: { url, token? } } (token: true for the app's secret, or the name of the environment variable that holds a key, sent
 // from the environment); resume: the Codex thread to carry on; images: files to attach; model and effort: the
 // ones chosen for the chat (ai-pick.js), '' for Codex's own.
 export function codexArgs(command, { instructions = '', servers = {}, sandbox = 'read-only', resume = null, images = [], tools = {}, model = '', effort = '' } = {}) {
@@ -78,7 +79,7 @@ export function codexArgs(command, { instructions = '', servers = {}, sandbox = 
   ];
   for (const [name, server] of Object.entries(servers)) {
     config.push(`mcp_servers.${name}.url=${toml(server.url)}`);
-    if (server.token) config.push(`mcp_servers.${name}.bearer_token_env_var=${toml(TOKEN_ENV)}`);
+    if (server.token) config.push(`mcp_servers.${name}.bearer_token_env_var=${toml(server.token === true ? TOKEN_ENV : server.token)}`);
     config.push(`mcp_servers.${name}.default_tools_approval_mode="approve"`);
     if (tools[name]) config.push(`mcp_servers.${name}.enabled_tools=${toml(tools[name])}`);
   }
@@ -95,12 +96,14 @@ export function codexArgs(command, { instructions = '', servers = {}, sandbox = 
 }
 
 // Codex's environment: never an OpenAI API key (their ChatGPT sign-in), plus the app's secret.
-export function codexEnv(secret = '') {
+export function codexEnv(secret = '', libraryKey = '') {
   const env = { ...process.env };
   delete env.OPENAI_API_KEY;
   delete env.CODEX_API_KEY;
   if (secret) env[TOKEN_ENV] = secret;
   else delete env[TOKEN_ENV];
+  if (libraryKey) env[LIBRARY_ENV] = libraryKey;
+  else delete env[LIBRARY_ENV];
   return env;
 }
 

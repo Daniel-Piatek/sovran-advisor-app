@@ -54,6 +54,9 @@ test('the app checks before it asks the cloud', async () => {
   const odd = await tellDaniel(db, { kind: 'broken', place: 'somewhere', context: ['not', 'an', 'object'] });
   assert.ok(odd.id);
   assert.deepEqual([cloud.state.asked.at(-1).place, cloud.state.asked.at(-1).context], ['app', {}]);
+  // One tap (2026-12-14): no kind and no words is fine; the cloud gets "off".
+  await tellDaniel(db, { place: 'app' });
+  assert.equal(cloud.state.asked.at(-1).kind, 'off');
 });
 
 test('without a library key it says so', async () => {
@@ -102,19 +105,21 @@ test('Daniel replies, the student reads it and answers; Daniel asks Claude', asy
     await askClaude(guide, id, { question: '' });
     assert.equal(cloud.state.tells[0].ask_claude, 'Please look into this report.', 'an empty question still asks');
     const { reports } = await listTells(guide);
-    assert.equal(reports[0].messages[0].body, 'Please try again now.');
+    assert.match(reports[0].messages[0].body, /^Got it/, 'the automatic "Got it" comes first');
+    assert.equal(reports[0].messages[0].auto, true);
+    assert.equal(reports[0].messages[1].body, 'Please try again now.');
   } finally { useGroup({ keyOf: libraryKey, guideApp: false }); }
   let mine = (await myTells(db)).reports;
-  assert.equal(mine[0].messages[0].from_daniel, true);
-  assert.deepEqual(await unreadTells(db), { unread: 1 }, 'the red number on Help');
+  assert.equal(mine[0].messages[1].from_daniel, true);
+  assert.deepEqual(await unreadTells(db), { unread: 1 }, 'the red number on Help: Daniel’s reply, not the automatic one');
   assert.equal(mine[0].ask_claude, undefined, 'the student never gets Daniel’s question to Claude');
   await seenTell(db, id);
-  assert.ok(cloud.state.tells[0].messages[0].read_at);
+  assert.ok(cloud.state.tells[0].messages[1].read_at);
   assert.deepEqual(await unreadTells(db), { unread: 0 });
   await markTell(prepareDatabase(new DatabaseSync(':memory:')), id, { status: 'done' }).catch(() => {}); // (a student cannot)
   await replyOnTell(db, id, { body: 'It works now, thank you!' });
   mine = (await myTells(db)).reports;
-  assert.deepEqual(mine[0].messages.map((m) => m.from_daniel), [true, false]);
+  assert.deepEqual(mine[0].messages.map((m) => [m.from_daniel, Boolean(m.auto)]), [[true, true], [true, false], [false, false]]);
   await assert.rejects(replyOnTell(db, 'x', { body: 'hi' }), /no such report/);
 });
 

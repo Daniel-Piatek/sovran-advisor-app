@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDatabase, SCHEMA_VERSION } from '../../db.js';
 import { createConversation, getConversation, sendMessage } from '../../assistant.js';
-import { asClaudeEvents, codexArgs, codexEnv, TOKEN_ENV } from '../../codex.js';
+import { asClaudeEvents, codexArgs, codexEnv, TOKEN_ENV, LIBRARY_ENV } from '../../codex.js';
 import { getProvider, setProvider } from '../../ai.js';
 import { startServer } from '../../server.js';
 import { saveChatPart } from '../../chat-saves.js';
@@ -52,21 +52,24 @@ test('Codex’s events read as Claude Code’s: the thread, each step, the words
 });
 
 test('Codex runs locked down: no shell, no web, not the owner’s own settings; the secret only in its environment', () => {
-  const args = codexArgs(fakeCodex, { instructions: 'Be “brief”.', servers: { app: { url: 'http://127.0.0.1:1/api/mcp?conversation=c', token: true } }, sandbox: 'workspace-write', resume: 't9' });
+  const args = codexArgs(fakeCodex, { instructions: 'Be “brief”.', servers: { app: { url: 'http://127.0.0.1:1/api/mcp?conversation=c', token: true }, library: { url: 'https://library.example/library-mcp?in_app=1', token: LIBRARY_ENV } }, sandbox: 'workspace-write', resume: 't9' });
   const config = args.flatMap((a, i) => (args[i - 1] === '-c' ? [a] : []));
   assert.ok(args.includes('--ignore-user-config') && args.includes('--skip-git-repo-check') && args.includes('--json'));
   assert.deepEqual(args.slice(args.indexOf('--sandbox'), args.indexOf('--sandbox') + 2), ['--sandbox', 'workspace-write']);
   assert.ok(config.includes('approval_policy="never"') && config.includes('web_search="disabled"'));
   assert.ok(config.includes('developer_instructions="Be “brief”."'));
   assert.ok(config.includes(`mcp_servers.app.bearer_token_env_var="${TOKEN_ENV}"`));
+  assert.ok(config.includes(`mcp_servers.library.bearer_token_env_var="${LIBRARY_ENV}"`), 'the Library key also comes from the environment, never the web address');
   assert.ok(!args.join(' ').includes('Bearer'), 'the secret never goes in the arguments');
   assert.deepEqual(args.slice(args.indexOf('--disable'), args.indexOf('--disable') + 4), ['--disable', 'shell_tool', '--disable', 'apps'], 'only the parts this Codex has');
   assert.deepEqual(args.slice(-3), ['resume', 't9', '-']);
   process.env.OPENAI_API_KEY = 'not-to-be-used';
-  const env = codexEnv('s3cret');
+  const env = codexEnv('s3cret', 'sovran_libkey');
   delete process.env.OPENAI_API_KEY;
   assert.equal(env.OPENAI_API_KEY, undefined);
   assert.equal(env[TOKEN_ENV], 's3cret');
+  assert.equal(env[LIBRARY_ENV], 'sovran_libkey');
+  assert.equal(codexEnv('s3cret')[LIBRARY_ENV], undefined, 'no key, none in the environment');
 });
 
 test('a conversation with ChatGPT carries on its own thread; switching AI starts afresh there, told what was said', async () => {

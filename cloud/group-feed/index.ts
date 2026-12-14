@@ -8,6 +8,8 @@
 // POST {action:'tell', kind, why, place, context, version}; {action:'tells', status?, before?}; {action:'tell_status', id, status, note?}
 //      {action:'tell_reply', id, body} (Daniel or the report's student); {action:'tell_mine'} | {action:'tell_seen', id}
 //      (the student's own reports and replies); {action:'tell_ask', id, question} (Daniel asks his Claude)
+//      {action:'tell_desk'} | {action:'tell_send', id, body} | {action:'tell_later', id, later} | {action:'tell_approve', problem, yes, words?}
+//      | {action:'tell_switch', name, on}   Daniel's student reports desk (cloud/tell-desk.sql)
 //      Tell Daniel (cloud/tell-daniel.sql)
 // POST {action:'alerts', since?}  what is new for this key since that moment: {now, items} (cloud/group-alerts.sql)
 // POST {action:'push_key'} | {action:'push_sub', endpoint, kinds, old?} | {action:'push_state'|'push_take', endpoint}
@@ -34,7 +36,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-methods
 const json = (code: number, body: unknown) =>
   new Response(JSON.stringify(body), { status: code, headers: { ...cors, 'content-type': 'application/json' } });
 const SUBJECT = 'https://daniel-piatek.github.io/sovran-advisor-app/'; // Sovran Go's own page, named in every wake
-const WRITES = new Set(['post', 'comment', 'tell_status', 'tell_reply']); // after these, phones are looked at straight away
+const WRITES = new Set(['post', 'comment', 'tell_status', 'tell_reply', 'tell_send']); // after these, phones are looked at straight away
 const KEY = /^(sovran|guide|phone)_[A-Za-z0-9_-]{20,200}$/; // phone_: a student's phone (Sovran Go), Group Circle only
 // The database's every-minute call for Training Reminders (quest-remind-cron.sql) carries a private key kept only in
 // the database's Vault as quest_remind_tick_key (audit S5, 2026-12: before, the call carried a fixed word that is
@@ -64,6 +66,7 @@ const ERRORS: Record<string, [number, string]> = {
   pictures: [400, 'Those pictures can’t go on this post.'],
   group: [400, 'Pick a group.'],
   nostudent: [404, 'No such student.'],
+  noproblem: [404, 'That problem is no longer there.'],
   bad: [400, 'That didn’t look right. Check the words and try again.'],
   unknown: [401, 'This Sovran Library key isn’t known, or has been switched off.'],
 };
@@ -225,6 +228,12 @@ async function act(h: string, msg: any): Promise<Response> {
       case 'tell_mine': return one(sql`SELECT tell_daniel.mine(${h}) AS r`);
       case 'tell_seen': return one(sql`SELECT tell_daniel.seen(${h}, ${id(msg.id)}) AS r`);
       case 'tell_ask': return one(sql`SELECT tell_daniel.ask_claude(${h}, ${id(msg.id)}, ${text(msg.question, 4001)}) AS r`);
+      // Daniel's student reports desk (2026-12-14, cloud/tell-desk.sql): everything at once, and his buttons
+      case 'tell_desk': return one(sql`SELECT tell_daniel.desk(${h}) AS r`);
+      case 'tell_send': return one(sql`SELECT tell_daniel.send(${h}, ${id(msg.id)}, ${text(msg.body, 4001)}) AS r`);
+      case 'tell_later': return one(sql`SELECT tell_daniel.later(${h}, ${id(msg.id)}, ${msg.later !== false}) AS r`);
+      case 'tell_approve': return one(sql`SELECT tell_daniel.approve(${h}, ${id(msg.problem)}, ${msg.yes === true}, ${text(msg.words, 600) || null}) AS r`);
+      case 'tell_switch': return one(sql`SELECT tell_daniel.switch(${h}, ${text(msg.name, 20)}, ${msg.on === true}) AS r`);
       case 'manage': return one(sql`SELECT group_feed.manage(${h}, ${text(msg.what, 20)}, ${text(msg.student, 40) || null}, ${text(msg.value, 80) || null}) AS r`);
       // alerts on the phone (cloud/group-push.sql): only a phone's own key keeps a push address
       case 'push_key': return json(200, { key: (await vapid()).public_key });

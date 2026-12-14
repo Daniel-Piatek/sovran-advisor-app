@@ -16,6 +16,7 @@ notes, and an AI assistant that knows them, all on your own computer.
   search the Sovran teaching and, if you have them, your own decodes. At the start of every chat it
   reads Daniel's guide for how to answer from the Library, fresh; when the Library can't be reached it
   uses the last copy it got (and knows how old it is), and without a key a short guide built in.
+  Your key goes to the Library in a hidden header, never in the web address (since 14 Dec 2026).
 - **More when you want it.** Tasks, Planner, Calendar and My Life are built in and switched off.
   Switch them on in Settings › Modules. The Calendar shows a day, three days or a week.
   Also off until you switch them on: **My Life in depth** (Habits, a rhythm you keep, such as
@@ -63,7 +64,9 @@ notes, and an AI assistant that knows them, all on your own computer.
   to write the answer, under your own account, the same as any chat there. Your notes, journal and
   contacts are never sent to Daniel. Daniel sees only what you choose to share with him:
   - what you send with **Tell Daniel** (the window shows exactly what goes with it before you send:
-    your words, and for example the answer, report or note you sent it from);
+    your words, and for example the answer, report or note you sent it from; the whole chat only if
+    you tick **Add the whole chat**). Claude, which helps Daniel, reads it first to find out what
+    went wrong, under Daniel's own account;
   - what you post in **Group Circle**, which your Quest group sees too;
   - your **Sovran Quest** progress: the lessons you watched to the end, the homework you marked Done,
     and your practice ticks (never what you wrote).
