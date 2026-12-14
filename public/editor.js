@@ -407,10 +407,11 @@ const keys = keymap({
   }),
 });
 
-// "Start writing" while the note has no text.
+// "Start writing" while the note has nothing in it. A line holding only a link, picture or chip has no text but is not
+// empty: the hint was drawn over it (D, 14 Dec 2026: a link to the note of a PDF's words, alone in a new note).
 const placeholder = new Plugin({
   props: {
-    attributes: (state) => (state.doc.textContent === '' && state.doc.childCount <= 1 && state.doc.firstChild?.type === schema.nodes.paragraph
+    attributes: (state) => (state.doc.childCount <= 1 && state.doc.firstChild?.type === schema.nodes.paragraph && state.doc.firstChild.childCount === 0
       ? { class: 'is-empty' } : {}),
   },
 });

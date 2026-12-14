@@ -61,6 +61,8 @@ test('words only: a note is made and the PDF itself is not kept', async ({ page,
   await box.getByRole('button', { name: 'Add' }).click();
   await expect(page.getByLabel('Text').locator('a.page-link')).toContainText('Handout');
   await expect(page.getByLabel('Text').locator('.file-card')).toHaveCount(0);
+  // The link alone in a new note is not empty: no "Start writing" over it (D, 14 Dec 2026).
+  await expect(page.getByLabel('Text')).not.toHaveClass(/is-empty/);
   const [made] = await notesNamed(app, 'Handout');
   expect(await bodyOf(app, made.id)).toMatch(/^Words from \*Handout\.pdf\*\n\n\*Read from a scan: check the words\.\*/);
   expect(fs.existsSync(path.join(app.dataDir, 'files')) ? fs.readdirSync(path.join(app.dataDir, 'files')) : []).toHaveLength(0);
