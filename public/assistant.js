@@ -22,6 +22,7 @@ import { chatTree } from './chat-folders.js';
 import { dueLabel } from './due.js';
 import { firstWordWords } from './spoken.js';
 import { callControls } from './call.js';
+import { pageField } from './chat-pages.js';
 
 const markdown = markdownit({ html: false, linkify: true, breaks: true });
 // A link to a page of the app opens it in the app; any other link opens beside the app.
@@ -251,6 +252,8 @@ export async function showAssistant(id) {
   const list = el('nav', { class: 'chat-list', 'aria-label': 'Your chats' });
   const thread = el('div', { class: 'chat-thread', role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversation' });
   const input = el('textarea', { class: 'chat-input', 'aria-label': 'Message', rows: 2, placeholder: 'Ask Sovran Advisor', maxlength: 20000 });
+  const pageBox = pageField(input); // [[ finds your own pages (public/chat-pages.js)
+  onLeave(() => pageBox.menu.remove());
   const sendButton = el('button', { type: 'button', class: 'button chat-send', onclick: () => send(input.value) }, 'Send');
   const stopButton = el('button', { type: 'button', class: 'button chat-stop', hidden: true, onclick: () => stop() }, 'Stop');
   const problem = el('p', { class: 'capture-problem', role: 'alert' });
@@ -506,6 +509,8 @@ export async function showAssistant(id) {
       history.replaceState(null, '', `/assistant/${conversation.id}`);
       if (pickOn) await savePick(); // the choice made before the chat existed is now this chat's own
     }
+    const pages = pageBox.pages();
+    pageBox.clear();
     input.value = '';
     const asked = { role: 'user', text: text.trim(), context, created_at: new Date().toISOString(), steps: [] };
     const answer = { role: 'assistant', text: '', state: 'answering', ai: chosen, model: '', created_at: new Date().toISOString(), steps: [], sources: [], cards: [] };
@@ -525,7 +530,7 @@ export async function showAssistant(id) {
     };
     try {
       const res = await fetch(`/api/conversations/${conversation.id}/messages`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ...(context ? { context } : {}) }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ...(context ? { context } : {}), ...(pages.length ? { pages } : {}) }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'The assistant could not answer.');
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();

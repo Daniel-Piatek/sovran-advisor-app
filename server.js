@@ -31,6 +31,7 @@ import {
 } from './captures.js';
 import { readLink, fetchTitle } from './link-titles.js';
 import { linkedFrom, linkTarget, suggestLinks } from './links.js';
+import { chatPages, pagesNamed } from './chat-pages.js';
 import { listModules, checkModuleInput, setModule, moduleOn } from './modules.js';
 import { listTags, ensureTag, itemsWithTags, tagOverview, updateTag, deleteTag, restoreTag, joinTags, createGroup, updateGroup, deleteGroup, restoreGroup, checkItem, tagsOf, addItemTag, removeItemTag, starterState, addStarterTags } from './tags.js';
 import { sovranPicture } from './tag-pictures.js';
@@ -722,6 +723,7 @@ export function startServer({
 
     // Links between pages:
     //   GET /api/links/suggest?q=words        pages to link to, for what was typed after [[
+    //   GET /api/links/chat?q=words           the same in Sovran Advisor's box: { titles, bodies } (chat-pages.js)
     //   GET /api/links/to?kind=&id=           "Linked from": the pages that link to this one
     //   GET /api/links/target?kind=&id=       what a link shows: the page's current name
     // kind is note, entry, day (with id YYYY-MM-DD), person, company or life.
@@ -729,6 +731,7 @@ export function startServer({
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
       const kind = url.searchParams.get('kind');
       const id = url.searchParams.get('id') ?? '';
+      if (url.pathname === '/api/links/chat') return sendJson(res, 200, chatPages(db, url.searchParams.get('q') ?? ''));
       if (url.pathname === '/api/links/suggest') {
         const only = ['person', 'company'].includes(url.searchParams.get('only')) ? url.searchParams.get('only') : undefined;
         return sendJson(res, 200, suggestLinks(db, url.searchParams.get('q') ?? '', { today: localDay(), only }));
@@ -1241,7 +1244,8 @@ export function startServer({
       const guideNow = await libraryGuide({ key: libraryKey(db), dataDir, fetchGuide }); // the Sovran guide, fresh, kept or built in
       const answered = sendMessage(db, id, input.text, {
         dataDir, ...ai(), send: line, mcp: { url: mcpUrl, secret: mcpSecret }, context: input.context ?? null, library: libraryServer(db), libraryGuide: guideNow,
-        notes: takeClashNotes(db), // which side won a clash since it last heard (Writing 5)
+        // which side won a clash since it last heard (Writing 5), and the pages named with [[ ]] (chat-pages.js)
+        notes: [...takeClashNotes(db), ...pagesNamed(db, input.text, input.pages ?? [])],
         pick: moduleOn(db, 'ai-pick') ? getPick(db, id, ai().provider) : null, // the model and effort chosen for this chat (ai-pick.js)
       });
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache' });

@@ -5543,3 +5543,13 @@ mark.qd-hl.qd-hl-note::after { content: "✎"; font-size: var(--text-xs); margin
 .file-choice-foot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); padding-top: var(--space-4); border-top: var(--line); }
 .file-reading { position: fixed; left: 50%; bottom: var(--space-6); transform: translateX(-50%); margin: 0; padding: var(--space-2) var(--space-4); border: var(--line); border-radius: var(--radius-md); background: var(--color-bg); font-family: var(--font-ui); font-size: var(--text-sm); color: var(--color-text-muted); z-index: 50; }
 .note-picture-lift { align-self: flex-start; margin-top: var(--space-1); padding: 2px var(--space-2); border: var(--line); border-radius: var(--radius-sm); font-size: var(--text-xs); }
+
+/* [[ in Sovran Advisor's box (public/chat-pages.js): opens above the box; small grey headings,
+   a divider line before "In the words" and before the last line, a few words of each match under its name. */
+.chat-pages-menu { width: min(28rem, calc(100vw - var(--space-4) * 2)); }
+.chat-pages-head { padding: var(--space-2) var(--space-2) var(--space-1); font-size: var(--text-xs); color: var(--color-text-muted); }
+.chat-pages-head + .slash-menu-item { margin-top: 0; }
+.chat-pages-menu .slash-menu-item + .chat-pages-head,
+.chat-pages-menu .chat-pages-find { border-top: var(--line); margin-top: var(--space-1); border-radius: 0; }
+.chat-pages-menu .slash-menu-label { display: flex; flex-direction: column; min-width: 0; line-height: var(--line-height-short); }
+.chat-pages-piece { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); color: var(--color-text-muted); }
