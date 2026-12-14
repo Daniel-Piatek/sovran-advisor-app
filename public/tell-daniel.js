@@ -17,7 +17,7 @@ export const SENT_WORDS = 'Thank you. Claude, who helps Daniel, is looking into 
 export function tellDanielButton({ place, items, label = 'Tell Daniel' }) {
   if (!moduleOn('tell')) return null;
   return el('button', { type: 'button', class: 'button button-quiet tell-daniel', title: 'Something off, or a question? Let Daniel know',
-    onclick: async () => openTellDaniel({ place, items: await items() }) }, label);
+    onclick: async () => openTellDaniel({ place, items: await items() }) }, icon('speak'), label);
 }
 
 const filled = (item) => item.value != null && String(item.value).trim() !== '' && !(Array.isArray(item.value) && !item.value.length);

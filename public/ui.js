@@ -232,6 +232,9 @@ const discs = {
   project: disc('<path d="M9 17.5V6.8M9 7.2h7l-1.6 2.4L16 12H9"/>'),
   topic: disc('<path d="M10.6 7l-1.2 10M14.6 7l-1.2 10M7.6 10h9M7.2 14h9"/>'),
   habit: disc('<path d="M16.6 12a4.6 4.6 0 1 1-1.4-3.3M16.8 6.8v2.5h-2.5"/>'),
+  // Tell Daniel (D, 14 Dec 2026): a head in profile, mouth open, with two lines of speech coming out in front, like the
+  // "speaking head" emoji, drawn solid, in the app's own disc. Grey (style.css), so it is there without calling for attention.
+  speak: disc('<path style="fill: var(--kind-ink); stroke: none" d="M7.6 19.6v-3.3C6 15.1 5.2 13.3 5.2 11.3 5.2 8 7.7 5.5 10.9 5.5c2.8 0 4.7 1.8 5 4.2l1.2 2-1.1.3.6.7-.9.4.6.6-.4.4v.8c0 .7-.6 1.2-1.3 1.2h-1.5v3.5z"/><path d="M18.3 9.7l1.8-1M18.6 12.3h2.1M18.3 14.9l1.8 1" stroke-width="1.6"/>'),
   // A small robot's face (2026-11-10, the owner's wish): its antenna, a rounded head, two eyes and a mouth.
   assistant: disc('<path d="M12 5.6v2"/><rect x="7" y="7.6" width="10" height="8.6" rx="2.2"/><path d="M10 11.2v.6M14 11.2v.6M10.2 14h3.6"/>'),
 };

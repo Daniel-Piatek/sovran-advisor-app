@@ -3948,6 +3948,7 @@ textarea.board-edit { resize: none; font-family: var(--font-body); }
 .icon[data-icon="planner"] { --kind: var(--kind-planner); --kind-ink: var(--kind-planner-ink); }
 .icon[data-icon="person"] { --kind: var(--kind-people); --kind-ink: var(--kind-people-ink); }
 .icon[data-icon="group"] { --kind: var(--kind-people); --kind-ink: var(--kind-people-ink); } /* Group Circle: violet, beside People */
+.icon[data-icon="speak"] { --kind: var(--color-text-faint); --kind-ink: var(--color-bg); } /* Tell Daniel: grey, so it doesn't call for attention (D, 14 Dec 2026) */
 .icon[data-icon="timeline"] { --kind: var(--kind-timeline); --kind-ink: var(--kind-timeline-ink); }
 .icon[data-icon="key_element"] { --kind: var(--kind-life); --kind-ink: var(--kind-life-ink); }
 /* My Life's three levels (2026-11-09, the owner's wish: not all green). A Goal is Gold, the crown you reach for;
@@ -4252,7 +4253,14 @@ html[data-section]:not([data-section=""]) { --page-title-color: var(--section); 
   color: color-mix(in srgb, var(--kind-people) 55%, var(--color-text));
 }
 
-.chat-keep > .tell-daniel { padding: 0 var(--space-2); font-size: var(--text-xs); }
+/* Tell Daniel (D, 14 Dec 2026): at the right-hand end of the row, the same size and outline as the other two, in grey,
+   so it looks meant to be there without calling for attention. */
+.chat-keep > .tell-daniel { margin-left: auto; background: var(--color-bg); color: var(--color-text-faint); font-weight: var(--weight-button);
+  border-color: color-mix(in srgb, var(--color-text-faint) 60%, var(--color-bg)); }
+/* So Tell Daniel can sit apart at the right-hand margin, a finished answer takes the bubble's full width, even a short one (D, 14 Dec 2026). */
+@media (min-width: 641px) { .chat-bubble.is-assistant:has(> .chat-keep) { width: 100%; } }
+.chat-keep > .tell-daniel:hover { color: var(--color-text-muted); }
+@media (max-width: 640px) { .chat-keep > .tell-daniel { margin-left: 0; } } /* on a phone the buttons stack, so it lines up under the other two */
 
 .chat-keep-result:not(:empty) { flex-basis: 100%; font-size: var(--text-sm); color: var(--color-text-muted); }
 
