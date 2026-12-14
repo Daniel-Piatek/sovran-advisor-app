@@ -113,8 +113,11 @@ export const api = {
 
   // The words of a PDF or picture, made into a note on this computer (file-words.js). original: the kept file's address.
   fileWordsReady: () => request('GET', '/api/file-words'),
-  async fileWords(file, original = null) {
-    const res = await fetch(`/api/file-words${original ? `?original=${encodeURIComponent(original)}` : ''}`, {
+  async fileWords(file, original = null, { make = true } = {}) {
+    const query = new URLSearchParams();
+    if (original) query.set('original', original);
+    if (!make) query.set('make', '0');
+    const res = await fetch(`/api/file-words${query.size ? `?${query}` : ''}`, {
       method: 'POST',
       headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name || 'file') },
       body: file,

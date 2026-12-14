@@ -608,7 +608,8 @@ export function startServer({
     // The words of a PDF or a picture, made into a note (file-words.js; D, 14 Dec 2026), read on this computer:
     //   GET  /api/file-words                    { ready }: can this computer read them (the page asks only then)
     //   POST /api/file-words?original=<url>     the file itself as the body (X-File-Name, Content-Type); original is the
-    //                                           kept file's address when it was kept too. Answers { note: { id, title }, how }.
+    //                                           kept file's address when it was kept too. Answers { note: { id, title }, how };
+    //                                           with &make=0 it makes no note and answers { title, body, how } (a blank note fills itself).
     //   POST /api/file-words?file=<sha256>      the same for a file already kept here (a picture's Lift the words)
     if (url.pathname === '/api/file-words') {
       const command = wordsReader();
@@ -629,7 +630,7 @@ export function startServer({
           res.setHeader('Connection', 'close');
           return sendJson(res, 413, { error: `A file can be at most ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB.` });
         }
-        return sendJson(res, 201, await wordsNoteFromUpload(db, dataDir, req, { name: decoded, type: req.headers['content-type'], original: url.searchParams.get('original'), command }));
+        return sendJson(res, 201, await wordsNoteFromUpload(db, dataDir, req, { name: decoded, type: req.headers['content-type'], original: url.searchParams.get('original'), command, make: url.searchParams.get('make') !== '0' }));
       } catch (err) {
         if (err.status) return sendJson(res, err.status, { error: err.message });
         throw err;

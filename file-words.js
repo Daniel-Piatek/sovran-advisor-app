@@ -7,7 +7,8 @@
 //     the computer. Where nothing can read them (not a Mac), the page doesn't ask and just keeps the file, as before.
 //   - The note is a normal note: named after the file, its first line says which file the words came from (with a link to
 //     the original when it was kept), and a scan or picture says "check the words", since a few may come out wrong. A PDF
-//     of more than one page gets a heading for each page.
+//     of more than one page gets a heading for each page. Dropped on a blank new note, the words fill that note instead
+//     and it takes the file's name (D, 14 Dec 2026), so there is no second note.
 //   - Highlights and comments go on the note; the original file stays as it was.
 
 import fs from 'node:fs';
@@ -105,15 +106,19 @@ export function noteBody({ name, pages, how, original = null, picture = false })
   return `${lines.join('\n')}\n`;
 }
 
-// Reads one file on disk and makes its note. Answers { note, how }.
-export async function wordsNote(db, file, { name, type, original = null, command }) {
+// Reads one file on disk and makes its note. Answers { note, how }. With make false no note is made: it answers
+// { title, body, how }, for a blank new note that takes the words itself (D, 14 Dec 2026).
+export async function wordsNote(db, file, { name, type, original = null, command, make = true }) {
   const { pages, how } = await readWords(file, { command });
-  const note = createNote(db, { title: titleOf(name), body: noteBody({ name, pages, how, original, picture: !isPdf(type, name) }) });
+  const title = titleOf(name);
+  const body = noteBody({ name, pages, how, original, picture: !isPdf(type, name) });
+  if (!make) return { title, body, how };
+  const note = createNote(db, { title, body });
   return { note: { id: note.id, title: note.title }, how };
 }
 
 // A file sent to the server (the request itself): kept only while it is read, in data/reading, then removed.
-export async function wordsNoteFromUpload(db, dataDir, stream, { name, type, original = null, command, maxBytes = MAX_READ_BYTES }) {
+export async function wordsNoteFromUpload(db, dataDir, stream, { name, type, original = null, command, make = true, maxBytes = MAX_READ_BYTES }) {
   if (!isReadable(type, name)) throw fail(415, 'Only the words of a PDF or a picture can be read.');
   const dir = path.join(dataDir, 'reading');
   fs.mkdirSync(dir, { recursive: true });
@@ -129,7 +134,7 @@ export async function wordsNoteFromUpload(db, dataDir, stream, { name, type, ori
   try {
     await pipeline(stream, count, fs.createWriteStream(file));
     if (!size) throw fail(400, 'The file is empty.');
-    return await wordsNote(db, file, { name, type, original, command });
+    return await wordsNote(db, file, { name, type, original, command, make });
   } finally {
     fs.rmSync(file, { force: true });
   }

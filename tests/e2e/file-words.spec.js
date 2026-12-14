@@ -85,6 +85,36 @@ test('a picture is kept as it is by default, and Lift the words under it makes t
   expect(await bodyOf(app, made.id)).toMatch(/Read from a picture: check the words/);
 });
 
+test('a blank new note takes the words itself and the file\'s name: no second note', async ({ page, app }) => {
+  const blank = await app.createNote({});
+  await page.goto(`${app.url}/notes/${blank.id}`);
+  await dropFile(page.getByLabel('Text'), { name: 'Gene Key 52.pdf', type: 'application/pdf', base64: b64('SIDDHI STILLNESS\fPage two words') });
+  const box = page.getByRole('dialog');
+  await box.getByText('Make a note of its words only').click();
+  await box.getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByLabel('Title')).toHaveValue('Gene Key 52');
+  await expect(page.getByLabel('Text')).toContainText('SIDDHI STILLNESS');
+  await expect(page.getByLabel('Text').locator('a.page-link')).toHaveCount(0);
+  await expect.poll(async () => (await (await fetch(`${app.url}/api/notes/${blank.id}`)).json()).title).toBe('Gene Key 52');
+  const body = await bodyOf(app, blank.id);
+  expect(body).toMatch(/^Words from \*Gene Key 52\.pdf\*/);
+  expect(body).toContain('## Page 2');
+  const all = await (await fetch(`${app.url}/api/notes`)).json();
+  expect(all).toHaveLength(1);
+});
+
+test('a blank new note with the PDF kept too: the file card first, then the words', async ({ page, app }) => {
+  const blank = await app.createNote({});
+  await page.goto(`${app.url}/notes/${blank.id}`);
+  await dropFile(page.getByLabel('Text'), { name: 'Handout.pdf', type: 'application/pdf', base64: b64('Kept and read') });
+  await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByLabel('Title')).toHaveValue('Handout');
+  await expect(page.getByLabel('Text').locator('.file-card-name')).toHaveText('Handout.pdf');
+  await expect(page.getByLabel('Text')).toContainText('Kept and read');
+  await expect.poll(() => bodyOf(app, blank.id)).toMatch(/^\[Handout\.pdf\]\(\/files\/[0-9a-f]{64}\)\n\nWords from \*Handout\.pdf\* · \[Open the original\]/);
+  expect(await (await fetch(`${app.url}/api/notes`)).json()).toHaveLength(1);
+});
+
 test('Cancel adds nothing', async ({ page, app }) => {
   const note = await app.createNote({ title: 'Nothing', body: 'Here' });
   await page.goto(`${app.url}/notes/${note.id}`);
