@@ -5326,6 +5326,10 @@ html[data-theme="dark"] .qd-pill-gc { color: var(--qd-advisor); border-color: va
 .qd-prac-words b { color: var(--qd-on); font-size: var(--text-base); font-family: var(--font-ui); }
 .qd-new { color: var(--qd-pattern); font-weight: var(--weight-bold); font-size: var(--text-xs); }
 .qd-how { color: var(--qd-on); text-decoration: underline; font-size: var(--text-sm); }
+/* The practice's own words, full width under its row, in line with its name; the stripe runs down beside them */
+.qd-prac-how { grid-column: 1 / -1; margin: 0; padding: var(--space-2) 0 0 var(--space-3); border-left: 4px solid var(--k, var(--qd-on)); max-width: 48rem; white-space: pre-line; font-size: var(--text-sm); line-height: var(--line-height-short); color: var(--qd-on-muted); }
+.qd-prac-how-pic { padding-left: calc(var(--space-3) * 2 + 2.75rem); }
+.qd-how-words { margin: 0 0 var(--space-4); white-space: pre-line; line-height: 1.44; color: var(--qd-on-muted); }
 .qd-cell { display: flex; justify-content: center; gap: var(--space-1); padding: var(--space-2) 0; border-radius: var(--radius-md); }
 .qd-cell.qd-today { background: var(--qd-raised); }
 /* A short upright line between one day's rings and the next (the owner, 28 Nov), not top to bottom like a spreadsheet. */

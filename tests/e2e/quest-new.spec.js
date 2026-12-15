@@ -22,7 +22,7 @@ const WEEKS = [
     group: 'SQ01', number: 1, title: 'Meeting the Tyrant', call_on: START, call: CALL, summary: 'We met the *Tyrant*.', replay_url: 'https://drive.google.com/x', transcript: TRANSCRIPT,
     films: [{ id: 'f1', title: 'Center of the Head', duration: 180, chapters: [{ at: 0, title: 'Start' }] },
       { id: 'f2', title: 'Anchoring', duration: 600, chapters: [{ at: 0, title: 'Finding your anchor' }, { at: 65, title: 'Coming back to it' }] }],
-    practices: [{ id: 'p1', name: 'STOP Training', per_day: 3, picture: 'stop', colour: '#C71F42', how_film: { id: 'h1', title: 'STOP Training with Daniel', duration: 300 } }],
+    practices: [{ id: 'p1', name: 'STOP Training', how: 'Anchor, Throne, Breathe.\nKeep returning to your Anchor.', per_day: 3, picture: 'stop', colour: '#C71F42', how_film: { id: 'h1', title: 'STOP Training with Daniel', duration: 300 } }],
     homework: [{ text: 'Write about one moment the Tyrant showed up.', where: 'journal', picture: 'tyrant' }, { text: 'Walk twenty minutes.', where: 'elsewhere' }],
   },
 ];
@@ -108,9 +108,12 @@ test.describe('the new Quest on the computer', () => {
     await page.reload();
     await expect(page.locator('.qd-cell').nth(2).locator('.qd-ring').nth(0)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('tab', { name: /Every day/ })).toHaveText('Every day 1/9');
+    // The words the guide wrote under the practice show under its row, line breaks kept (15 Dec 2026).
+    await expect(page.locator('.qd-prac-how')).toHaveText('Anchor, Throne, Breathe.\nKeep returning to your Anchor.', { useInnerText: true });
     // How to do it, and back to tick it.
     await page.getByRole('link', { name: 'How to do it ›' }).click();
     await expect(page.locator('.qd-howh')).toHaveText('STOP Training');
+    await expect(page.locator('.qd-how-words')).toHaveText('Anchor, Throne, Breathe.\nKeep returning to your Anchor.', { useInnerText: true });
     await page.getByRole('link', { name: '‹ Complete it' }).click();
     await expect(page).toHaveURL(/\/quest\/week-1\/daily$/);
     expect(errors).toEqual([]);

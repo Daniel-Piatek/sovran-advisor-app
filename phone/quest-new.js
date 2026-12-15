@@ -458,7 +458,9 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
         p.picture ? el('img', { class: p.picture === 'stop' ? 'qn-ico' : 'qn-fig', src: pictureSrc(p.picture), alt: '' }) : null,
         el('div', { class: 'qn-prac-words' }, el('span', { class: 'qn-kl' }, titleCase(p.name)),
           el('span', { class: 'qn-sub' }, practiceLine({ ...p, per_day: perDay(w, p) }, true), isNew(p) ? el('span', { class: 'qn-new' }, 'New this week') : null), how),
-        el('div', { class: 'qn-rings' }, ...rings));
+        el('div', { class: 'qn-rings' }, ...rings),
+        // What the guide wrote under the practice, full width under the name and rings (D, 15 Dec 2026).
+        p.how ? el('p', { class: 'qn-prac-how' }, p.how) : null);
     });
     // The heading names the first and the last day shown, as the computer's does (29 Nov 2026).
     const first = DAYS[dateOf(days[0]).getDay()].toUpperCase(), last = DAYS[dateOf(days.at(-1)).getDay()].toUpperCase();
@@ -727,6 +729,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       top(back('Every day'), crumb('Sovran Quest · Every day')),
       el('h1', { class: 'qn-stoph' }, p.picture ? el('img', { src: pictureSrc(p.picture), alt: '' }) : null, p.name),
       el('p', { class: 'qn-detail' }, titleCase(practiceLine(p, false))),
+      p.how ? el('p', { class: 'qn-how-words' }, p.how) : null,
       el('div', { class: 'qn-panel qn-flat' },
         part('LISTEN ALONG', 'Daniel leads you through it.'),
         el('div', { class: 'qn-player', style: { '--k': p.colour || '#c71f42' } },

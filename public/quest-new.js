@@ -351,7 +351,10 @@ function dailyTab(w) {
           'aria-label': `${p.name}, ${DAYS[dateOf(d).getDay()]}, time ${i + 1}${i < n ? ', done' : ''}`,
           onclick: () => tick(w, d, p, i + 1 <= n ? i : i + 1),
         }, i < n ? '✓' : p.per_day > 1 ? String(i + 1) : '')));
-      }))));
+      }),
+      // What the guide wrote under the practice in Quest weeks ("How to do it, in a line or two"), under its row, line
+      // breaks kept (D, 15 Dec 2026: "I need that additional information to also be visible").
+      p.how ? el('p', { class: `qd-prac-how${picture(p.picture) ? ' qd-prac-how-pic' : ''}` }, p.how) : null)));
   const range = `${DAYS[dateOf(days[0]).getDay()]} to ${DAYS[dateOf(days.at(-1)).getDay()]}`.toUpperCase(); // the days shown, as go Sovran's heading (29 Nov 2026)
   return [part(`THE DAILY PRACTICE, ${range}`, 'Tick each time you do it.'), grid, rule(), el('p', { class: 'qd-foot' }, 'Your ticks show on go Sovran and Sovran Central.')];
 }
@@ -512,6 +515,7 @@ function drawHow(w, id) {
     el('p', { class: 'qd-eyebrow' }, `WEEK ${w.number} · EVERY DAY · ${practiceLine(p).toUpperCase()}`),
     el('h1', { class: 'qd-title qd-h1 qd-howh' }, picture(p.picture) ? el('img', { src: picture(p.picture), alt: '' }) : null, p.name),
     el('div', { class: 'qd-panel qd-narrow' },
+      p.how ? el('p', { class: 'qd-how-words' }, p.how) : null,
       part('LISTEN ALONG', 'Daniel leads you through it.'),
       el('div', { class: 'qd-player', style: safeColour(p.colour) ? `--k: ${safeColour(p.colour)}` : null },
         el('div', { class: 'qd-rowp' }, play, el('div', {}, el('b', {}, f.title), el('small', {}, `Audio · ${clock(f.duration)}`))),

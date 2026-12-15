@@ -166,7 +166,7 @@ const NEW_WEEKS = [
   { ...WEEKS[0], call_on: dayAgo(7), call: CALL,
     films: [{ id: 'f1', title: 'Welcome to Week 2', duration: 360, chapters: [] },
       { id: 'f2', title: 'Meeting the Tyrant', duration: 2520, chapters: [{ at: 0, title: 'The War Inside' }, { at: 360, title: 'Where the Tyrant Comes From' }] }],
-    practices: [{ id: 'p1', name: 'STOP Training', how: '', per_day: 3, picture: 'stop', colour: '#C71F42' }] },
+    practices: [{ id: 'p1', name: 'STOP Training', how: 'Anchor, Throne, Breathe.\nKeep returning to your Anchor.', per_day: 3, picture: 'stop', colour: '#C71F42' }] },
   { ...WEEKS[1], call_on: dayAgo(14), call: CALL, practices: [{ id: 'p1', name: 'STOP Training', how: '', per_day: 3, picture: 'stop', colour: '#C71F42' }] },
   { number: 3, title: 'Not yet', call_on: dayAgo(-7), opens_at: new Date(Date.now() + 7 * 86_400_000).toISOString(), homework: [] }, // never shown before it opens
 ];
@@ -214,6 +214,8 @@ test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the c
     // The heading names the first and last day shown (the week began on its Monday call; the test's call date moves).
     const dayName = (n) => ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][new Date(`${dayAgo(7)}T12:00:00`).getDay() + n > 6 ? (new Date(`${dayAgo(7)}T12:00:00`).getDay() + n) % 7 : new Date(`${dayAgo(7)}T12:00:00`).getDay() + n];
     await expect(page.locator('.qn-ph b').filter({ hasText: 'THE DAILY PRACTICE' })).toHaveText(`THE DAILY PRACTICE, ${dayName(0)} TO ${dayName(4)}`);
+    // The words the guide wrote under the practice show under it, line breaks kept (15 Dec 2026).
+    await expect(page.locator('.qn-prac-how')).toHaveText('Anchor, Throne, Breathe.\nKeep returning to your Anchor.', { useInnerText: true });
     await page.locator('.qn-d').first().click();
     const first = page.getByRole('button', { name: 'STOP Training: time 1' });
     await first.click();
