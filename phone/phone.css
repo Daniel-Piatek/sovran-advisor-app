@@ -545,7 +545,7 @@ body.in-qn .page { padding-bottom: 0; }
 .qn-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.75rem; line-height: 1.36; color: var(--qn-quiet); margin: 2px 0 0; }
 .qn-key i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6); }
 .qn-dayname { margin: 6px 0 0; font-family: var(--ui); font-weight: 700; font-size: 0.9375rem; letter-spacing: 0.02em; color: var(--qn-heading); }
-.qn-prac { display: flex; gap: 10px; align-items: center; border-radius: 16px; padding: 12px 14px 12px 18px; background: var(--qn-soft); box-shadow: inset 6px 0 0 var(--k); }
+.qn-prac { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-radius: 16px; padding: 12px 14px 12px 18px; background: var(--qn-soft); box-shadow: inset 6px 0 0 var(--k); }
 .qn-prac .qn-ico { flex: none; width: 42px; height: 42px; object-fit: contain; }
 .qn-prac .qn-fig { flex: none; width: 44px; height: 56px; margin: -8px 0 -4px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.9)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35)); }
 .qn-prac-words { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
@@ -554,6 +554,8 @@ body.in-qn .page { padding-bottom: 0; }
 .qn-new { display: inline-block; margin-left: 6px; border-radius: 999px; padding: 1px 7px; background: var(--yellow); color: var(--charcoal); font-family: var(--ui); font-weight: 700; font-size: 0.65625rem; vertical-align: 1px; }
 .qn-how { border: 0; background: none; padding: 2px 0; color: var(--qn-on); text-decoration: underline; font-family: var(--ui); font-weight: 500; font-size: 0.78125rem; cursor: pointer; }
 .qn-rings { flex: none; display: flex; gap: 7px; }
+.qn-prac-how { flex: 0 0 100%; margin: 0; white-space: pre-line; font-size: 0.8125rem; line-height: 1.36; color: var(--qn-quiet); }
+.qn-how-words { margin: 0 0 12px; white-space: pre-line; font-size: 0.875rem; line-height: 1.44; color: var(--qn-quiet); }
 .qn-ring { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.55); background: none; color: var(--qn-quiet); display: grid; place-items: center; padding: 0; font-family: var(--ui); font-weight: 500; font-size: 0.75rem; cursor: pointer; position: relative; }
 .qn-ring::after { content: ""; position: absolute; inset: -8px; } /* a finger-sized place to tap */
 .qn-ring[aria-pressed="true"] { background: var(--k); border-color: rgba(255, 255, 255, 0.85); color: var(--white); font-size: 0.8125rem; }
