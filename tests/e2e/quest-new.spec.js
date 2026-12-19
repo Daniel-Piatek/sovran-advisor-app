@@ -23,7 +23,7 @@ const WEEKS = [
     films: [{ id: 'f1', title: 'Center of the Head', duration: 180, chapters: [{ at: 0, title: 'Start' }] },
       { id: 'f2', title: 'Anchoring', duration: 600, chapters: [{ at: 0, title: 'Finding your anchor' }, { at: 65, title: 'Coming back to it' }] }],
     practices: [{ id: 'p1', name: 'STOP Training', how: 'Anchor, Throne, Breathe.\nKeep returning to your Anchor.', per_day: 3, picture: 'stop', colour: '#C71F42', how_film: { id: 'h1', title: 'STOP Training with Daniel', duration: 300 } }],
-    homework: [{ text: 'Write about one moment the Tyrant showed up.', where: 'journal', picture: 'tyrant' }, { text: 'Walk twenty minutes.', where: 'elsewhere' }],
+    homework: [{ text: 'Write about one moment the Tyrant showed up.', where: 'journal', picture: 'tyrant' }, { text: 'Walk twenty minutes.', where: 'elsewhere', how: 'No phone.\nJust walk.', how_film: { id: 'h2', title: 'Walking with Daniel', duration: 240 } }],
   },
 ];
 
@@ -126,6 +126,25 @@ test.describe('the new Quest on the computer', () => {
     await page.locator('.qd-card').nth(1).getByRole('button', { name: 'Done' }).click();
     await page.reload();
     await expect(page.locator('.qd-card').nth(1).getByRole('button', { name: 'Done' })).toHaveAttribute('aria-pressed', 'true');
+    expect(errors).toEqual([]);
+  });
+
+  test('this week: a piece of homework has its How to do it words and film, as a daily practice has (20 Dec 2026)', async ({ page }) => {
+    const errors = errorsOf(page);
+    await page.goto(`${app.url}/quest/week-1/homework`);
+    await expect(page.locator('.qd-card').nth(0).locator('.qd-card-how')).toHaveCount(0);
+    await expect(page.locator('.qd-card').nth(0).getByRole('link', { name: 'How to do it ›' })).toHaveCount(0);
+    const card = page.locator('.qd-card').nth(1);
+    await expect(card.locator('.qd-card-how')).toHaveText('No phone.\nJust walk.', { useInnerText: true });
+    await card.getByRole('link', { name: 'How to do it ›' }).click();
+    await expect(page).toHaveURL(/\/quest\/week-1\/homework\/2\/how$/);
+    await expect(page.locator('.qd-eyebrow')).toHaveText('WEEK 1 · THIS WEEK · HOMEWORK 2');
+    await expect(page.locator('.qd-howh')).toHaveText('Walk twenty minutes.');
+    await expect(page.locator('.qd-how-words')).toHaveText('No phone.\nJust walk.', { useInnerText: true });
+    await expect(page.locator('.qd-player b')).toHaveText('Walking with Daniel');
+    await page.getByRole('link', { name: '‹ Mark it done' }).click();
+    await expect(page).toHaveURL(/\/quest\/week-1\/homework$/);
+    await expect(page.locator('body')).not.toContainText(/\bnull\b|\bundefined\b/);
     expect(errors).toEqual([]);
   });
 

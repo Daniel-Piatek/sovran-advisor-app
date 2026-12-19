@@ -82,6 +82,7 @@ const hourWords = (date) => { const h = date.getHours(); const m = date.getMinut
 const short = (text, n = 140) => { const t = String(text).replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
 const titleCase = (s) => String(s ?? '').toUpperCase();
+const shortName = (s, n = 80) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const pictureSrc = (key) => (key ? `brand/quest/${key}.png` : '');
 // A phone held sideways: the same test as the landscape rule in phone.css.
 const SIDEWAYS = '(orientation: landscape) and (max-height: 540px)';
@@ -581,6 +582,9 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
         return el('div', { class: `qn-card${kind ? ' qn-kind' : ''}${pic ? ' qn-has-fig' : ''}`, style: kind ? { '--k': kind.colour } : null },
           el('span', { class: 'qn-num' }, String(i + 1)),
           el('div', { class: 'qn-card-words' }, kind ? el('span', { class: 'qn-kindl' }, kind.label) : null, el('div', { class: 'qn-rich' }, ...richText(h.text)),
+            // How to do it, as a daily practice has it (D, 20 Dec 2026: "the same fields as the 'Every day'").
+            h.how ? el('p', { class: 'qn-card-how' }, h.how) : null,
+            h.how_film ? el('button', { type: 'button', class: 'qn-how qn-card-howlink', onclick: () => go({ s: 'how', week: w.number, homework: i + 1, tab: 'homework' }) }, 'How to do it ›') : null,
             el('button', { type: 'button', class: 'qn-tk', 'aria-pressed': String(done), onclick: () => doneHomework(w, i + 1, !done) }, el('i', {}, done ? '✓' : ''), 'Done')),
           pic ? el('img', { class: 'qn-stand', src: pictureSrc(pic), alt: '' }) : null);
       }),
@@ -703,10 +707,13 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   }
   function stopPlayer() { player?.stop(); player = null; }
 
-  // ---- 11: How to do it ----
+  // ---- 11: How to do it (a practice's, or a piece of homework's, 2026-12-20) ----
   function drawHow() {
     const w = weekOf(where.week);
-    const p = (w.practices ?? []).find((x) => x.id === where.practice);
+    const homework = Number.isInteger(where.homework);
+    const h = homework ? (w.homework ?? [])[where.homework - 1] : null;
+    const p = homework ? h && { ...h, name: shortName(plainText(h.text)), colour: KINDS[h.where]?.colour ?? '', picture: h.where === 'report' ? 'pattern' : h.picture }
+      : (w.practices ?? []).find((x) => x.id === where.practice);
     if (!p?.how_film) return drawWeek();
     const f = p.how_film;
     const audio = el('video', { class: 'qn-hidden-video', playsinline: true, preload: 'metadata' });
@@ -726,17 +733,17 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       line.addEventListener('click', (e) => { const r = line.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * (audio.duration || f.duration); });
     } else play.addEventListener('click', () => say('Sample: your STOP Training audio plays here.'));
     return [
-      top(back('Every day'), crumb('Sovran Quest · Every day')),
+      top(back(homework ? 'This week' : 'Every day'), crumb(homework ? 'Sovran Quest · This week' : 'Sovran Quest · Every day')),
       el('h1', { class: 'qn-stoph' }, p.picture ? el('img', { src: pictureSrc(p.picture), alt: '' }) : null, p.name),
-      el('p', { class: 'qn-detail' }, titleCase(practiceLine(p, false))),
+      el('p', { class: 'qn-detail' }, homework ? `HOMEWORK ${where.homework}` : titleCase(practiceLine(p, false))),
       p.how ? el('p', { class: 'qn-how-words' }, p.how) : null,
       el('div', { class: 'qn-panel qn-flat' },
         part('LISTEN ALONG', 'Daniel leads you through it.'),
         el('div', { class: 'qn-player', style: { '--k': p.colour || '#c71f42' } },
           el('div', { class: 'qn-rowp' }, play, el('div', {}, el('b', {}, f.title), el('small', {}, `Audio · ${clock(f.duration)}`))),
           line, el('div', { class: 'qn-ptm' }, at, length), audio),
-        part('COMPLETE YOUR TRAINING SESSION', 'Make sure to mark your practice complete.'),
-        el('button', { type: 'button', class: 'qn-backbtn', onclick: () => history.back() }, '‹ Complete it')),
+        homework ? part('MARK YOUR HOMEWORK DONE', 'Tick Done on This week.') : part('COMPLETE YOUR TRAINING SESSION', 'Make sure to mark your practice complete.'),
+        el('button', { type: 'button', class: 'qn-backbtn', onclick: () => history.back() }, homework ? '‹ Mark it done' : '‹ Complete it')),
     ];
   }
 

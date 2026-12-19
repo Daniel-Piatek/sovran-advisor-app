@@ -5350,6 +5350,7 @@ html[data-theme="dark"] .qd-pill-gc { color: var(--qd-advisor); border-color: va
 .qd-rich > :last-child { margin-bottom: 0; }
 .qd-rich ul, .qd-rich ol { margin: 0 0 var(--space-2); padding-left: var(--space-6); }
 .qd-rich a { color: inherit; text-decoration: underline; }
+.qd-card-how { margin: 0; white-space: pre-line; font-size: var(--text-sm); line-height: var(--line-height-short); color: var(--qd-on-muted); }
 .qd-card-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-top: var(--space-1); }
 .qd-tk { display: inline-flex; align-items: center; gap: var(--space-2); background: none; border: 0; padding: 0; color: var(--qd-on); font: inherit; font-size: var(--text-sm); cursor: pointer; }
 .qd-tk i { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--qd-on-muted); display: grid; place-items: center; font-style: normal; font-size: var(--text-xs); }

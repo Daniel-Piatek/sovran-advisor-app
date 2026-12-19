@@ -312,7 +312,10 @@ export async function questPage(db) {
         homework: (w.homework ?? []).map((h, i) => {
           const work = workOf(db, key, i + 1);
           const done = isDone(db, key, i + 1);
-          return { piece: i + 1, text: h.text, plain: plainWords(String(h.text ?? '')), where: [...WHERE, 'report', 'life'].includes(h.where) ? h.where : 'elsewhere', picture: typeof h.picture === 'string' ? h.picture : '', label: labelOf(w.number, i + 1), done, work, ...standing(done, work) };
+          return { piece: i + 1, text: h.text, plain: plainWords(String(h.text ?? '')), where: [...WHERE, 'report', 'life'].includes(h.where) ? h.where : 'elsewhere', picture: typeof h.picture === 'string' ? h.picture : '',
+            // A line or two on how to do it, and its "How to do it" film, as a daily practice has them (2026-12-20).
+            how: typeof h.how === 'string' ? h.how : '', ...(h.how_film && typeof h.how_film === 'object' ? { how_film: h.how_film } : {}),
+            label: labelOf(w.number, i + 1), done, work, ...standing(done, work) };
         }),
       };
     }),

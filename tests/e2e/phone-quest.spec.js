@@ -171,6 +171,27 @@ const NEW_WEEKS = [
   { number: 3, title: 'Not yet', call_on: dayAgo(-7), opens_at: new Date(Date.now() + 7 * 86_400_000).toISOString(), homework: [] }, // never shown before it opens
 ];
 
+// A piece of homework has How to do it, as a daily practice has (D, 20 Dec 2026: "the same fields as the 'Every day'").
+test('a piece of homework shows its How to do it words, and its film opens as a practice\'s does', async ({ browser }, testInfo) => {
+  const withHow = [{ ...NEW_WEEKS[0], homework: NEW_WEEKS[0].homework.map((h, i) => (i === 1 ? { ...h, how: 'No phone.\nJust walk.', how_film: { id: 'h2', title: 'Walking with Daniel', duration: 240 } } : h)) }, ...NEW_WEEKS.slice(1)];
+  const { page, context, errors } = await phone(browser, testInfo, { guide: true, weeks: withHow });
+  try {
+    await page.locator('#quest-tile').click();
+    await page.locator('.qn-wl.qn-now').click();
+    await page.getByRole('tab', { name: /This week/ }).click();
+    await expect(page.locator('.qn-card-how')).toHaveText(['No phone.\nJust walk.'], { useInnerText: true });
+    await expect(page.locator('.qn-card').nth(0).getByRole('button', { name: 'How to do it ›' })).toHaveCount(0);
+    await page.locator('.qn-card').nth(1).getByRole('button', { name: 'How to do it ›' }).click();
+    await expect(page.locator('.qn-detail')).toHaveText('HOMEWORK 2');
+    await expect(page.locator('.qn-how-words')).toHaveText('No phone.\nJust walk.', { useInnerText: true });
+    await expect(page.locator('.qn-player b')).toHaveText('Walking with Daniel');
+    await page.getByRole('button', { name: '‹ Mark it done' }).click();
+    await expect(page.locator('.qn-card-how')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(/\bnull\b|\bundefined\b/);
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});
+
 // Daniel's own phone with real weeks (29 Nov 2026, the owner: "have mine mirror the students' experience"): the square
 // counts his Done as a student's does. His Done stays on his phone (his computer keeps no Done of his own).
 test('Daniel’s phone counts his Done under the Sovran Quest square, as a student’s does', async ({ browser }, testInfo) => {
