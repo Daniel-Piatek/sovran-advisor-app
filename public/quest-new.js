@@ -234,6 +234,7 @@ function draw(sub) {
   if ((m = sub.match(/^week-(\d+)\/transcript$/))) return drawCall(weekOf(Number(m[1])), true);
   if ((m = sub.match(/^week-(\d+)\/lesson\/([\w.:-]+)$/))) return drawLesson(weekOf(Number(m[1])), m[2]);
   if ((m = sub.match(/^week-(\d+)\/how\/([\w.:-]+)$/))) return drawHow(weekOf(Number(m[1])), m[2]);
+  if ((m = sub.match(/^week-(\d+)\/homework\/(\d+)\/how$/))) return drawHow(weekOf(Number(m[1])), Number(m[2]), true);
   m = sub.match(/^week-(\d+)(?:\/(daily|homework))?$/);
   return drawWeek(m ? weekOf(Number(m[1])) : current(), m?.[2] ?? 'lessons');
 }
@@ -390,8 +391,12 @@ function homeworkTab(w) {
       el('div', { class: 'qd-card-words' },
         kind ? el('span', { class: 'qd-kindl' }, kind.label) : null,
         el('div', { class: 'qd-rich' }, ...rich(h.text)),
+        // How to do it, as a daily practice has it (D, 20 Dec 2026: "the same fields as the 'Every day'"): the guide's
+        // line or two under the words, and its film behind "How to do it".
+        h.how ? el('p', { class: 'qd-card-how' }, h.how) : null,
         el('div', { class: 'qd-card-acts' }, done,
-          kind?.go ? el('button', { type: 'button', class: 'qd-go', onclick: () => startHomework(w, h) }, `${kind.go} ›`) : null)),
+          kind?.go ? el('button', { type: 'button', class: 'qd-go', onclick: () => startHomework(w, h) }, `${kind.go} ›`) : null,
+          h.how_film ? el('a', { class: 'qd-how', href: `/quest/week-${w.number}/homework/${h.piece}/how` }, 'How to do it ›') : null)),
       picture(pic) ? el('img', { class: 'qd-stand', src: picture(pic), alt: '' }) : null);
   }))];
 }
@@ -490,10 +495,12 @@ function loadHls() {
 }
 function stopPlayer() { player?.stop(); player = null; }
 
-// ---- How to do it: the practice's audio, then back to Every day to tick it ----
-function drawHow(w, id) {
-  const p = (w.practices ?? []).find((x) => x.id === id);
-  if (!p?.how_film) return drawWeek(w, 'daily');
+// ---- How to do it: the practice's audio, then back to Every day to tick it; or a piece of homework's, then back to
+// This week to mark it Done (2026-12-20) ----
+function drawHow(w, id, homework = false) {
+  const h = homework ? (w.homework ?? []).find((x) => x.piece === id) : null;
+  const p = homework ? h && { ...h, name: short(h.plain ?? h.text, 80), colour: KINDS[h.where]?.colour ?? '', picture: h.where === 'report' ? 'pattern' : h.picture } : (w.practices ?? []).find((x) => x.id === id);
+  if (!p?.how_film) return drawWeek(w, homework ? 'homework' : 'daily');
   document.title = `${p.name} · Sovran Quest`;
   const f = p.how_film;
   const audio = el('video', { class: 'qd-hidden-video', playsinline: true, preload: 'metadata' });
@@ -510,9 +517,9 @@ function drawHow(w, id) {
     line.addEventListener('click', (e) => { const r = line.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * (audio.duration || f.duration); });
   } else play.addEventListener('click', () => { note.textContent = 'Sample: your STOP Training audio plays here.'; });
   screen.replaceChildren(
-    crumbs(['Sovran Quest', '/quest'], [`Week ${w.number}`, `/quest/week-${w.number}`], ['Every day', `/quest/week-${w.number}/daily`]),
+    crumbs(['Sovran Quest', '/quest'], [`Week ${w.number}`, `/quest/week-${w.number}`], homework ? ['This week', `/quest/week-${w.number}/homework`] : ['Every day', `/quest/week-${w.number}/daily`]),
     preview(),
-    el('p', { class: 'qd-eyebrow' }, `WEEK ${w.number} · EVERY DAY · ${practiceLine(p).toUpperCase()}`),
+    el('p', { class: 'qd-eyebrow' }, homework ? `WEEK ${w.number} · THIS WEEK · HOMEWORK ${p.piece}` : `WEEK ${w.number} · EVERY DAY · ${practiceLine(p).toUpperCase()}`),
     el('h1', { class: 'qd-title qd-h1 qd-howh' }, picture(p.picture) ? el('img', { src: picture(p.picture), alt: '' }) : null, p.name),
     el('div', { class: 'qd-panel qd-narrow' },
       p.how ? el('p', { class: 'qd-how-words' }, p.how) : null,
@@ -521,8 +528,8 @@ function drawHow(w, id) {
         el('div', { class: 'qd-rowp' }, play, el('div', {}, el('b', {}, f.title), el('small', {}, `Audio · ${clock(f.duration)}`))),
         line, el('div', { class: 'qd-ptm' }, at, el('span', {}, clock(f.duration))), audio),
       note, rule(),
-      part('COMPLETE YOUR TRAINING SESSION', 'Tick it on Every day.'),
-      el('a', { class: 'qd-btn-light', href: `/quest/week-${w.number}/daily` }, '‹ Complete it')),
+      homework ? part('MARK YOUR HOMEWORK DONE', 'Tick Done on This week.') : part('COMPLETE YOUR TRAINING SESSION', 'Tick it on Every day.'),
+      el('a', { class: 'qd-btn-light', href: homework ? `/quest/week-${w.number}/homework` : `/quest/week-${w.number}/daily` }, homework ? '‹ Mark it done' : '‹ Complete it')),
   );
 }
 
