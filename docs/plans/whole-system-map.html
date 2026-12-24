@@ -104,7 +104,7 @@ summary:focus-visible{outline:2px solid var(--gold)}
 
 <div class="wrap">
 <header>
-  <div class="dates"><span class="badge">Living</span><span>Created 15 Nov 2026</span><span>Last updated 8 Dec 2026</span><span>Public copy: private Drive links and client codes removed</span><span>Shows what is <b>built today</b> and what is <b>planned</b></span></div>
+  <div class="dates"><span class="badge">Living</span><span>Created 15 Nov 2026</span><span>Last updated 24 Dec 2026</span><span>Public copy: private links, client codes and details of the Mac removed</span><span>Shows what is <b>built today</b> and what is <b>planned</b></span></div>
   <h1>The whole Sovran system</h1>
   <p class="lede">Every part, where it lives, and how it connects. Click any box: its connections light up and the panel tells you what it is, what it does and where it lives. Open the toggles to go deeper.</p>
   <div class="legend">
@@ -116,7 +116,16 @@ summary:focus-visible{outline:2px solid var(--gold)}
     <span><i class="sw retiring"></i>Being retired</span>
   </div>
   <div class="tools"><button class="tool" id="allBtn" aria-pressed="false">Show every connection</button></div>
-  <details class="changed"><summary>What changed since 1 Dec</summary><ul>
+  <details class="changed"><summary>What changed since 8 Dec (clean-up of 24 Dec)</summary><ul>
+   <li><b>Old estate:</b> retired. Only a small read-only set of its files remains, for the decode machine.</li>
+   <li><b>Decodes:</b> one switch makes them (16 Dec); a new person starts with one question (22 Dec).</li>
+   <li><b>New boxes:</b> Sovran Central on your own Mac, the background jobs, Live Sovran Brand and Codex.</li>
+   <li><b>Website workshop:</b> in daily use for design work; its newest work is now on GitHub.</li>
+   <li><b>GitHub:</b> 7 code homes; finished branches cleared; the old ICOR scratchpad archived.</li>
+   <li><b>Clean-up:</b> old settings, background jobs, test installs and old folders removed.</li>
+   <li><b>Numbers</b> brought up to date (24 Dec).</li>
+  </ul></details>
+  <details class="changed"><summary>Earlier: 1 to 8 Dec</summary><ul>
    <li><b>Decodes written new:</b> this week every SQ01 student's decodes are written on Sol (GPT 6.2, on your ChatGPT plan); after that, back to Claude. Human Design now carries its stored pieces word for word. 13 of 15 steps are ready; the finding aid and the sign-off are not yet.</li>
    <li><b>Library pieces online</b> (8 Dec): 3,241 stored pieces in force, and the Library reads them first.</li>
    <li><b>Meaning search</b> (2 Dec): the Library finds by meaning, not only by words. New box.</li>
@@ -157,14 +166,15 @@ summary:focus-visible{outline:2px solid var(--gold)}
 
 <section class="open" aria-labelledby="openh"><h2 id="openh">Still to decide</h2><ul>
 <li><b>Q45</b> Which reports: simplify to four things? <i>Parked by you.</i></li>
-<li><b>Decodes written new:</b> the finding aid and the sign-off still to prove, then each student's new decodes go in force; after this week, writing moves back to Claude. <i>Sovran Reports Rebuild project.</i></li>
+<li>✓ <b>Decodes written new:</b> one switch since 16 Dec (make_decode.py).</li>
+
 <li><b>Automatic sign-up (Q53):</b> decided, not built yet. <i>Phase E.</i></li>
 <li><b>Sovran Compass:</b> how it becomes a module, and how students and facilitators share its data. <i>3-D Model project.</i></li>
 <li><b>Later list:</b> backups off students' computers, better assistant answers from decodes. (Windows now works.) <i>Sovran Advisor project.</i></li>
 <li>✓ <b>The course in the app:</b> settled. The Quest now runs inside Sovran Central (29 Nov).</li>
 <li>✓ <b>Q52</b> Report files: both in Supabase behind the student's key and your copies on Drive. <i>Decided 16 Nov.</i></li>
 </ul></section>
-<p class="foot">Sources, read 8 Dec 2026: the sovran-machine repo (main and its newest branches), the student app's repo and its help pages, and the Supabase project sovran-library. Client codes only, no names. Dashed boxes are not decided yet.</p>
+<p class="foot">Sources, read 24 Dec 2026 for the clean-up (8 Dec before): the sovran-machine repo (main and its newest branches), the student app's repo and its help pages, and the Supabase project sovran-library. Client codes only, no names. Dashed boxes are not decided yet.</p>
 </div>
 
 <script>
@@ -199,15 +209,15 @@ const nodes = [
   role:["The start of everything. Nothing else runs until these details are in."],
   lives:["The form and payment live in GoHighLevel (your client system).","The details become a client folder on the Mac with a code (client- plus 12 letters and digits), never a name."],
   links:[P("Copy folder path, for Finder","/Users/danielpiatek/Sovran Machine/clients")],
-  more:[{t:"Today",b:["Library keys are still made by hand on your Mac.","The old estate still watches for new sign-ups (its job psd-intake-watch) until it is retired."]},
+  more:[{t:"Today",b:["Library keys are still made by hand on your Mac.","A new person starts with one question (python3 machine/new_client.py form); your plain yes runs the decode switch (your rule of 22 Dec)."]},
         {t:"Planned: automatic from purchase (your Q53, phase E)",b:["A purchase starts everything by itself: client folder, decode, keep, library upload, and the student's Library key.","Your one Approve tap is your consent and shows you the key once, for LastPass. After that only its fingerprint is kept.","The welcome email sends the key with the Start Here link, and says so if decodes aren't ready yet."]}]},
- {id:"decode",z:"line",n:2,t:"Decode",s:"3 decodes; a new way being built",st:"built",where:"Sovran Machine, on your Mac",
+ {id:"decode",z:"line",n:2,t:"Decode",s:"3 decodes, one switch",st:"built",where:"Sovran Machine, on your Mac",
   what:["Birth details in, three decodes out: Astrology, Human Design, Gene Keys."],
   role:["The base every report is made from, and what a person's own AI looks things up in. Written for machines, not read cover to cover."],
   lives:["Runs on your Mac by default (your Q51), or from a Claude thread. Uses your Claude plan, not a bill per use.","A person's decodes in force are only ever in clients/<code>/decodes/current/. Older ones go to archive/ and are never read unless you ask for one by name (your rule of 25 Nov)."],
   links:[L("Build plan",A.plan),L("README: where decodes live",A.repo+"#where-a-persons-decodes-live-current-and-archive-d-25-nov-2026")],
   more:[{t:"The steps today",b:["Chart: planets and gates worked out, free, 15 seconds.","Library passages placed, then the fresh sections written by a writer and a reviewer.","Checks: no names, chart facts right, nothing missing (Chiron and Black Moon Lilith included).","Keep, then an independent sign-off read (Q65). Reports refuse a decode that isn't signed."]},
-        {t:"Being built now: decodes written new",b:["See the box \"Decodes written new\" in the Mac zone."]}]},
+        {t:"One switch (16 Dec)",b:["A decode is made only by python3 machine/make_decode.py <code>: it checks the start, writes, checks, signs, puts in force and reports. Every other way refuses."]}]},
  {id:"keep",z:"line",n:3,t:"Keep",s:"not done until KEPT",st:"built",where:"Mac, project folder, Supabase",
   what:["Stores a finished decode or report in lasting places and reads every copy back."],
   role:["Your rule: nothing counts as done until it is kept."],
@@ -261,12 +271,12 @@ const nodes = [
   more:[{t:"Inside the folder",b:["machine/: the program.","library/: stored pieces written or revised for the new decodes.","reference/: a frozen copy of what it needs from the old estate.","clients/: each client's kept decodes and reports. Never on GitHub."]},
         {t:"Its checks",b:["One list of instruction sheets in force; sheets.py refuses a run if anything is off.","handed.py proves each step was handed its instructions and opened them (27 Nov).","No names, chart facts right, nothing left out, American English, cost cap."]},
         {t:"Where the work is done",b:["In the Sovran Reports Rebuild project, since this project closed."]}]},
- {id:"newdecode",z:"mac",t:"Decodes written new",s:"SQ01 students this week",st:"building",where:"Sovran Machine, being built",
+ {id:"newdecode",z:"mac",t:"Decodes written new",s:"one switch since 16 Dec",st:"built",where:"Sovran Machine",
   what:["The next version of the decodes: written fresh from the chart data, in plain words, from stored pieces (your decision of 24 and 25 Nov)."],
   role:["Will replace today's decodes once each is signed off. Each meaning is written once, stored, and used for everyone (\"assembled, not composed\")."],
-  lives:["Stored pieces in library/new/ in the repo, and online since 8 Dec (3,241 pieces in force).","This week the readings are written on Sol (GPT 6.2, high), on your ChatGPT plan, for every SQ01 student. Your words, 7 Dec: \"Beyond that, the idea would be to run it on Claude\".","Human Design carries its stored pieces word for word; only the glance, the centers as one, the channels, the Variables and the Synthesis are written per person.","Astrology on the shorter outline (about 47 readings a chart). Each reading lists the Library pieces it was written from."],
+  lives:["Stored pieces in library/new/ in the repo, and online since 8 Dec (3,241 pieces in force).","In the week of 8 Dec the SQ01 readings were written on Sol (GPT 6.2, high), on your ChatGPT plan.","Human Design carries its stored pieces word for word; only the glance, the centers as one, the channels, the Variables and the Synthesis are written per person.","Astrology on the shorter outline (about 47 readings a chart). Each reading lists the Library pieces it was written from."],
   links:[L("Stored pieces (GitHub)",A.repo+"/tree/main/library"),L("Sheets in force",A.repo+"#the-instruction-sheets-in-force")],
-  more:[{t:"Where it stands (8 Dec)",b:["13 of 15 steps are ready. Not yet: the finding aid and the sign-off, so no new decode is in force yet.","First sign-off read done on one student's decodes; the faults it found were fixed in the machine.","Before a reading is written again, Sol is asked what would stop the fault coming back, and you see the answer first."]}]},
+  more:[{t:"Where it stands (24 Dec)",b:["Since 16 Dec there is one way to write a decode: the switch make_decode.py, which also signs it and puts it in force.","A person's decodes in force are listed in clients/<code>/decodes/current/CURRENT.json."]}]},
  {id:"appdaniel",z:"mac",t:"APP Daniel",s:"your own app",st:"built",where:"Your Mac mini",
   what:["Your single home: notes, journal, people, tasks, planner, inbox, My Life, Mail, Writing Desk, Paperwork & Money, Assistant. Plus your Quest and student tools."],
   role:["Where you live day to day, read reports, and run the Quest and Group Circle."],
@@ -280,14 +290,22 @@ const nodes = [
   lives:["On your Mac. Threads reach it through Remote Control."],
   links:[L("Claude settings: skills","https://claude.ai/settings/capabilities")],
   more:[{t:"The skills",b:["Plate, Inbox, Transcribe, Digest a call, Wrap up, Write in my voice.","Plus Sovran skills: writing styles, screen design, student guides, explainer videos, thumbnails, voiceover, old rules."]}]},
- {id:"estate",z:"mac",t:"Old estate",s:"PKA-Live-Sovran",st:"retiring",where:"Your Mac mini, read only",
-  what:["The old machine with about 20 AI agents. Still runs today."],
-  role:["Keeps working until the new build is proven. Then archived (phase F, only on your yes). Frees about 28 GB."],
-  lives:["/Users/danielpiatek/PKA-Live-Sovran. Never changed by any new work.","Archiving it is now work for the Sovran Reports Rebuild project."],
-  links:[L("What it does",A.capture),P("Copy folder path, for Finder","/Users/danielpiatek/PKA-Live-Sovran")],
-  more:[{t:"Before it's archived",b:["Save its Conversation-Archive (your old Claude chats) to Google Drive.","Stop its nightly jobs.","Point the library's nightly copy at Sovran Machine instead."]}]},
-
- // ---- claude
+ {id:"estate",z:"mac",t:"Old estate",s:"small, read only",st:"built",where:"Your Mac mini, read only",
+  what:["A small set of files from the old estate that the decode machine still reads."],
+  role:["Read only: nothing is ever written there. The big old machine with its agents was retired on 24 Dec."],
+  lives:["On your Mac, read only. Its earlier full copy is archived."]},
+ {id:"central-mac",z:"mac",t:"Sovran Central on your Mac",s:"your own copy",st:"built",where:"Your Mac mini",
+  what:["Your own copy of the student app, beside APP Daniel."],
+  role:["Where you see and test what students see."],
+  lives:["Opened from its Dock icon, which starts it."]},
+ {id:"jobs",z:"mac",t:"Background jobs",s:"what runs by itself",st:"built",where:"Your Mac mini",
+  what:["APP Daniel's cloud copy, the inbox pull, the nightly Library copy and the Mac's own care."],
+  role:["Keep the cloud copies and the Library current without you doing anything."],
+  lives:["On your Mac. Old and failing jobs were removed on 24 Dec."]},
+ {id:"brand",z:"mac",t:"Live Sovran Brand",s:"the one brand library",st:"built",where:"Your Mac and GitHub",
+  what:["Colours, fonts, logos, characters, line spacing and the two writing styles."],
+  role:["The single source for any Live Sovran page, film, slide or client writing."],
+  lives:["On your Mac; GitHub live-sovran-brand (private)."]},
  {id:"plan",z:"claude",t:"Your Claude plan",s:"the writers and readers",st:"built",where:"Claude (your account)",
   what:["The AI that writes the fresh parts of decodes and reports, and answers in the apps."],
   role:["Fable 5.2, Opus 5.5 and Sonnet 5.5, each in a set role."],
@@ -303,13 +321,17 @@ const nodes = [
   role:["Spread the work so your Claude weekly limit lasts. Claude reads and checks what they write."],
   lives:["Sol and Duet on your own plans. OpenAI's key is kept only in Supabase."],
   links:[L("ChatGPT","https://chatgpt.com")]},
+ {id:"codex",z:"claude",t:"Codex",s:"OpenAI's coding helper",st:"built",where:"Your Mac mini",
+  what:["Codex on your Mac, on your ChatGPT plan, used for some builds."],
+  role:["Follows each folder's own rules."],
+  lives:["On your Mac."]},
  {id:"styles",z:"claude",t:"Two writing styles",s:"Evocative and Descriptive",st:"built",where:"Repo, machine/styles/",
   what:["Evocative: mirrors the person back. Descriptive: direct and practical."],
   role:["Pattern is Evocative. Assistant answers are Descriptive unless asked to go deeper."],
   lives:["Two short files in the repo, and your page."],
   links:[L("The two styles",A.styles),L("GitHub folder",A.repo+"/tree/main/machine/styles")]},
  {id:"projects",z:"claude",t:"Claude projects and pages",s:"where the work is talked through",st:"built",where:"claude.ai",
-  what:["Sovran Reports Rebuild: decodes for 10 clients, the reports, archiving the old estate.","Sovran Advisor: builds both apps.","3-D Model: the Sovran Compass.","Design: your new Claude Code project.","Systems Clean-up & New Start (this one): closed 25 Nov."],
+  what:["Sovran Reports Rebuild: decodes for 10 clients, the reports, archiving the old estate.","Sovran Advisor: builds both apps.","3-D Model: the Sovran Compass.","Design: your new Claude Code project.","Systems Clean-up & New Start (this one): open again for the clean-up of 24 Dec."],
   role:["Where you ask for work and read results."],
   lives:["claude.ai, with pages (like this one) as artifacts."],
   links:[L("Claude Code projects","https://claude.ai/code"),L("Progress page (closed)",A.progress),L("Rules page",A.rules)]},
@@ -320,14 +342,14 @@ const nodes = [
   role:["The shared knowledge everything draws on, and what a student's AI looks things up in."],
   lives:["Supabase project sovran-library, the library tables. Read only for the machine."],
   links:[L("Open in Supabase",A.supaT)],
-  more:[{t:"How it's filled",b:["Passages: a nightly copy from the old estate today; from Sovran Machine when done.","New pieces: uploaded from Sovran Machine; the Library reads the pieces in force first (8 Dec).","Decodes: uploaded from APP Daniel, only from decodes/current/, and only with a reading note and a permission record."]}]},
+  more:[{t:"How it's filled",b:["Passages: a nightly copy at 3 AM from Sovran Machine's frozen reference folder (3,929 passages; nothing new since 8 Nov).","New pieces: uploaded from Sovran Machine; the Library reads the pieces in force first (8 Dec).","Decodes: uploaded from APP Daniel, only from decodes/current/, and only with a reading note and a permission record."]}]},
  {id:"tables",z:"cloud",t:"The machine's own tables",s:"kept decodes, reports",st:"built",where:"Supabase › sovran_machine",
-  what:["kept_decodes (83 rows), reports (15 final), library_pieces (3,241 in force), search_pieces (35,326 meaning fingerprints), report sections (210) and report files (70)."],
+  what:["kept_decodes (80 rows), reports, library_pieces (about 3,450), search_pieces (about 26,400 meaning fingerprints), report sections (198) and report files (54). Since 20 Dec also the outside_methods tables (cosmic codes)."],
   role:["The record that things are kept, and the source the apps show reports from."],
   lives:["Supabase project sovran-library, its own sovran_machine section."],
   links:[L("Open in Supabase",A.supaT)]},
  {id:"search",z:"cloud",t:"Meaning search",s:"finds by meaning, not only words",st:"built",where:"Supabase › sovran_machine",
-  what:["Every meaning, teaching and decode section has a fingerprint of what it means (35,326 so far)."],
+  what:["Every meaning, teaching and decode section has a fingerprint of what it means (about 26,400 on 24 Dec)."],
   role:["Lets a student's AI find the right passage from how they put a question. Gate and key numbers still match exactly first."],
   lives:["Fingerprints made by OpenAI (text-embedding-3-small), refreshed every night.","Live since 2 Dec. Supabase plan upgraded to Pro for it."],
   links:[L("Search plan page","https://claude.ai/artifact/6RxaiT2npeXVJrSHpRJ21X"),L("Open in Supabase",A.supaT)]},
@@ -347,13 +369,11 @@ const nodes = [
   role:["Lets Claude on the web read your notes and tasks, and drop things in your Inbox."],
   lives:["Supabase, private to you. Connector \"Daniel App\" in claude.ai."],
   links:[L("Connectors","https://claude.ai/settings/connectors")]},
- {id:"platform",z:"cloud",t:"live-sovran-platform",s:"draft public website",st:"pending",where:"Separate Supabase project",
-  what:["A draft of a public course website (Next.js), with its own Supabase project."],
-  role:["Not used by the apps. The Quest now runs inside Sovran Central instead."],
-  lives:["Code on your Mac (~/Live-Sovran-Platform) and GitHub. Last code change 30 Sep.","Database password reset by you on 1 Dec (Q61)."],
-  links:[L("Open in Supabase",A.platform),P("Copy folder path, for Finder","/Users/danielpiatek/Live-Sovran-Platform")]},
-
- // ---- people
+ {id:"platform",z:"cloud",t:"Website and design workshop",s:"in daily use",st:"building",where:"Your Mac; its own Supabase project",
+  what:["Design work for the website, Sovran Compass, the Quest pages, the 2027 curriculum and the teaching videos."],
+  role:["Your design workshop. Its own Supabase project is not used by the apps."],
+  lives:["On your Mac, with its code on GitHub (live-sovran-platform, private)."],
+  links:[L("Open in Supabase",A.platform)]},
  {id:"sa",z:"people",t:"Sovran Central",s:"the student app, on their computer",st:"built",where:"Each student's own computer",
   what:["The private student app (its assistant is Sovran Advisor): Journal, Notes, People, Inbox, Assistant, Library, Reports, Quest, Group Circle, Tell Daniel, help pages and tour films."],
   role:["Where a student does the Quest, reads their reports and talks to their own AI."],
@@ -405,15 +425,15 @@ const nodes = [
   role:["Lets films play in the app and on phones without storing them on anyone's computer."],
   lives:["Mux account; its signing key is kept in your Mac's Keychain."],
   links:[L("Mux dashboard","https://dashboard.mux.com")]},
- {id:"github",z:"store",t:"GitHub",s:"3 code homes",st:"built",where:"github.com",
-  what:["The code for the machine and both apps, with full history. Never any client or student data."],
+ {id:"github",z:"store",t:"GitHub",s:"7 code homes",st:"built",where:"github.com",
+  what:["The code for the machine, the apps, the website, the brand and more, with full history. Never any client or student data."],
   role:["The master copy of the code. Students press Update; you press Release."],
-  lives:["sovran-machine (private): decodes and reports, plus the library door.","sovran-advisor (private, branch app-daniel-mac): APP Daniel.","sovran-advisor-app (public): Sovran Central and go Sovran, with plans in docs/plans."],
-  links:[L("sovran-machine",A.repo),L("sovran-advisor-app",A.sa)]},
+  lives:["sovran-machine (private): decodes and reports, plus the library door.","sovran-advisor (private, branch app-daniel-mac): APP Daniel.","sovran-advisor-app (public): Sovran Central and go Sovran, with plans in docs/plans.","live-sovran-platform, live-sovran-brand, meta-framework-model, hero-quest-teaching-videos (private).","icor-for-life-scratchpad (public): archived 24 Dec.","216 finished branches were cleared on 24 Dec."],
+  links:[L("sovran-machine",A.repo),L("sovran-advisor-app",A.sa),L("All repositories","https://github.com/Daniel-Piatek?tab=repositories")]},
  {id:"backups",z:"store",t:"Backups",s:"Time Machine and Backblaze",st:"built",where:"Your Mac",
-  what:["Two backups of the whole Mac."],
+  what:["Two backups of the Mac."],
   role:["Protect the client folders, APP Daniel's data and everything else on the Mac."],
-  lives:["Time Machine and Backblaze online backup. Mac restarted and macOS updated 1 Dec (Q58)."],
+  lives:["Time Machine and Backblaze online backup."],
   links:[L("Backblaze","https://secure.backblaze.com/user_overview.htm")]},
 ];
 
@@ -422,22 +442,24 @@ const edges = [
  ["decode","machine","runs in"],["newdecode","decode","replaces, on your yes",1],["newdecode","machine","built in"],["hypergate","newdecode","source material"],["newdecode","arch","groundwork",1],
  ["keep","machine","copy 1"],["keep","tables","record row"],["reportsline","machine","built in"],
  ["machine","plan","writing"],["newdecode","plan","writing"],["claudecode","machine","runs it"],["machine","github","code only"],["machine","backups","backed up"],
- ["library","machine","passages"],["machine","library","nightly copy (when done)",1],["estate","library","nightly copy (today)",1],["appdaniel","library","decode upload (current only)"],
+ ["library","machine","passages"],["machine","library","nightly copy, 3 AM"],["appdaniel","library","decode upload (current only)"],
  ["keep","pattern","decodes"],["keep","arch","decodes",1],["pattern","portrait","top layer",1],["others","portrait","become layers if Q45 yes",1],
  ["styles","pattern","Evocative"],["styles","sa","Descriptive answers"],
  ["pattern","deliver","15 final"],["arch","deliver","",1],["portrait","deliver","",1],
  ["deliver","tables","sections + files"],["deliver","drive","your copies (Q52)",1],["deliver","appdaniel","Student reports tab"],["deliver","sa","Reports page"],["deliver","gosovran","reports on the phone"],["tables","door","reports behind the key"],
  ["library","door","looked up through"],["door","ownai","answers"],["sa","door","library key"],["sa","ownai","the student's own AI"],["appdaniel","sa","same screens, by pull request"],["sa","github","code + Update"],
  ["appdaniel","cloudcopy","nightly copy"],["cloudcopy","projects","Daniel App connector"],["appdaniel","drive","files live here"],["appdaniel","plan","Assistant"],
- ["projects","appdaniel","builds"],["projects","sa","builds"],["projects","machine","Reports Rebuild works here"],["estate","drive","old chats move here",1],["appdaniel","backups","backed up"],
+ ["projects","appdaniel","builds"],["projects","sa","builds"],["projects","machine","Reports Rebuild works here"],["appdaniel","backups","backed up"],
  ["appdaniel","quest","you plan the weeks"],["quest","quest-cloud","weeks, rings, marks"],["quest","sa","a page in"],["quest","gosovran","on the phone"],["mux","quest","films"],["quest","door","the student's AI reads it"],
  ["group","quest-cloud","posts + alerts"],["group","sa","a page in"],["group","gosovran","on the phone"],["appdaniel","group","you post here"],
  ["tell","quest-cloud","reports to you"],["tell","sa","from any page"],["tell","appdaniel","you reply"],["projects","tell","Claude checks hourly"],
  ["intake","door","makes the Library key (planned)",1],["intake","sa","sends key + Start Here (planned)",1],
  ["gosovran","quest-cloud","sealed drop box"],["gosovran","door","reports with the key"],["sa","quest-cloud","collects phone notes"],
  ["compass","sa","module (planned)",1],["compass","appdaniel","module (planned)",1],["compass","library","zones and practices later",1],
- ["platform","quest","not used for the Quest now",1],
- ["otherai","newdecode","Sol writes this week"],["otherai","search","fingerprints"],["newdecode","library","pieces in force"],["library","search","fingerprinted"],["search","door","finds by meaning"],
+ ["platform","quest","not used for the Quest now",1],["platform","github","code"],["compass","platform","designed here"],
+ ["central-mac","sa","your own copy"],["jobs","cloudcopy","hourly copy"],["jobs","library","nightly copy"],["brand","platform","brand"],["brand","sa","brand"],
+ ["codex","machine","some builds"],["estate","machine","read only"],
+ ["otherai","newdecode","Sol wrote in the week of 8 Dec"],["otherai","search","fingerprints"],["newdecode","library","pieces in force"],["library","search","fingerprinted"],["search","door","finds by meaning"],
  ["claudecode","appdaniel","daily skills"],["claudecode","plan","your plan"],
 ];
 
