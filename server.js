@@ -197,6 +197,7 @@ export function startServer({
   const tidier = tidyNotes ? startTidier({ db, dataDir, ai, onDone: () => reader.catchUp() }) : { catchUp: () => {}, soon: () => {}, stop: () => {} };
   const phoneDrop = startPhoneDrop(db, { every: phoneDropEvery, fetcher: phoneDropFetch, isOn: () => moduleOn(db, 'phone-drop'), onNew: () => { reader.catchUp(); tidier.soon(); } });
   let ownHosts = [];
+  const ownOrigin = (origin) => { try { return ownHosts.includes(new URL(origin).host); } catch { return false; } };
   // Google (google.js): the key store, the sign-ins under way, and a problem to tell the page once. Tests give stand-ins.
   const googleEnv = google.env ?? process.env;
   const keyStore = google.keyStore ?? defaultKeyStore(googleEnv);
@@ -2629,6 +2630,9 @@ export function startServer({
     if (!ownHosts.includes(req.headers.host)) return sendJson(res, 403, { error: 'Not allowed' });
 
     if (url.pathname.startsWith('/api/')) {
+      // A page of another website may send a request here without being let in to read the answer; it is refused before it does anything.
+      // Requests with no Origin (the app's own pages on GET, the AI's tools, scripts on this computer) are not affected.
+      if (req.headers.origin !== undefined && !ownOrigin(req.headers.origin)) return sendJson(res, 403, { error: 'Not allowed' });
       // Anything saved may have made or changed a long task.
       if (req.method !== 'GET' && url.pathname !== '/api/mcp') res.once('finish', () => titler.soon());
       try {

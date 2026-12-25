@@ -278,10 +278,13 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
   };
   // The app's tools, for the claude command: a config file only the app and it read.
   let mcpArgs = [];
+  let mcpFile = ''; // removed again when the answer ends: it holds the Library key, which need not sit on disk once a chat is done
   if (mcp) {
     const configDir = path.join(dataDir, 'assistant', '.mcp');
     fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+    sweepOldConfigs(configDir);
     const configFile = path.join(configDir, `${id}.json`);
+    mcpFile = configFile;
     fs.writeFileSync(configFile, JSON.stringify({ mcpServers: { app: {
       type: 'http', url: `${mcp.url}?conversation=${id}`, headers: { Authorization: `Bearer ${mcp.secret}` },
     }, ...(library ? { library } : {}) } }), { mode: 0o600 });
@@ -400,6 +403,7 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
     child.on('close', (code) => {
       if (buffer.trim()) handle(buffer);
       running.delete(id);
+      if (mcpFile) fs.rm(mcpFile, { force: true }, () => {});
       let state = 'done';
       if (run.stopped) state = 'stopped';
       else if (!result || result.is_error || (code !== 0 && code !== null)) {
@@ -418,6 +422,19 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
     child.stdin.on('error', () => {}); // a command that exits at once: nothing more to say
     child.stdin.end(prompt);
   });
+}
+
+// The tools' config files of answers that ended long ago (made before they were removed at the end, or left by a crash).
+// A file a day old or more belongs to no answer still running: an answer never runs that long.
+function sweepOldConfigs(dir) {
+  const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch { return; }
+  for (const name of names) {
+    if (!name.endsWith('.json')) continue;
+    const file = path.join(dir, name);
+    try { if (fs.statSync(file).mtimeMs < dayAgo) fs.rmSync(file, { force: true }); } catch { /* gone already */ }
+  }
 }
 
 // Stop: ends the answer under way (what came so far is kept).

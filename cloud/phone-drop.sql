@@ -41,9 +41,25 @@ LANGUAGE plpgsql AS $$
 BEGIN
   DELETE FROM phone_drop.notes WHERE created_at < now() - interval '90 days';
   DELETE FROM phone_drop.boxes WHERE coalesce(last_pull_at, created_at) < now() - interval '180 days';
-  IF (SELECT count(*) FROM phone_drop.boxes WHERE created_at > now() - interval '1 hour') >= 60 THEN RETURN 'busy'; END IF;
-  IF (SELECT count(*) FROM phone_drop.boxes) >= 5000 THEN RETURN 'full'; END IF;
+  IF (SELECT count(*) FROM phone_drop.boxes WHERE key_hash IS NULL AND created_at > now() - interval '1 hour') >= 60 THEN RETURN 'busy'; END IF;
+  IF (SELECT count(*) FROM phone_drop.boxes WHERE key_hash IS NULL) >= 5000 THEN RETURN 'full'; END IF;
   INSERT INTO phone_drop.boxes (box, drop_hash, pull_hash) VALUES (p_box, p_drop_hash, p_pull_hash);
+  RETURN 'ok';
+EXCEPTION WHEN unique_violation OR check_violation THEN RETURN 'refused';
+END $$;
+
+-- A new box for a student, by the SHA-256 of their library key (fault check, 25 Dec 2026). Boxes made with no key, which anyone can
+-- make, cannot use up these: a student's boxes are limited on their own (20 a day), so a script making boxes never stops a student linking.
+ALTER TABLE phone_drop.boxes ADD COLUMN IF NOT EXISTS key_hash text;
+CREATE INDEX IF NOT EXISTS boxes_key_hash ON phone_drop.boxes (key_hash, created_at) WHERE key_hash IS NOT NULL;
+CREATE OR REPLACE FUNCTION phone_drop.open_box_keyed(p_box text, p_drop_hash text, p_pull_hash text, p_key_hash text) RETURNS text
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM library.student_for_key(p_key_hash)) THEN RETURN 'nokey'; END IF;
+  DELETE FROM phone_drop.notes WHERE created_at < now() - interval '90 days';
+  DELETE FROM phone_drop.boxes WHERE coalesce(last_pull_at, created_at) < now() - interval '180 days';
+  IF (SELECT count(*) FROM phone_drop.boxes WHERE key_hash = p_key_hash AND created_at > now() - interval '1 day') >= 20 THEN RETURN 'busy'; END IF;
+  INSERT INTO phone_drop.boxes (box, drop_hash, pull_hash, key_hash) VALUES (p_box, p_drop_hash, p_pull_hash, p_key_hash);
   RETURN 'ok';
 EXCEPTION WHEN unique_violation OR check_violation THEN RETURN 'refused';
 END $$;
