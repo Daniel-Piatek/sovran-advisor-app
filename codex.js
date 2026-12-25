@@ -70,7 +70,7 @@ const toml = (value) => JSON.stringify(value); // a JSON string or list is a TOM
 // The arguments for one turn. servers: { name: { url, token? } } (token: true for the app's secret, or the name of the environment variable that holds a key, sent
 // from the environment); resume: the Codex thread to carry on; images: files to attach; model and effort: the
 // ones chosen for the chat (ai-pick.js), '' for Codex's own.
-export function codexArgs(command, { instructions = '', servers = {}, sandbox = 'read-only', resume = null, images = [], tools = {}, model = '', effort = '' } = {}) {
+export function codexArgs(command, { instructions = '', servers = {}, sandbox = 'read-only', resume = null, images = [], tools = {}, toolsOff = {}, model = '', effort = '' } = {}) {
   const config = [
     'approval_policy="never"', // nothing to ask: what it may do is set here, and changes wait on the app's cards
     'web_search="disabled"',
@@ -82,6 +82,7 @@ export function codexArgs(command, { instructions = '', servers = {}, sandbox = 
     if (server.token) config.push(`mcp_servers.${name}.bearer_token_env_var=${toml(server.token === true ? TOKEN_ENV : server.token)}`);
     config.push(`mcp_servers.${name}.default_tools_approval_mode="approve"`);
     if (tools[name]) config.push(`mcp_servers.${name}.enabled_tools=${toml(tools[name])}`);
+    if (toolsOff[name]) config.push(`mcp_servers.${name}.disabled_tools=${toml(toolsOff[name])}`); // as Claude's --disallowedTools
   }
   return [
     ...command.slice(1), 'exec', '--json', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules', '--color', 'never',

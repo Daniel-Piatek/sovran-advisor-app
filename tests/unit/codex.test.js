@@ -72,6 +72,20 @@ test('Codex runs locked down: no shell, no web, not the owner’s own settings; 
   assert.equal(codexEnv('s3cret')[LIBRARY_ENV], undefined, 'no key, none in the environment');
 });
 
+test('inside the app ChatGPT is not given the Library’s save tool, so it never offers to keep the chat saved (D, 25 Dec 2026)', async () => {
+  const dataDir = scratch();
+  process.env.CODEX_HOME = path.join(dataDir, '.codex-home');
+  const db = openDatabase(dataDir);
+  const conversation = createConversation(db, dataDir);
+  const library = { type: 'http', url: 'https://library.example/library-mcp?in_app=1', headers: { Authorization: 'Bearer sovran_libkey' } };
+  await sendMessage(db, conversation.id, 'Hello there', { dataDir, command: fakeCodex, provider: 'codex', mcp: { url: 'http://127.0.0.1:1/api/mcp', secret: 's3cret' }, library });
+  const { args } = lastRun(dataDir, conversation);
+  assert.ok(args.includes('mcp_servers.library.disabled_tools=["save_to_my_sovran_advisor"]'), 'the save tool is switched off');
+  assert.ok(!args.some((a) => a.includes('enabled_tools')), 'every other Library tool stays');
+  const plain = codexArgs(fakeCodex, { servers: { library: { url: 'https://library.example/library-mcp' } } });
+  assert.ok(!plain.some((a) => a.includes('disabled_tools')), 'nothing is switched off unless asked');
+});
+
 test('a conversation with ChatGPT carries on its own thread; switching AI starts afresh there, told what was said', async () => {
   const dataDir = scratch();
   process.env.CODEX_HOME = path.join(dataDir, '.codex-home');
