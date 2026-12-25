@@ -105,7 +105,7 @@ test('a changed choice marks the later steps it touches, and every version is ke
   await page.goto(`${app.url}/destiny-quest/step-1`);
   await page.locator('#of-choice').fill('Second words');
   await save(page).click();
-  await expect(page.locator('.of-note')).toContainText('This may touch a later choice: 3. Who it’s for');
+  await expect(page.locator('.of-note')).toContainText('Because of this change, you may want to look at a later step again: 3. Who it’s for');
   await page.getByRole('button', { name: 'Earlier versions (1)' }).click();
   await expect(page.locator('.of-history')).toContainText('First words');
   await expect(page.locator('.of-name')).toContainText('1 to look at again');

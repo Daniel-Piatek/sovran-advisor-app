@@ -237,12 +237,12 @@ function aboutYou(questions) {
 function chartsView(n) {
   const s = word(n);
   const m = mine(n);
-  if (s.no_charts) return '<p>This one is your own practical call. Your charts don’t speak to it.</p>';
-  if (m.reading_state === 'none') return '<p>Your charts have nothing special to say here. This one is your own call.</p>';
+  if (s.no_charts) return '<p>There’s no chart reading for this step, because it’s a practical decision that only you can make.</p>';
+  if (m.reading_state === 'none') return '<p>There’s no chart reading for this step. You decide this one yourself.</p>';
   if (!m.reading) {
     const problem = reading.problem[n];
     if (problem) return `<p role="alert">${e(problem.message)}</p>${problem.status === 409 ? '' : '<button type="button" class="of-btn" data-do="read">Try again</button>'}`;
-    if (!P.me.told) return '<p>Your Advisor will read your charts once you’ve read “What Daniel can see” above.</p>';
+    if (!P.me.told) return '<p>Your Advisor will read your charts when you’ve clicked “I’ve read this” in the box “What Daniel can see” above.</p>';
     return `<div class="of-busy" role="status">${dots}Your Advisor is reading your charts. The first time, this can take a minute.</div>`;
   }
   const r = m.reading;
@@ -290,7 +290,7 @@ function stepView() {
   return `<section class="of-mid" id="of-mid" data-stage="${stage.number}" aria-label="Step ${n}">
 ${first ? `<div class="of-told"><p><b>What Daniel can see</b></p><p>${e(P.page.note)}</p><button type="button" class="of-btn" data-do="told">I’ve read this</button></div>` : ''}
 <h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>
-${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice here still fit?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}
+${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}
 <section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
 ${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
 ${aboutYou(list(s.start))}
@@ -308,7 +308,7 @@ const SOURCES = [['journal', 'Journal'], ['own', 'My notes on this step'], ['not
 function logView(n) {
   const talk = talks[n] ?? {};
   const known = before(n).slice(-3);
-  const opening = word(n).opening || 'What feels clear to you here, and what doesn’t?';
+  const opening = word(n).opening || 'What do you already know about this step, and what aren’t you sure about yet?';
   const card = (w) => `<div class="of-msg of-words"><p>${lines(w.words)}</p><button type="button" class="of-btn" data-use="${e(w.id)}">Use these words</button></div>`;
   const of = (id) => list(talk.words).filter((w) => w.message_id === id).map(card).join('');
   const shown = new Set();
@@ -318,7 +318,7 @@ function logView(n) {
     return `${m.text.trim() ? `<div class="of-msg of-md">${markdown.render(m.text)}</div>` : ''}${of(m.id)}`;
   }).join('');
   const loose = list(talk.words).filter((w) => !shown.has(w.message_id)).map(card).join('');
-  return `<div class="of-msg">${known.length ? `<p>Before we start, here is what you have already decided that matters for this step:</p>${known.map((m) => `<p><b>${m}. ${e(nameOf(m))}:</b> ${lines(said(m))}</p>`).join('')}` : ''}<p>${e(opening)}</p></div>${messages}${loose}${talk.pending ? `<div class="of-msg is-mine">${lines(talk.pending)}</div>` : ''}${talk.live ? `<div class="of-msg of-md">${markdown.render(talk.live)}</div>` : ''}${talk.busy ? `<div class="of-msg of-working" role="status" aria-label="Sovran Advisor is writing">${dots}${talk.doing ? `<span>${e(talk.doing)}</span>` : ''}</div>` : ''}${talk.error ? `<p class="of-problem" role="alert">${e(talk.error)}</p>` : ''}`;
+  return `<div class="of-msg">${known.length ? `<p>Before we start, these are the choices you’ve already made that matter for this step:</p>${known.map((m) => `<p><b>${m}. ${e(nameOf(m))}:</b> ${lines(said(m))}</p>`).join('')}` : ''}<p>${e(opening)}</p></div>${messages}${loose}${talk.pending ? `<div class="of-msg is-mine">${lines(talk.pending)}</div>` : ''}${talk.live ? `<div class="of-msg of-md">${markdown.render(talk.live)}</div>` : ''}${talk.busy ? `<div class="of-msg of-working" role="status" aria-label="Sovran Advisor is writing">${dots}${talk.doing ? `<span>${e(talk.doing)}</span>` : ''}</div>` : ''}${talk.error ? `<p class="of-problem" role="alert">${e(talk.error)}</p>` : ''}`;
 }
 function advisorView() {
   const n = V.at;
@@ -347,7 +347,7 @@ const offerCard = () => (list(P.page.card).length ? `<div class="of-card">${P.pa
 function shortView(stage) {
   const words = P.me.texts?.[stage];
   if (V.edit) return `<textarea id="of-short" rows="5" maxlength="4000" aria-label="Your offering as one short text">${e(words)}</textarea><div class="of-row"><button type="button" class="of-btn" data-do="keepshort">Keep these words</button></div>`;
-  if (words) return `<p class="of-big">${lines(words)}</p><div class="of-row"><button type="button" class="of-btn" data-do="editshort">Change the words</button><span>You can read it aloud on a live call, whenever you’re ready.</span></div>`;
+  if (words) return `<p class="of-big">${lines(words)}</p><div class="of-row"><button type="button" class="of-btn" data-do="editshort">Change the words</button><span>When you’re ready, you can read this to the group on a live call.</span></div>`;
   if (short.problem) return `<p role="alert">${e(short.problem)}</p><div class="of-row"><button type="button" class="of-btn" data-do="shorten">Try again</button></div>`;
   return `<div class="of-busy" role="status">${dots}Your Advisor is putting your choices together as one short text.</div>`;
 }
@@ -358,7 +358,7 @@ function offeringView() {
   const again = done && P.page.mission_again === done.number;
   const pause = !done ? '' : `<div class="of-pause"><h3 class="of-hd" data-stage="${done.number}">Stage ${done.number} is finished</h3><div id="of-shorttext">${shortView(done.number)}</div>
 ${next ? `<div class="of-next" data-stage="${next.number}"><h3 class="of-hd">${next.mission ? `Your mission in Stage ${next.number}` : `Stage ${next.number}: ${e(next.title)}`}</h3><p>${next.mission ? e(next.mission) : 'This stage isn’t open yet. You’ll find it here as soon as it is.'}</p></div>${next.open ? `<div class="of-row"><button type="button" class="of-btn of-go" data-go="/step-${next.from}">Go on to Stage ${next.number}</button></div>` : ''}` : ''}
-${again ? `<div class="of-again"><p class="of-again-words">${e(mission())}</p><p>You’ve come more than halfway. Is this still your mission?</p>${V.ownMission ? `<textarea id="of-mine" rows="2" maxlength="600" aria-label="My mission in my own words">${e(P.me.mission === P.page.mission ? '' : P.me.mission)}</textarea>` : ''}<div class="of-row"><button type="button" class="of-btn" data-do="keepmission" aria-pressed="${P.me.mission === P.page.mission}">${P.me.mission === P.page.mission ? '✓ Kept' : 'Keep it'}</button><button type="button" class="of-btn" data-do="ownmission">Say it in my own words</button></div></div>` : ''}</div>`;
+${again ? `<div class="of-again"><p class="of-again-words">${e(mission())}</p><p>You’ve finished more than half of the steps. Is this still your mission?</p>${V.ownMission ? `<textarea id="of-mine" rows="2" maxlength="600" aria-label="My mission in my own words">${e(P.me.mission === P.page.mission ? '' : P.me.mission)}</textarea>` : ''}<div class="of-row"><button type="button" class="of-btn" data-do="keepmission" aria-pressed="${P.me.mission === P.page.mission}">${P.me.mission === P.page.mission ? '✓ Kept' : 'Keep it'}</button><button type="button" class="of-btn" data-do="ownmission">Say it in my own words</button></div></div>` : ''}</div>`;
   const sets = P.stages.map((s) => {
     const ids = stepsOf(s);
     const yes = ids.filter(choice);
@@ -380,7 +380,7 @@ function endView() {
 <div class="of-sec"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div><div id="of-shorttext">${shortView(last)}</div></div>
 ${start.length ? `<div class="of-sec"><h3 class="of-hd">What you wrote at the beginning</h3>${start.map((m) => `<p>${lines(firstWords(m))}</p>`).join('')}</div>` : ''}
 ${P.page.closing ? `<div class="of-sec"><h3 class="of-hd">From Daniel</h3><p>${lines(P.page.closing)}</p></div>` : ''}
-<div class="of-sec"><p>You can share your offering with the group on a live call, whenever you’re ready.</p><div class="of-row"><button type="button" class="of-btn of-go" data-go="/offering">See my whole offering</button></div></div></div></section>`;
+<div class="of-sec"><p>When you’re ready, you can share your offering with the group on a live call.</p><div class="of-row"><button type="button" class="of-btn of-go" data-go="/offering">See my whole offering</button></div></div></div></section>`;
 }
 
 const messagesView = () => {
@@ -557,8 +557,8 @@ async function save(body) {
   const hit = result.marked;
   const one = hit.length === 1;
   V.note = { n, html: body.left_out ? 'Left out. You can come back to it any time.'
-    : hit.length ? `${sent()} This may touch ${one ? 'a later choice' : `${hit.length} later choices`}: <b>${hit.map((m) => `${m}. ${e(nameOf(m))}`).join(' · ')}</b>. ${one ? 'It is' : 'They are'} marked with an orange ! on the left. Nothing in ${one ? 'it' : 'them'} was changed.`
-      : `${sent()} ${first && word(n).saved ? e(word(n).saved) : 'Every later step now knows this choice.'}` };
+    : hit.length ? `${sent()} Because of this change, you may want to look at ${one ? 'a later step' : `${hit.length} later steps`} again: <b>${hit.map((m) => `${m}. ${e(nameOf(m))}`).join(' · ')}</b>. ${one ? 'It’s' : 'They’re'} marked with an orange ! on the left, and what you wrote there is still the same.`
+      : `${sent()} ${first && word(n).saved ? e(word(n).saved) : 'Your Advisor will remember this choice in the later steps.'}` };
   draw();
   root.querySelector('.of-note')?.scrollIntoView({ block: 'nearest' });
 }
@@ -597,7 +597,7 @@ const DO = {
   next: goNext,
   save() { save({ text: $('choice').value, aside: $('aside').value }); },
   skip() { save({ left_out: true }); },
-  async fits() { try { await change(`steps/${V.at}/fits`); V.note = null; draw(); tell('Kept as it was.'); } catch (err) { tell(err.message); } },
+  async fits() { try { await change(`steps/${V.at}/fits`); V.note = null; draw(); tell('Your choice stays as it is.'); } catch (err) { tell(err.message); } },
   async daniel() { V.daniel = !V.daniel; draw(); if (V.daniel) { await seen(V.at); draw(); } },
   async write() {
     const n = V.at;

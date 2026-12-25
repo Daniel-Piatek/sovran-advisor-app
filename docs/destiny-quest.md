@@ -12,7 +12,7 @@ The Destiny Quest is where **Your Offering Unfolds**: 33 steps, one decision at 
 - **Sovran Advisor** on the right knows the step, what your charts say about it and every choice you've made. Just answer its question. When it offers you words, **Use these words** puts them in the box; the other ideas go under **What I set aside**. Change anything you like, then **Save my choice**.
 - **It can also look in** lets it read your journal, your notes or your other chats. Click one to switch it on or off.
 - A step doesn't fit? **Not for me, leave this step out**. You can come back to it any time.
-- Changed your mind? Change the words and save again. Nothing is lost: **Earlier versions** keeps every one, and later steps your change may touch get the orange **!**.
+- Changed your mind? Change the words and save again. Nothing is lost: **Earlier versions** keeps every one, and later steps you may want to look at again get the orange **!**.
 - **Messages with Daniel** is above the Advisor: write to him about this step, and read what he writes to you. **All messages** at the top shows them all.
 - **My offering** shows everything you've decided on one page. You can **Print** it or **Copy** it.
 - A stage is finished when every step in it has a choice or is left out. The next stage then opens, once Daniel has opened it for the group.
