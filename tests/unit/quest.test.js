@@ -4,11 +4,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { prepareDatabase } from '../../db.js';
 import { setLibraryKey } from '../../sovran-library.js';
 import { useGroup, questWeeks, questTranscript } from '../../group-feed.js';
-import { useQuest, cloudWeeks, questPage, questNews, markSeen, takePhoneEntry, readTranscript, questText } from '../../quest.js';
+import { useQuest, cloudWeeks, questPage, startWork, questNews, markSeen, takePhoneEntry, readTranscript, questText } from '../../quest.js';
 
 const KEY = 'sovran_madeupmadeupmadeupmadeup';
 const T1 = '### **00:00:05**\n**Daniel Piatek:** Welcome back to the Quest.\n### **00:02:10**\n**Ana Silva:** My Tyrant came out at work.';
@@ -254,6 +257,30 @@ test('the phone lays its own highlight changes over the computer’s copy', asyn
   assert.equal(stillPending(computer, ops).length, 2);
   const after = [{ ...computer[0], comment: 'later', updated_at: '2026-12-04T10:06:00Z' }, { id: 'p1', quote: 'b', comment: 'mine', updated_at: '2026-12-04T10:05:00Z' }];
   assert.equal(stillPending(after, ops).length, 0);
+});
+
+// A piece with a name of its own (2026-12-26, the owner's wish: a chat's name says what is in it): the chat is called so,
+// and there is only one: started again, the same chat opens, with the words to send only while it is still empty.
+test('a piece of homework with a name has one chat, called by it', async () => {
+  const { db } = setup();
+  const week = { ...SHELF[0], homework: [{ text: 'Tell your story.', where: 'advisor', name: ' My Life  Story ' }, { text: 'Ask.', where: 'advisor' }] };
+  useQuest({ weeks: async () => [week], guide: false });
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quest-name-'));
+  const first = await startWork(db, 1, 1, 'chat', { dataDir });
+  assert.equal(db.prepare('SELECT title FROM conversations WHERE id = ?').get(first.id).title, 'My Life Story');
+  assert.match(first.draft, /homework \(My Life Story\): “Tell your story\.”/);
+  assert.equal((await questPage(db)).weeks[0].homework[0].name, 'My Life Story');
+  const again = await startWork(db, 1, 1, 'chat', { dataDir });
+  assert.deepEqual([again.id, again.draft], [first.id, first.draft]); // nothing sent yet: the words are ready again
+  db.prepare("INSERT INTO chat_messages (id, conversation_id, created_at, updated_at, role, text) VALUES ('m1', ?, '2026-12-27T10:00:00Z', '2026-12-27T10:00:00Z', 'user', 'Hello')").run(first.id);
+  assert.deepEqual(await startWork(db, 1, 1, 'chat', { dataDir }), { kind: 'chat', id: first.id, href: `/assistant/${first.id}` });
+  db.prepare("UPDATE conversations SET deleted_at = '2026-12-28T10:00:00Z' WHERE id = ?").run(first.id); // deleted: a new one
+  assert.notEqual((await startWork(db, 1, 1, 'chat', { dataDir })).id, first.id);
+  // Without a name nothing changes: each start is a new chat, named by its week.
+  const plain = await startWork(db, 1, 2, 'chat', { dataDir });
+  assert.match(db.prepare('SELECT title FROM conversations WHERE id = ?').get(plain.id).title, /Homework 2$/);
+  assert.notEqual((await startWork(db, 1, 2, 'chat', { dataDir })).id, plain.id);
+  useQuest({ weeks: null, guide: false });
 });
 
 // INTERMISSION and what is new (25 Dec 2026).

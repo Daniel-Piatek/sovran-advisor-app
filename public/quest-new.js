@@ -405,6 +405,9 @@ async function tick(w, day, p, count) {
   try { await request('PUT', '/api/quest/ticks', { week: k, day, practice: p.id, count: value, stop }); } catch { kept.ticks[k][day][p.id] = was; drawWeek(w, 'daily'); }
 }
 
+// What a card's button says: a piece with a name of its own that was already started goes on with it (2026-12-26).
+const goWords = (kind, h) => (h.name && (h.work ?? []).some((x) => x.kind === (h.where === 'journal' ? 'entry' : 'chat')) ? `Go on with ${h.name}` : kind.go);
+
 // This week: the homework, each card with the colour of what it uses and the character it is about.
 function homeworkTab(w) {
   const hw = w.homework ?? [];
@@ -425,7 +428,7 @@ function homeworkTab(w) {
         // line or two under the words, and its film behind "How to do it".
         h.how ? el('p', { class: 'qd-card-how' }, h.how) : null,
         el('div', { class: 'qd-card-acts' }, done,
-          kind?.go ? el('button', { type: 'button', class: 'qd-go', onclick: () => startHomework(w, h) }, `${kind.go} ›`) : null,
+          kind?.go ? el('button', { type: 'button', class: 'qd-go', onclick: () => startHomework(w, h) }, `${goWords(kind, h)} ›`) : null,
           h.how_film ? el('a', { class: 'qd-how', href: `/quest/week-${w.number}/homework/${h.piece}/how` }, 'How to do it ›') : null)),
       picture(pic) ? el('img', { class: 'qd-stand', src: picture(pic), alt: '' }) : null);
   }))];
@@ -442,7 +445,7 @@ async function startHomework(w, h) {
   if (h.where === 'report') { navigate('/reports'); return; }
   if (sample) { if (h.where === 'journal') navigate('/journal'); else openAssistantWith(`I'm working on this week's homework: “${short(h.text, 400)}”\n\n`); return; }
   const made = await request('POST', `/api/quest/weeks/${w.number}/homework/${h.piece}/start`, { kind: h.where === 'journal' ? 'entry' : 'chat' });
-  if (made.kind === 'chat') openAssistantWith(made.draft, made.id); else navigate(made.href);
+  if (made.draft) openAssistantWith(made.draft, made.id); else navigate(made.href);
 }
 
 // ---- A lesson: the film, carry on where it was left, its chapters, then the next lesson ----
