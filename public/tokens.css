@@ -45,6 +45,7 @@
      Sovran's). The chosen tab's colour flows down as the background of all that belongs to it: light grey for a week's tabs
      (.qd-light in style.css, 2026-12-26), deep violet for a lesson and the group calls, which is the same on both themes. */
   --qd-ground: #4d2a85;        /* the panel under the tabs, the week chosen, the Week capsule */
+  --qd-guide-text: #177f82; --qd-pick-text: rgba(115, 59, 196, 0.22); /* Daniel's name in a transcript, and selected words, on the light panel */
   --qd-accent: #733bc4; --qd-button: #733bc4; --qd-ink: #302d2d; --qd-on-strong: #fbfbfb; /* on a week's light panel (.qd-light, 2026-12-26): violet words, dark words on yellow or gold, light words on a strong colour */
   --qd-raised: #603f93;        /* a box on the violet (a lesson, a card, a call) */
   --qd-raised-strong: #6e509c; /* the same box under the pointer, the transcript's fold */
@@ -271,6 +272,7 @@
   --fc-grey: #aaa6a6;    --hl-grey: #3a3737;
   --quest-done-surface: #1f3326; --quest-progress-surface: #3a2b1a;
   --qd-eyebrow: #f39a4d; /* Orange, lighter to read on the dark page */
+  --qd-guide-text: #9fd9e6; --qd-pick-text: rgba(183, 155, 232, 0.35);
   --qd-accent: #b79be8; /* violet words on a week's panel, lighter to read on the dark page */
   --of-s1: #4fd0d3; --of-s2: #b79be8; --of-s3: #ea5575; --of-s4: #8ea2ff;
   --of-w1: #17302f; --of-w2: #2c2442; --of-w3: #3b2028; --of-w4: #242b4c;

@@ -87,6 +87,8 @@ test.describe('the new Quest on the computer', () => {
     await expect(page.locator('.qd-eyebrow')).toHaveText('LESSON 2 OF 2');
     await expect(page.locator('.qd-ch-name')).toHaveText(['Finding your anchor', 'Coming back to it']);
     await expect(page.locator('.qd-crumbs')).toContainText('Sovran Quest · Week 1 · Lessons');
+    await expect(page.locator('body')).not.toContainText(/\bnull\b/); // a lesson with no words of its own once wrote "null" under it
+    await expect(page.locator('.qd-lesson')).toHaveClass(/qd-light/);
     // Where a lesson was left is kept on this computer.
     expect((await page.request.put(`${app.url}/api/quest/films/f2`, { data: { at: 80, max: 80, week: 'SQ01-1' } })).ok()).toBe(true);
     await page.goto(`${app.url}/quest/week-1`);
