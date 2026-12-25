@@ -3,7 +3,7 @@ title: Destiny Quest
 module: offering
 paths: ^/destiny-quest(/(step-\d+|stage-\d+|offering|messages|finished))?$
 ---
-The Destiny Quest is where **Your Offering Unfolds**: 33 steps, one decision at a time, from your first idea to the first people you invite. It appears in your sidebar once Daniel opens it for your group.
+The Destiny Quest is where **Your Offering Unfolds**: 33 steps, one decision at a time, from your first idea to the first people you invite. Once Daniel opens it for your group, it is under **Quests** in your sidebar, in the row at the top between **Sovran Quest** and **Group Calls**.
 
 ## How you use it
 

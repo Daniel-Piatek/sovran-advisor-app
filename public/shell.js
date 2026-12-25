@@ -28,11 +28,12 @@ const sections = [
   { name: 'Inbox', href: '/inbox', icon: 'inbox_disc', owns: (path) => path === '/inbox' },
   { name: 'Mail', href: '/mail', icon: 'mail', more: true, module: 'mail', owns: (path) => /^\/mail(\/|$)/.test(path) },
   { name: 'Sovran Advisor', href: '/assistant', icon: 'assistant', more: true, owns: (path) => /^\/assistant(\/|$)/.test(path) },
-  // Quest and Group Circle have their own section under the others, with a thin line above (2026-11-23, the owner's wish).
-  // The Sovran Quest page (quest.js, public/quest.js; module quest): your group's weeks, there while you are in a Quest group.
-  { name: 'Quest', quest: true, href: '/quest', icon: 'quest-expressive', more: true, module: 'quest', owns: (path) => /^\/quest(\/|$)/.test(path) },
-  // Destiny Quest: Your Offering Unfolds (offering.js, public/offering.js; module offering): there once Daniel has opened it for you.
-  { name: 'Destiny Quest', quest: true, href: '/destiny-quest', icon: 'destiny-badge', more: true, module: 'offering', owns: (path) => /^\/destiny-quest(\/|$)/.test(path) },
+  // Quests and Group Circle have their own section under the others, with a thin line above (2026-11-23, the owner's wish).
+  // Quests is one line for both Quests (2026-12-25, the owner: "make it all one thing rather than two separate things"): the
+  // Sovran Quest (quest.js, public/quest.js; module quest), there while you are in a Quest group, and the Destiny Quest: Your
+  // Offering Unfolds (offering.js, public/offering.js; module offering), there once Daniel has opened it for you. A row on
+  // top of both pages goes between them (questsRow). Its name here stays Quest: a sidebar you arranged is kept by that name.
+  { name: 'Quest', label: 'Quests', quest: true, href: '/quest', icon: 'quest-expressive', more: true, module: ['quest', 'offering'], owns: (path) => /^\/(quest|destiny-quest)(\/|$)/.test(path) },
   // Group Circle (group-feed.js, public/group.js; module group, on in a new install): your Quest group's Announcements and Circle.
   { name: 'Group Circle', quest: true, href: '/group', icon: 'group', more: true, module: 'group', owns: (path) => /^\/group(\/|$)/.test(path) },
   // The course's own page online (course.js), in a new tab; there while the module is on and an address is known.
@@ -51,29 +52,73 @@ const sidebar = document.getElementById('sidebar');
 const inboxCount = el('span', { class: 'sidebar-count', hidden: true });
 const groupCount = el('span', { class: 'sidebar-count', hidden: true });
 const helpCount = el('span', { class: 'sidebar-count', hidden: true });
-const offeringCount = el('span', { class: 'sidebar-count', hidden: true });
-const countFor = { Inbox: inboxCount, 'Group Circle': groupCount, Help: helpCount, 'Destiny Quest': offeringCount };
+// Quests has a dot and no number: there is something new in one of the two Quests, or in Group Calls (drawDots).
+const newDot = (where) => el('span', { class: 'new-dot', 'data-new': where, role: 'img', 'aria-label': 'Something new', hidden: true });
+const countFor = { Inbox: inboxCount, 'Group Circle': groupCount, Help: helpCount, Quest: newDot('all') };
 const sectionLinks = sections.map((section) => el('a', { class: section.more ? 'sidebar-link in-more' : 'sidebar-link', href: section.href, 'data-section': section.name },
-  icon(section.icon), el('span', {}, section.name), countFor[section.name] ?? null));
+  icon(section.icon), el('span', {}, section.label ?? section.name), countFor[section.name] ?? null));
 // More (a phone only): a small menu above the bar with the sections that don't fit.
 const moreMenu = el('div', { class: 'more-menu', role: 'menu', 'aria-label': 'More', hidden: true },
   ...sections.filter((s) => s.more).map((section) => el('a', {
     class: 'more-link', href: section.href, role: 'menuitem', 'data-section': section.name, onclick: () => { moreMenu.hidden = true; moreButton.setAttribute('aria-expanded', 'false'); },
-  }, icon(section.icon), el('span', {}, section.name))));
+  }, icon(section.icon), el('span', {}, section.label ?? section.name), section.name === 'Quest' ? newDot('all') : null)));
 // A section that belongs to a module is there while the module is on.
 const sectionOf = (name) => sections.find((s) => s.name === name);
 function showModuleSections() {
   for (const link of [...sectionLinks, ...moreMenu.querySelectorAll('.more-link')]) {
     const module = sectionOf(link.dataset.section)?.module;
     // module: one module, or a list of which any one being on is enough
-    if (module) link.hidden = ![module].flat().some(moduleOn) || (sectionOf(link.dataset.section)?.external && !courseUrl) || (module === 'quest' && !inQuestGroup) || (module === 'offering' && !offeringOpen);
+    if (module) link.hidden = ![module].flat().some(moduleOn) || (sectionOf(link.dataset.section)?.external && !courseUrl) || (link.dataset.section === 'Quest' && !questHere() && !destinyHere());
   }
+  drawQuests();
+  drawDots();
   if (layoutReady) tidyLines(); // a line between two hidden sections goes too
 }
 let layoutReady = false;
-// Quest shows only while you are in a Quest group (refreshGroupCount asks; 2026-11-23): so it is there for SQ01 by itself.
-let inQuestGroup = false;
-let offeringOpen = false; // Destiny Quest shows once it is open for this student (refreshOfferingCount asks)
+// The Sovran Quest shows only while you are in a Quest group (refreshGroupCount asks; 2026-11-23): so it is there for SQ01 by itself.
+// Both are remembered in this browser, so the line and the row on top are there at once the next time the app opens.
+const HERE_KEY = 'quests.here';
+const wasHere = (() => { try { return JSON.parse(localStorage.getItem(HERE_KEY)) ?? {}; } catch { return {}; } })();
+let inQuestGroup = wasHere.sovran === true;
+let offeringOpen = wasHere.destiny === true; // the Destiny Quest shows once it is open for this student (refreshOfferingCount asks)
+function keepHere() { try { localStorage.setItem(HERE_KEY, JSON.stringify({ sovran: inQuestGroup, destiny: offeringOpen })); } catch { /* asked again the next time */ } showModuleSections(); }
+const questHere = () => moduleOn('quest') && inQuestGroup;
+const destinyHere = () => moduleOn('offering') && offeringOpen;
+
+// ---- Quests: the two Quests under one line ----
+// Quests opens the Quest you were in last; the first time after the Destiny Quest has opened, that one.
+const PART_KEY = 'quests.part';
+const questsPart = () => { try { return localStorage.getItem(PART_KEY) ?? 'destiny'; } catch { return 'destiny'; } };
+function drawQuests() {
+  const both = questHere() && destinyHere();
+  const href = destinyHere() && (!questHere() || questsPart() === 'destiny') ? '/destiny-quest' : '/quest';
+  for (const link of document.querySelectorAll('.sidebar-link[data-section="Quest"], .more-link[data-section="Quest"]')) link.setAttribute('href', href);
+  for (const row of document.querySelectorAll('.quests-row')) row.hidden = !both;
+}
+// The row on top of both pages: Sovran Quest, Destiny Quest, Group Calls. Hidden while there is only one Quest, so the
+// Sovran Quest page looks as it always did. on: 'sovran' | 'destiny' | 'calls'
+export function questsRow(on) {
+  const link = (id, words, href, picture) => el('a', { class: 'quests-tab', href, 'data-quest': id, 'aria-current': on === id ? 'page' : null },
+    picture ? icon(picture) : null, el('span', { class: 'quests-words' }, words, newDot(id)));
+  const row = el('nav', { class: 'quests-row', 'aria-label': 'Quests', hidden: !(questHere() && destinyHere()) },
+    link('sovran', 'Sovran Quest', '/quest', 'quest-expressive'), link('destiny', 'Destiny Quest', '/destiny-quest', 'destiny-badge'), link('calls', 'Group Calls', '/quest/calls'));
+  drawDots(row);
+  return row;
+}
+// A small red dot where something is new (2026-12-25, the owner: "just to say, Hey, there's something new here"), by each of
+// the three and by Quests on the left. Sovran Quest and Group Calls: quest.js questNews. Destiny Quest: Daniel wrote, or a
+// stage opened. It goes once that was opened.
+const fresh = { sovran: false, destiny: false, calls: false };
+function drawDots(within = document) {
+  const on = { sovran: questHere() && fresh.sovran, destiny: destinyHere() && fresh.destiny, calls: questHere() && fresh.calls };
+  on.all = on.sovran || on.destiny || on.calls;
+  for (const dot of within.querySelectorAll('.new-dot[data-new]')) dot.hidden = !on[dot.dataset.new];
+}
+export function questNewsIs(news) { fresh.sovran = Boolean(news?.weeks?.length); fresh.calls = Boolean(news?.calls?.length); drawDots(); }
+async function refreshQuestNews() {
+  if (!questHere()) return drawDots();
+  try { questNewsIs(await request('GET', '/api/quest/news')); } catch { /* as it was */ }
+}
 // The Course link's address comes from the app (GET /api/course); Settings tells the sidebar when it changes.
 let courseUrl = '';
 export async function loadCourse() {
@@ -127,7 +172,7 @@ showModuleSections();
 // they want it") ----
 // Every section but those pinned to the foot, and the thin lines between them, can be put in your own order, and lines added
 // or taken away anywhere. The pinned tags move as one piece. Remembered in this browser. At first there is one
-// line, above Quest and Group Circle (2026-11-23, the owner's wish). Arrange mode (a right click on the sidebar, or Settings >
+// line, above Quests and Group Circle (2026-11-23, the owner's wish). Arrange mode (a right click on the sidebar, or Settings >
 // Sidebar) shows a grip on what moves, a small + between two sections to add a line, an × on each line, Done and Start over.
 const LAYOUT_KEY = 'sidebar.layout';
 const LINE = '—';
@@ -363,11 +408,11 @@ onModulesChanged(refreshSidebar);
 // minutes while the window is in front, and by the Group Circle page when it has shown something.
 export async function refreshGroupCount() {
   // With Group Circle off its count can't be asked: Quest then shows while its own module is on.
-  if (!moduleOn('group')) { groupCount.hidden = true; if (!inQuestGroup) { inQuestGroup = true; showModuleSections(); } return; }
+  if (!moduleOn('group')) { groupCount.hidden = true; if (!inQuestGroup) { inQuestGroup = true; keepHere(); } return; }
   try {
     const { counts, me } = await request('GET', '/api/group');
     const inGroup = Boolean(me?.group);
-    if (inGroup !== inQuestGroup) { inQuestGroup = inGroup; showModuleSections(); }
+    if (inGroup !== inQuestGroup) { inQuestGroup = inGroup; keepHere(); }
     const waiting = (counts?.news ?? 0) + (counts?.feed ?? 0) + (counts?.flags ?? 0); // flags: the guide's, in APP Daniel
     groupCount.textContent = waiting ? String(waiting) : '';
     groupCount.hidden = waiting === 0;
@@ -378,18 +423,20 @@ setTimeout(refreshGroupCount, 1500);
 setInterval(() => { if (document.visibilityState === 'visible') refreshGroupCount(); }, 120_000);
 onModulesChanged(refreshGroupCount);
 
-// Destiny Quest: is it open for you, and how many messages from Daniel you haven't opened. Asked like the counts above, and
+// Destiny Quest: is it open for you, and is there a message from Daniel or a stage you haven't opened. Asked like the counts above, and
 // by the page when a message was read.
 export async function refreshOfferingCount() {
-  if (!moduleOn('offering')) { offeringCount.hidden = true; return; }
+  if (!moduleOn('offering')) return drawDots();
   try {
-    const { open, unread } = await request('GET', '/api/offering/state');
-    if (Boolean(open) !== offeringOpen) { offeringOpen = Boolean(open); showModuleSections(); }
-    offeringCount.textContent = unread ? String(unread) : '';
-    offeringCount.hidden = !unread;
-    offeringCount.setAttribute('aria-label', `${unread} new`);
-  } catch { offeringCount.hidden = true; }
+    const { open, unread, stage } = await request('GET', '/api/offering/state');
+    if (Boolean(open) !== offeringOpen) { offeringOpen = Boolean(open); keepHere(); }
+    fresh.destiny = Boolean(unread || stage);
+    drawDots();
+  } catch { /* as it was */ }
 }
+setTimeout(refreshQuestNews, 2000);
+setInterval(() => { if (document.visibilityState === 'visible') refreshQuestNews(); }, 300_000);
+onModulesChanged(refreshQuestNews);
 setTimeout(refreshOfferingCount, 400);
 setInterval(() => { if (document.visibilityState === 'visible') refreshOfferingCount(); }, 120_000);
 onModulesChanged(refreshOfferingCount);
@@ -430,6 +477,8 @@ function showSection(path) {
     if (section.owns(path)) sectionLinks[i].setAttribute('aria-current', 'page');
     else sectionLinks[i].removeAttribute('aria-current');
   });
+  const part = path.match(/^\/(quest|destiny-quest)(?:\/|$)/)?.[1];
+  if (part && !path.startsWith('/quest/calls') && questHere() && destinyHere()) { try { localStorage.setItem(PART_KEY, part === 'quest' ? 'sovran' : 'destiny'); } catch { /* Quests then opens the Destiny Quest */ } drawQuests(); }
   const inMore = sections.some((section) => section.more && section.owns(path));
   if (inMore) moreButton.setAttribute('aria-current', 'page'); else moreButton.removeAttribute('aria-current');
 }

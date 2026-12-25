@@ -14,7 +14,7 @@
 
 import markdownit from '/vendor/markdown-it/index.mjs';
 import { request } from './ui.js';
-import { app, screen, navigate, onLeave, refreshOfferingCount } from './shell.js';
+import { app, screen, navigate, onLeave, questsRow, refreshOfferingCount } from './shell.js';
 
 const HOME = '/destiny-quest';
 const SAVE_MS = 600;
@@ -101,6 +101,9 @@ function take(page) {
   if (!page?.open) return;
   P = page;
   for (const [n, changes] of Object.entries(dirty)) { if (n === 'me') Object.assign(P.me, changes); else P.steps[n] = { ...P.steps[n], ...changes }; }
+  // The stages open now were shown: the red dot by Destiny Quest is for one they haven't been in yet.
+  const open = P.stages.filter((s) => s.open).length;
+  if (open !== (P.me.opened ?? 0)) { P.me.opened = open; request('PUT', '/api/offering/me', { opened: open }).then(refreshOfferingCount, () => {}); }
 }
 async function change(path, body = {}) {
   await flush();
@@ -127,7 +130,7 @@ function topBar() {
   const toggle = (side, shut, what) => `<button type="button" class="of-toggle" data-do="${side === 'l' ? 'left' : 'right'}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} ${what}" title="${shut ? 'Show' : 'Hide'} ${what}">${columnIcon(side, shut)}</button>`;
   const to = (view, path, words) => `<button type="button" class="of-btn" data-go="${V.view === view ? `/step-${V.at}` : path}">${V.view === view ? back : words}</button>`;
   return `<header class="of-panel of-top">
-<div class="of-top-left">${step ? toggle('l', size.nl, 'the steps') : ''}<img src="/brand/destiny-badge.png" alt=""><h1>Destiny Quest</h1></div>
+<div class="of-top-left">${step ? toggle('l', size.nl, 'the steps') : ''}<img src="/brand/destiny-badge.png" alt=""><h1>Destiny<br>Quest</h1></div>
 <div class="of-top-mid${step ? ' has-arrow' : ''}">${step ? '<svg class="of-fly" data-fly="low" role="img"></svg>' : ''}<p class="of-name"><span><i>Y</i>our <i>O</i>ffering <i>U</i>nfolds</span>${V.view === 'first' ? '' : `<small>${count()} of ${all().length} decided${looks ? ` · ${looks} to look at again` : ''}</small>`}</p></div>
 <div class="of-top-right">${V.view === 'first' ? '' : `${to('messages', '/messages', `All messages${unread ? ` · ${unread} new` : ''}`)}${to('offering', '/offering', 'My offering')}${step ? toggle('r', size.nr, 'the Advisor') : ''}`}</div></header>`;
 }
@@ -729,7 +732,7 @@ export async function showOffering(sub = '') {
     root.addEventListener('keydown', onKey);
     root.addEventListener('pointerdown', onGrip);
     root.addEventListener('change', (event) => { if (event.target.id === 'of-agree' && event.target.checked) save({ text: word(V.at).agree }); });
-    screen.replaceChildren(root);
+    screen.replaceChildren(questsRow('destiny'), root);
     P = null;
     let page = null;
     let problem = '';

@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { prepareDatabase } from '../../db.js';
 import { setLibraryKey } from '../../sovran-library.js';
 import { useGroup, questWeeks, questTranscript } from '../../group-feed.js';
-import { useQuest, cloudWeeks, questPage, readTranscript, questText } from '../../quest.js';
+import { useQuest, cloudWeeks, questPage, questNews, markSeen, takePhoneEntry, readTranscript, questText } from '../../quest.js';
 
 const KEY = 'sovran_madeupmadeupmadeupmadeup';
 const T1 = '### **00:00:05**\n**Daniel Piatek:** Welcome back to the Quest.\n### **00:02:10**\n**Ana Silva:** My Tyrant came out at work.';
@@ -254,4 +254,42 @@ test('the phone lays its own highlight changes over the computer’s copy', asyn
   assert.equal(stillPending(computer, ops).length, 2);
   const after = [{ ...computer[0], comment: 'later', updated_at: '2026-12-04T10:06:00Z' }, { id: 'p1', quote: 'b', comment: 'mine', updated_at: '2026-12-04T10:05:00Z' }];
   assert.equal(stillPending(after, ops).length, 0);
+});
+
+// INTERMISSION and what is new (25 Dec 2026).
+const shelfOf = () => [
+  { group: 'SQ01', number: 6, title: 'Meet the Zombies', call_on: '2026-12-21', replay_url: 'https://replay.example/6', homework: [{ text: 'Rest.', where: 'life' }], films: [{ id: 'f6', title: 'Zombies' }], practices: [{ id: 'stop', name: 'STOP Training' }] },
+  { group: 'SQ01', number: 7, label: 'INTERMISSION', intermission: true, title: 'Your Life Story', call_on: '2026-12-28', homework: [{ text: 'Tell your life story', where: 'journal' }], films: [], practices: [] },
+];
+test('a week is called what Daniel named it: on the page, in the journal and for Sovran Advisor; its number stays', async () => {
+  const db = prepareDatabase(new DatabaseSync(':memory:'));
+  let shelf = [...shelfOf(), { group: 'SQ01', number: 8, label: 'Week 7', title: 'Your Offering', call_on: '2027-01-04', homework: [], films: [], practices: [] }];
+  useQuest({ weeks: (d) => cloudWeeks(d, async () => ({ weeks: shelf }), { everyMs: 0 }), transcript: async () => '', lessons: async () => ({}), guide: false, cloud: null });
+  const { weeks } = await questPage(db);
+  assert.deepEqual(weeks.map((w) => [w.number, w.label, w.intermission]), [[8, 'Week 7', undefined], [7, 'INTERMISSION', true], [6, undefined, undefined]]);
+  assert.equal(weeks[1].homework[0].label, 'Sovran Quest · INTERMISSION · Homework 1');
+  assert.equal(weeks[2].homework[0].label, 'Sovran Quest · Week 6 · Homework 1');
+  const words = await questText(db);
+  assert.match(words, /INTERMISSION · Your Life Story .*\/quest\/week-7/);
+  assert.match(words, /Week 7 · Your Offering .*\/quest\/week-8/);
+  // Written on the phone: named the same way.
+  assert.equal(takePhoneEntry(db, { group: 'SQ01', number: 7, piece: 1, text: 'Tell your life story' }, { day: '2026-12-29', body: 'I was born.' }).title, 'Sovran Quest · INTERMISSION · Homework 1');
+  shelf = [];
+});
+test('the red dots: only the newest week to begin with, then whatever is added, until it is opened', async () => {
+  const db = prepareDatabase(new DatabaseSync(':memory:'));
+  const shelf = shelfOf();
+  useQuest({ weeks: async () => shelf, guide: false, cloud: null });
+  assert.deepEqual(await questNews(db), { weeks: [7], calls: [] });
+  assert.deepEqual(await markSeen(db, 7, 'weeks'), { weeks: [], calls: [] });
+  // A transcript of an older call, a film in an older week: each says so, and goes when that one was opened.
+  shelf[0] = { ...shelf[0], has_transcript: true, films: [...shelf[0].films, { id: 'f7', title: 'One more' }] };
+  assert.deepEqual(await questNews(db), { weeks: [6], calls: [6] });
+  assert.deepEqual(await markSeen(db, 6, 'calls'), { weeks: [6], calls: [] });
+  assert.deepEqual(await markSeen(db, 6, 'weeks'), { weeks: [], calls: [] });
+  // Changed words are not something new; a week still to open says nothing.
+  shelf[0] = { ...shelf[0], title: 'The Zombies' };
+  shelf.push({ group: 'SQ01', number: 8, title: 'Later', opens_at: '2999-01-01T00:00:00Z', homework: [], films: [], practices: [] });
+  assert.deepEqual((await questPage(db)).news, { weeks: [], calls: [] });
+  await assert.rejects(markSeen(db, 6, 'all'), /A week or a call/);
 });
