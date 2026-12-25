@@ -633,3 +633,20 @@ test('ticks are shared with the computer: a phone tick reaches the cloud, a comp
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });
+
+// A piece of homework can carry a text message already written (the owner, 25 Dec 2026: in the US people text each other).
+test('a homework link can open a text message already written; no other sms link and no script is a link', async ({ browser }, testInfo) => {
+  const weeks = [{ ...NEW_WEEKS[0], homework: [{ where: 'life', text: '[Text it](sms:?&body=I%27m%20doing%20homework) or [WhatsApp](https://wa.me/?text=Hi). [One](sms:+15550100) [two](javascript:alert) [three](sms:+15550100?&body=Hi)' }] }];
+  const { page, context, errors } = await phone(browser, testInfo, { weeks });
+  try {
+    await page.locator('#quest-tile').click();
+    await page.locator('.qn-wl.qn-now').click();
+    await page.getByRole('tab', { name: /This week/ }).click();
+    const links = page.locator('.qn-card .qn-rich a');
+    await expect(links).toHaveText(['Text it', 'WhatsApp']);
+    await expect(links.nth(0)).toHaveAttribute('href', 'sms:?&body=I%27m%20doing%20homework');
+    await expect(links.nth(0)).not.toHaveAttribute('target', /./);
+    await expect(links.nth(1)).toHaveAttribute('target', '_blank');
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});
