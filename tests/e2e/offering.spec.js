@@ -280,7 +280,7 @@ test.describe('Quests', () => {
     // The Sovran Quest opens on the intermission: what there is to do, before the first call after it.
     await tab('Sovran Quest').click();
     await expect(page.locator('.qd-wk')).toHaveText('INTERMISSION');
-    await expect(page.locator('.qd-tab')).toHaveText([/^To do/]);
+    await expect(page.locator('.qd-tab')).toHaveText([/^To Do/]);
     await expect(page.locator('.qd-panel')).toContainText('Any time before the call on Monday 4 January.');
     await expect(page.locator('.qd-side')).toContainText('INTERMISSION · NOW');
     await expect(page.locator('.qd-side-calls')).toBeHidden(); // it is in the row
