@@ -124,7 +124,6 @@ function tell(words) {
 // ---- The top: the badge and Destiny Quest, the arrow with the page's name under it, the two buttons ----
 function topBar() {
   const step = V.view === 'step';
-  const unread = all().filter(waits).length;
   const looks = toLookAt();
   const back = `‹ Back to step ${V.at}`;
   const toggle = (side, shut, what) => `<button type="button" class="of-toggle" data-do="${side === 'l' ? 'left' : 'right'}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} ${what}" title="${shut ? 'Show' : 'Hide'} ${what}">${columnIcon(side, shut)}</button>`;
@@ -132,7 +131,7 @@ function topBar() {
   return `<header class="of-panel of-top">
 <div class="of-top-left">${step ? toggle('l', size.nl, 'the steps') : ''}<img src="/brand/destiny-badge.png" alt=""><h1>Destiny<br>Quest</h1></div>
 <div class="of-top-mid${step ? ' has-arrow' : ''}">${step ? '<svg class="of-fly" data-fly="low" role="img"></svg>' : ''}<p class="of-name"><span><i>Y</i>our <i>O</i>ffering <i>U</i>nfolds</span>${V.view === 'first' ? '' : `<small>${count()} of ${all().length} decided${looks ? ` · ${looks} to look at again` : ''}</small>`}</p></div>
-<div class="of-top-right">${V.view === 'first' ? '' : `${to('messages', '/messages', `All messages${unread ? ` · ${unread} new` : ''}`)}${to('offering', '/offering', 'My offering')}${step ? toggle('r', size.nr, 'the Advisor') : ''}`}</div></header>`;
+<div class="of-top-right">${V.view === 'first' ? '' : `<div class="of-top-two">${V.view === 'messages' ? to('messages', '/messages') : ''}${to('offering', '/offering', 'My offering')}</div>${step ? toggle('r', size.nr, 'the Advisor') : ''}`}</div></header>`;
 }
 
 const STAGE = ['var(--of-s1)', 'var(--of-s2)', 'var(--of-s3)', 'var(--of-s4)'];
@@ -331,9 +330,10 @@ function logView(n) {
 function advisorView() {
   const n = V.at;
   const isNew = fresh(n);
+  const unread = all().filter(waits).length;
   return `<section class="of-side" id="of-side" data-stage="${stageOf(n).number}" aria-label="Messages and Sovran Advisor">
 <div class="of-panel of-daniel"><button type="button" class="of-fold" data-do="daniel" aria-expanded="${V.daniel}"><span class="of-hd">Messages with Daniel</span>${isNew ? '<b>New</b>' : ''}${chev}</button>
-${V.daniel ? `<div class="of-daniel-open">${threadOf(n).length ? `<div class="of-thread" id="of-thread" tabindex="0" aria-label="Messages with Daniel on this step">${thread(n)}</div>` : ''}${composer('todan', 'Write to Daniel', 'write', boxes.daniel[n])}</div>` : ''}</div>
+${V.daniel ? `<div class="of-daniel-open">${threadOf(n).length ? `<div class="of-thread" id="of-thread" tabindex="0" aria-label="Messages with Daniel on this step">${thread(n)}</div>` : ''}<button type="button" class="of-lk of-all${unread ? ' is-new' : ''}" data-go="/messages">All messages${unread ? ` · ${unread} new` : ''}</button>${composer('todan', 'Write to Daniel', 'write', boxes.daniel[n])}</div>` : ''}</div>
 <div class="of-panel of-advisor"><h2 class="of-hd">Sovran Advisor</h2>
 <div class="of-log" id="of-log" tabindex="0" role="log" aria-label="The talk about this step">${logView(n)}</div>
 ${V.daniel ? '' : `<p class="of-look">It can also look in:</p><div class="of-chips">${SOURCES.map(([k, t]) => `<button type="button" data-source="${k}" aria-pressed="${P.me.sources[k]}">${P.me.sources[k] ? '✓ ' : ''}${t}</button>`).join('')}</div>`}
