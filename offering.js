@@ -385,6 +385,7 @@ async function lookAtMarks(db) {
 }
 
 const writing = new Map(); // step → the reading being written now, so two windows never write it twice
+const unchecked = new Map(); // step → { mark, written }: a reading written but not yet checked, never shown
 export function chartReading(db, value, { ai, dataDir, again = false }) {
   const { n, step, kept } = openStep(db, value);
   const have = getStep(db, n);
@@ -410,9 +411,21 @@ export function chartReading(db, value, { ai, dataDir, again = false }) {
         return ready;
       };
       const words = wordsOf(step, {});
-      const written = await write((problem) => readingPrompt(sheet, words, parts, problem));
-      const checked = written && check ? await write((problem) => checkPrompt(check, readingPrompt(sheet, words, parts, ''), written.reading, problem)).catch(() => null) : null;
-      const ready = checked ?? written;
+      // A reading whose check broke down is kept here (not shown), so trying again redoes only the check (D, 25 Dec 2026, question 137).
+      const held = unchecked.get(n);
+      const written = held && held.mark === mark ? held.written : await write((problem) => readingPrompt(sheet, words, parts, problem));
+      let ready = written;
+      if (written && check) {
+        // Never shown unchecked: the check is asked twice more if it breaks down, and the reading waits until one passes.
+        const checkIt = () => write((problem) => checkPrompt(check, readingPrompt(sheet, words, parts, ''), written.reading, problem)).catch(() => null);
+        ready = (await checkIt()) ?? (await checkIt());
+        if (!ready) {
+          unchecked.set(n, { mark, written });
+          if (!have.reading) changeStep(db, n, { reading_state: 'failed' });
+          throw fail(502, 'Your reading is still being prepared: its check didn’t finish this time. Try again in a few minutes.', 'checking');
+        }
+      }
+      unchecked.delete(n);
       if (ready) {
         if (mark) writeKept(db, MARKS, { ...readKept(db, MARKS, {}), [n]: mark });
         const saved = changeStep(db, n, { reading: { ...ready.reading, mark }, reading_state: 'ready' });

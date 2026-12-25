@@ -123,5 +123,7 @@ export function stepBrief(db, { step: n, sources }) {
     mine.look ? `They changed step ${mine.look.step} (${nameOf(mine.look.step)}) after making this choice. It was: ${mine.look.was || 'left out'}. Now: ${mine.look.now || 'left out'}. Help them see whether this choice still fits.` : '',
     sources.own && mine.notes ? `Their own notes on this step (they let you read them):\n"""\n${mine.notes}\n"""` : '',
     reading ? `What the page shows from their charts. More aligned: ${reading.more} Less aligned: ${reading.less}\n${list(reading.parts).map((p) => `${p.question} ${p.short} ${p.full}`).join('\n')}` : '',
+    // The three lines under the reading, with the names the page gives them, so "this Watch out for" is understood (D, 25 Dec 2026, question 137).
+    reading ? [['What this needs', reading.needs], ['Watch out for', reading.watch], ['Try this first', reading.try]].filter(([, x]) => x).map(([t, x]) => `${t}: ${x}`).join('\n') : '',
   ].filter((x, i, all) => x || (i && all[i - 1])).join('\n');
 }
