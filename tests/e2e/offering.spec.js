@@ -166,6 +166,9 @@ test('messages with Daniel: an alert, the thread on the step, and all of them to
   await page.locator('.is-daniel .of-send').click();
   await expect(page.locator('.of-dm.is-mine')).toContainText('One afternoon.');
   expect(app.offering.messages.map((m) => [m.from_daniel, Boolean(m.read_at)])).toEqual([[true, true], [false, false]]);
+  await page.getByRole('button', { name: 'Messages with Daniel' }).click(); // closed: the link is gone too
+  await expect(page.getByRole('button', { name: /^All messages/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Messages with Daniel' }).click();
   await page.locator('.of-daniel').getByRole('button', { name: /^All messages/ }).click(); // in the part Messages with Daniel (D, 26 Dec 2026)
   await expect(page.locator('.of-conv')).toHaveCount(1);
   await page.getByRole('button', { name: 'Open this step' }).click();

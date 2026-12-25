@@ -332,8 +332,8 @@ function advisorView() {
   const isNew = fresh(n);
   const unread = all().filter(waits).length;
   return `<section class="of-side" id="of-side" data-stage="${stageOf(n).number}" aria-label="Messages and Sovran Advisor">
-<div class="of-panel of-daniel"><button type="button" class="of-fold" data-do="daniel" aria-expanded="${V.daniel}"><span class="of-hd">Messages with Daniel</span>${isNew ? '<b>New</b>' : ''}${chev}</button><button type="button" class="of-lk of-all${unread ? ' is-new' : ''}" data-go="/messages">All messages${unread ? ` · ${unread} new` : ''}</button>
-${V.daniel ? `<div class="of-daniel-open">${threadOf(n).length ? `<div class="of-thread" id="of-thread" tabindex="0" aria-label="Messages with Daniel on this step">${thread(n)}</div>` : ''}${composer('todan', 'Write to Daniel', 'write', boxes.daniel[n])}</div>` : ''}</div>
+<div class="of-panel of-daniel"><button type="button" class="of-fold" data-do="daniel" aria-expanded="${V.daniel}"><span class="of-hd">Messages with Daniel</span>${isNew ? '<b>New</b>' : ''}${chev}</button>
+${V.daniel ? `<div class="of-daniel-open">${threadOf(n).length ? `<div class="of-thread" id="of-thread" tabindex="0" aria-label="Messages with Daniel on this step">${thread(n)}</div>` : ''}<button type="button" class="of-lk of-all${unread ? ' is-new' : ''}" data-go="/messages">All messages${unread ? ` · ${unread} new` : ''}</button>${composer('todan', 'Write to Daniel', 'write', boxes.daniel[n])}</div>` : ''}</div>
 <div class="of-panel of-advisor"><h2 class="of-hd">Sovran Advisor</h2>
 <div class="of-log" id="of-log" tabindex="0" role="log" aria-label="The talk about this step">${logView(n)}</div>
 ${V.daniel ? '' : `<p class="of-look">It can also look in:</p><div class="of-chips">${SOURCES.map(([k, t]) => `<button type="button" data-source="${k}" aria-pressed="${P.me.sources[k]}">${P.me.sources[k] ? '✓ ' : ''}${t}</button>`).join('')}</div>`}
