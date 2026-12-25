@@ -84,9 +84,11 @@ if (/"more": "\.\.\."/.test(prompt) || /^A student is creating their own offerin
   const reading = { more: `You speak from what you have lived${slip ? ' through your gate' : ''}.`, less: 'You repeat what others say it should be.',
     parts: questions.slice(0, 5).map((question) => ({ question, short: `A short line on “${question}”`, full: 'The fuller picture, for example (a walk, a table, a door).' })),
     needs: 'Time to say it out loud.', watch: 'Saying yes too soon.', try: 'Tell one person this week.' };
+  const checking = prompt.includes('# The finished reading, for you to check'); // the second go, over the first one's answer
+  if (checking && /check nothing/i.test(prompt)) { out({ type: 'result', subtype: 'success', is_error: false, result: 'I can’t.' }); process.exit(0); }
   const first = /^\d+\. .+?: (.+)$/m.exec(prompt)?.[1] ?? '';
   out({ type: 'system', subtype: 'init', cwd: process.cwd(), apiKeySource: 'none' });
-  out({ type: 'result', subtype: 'success', is_error: false, result: questions.length ? JSON.stringify(reading) : `This is my offering. ${first}` });
+  out({ type: 'result', subtype: 'success', is_error: false, result: questions.length ? JSON.stringify(checking ? { changes: [{ was: 'x', now: 'y', why: 'z' }], reading: { ...reading, more: 'You speak from what you have lived, and it was checked.' } } : reading) : `This is my offering. ${first}` });
   process.exit(0);
 }
 if (after('--resume') && !fs.existsSync(memory)) {

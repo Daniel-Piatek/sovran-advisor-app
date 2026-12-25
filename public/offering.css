@@ -121,6 +121,8 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-root .of-box > .of-line:first-child .of-lk { padding: 0; color: inherit; text-decoration-color: currentColor; }
 .of-label { display: block; margin: 14px 0 5px; font: var(--weight-bold) var(--text-sm)/var(--line-height-short) var(--font-ui); }
 .of-about .of-hd + .of-label { margin-top: 0; }
+.of-older { margin-bottom: 18px; }
+.of-root .of-older .of-hint { margin: 0 0 10px; }
 .of-hint { margin: -2px 0 6px; color: var(--color-text-muted); font: var(--text-sm)/var(--line-height-short) var(--font-body); }
 .of-told, .of-warn, .of-note { padding: 13px 16px; border: var(--line); border-left: 4px solid var(--of-dq); border-radius: 4px 12px 12px 4px; background: var(--color-bg); }
 .of-told { margin-bottom: 20px; }

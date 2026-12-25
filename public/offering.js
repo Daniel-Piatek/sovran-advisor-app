@@ -48,7 +48,7 @@ const talks = {}; // step → { messages, words, live, pending, doing, error }
 const boxes = { say: {}, daniel: {} }; // words in the two writing boxes, not sent yet
 const reading = { busy: new Set(), problem: {} };
 const short = { busy: false, problem: '' };
-const size = { l: 286, r: 330, nl: false, nr: false };
+const size = { l: 326, r: 330, nl: false, nr: false };
 try { Object.assign(size, JSON.parse(localStorage.getItem(LAYOUT) ?? '{}')); } catch { /* as it comes */ }
 const keepSize = () => { try { localStorage.setItem(LAYOUT, JSON.stringify(size)); } catch { /* not kept: fine */ } };
 
@@ -240,16 +240,19 @@ function chartsView(n) {
   const m = mine(n);
   if (s.no_charts) return '<p>There’s no chart reading for this step, because it’s a practical decision that only you can make.</p>';
   if (m.reading_state === 'none') return '<p>There’s no chart reading for this step. You decide this one yourself.</p>';
+  const problem = reading.problem[n];
+  const busy = `<div class="of-busy" role="status">${dots}Your Advisor is reading your charts and checking what it writes. This can take a few minutes, and you can go on with the step meanwhile.</div>`;
   if (!m.reading) {
-    const problem = reading.problem[n];
     if (problem) return `<p role="alert">${e(problem.message)}</p>${problem.status === 409 ? '' : '<button type="button" class="of-btn" data-do="read">Try again</button>'}`;
     if (!P.me.told) return '<p>Your Advisor will read your charts when you’ve clicked “I’ve read this” in the box “What Daniel can see” above.</p>';
-    return `<div class="of-busy" role="status">${dots}Your Advisor is reading your charts. The first time, this can take a minute.</div>`;
+    return busy;
   }
+  if (reading.busy.has(n)) return busy;
+  const older = m.older ? `<div class="of-older"><p class="of-hint" role="${problem ? 'alert' : 'note'}">${problem ? e(problem.message) : 'Daniel has updated the readings of your charts since your Advisor wrote this, so a new one may say something different.'}</p><button type="button" class="of-btn" data-do="reread">Write a new one</button></div>` : '';
   const r = m.reading;
   const open = V.deeper[n];
   const ends = [['What this needs', r.needs], ['Watch out for', r.watch], ['Try this first', r.try]];
-  return `<div class="of-two"><div class="of-more"><small>More Aligned</small>${e(r.more)}</div><div class="of-less"><small>Less Aligned</small>${e(r.less)}</div></div>
+  return `${older}<div class="of-two"><div class="of-more"><small>More Aligned</small>${e(r.more)}</div><div class="of-less"><small>Less Aligned</small>${e(r.less)}</div></div>
 <button type="button" class="of-lk of-deeper-open" data-do="deeper" aria-expanded="${Boolean(open)}">${open ? 'Show less' : 'Go deeper'}</button>${open ? `<div class="of-deeper">${r.parts.map((part, i) => {
     const on = V.part[`${n}.${i}`];
     return `<div class="of-q"><button type="button" data-part="${i}" aria-expanded="${Boolean(on)}"><span><b>${e(part.question)}</b>${e(part.short)}</span>${chev}</button>${on ? `<p>${e(part.full)}</p><button type="button" class="of-lk" data-ask="${e(part.question)}">Ask my Advisor about this</button>` : ''}</div>`;
@@ -481,14 +484,15 @@ function place() {
 }
 
 // ---- What a step needs when it opens ----
-async function readCharts(n, again = false) {
+// again: after it couldn't be written. anew: in place of one written before their readings were updated.
+async function readCharts(n, { again = false, anew = false } = {}) {
   const s = word(n);
   const m = mine(n);
-  if (s.no_charts || s.agree || m.reading || m.reading_state === 'none' || reading.busy.has(n) || !P.me.told || (reading.problem[n] && !again)) return;
+  if (s.no_charts || s.agree || (m.reading && !anew) || m.reading_state === 'none' || reading.busy.has(n) || !P.me.told || (reading.problem[n] && !again && !anew)) return;
   delete reading.problem[n];
   reading.busy.add(n);
-  if (again && $('charts')) $('charts').innerHTML = chartsView(n);
-  try { await change(`steps/${n}/reading`, {}); } catch (err) { reading.problem[n] = { message: err.message, status: err.status }; }
+  if ((again || anew) && $('charts')) $('charts').innerHTML = chartsView(n);
+  try { await change(`steps/${n}/reading`, { again: anew }); } catch (err) { reading.problem[n] = { message: err.message, status: err.status }; }
   reading.busy.delete(n);
   if (V.view === 'step' && V.at === n && $('charts')) { $('charts').innerHTML = chartsView(n); place(); }
 }
@@ -584,7 +588,8 @@ const DO = {
   async told() { await about({ told: true }); draw(); readCharts(V.at); },
   more() { V.more[V.at] = !V.more[V.at]; draw(); if (!V.more[V.at]) $('mid').scrollTop = 0; },
   deeper() { V.deeper[V.at] = !V.deeper[V.at]; draw(); },
-  read() { readCharts(V.at, true); },
+  read() { readCharts(V.at, { again: true }); },
+  reread() { readCharts(V.at, { anew: true }); },
   listen() {
     if (V.listening) { quiet(); draw(); return; }
     speechSynthesis.cancel();
