@@ -152,7 +152,7 @@ test('the chart reading: the Library’s parts, written once by the student’s 
   assert.match(a.reading.more, /what you have lived/);
   assert.deepEqual(a.reading.parts.map((p) => p.question), ['How does money reach me?', 'How do I work?'], 'under the questions it was given');
   assert.equal(asked.length, 1);
-  assert.match(asked[0][0], /\/offering\/1$/);
+  assert.match(asked[0][0], /\/offering-readings\/1$/);
   assert.equal(asked[0][1], `Bearer ${KEY}`);
   await o.chartReading(db, 1, { ai, dataDir });
   assert.equal(asked.length, 1, 'kept');

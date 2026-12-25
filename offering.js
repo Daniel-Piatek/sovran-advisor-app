@@ -347,13 +347,13 @@ export function askOnce({ ai, dataDir, prompt, folder = 'offering' }) {
 }
 
 // This student's own readings for one step, from the Library: [{ question, text }]. The Library decides which; this app is
-// never told how they were chosen. [] when their charts have nothing on it.
+// never told how they were chosen. They have a door of their own, beside the Library's. [] when their charts have nothing on it.
 async function stepReadings(db, n) {
   const key = libraryKey(db);
   if (!key) throw fail(409, 'Your charts need your Sovran Library key (Settings › Sovran Library).', 'nolibrary');
   let res;
   try {
-    res = await where.library(`${process.env.SOVRAN_LIBRARY_URL || LIBRARY_URL}/offering/${n}`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20_000) });
+    res = await where.library((process.env.SOVRAN_LIBRARY_URL || LIBRARY_URL).replace(/[^/]+$/, `offering-readings/${n}`), { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20_000) });
   } catch { throw fail(502, 'The Sovran Library can’t be reached just now.', 'offline'); }
   if (res.status === 404) return [];
   if (!res.ok) throw fail(502, 'The Sovran Library couldn’t open your readings just now.');
