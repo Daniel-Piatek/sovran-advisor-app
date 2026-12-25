@@ -48,7 +48,7 @@ const talks = {}; // step → { messages, words, live, pending, doing, error }
 const boxes = { say: {}, daniel: {} }; // words in the two writing boxes, not sent yet
 const reading = { busy: new Set(), problem: {} };
 const short = { busy: false, problem: '' };
-const size = { l: 286, r: 330, nl: false, nr: false };
+const size = { l: 326, r: 330, nl: false, nr: false };
 try { Object.assign(size, JSON.parse(localStorage.getItem(LAYOUT) ?? '{}')); } catch { /* as it comes */ }
 const keepSize = () => { try { localStorage.setItem(LAYOUT, JSON.stringify(size)); } catch { /* not kept: fine */ } };
 
