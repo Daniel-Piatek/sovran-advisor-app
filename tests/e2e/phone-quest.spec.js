@@ -138,8 +138,8 @@ test('no Quest weeks for the group: no Sovran Quest square; Daniel’s own phone
     await expect(page.locator('.qn-home-icon')).toHaveAttribute('src', 'brand/sovran-quest.png');
     expect(await page.locator('.qn-home-icon').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
     await expect(page.locator('.qn-wl .qn-n')).toHaveText(['WEEK 0', 'WEEK 1', 'WEEK 2 · THIS WEEK']);
-    // The weeks' labels are Gold, as Every day's titles (no longer the faded lilac).
-    expect(await page.locator('.qn-wl:not(.qn-now) .qn-n').first().evaluate((n) => getComputedStyle(n).color)).toBe('rgb(232, 207, 90)');
+    // The weeks' labels are the Quest's Violet, on bright boxes over light grey (26 Dec 2026; Gold on violet before).
+    expect(await page.locator('.qn-wl:not(.qn-now) .qn-n').first().evaluate((n) => getComputedStyle(n).color)).toBe('rgb(115, 59, 196)');
     // Group Circle has a row here too, under Group Calls (the owner, 30 Nov 2026), and back comes to this screen.
     await expect(page.locator('.qn-ph b')).toHaveText(['YOUR WEEKS', 'GROUP CALLS', 'GROUP CIRCLE']);
     await page.locator('.qn-circle').click();
@@ -180,6 +180,7 @@ test('a piece of homework shows its How to do it words, and its film opens as a 
     await page.locator('.qn-wl.qn-now').click();
     await page.getByRole('tab', { name: /This week/ }).click();
     await expect(page.locator('.qn-card-how')).toHaveText(['No phone.\nJust walk.'], { useInnerText: true });
+    expect(await page.locator('.qn-card.qn-kind').first().evaluate((n) => getComputedStyle(n).boxShadow)).toMatch(/^rgb\(255, 229, 0\)/); // the Journal's yellow stripe is really there
     await expect(page.locator('.qn-card').nth(0).getByRole('button', { name: 'How to do it ›' })).toHaveCount(0);
     await page.locator('.qn-card').nth(1).getByRole('button', { name: 'How to do it ›' }).click();
     await expect(page.locator('.qn-detail')).toHaveText('HOMEWORK 2');

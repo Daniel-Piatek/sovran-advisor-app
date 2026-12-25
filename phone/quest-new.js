@@ -55,14 +55,14 @@ const HLS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ORDINAL = ['', 'once', 'twice', 'three times', 'four times', 'five times'];
 // The colour and label of each kind of homework (the owner's choice, 28 Nov: a stripe on the left and a bold label).
-const KINDS = { journal: { label: 'JOURNAL', colour: '#ffe500' }, report: { label: 'SOVRAN PATTERN REPORT', colour: '#d9c14b' }, advisor: { label: 'SOVRAN ADVISOR', colour: '#a98be0' }, life: { label: 'IN REAL LIFE', colour: '#5fd17f' } }; // In Real Life: D, 2026-11-28
+const KINDS = { journal: { label: 'JOURNAL', colour: '#ffe500' }, report: { label: 'SOVRAN PATTERN REPORT', colour: '#d9c14b' }, advisor: { label: 'SOVRAN ADVISOR', colour: 'var(--qn-accent)', words: 'var(--qn-accent)' }, life: { label: 'IN REAL LIFE', colour: 'var(--green)', words: 'var(--qn-good)' } }; // In Real Life: D, 2026-11-28
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (v == null || v === false) continue;
     if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
-    else if (k === 'style' && typeof v === 'object') Object.assign(node.style, v);
+    else if (k === 'style' && typeof v === 'object') for (const [name, value] of Object.entries(v)) { if (name.startsWith('--')) node.style.setProperty(name, value); else node.style[name] = value; } // a "--k" is only taken by setProperty
     else node.setAttribute(k, v === true ? '' : v);
   }
   node.append(...children.flat().filter((c) => c != null && c !== false));
@@ -460,14 +460,14 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       return el('button', { type: 'button', class: 'qn-d', 'aria-pressed': String(d === dayChosen), disabled: d > now ? true : null,
         onclick: () => { dayChosen = d; render(); } }, DAYS[dateOf(d).getDay()].slice(0, 3), el('span', { class: 'qn-dots' }, ...dots));
     });
-    const key = el('div', { class: 'qn-key' }, ...practices.map((p) => el('span', {}, el('i', { style: { background: p.colour || '#fbfbfb' } }), p.name)));
+    const key = el('div', { class: 'qn-key' }, ...practices.map((p) => el('span', {}, el('i', { style: { background: p.colour || '#059e30' } }), p.name)));
     const rows = practicesOn(w, dayChosen).map((p) => {
       const n = ticksOn(w, dayChosen, p);
       const many = perDay(w, p);
       const rings = Array.from({ length: many }, (_, i) => el('button', { type: 'button', class: 'qn-ring', 'aria-pressed': String(i < n), 'aria-label': `${p.name}: time ${i + 1}${i < n ? ', done' : ''}`,
         onclick: () => tick(w, dayChosen, p, i + 1 <= n ? i : i + 1) }, i < n ? '✓' : many > 1 ? String(i + 1) : ''));
       const how = p.how_film ? el('button', { type: 'button', class: 'qn-how', onclick: () => go({ s: 'how', week: w.number, practice: p.id, tab: 'daily' }) }, 'How to do it ›') : null;
-      return el('div', { class: 'qn-prac', style: { '--k': p.colour || '#fbfbfb' } },
+      return el('div', { class: 'qn-prac', style: { '--k': p.colour || '#059e30' } },
         p.picture ? el('img', { class: p.picture === 'stop' ? 'qn-ico' : 'qn-fig', src: pictureSrc(p.picture), alt: '' }) : null,
         el('div', { class: 'qn-prac-words' }, el('span', { class: 'qn-kl' }, titleCase(p.name)),
           el('span', { class: 'qn-sub' }, practiceLine({ ...p, per_day: perDay(w, p) }, true), isNew(p) ? el('span', { class: 'qn-new' }, 'New this week') : null), how),
@@ -592,7 +592,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
         const kind = KINDS[h.where];
         const done = homeworkDone(w, i);
         const pic = h.where === 'report' ? 'pattern' : h.picture;
-        return el('div', { class: `qn-card${kind ? ' qn-kind' : ''}${pic ? ' qn-has-fig' : ''}`, style: kind ? { '--k': kind.colour } : null },
+        return el('div', { class: `qn-card${kind ? ' qn-kind' : ''}${pic ? ' qn-has-fig' : ''}`, style: kind ? { '--k': kind.colour, '--kw': kind.words ?? 'var(--qn-on)' } : null },
           el('span', { class: 'qn-num' }, String(i + 1)),
           el('div', { class: 'qn-card-words' }, kind ? el('span', { class: 'qn-kindl' }, kind.label) : null, el('div', { class: 'qn-rich' }, ...richText(h.text)),
             // How to do it, as a daily practice has it (D, 20 Dec 2026: "the same fields as the 'Every day'").

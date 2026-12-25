@@ -5349,7 +5349,7 @@ mark[data-highlight] { border-radius: 2px; padding: 0 1px; }
 /* The practice's own words, full width under its row, in line with its name; the stripe runs down beside them */
 .qd-prac-how { grid-column: 1 / -1; margin: 0; padding: var(--space-2) 0 0 var(--space-3); border-left: 4px solid var(--k, var(--qd-on)); max-width: 48rem; white-space: pre-line; font-size: var(--text-sm); line-height: var(--line-height-short); color: var(--qd-on-muted); }
 .qd-prac-how-pic { padding-left: calc(var(--space-3) * 2 + 2.75rem); }
-.qd-how-words { margin: 0 0 var(--space-4); white-space: pre-line; line-height: 1.44; color: var(--qd-on-muted); }
+.qd-how-words { margin: 0; white-space: pre-line; line-height: 1.44; color: var(--qd-on-muted); }
 .qd-cell { display: flex; justify-content: center; gap: var(--space-1); padding: var(--space-2) 0; border-radius: var(--radius-md); }
 .qd-cell.qd-today { background: var(--qd-raised); }
 /* A short upright line between one day's rings and the next (the owner, 28 Nov), not top to bottom like a spreadsheet. */
@@ -5367,7 +5367,7 @@ mark[data-highlight] { border-radius: 2px; padding: 0 1px; }
 /* A week's tabs on light grey (2026-12-26, the owner's wish, after "a wall of purple"): the chosen tab is the same grey as the
    panel under it, the boxes on it are bright with dark words, and colour only says something. The panel's own names for its
    colours are given light ones here, so everything in it follows. */
-.qd-light { --qd-on: var(--color-text); --qd-on-muted: var(--color-text-muted); --qd-raised: var(--color-bg); --qd-line: var(--color-border); --qd-good: var(--status-good); --qd-advisor: var(--qd-accent); --qd-life: var(--status-good); --qd-heading: var(--color-text); --qd-on-faint: var(--color-text-muted);
+.qd-light { --qd-on: var(--color-text); --qd-on-muted: var(--color-text-muted); --qd-raised: var(--color-bg); --qd-line: var(--color-border); --qd-good: var(--status-good); --qd-advisor: var(--qd-accent); --qd-life: var(--status-good); --qd-heading: var(--color-text); --qd-on-faint: var(--color-text-muted); --qd-guide: var(--qd-guide-text); --qd-select: var(--qd-pick-text);
   background: var(--color-surface); }
 .qd-light .qd-card { border: 1px solid var(--qd-line); padding: calc(var(--space-4) + var(--space-1)) var(--space-4); }
 .qd-light .qd-card.qd-kind { border-left: 4px solid var(--k); }
@@ -5380,7 +5380,7 @@ mark[data-highlight] { border-radius: 2px; padding: 0 1px; }
 .qd-light [data-kind="journal"] .qd-num, .qd-light [data-kind="report"] .qd-num { background: var(--k); color: var(--qd-ink); }
 .qd-light .qd-rich a { color: var(--qd-accent); font-weight: var(--weight-bold); }
 .qd-light .qd-card-how { color: var(--color-text); font-weight: var(--weight-medium); border-top: 1px solid var(--qd-line); padding-top: var(--space-3); margin-top: var(--space-1); }
-.qd-light :is(.qd-part span, .qd-foot, .qd-prac-how, .qd-prac-words) { color: var(--color-text); }
+.qd-light :is(.qd-part span, .qd-foot, .qd-how-words, .qd-trhint, .qd-prac-how, .qd-prac-words) { color: var(--color-text); }
 .qd-light .qd-part span { font-weight: var(--weight-medium); }
 .qd-light .qd-ok { color: var(--status-good-text); font-weight: var(--weight-bold); font-size: var(--text-sm); }
 .qd-light .qd-how, .qd-light .qd-new { color: var(--qd-accent); font-weight: var(--weight-bold); }
@@ -5392,6 +5392,27 @@ mark[data-highlight] { border-radius: 2px; padding: 0 1px; }
 .qd-light .qd-mini i { background: var(--qd-accent); }
 .qd-light .qd-cont { color: var(--color-text); }
 .qd-light .qd-cont-play { background: var(--qd-button); color: var(--qd-on-strong); }
+/* A lesson, How to do it, Group Calls and a call (2026-12-26) */
+.qd-light .qd-btn-light, .qd-light .qd-follow { background: var(--qd-button); color: var(--qd-on-strong); }
+.qd-light .qd-resume { color: var(--qd-accent); font-weight: var(--weight-bold); }
+.qd-light .qd-video-sample, .qd-light .qd-video-sample span { color: var(--qd-on-strong); }
+.qd-light .qd-ch-now { font-weight: var(--weight-bold); }
+.qd-light :is(.qd-call, .qd-player, .qd-trfold) { border: 1px solid var(--qd-line); }
+.qd-light .qd-player { border-left: 4px solid var(--k); }
+.qd-light .qd-pb { background: var(--qd-button); color: var(--qd-on-strong); }
+.qd-light .qd-ln i { background: var(--qd-accent); }
+.qd-light .qd-call:hover { background: var(--color-bg); border-color: var(--color-border-strong); }
+.qd-light .qd-call-words small { color: var(--qd-accent); }
+.qd-light .qd-call-words b { font-weight: var(--weight-medium); }
+.qd-light .qd-tagl { border-color: var(--qd-accent); color: var(--qd-accent); font-weight: var(--weight-bold); }
+.qd-light .qd-nextq { color: var(--color-text); }
+.qd-light .qd-joinc { color: var(--qd-on-strong); }
+.qd-light .qd-meet { background: var(--qd-on-strong); }
+.qd-light .qd-fold { background: var(--color-bg); }
+.qd-light .qd-fold-open { border-bottom: 1px solid var(--qd-line); }
+.qd-light .qd-search { background: var(--color-bg); }
+.qd-light mark.qd-hit { background: var(--qd-button); color: var(--qd-on-strong); }
+.qd-light mark.qd-hl.qd-hl-note::after { color: var(--color-text-muted); }
 .qd-light .qd-grid { border-radius: var(--radius-md); padding: var(--space-4); }
 .qd-light .qd-cell.qd-today { background: var(--color-surface); }
 .qd-light .qd-ring[aria-pressed="true"] { color: var(--qd-on-strong); }
@@ -5417,8 +5438,7 @@ mark[data-highlight] { border-radius: 2px; padding: 0 1px; }
 .qd-stand { width: 4.5rem; height: 6rem; object-fit: contain; align-self: end; margin-bottom: calc(-1 * var(--space-4)); }
 /* A lesson */
 .qd-crumbs { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: baseline; font-family: var(--font-ui); font-weight: var(--weight-bold); margin: 0 0 var(--space-4); }
-.qd-crumbs a { color: var(--qd-ground); text-decoration: none; }
-html[data-theme="dark"] .qd-crumbs a { color: var(--qd-advisor); }
+.qd-crumbs a { color: var(--qd-accent); text-decoration: none; }
 .qd-crumbs a:hover { text-decoration: underline; }
 .qd-crumb-back, .qd-dot { color: var(--color-text-muted); }
 .qd-lesson { display: grid; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); gap: var(--space-6); }

@@ -489,7 +489,7 @@ function drawLesson(w, id) {
     el('div', { class: 'qd-head' }, capsule(w), callsPill()),
     el('p', { class: 'qd-eyebrow' }, `LESSON ${n} OF ${list.length}`),
     el('h1', { class: 'qd-title qd-h1' }, f.title),
-    el('div', { class: 'qd-panel qd-lesson' },
+    el('div', { class: 'qd-panel qd-light qd-lesson' },
       el('div', { class: 'qd-lesson-film' }, box,
         s.at > 5 && !s.done ? el('button', { type: 'button', class: 'qd-resume', onclick: () => seek(s.at) }, el('i', { 'aria-hidden': 'true' }, '▶'), ` Carry on from ${clock(s.at)}`) : null,
         nextFilm ? el('a', { class: 'qd-btn-light', href: `/quest/week-${w.number}/lesson/${encodeURIComponent(nextFilm.id)}` }, `Next lesson: ${nextFilm.title} ›`)
@@ -498,7 +498,7 @@ function drawLesson(w, id) {
       (f.chapters ?? []).length > 1 ? el('div', { class: 'qd-lesson-side' }, part('THE CHAPTERS', 'Click one to jump to it.'), chapters) : null),
     // The lesson's words (2026-12-04, the owner's wish): Daniel's own script, read and marked like a call's transcript,
     // and a paragraph's time jumps the film there.
-    f.has_transcript ? el('div', { class: 'qd-panel qd-lesson-words' }, transcriptFold(w, false, { film: f, seek, video: f.sample ? null : video })) : null,
+    ...(f.has_transcript ? [el('div', { class: 'qd-panel qd-light qd-lesson-words' }, transcriptFold(w, false, { film: f, seek, video: f.sample ? null : video }))] : []), // never null: the page would write the word
   );
 }
 async function keepFilm(w, f, at, duration) {
@@ -560,8 +560,8 @@ function drawHow(w, id, homework = false) {
     preview(),
     el('p', { class: 'qd-eyebrow' }, homework ? `${WEEK(w)} · ${toDo(w).toUpperCase()} · HOMEWORK ${p.piece}` : `${WEEK(w)} · EVERY DAY · ${practiceLine(p).toUpperCase()}`),
     el('h1', { class: 'qd-title qd-h1 qd-howh' }, picture(p.picture) ? el('img', { src: picture(p.picture), alt: '' }) : null, p.name),
-    el('div', { class: 'qd-panel qd-narrow' },
-      p.how ? el('p', { class: 'qd-how-words' }, p.how) : null,
+    el('div', { class: 'qd-panel qd-light qd-narrow' },
+      p.how ? el('p', { class: 'qd-how-words' }, p.how) : null, p.how ? rule() : null,
       part('LISTEN ALONG', 'Daniel leads you through it.'),
       el('div', { class: 'qd-player', style: safeColour(p.colour) ? `--k: ${safeColour(p.colour)}` : null },
         el('div', { class: 'qd-rowp' }, play, el('div', {}, el('b', {}, f.title), el('small', {}, `Audio · ${clock(f.duration)}`))),
@@ -605,8 +605,8 @@ function drawCalls() {
   }
   screen.replaceChildren(...twoColumns('calls', [
     call ? el('p', { class: 'qd-eyebrow' }, everyWords(call).toUpperCase()) : null,
-    el('h2', { class: 'qd-title' }, 'Group Calls'),
-    el('div', { class: 'qd-panel' }, ...out),
+    el('h2', { class: 'qd-title qd-h1' }, 'Group Calls'),
+    el('div', { class: 'qd-panel qd-light' }, ...out),
   ]));
 }
 
@@ -623,7 +623,7 @@ function drawCall(w, open) {
     preview(),
     el('p', { class: 'qd-eyebrow' }, `${WEEK(w)}${w.call_on ? ` · ${longDay(w.call_on).toUpperCase()}` : ''}`),
     el('h1', { class: 'qd-title qd-h1' }, w.title || `${weekName(w)} call`),
-    el('div', { class: 'qd-panel' },
+    el('div', { class: 'qd-panel qd-light' },
       el('div', { class: 'qd-call-top' },
         el('div', {}, part('THE SUMMARY'), w.summary ? el('div', { class: 'qd-rich' }, ...rich(w.summary)) : el('p', { class: 'qd-foot' }, 'The summary comes after the call.')),
         el('div', { class: 'qd-call-acts' },
