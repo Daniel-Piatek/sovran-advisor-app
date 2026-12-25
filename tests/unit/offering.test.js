@@ -176,10 +176,25 @@ test('a reading that names the systems is written again; nothing in the charts i
   assert.equal(state.readings.length, 1);
 });
 
-test('a check that gives nothing to use leaves the reading as it was written', async () => {
-  const { db, dataDir } = setup({ readings: { 1: [{ question: 'Check nothing?', text: 'Made up.' }, { question: 'And then?', text: 'Made up.' }] } });
+test('a reading whose check gives nothing to use is never shown: it waits as still being prepared (D, question 137)', async () => {
+  const { db, state, dataDir } = setup({ readings: { 1: [{ question: 'Check nothing?', text: 'Made up.' }, { question: 'And then?', text: 'Made up.' }] } });
   await o.offeringPage(db);
-  assert.equal((await o.chartReading(db, 1, { ai, dataDir })).reading.more, 'You speak from what you have lived.');
+  await assert.rejects(o.chartReading(db, 1, { ai, dataDir }), /still being prepared/);
+  assert.equal(o.getStep(db, 1).reading, null, 'nothing unchecked is kept to show');
+  assert.equal(o.getStep(db, 1).reading_state, 'failed');
+  await assert.rejects(o.chartReading(db, 1, { ai, dataDir, again: true }), /still being prepared/, 'trying again checks again');
+  await o.send(db);
+  assert.equal(state.readings.length, 0, 'nothing unchecked goes to Daniel');
+});
+
+test('the Advisor is told the three lines under the reading, by the names the page gives them (D, question 137)', async () => {
+  const { db, dataDir } = setup();
+  await o.offeringPage(db);
+  await o.chartReading(db, 1, { ai, dataDir });
+  const brief = stepBrief(db, stepContext(db, o.stepChat(db, 1, dataDir)));
+  assert.match(brief, /What this needs: Time to say it out loud\./);
+  assert.match(brief, /Watch out for: Saying yes too soon\./);
+  assert.match(brief, /Try this first: Tell one person this week\./);
 });
 
 test('a reading written before the Library’s were renewed says so, and is written anew only when asked', async () => {
