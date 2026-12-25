@@ -110,7 +110,7 @@ import { getCourse, setCourseUrl } from './course.js';
 import { listDocs, readDoc } from './docs.js';
 import { listReports, readReport, reportFile, useReports, reportsOn } from './reports.js';
 import * as group from './group-feed.js';
-import { useQuest, questOn, questPage, startWork, setDone, setTick, setFilm, setTranscriptMarks, changeTranscriptMark, readTranscript, readLesson, cloudWeeks } from './quest.js';
+import { useQuest, questOn, questPage, questNews, markSeen, startWork, setDone, setTick, setFilm, setTranscriptMarks, changeTranscriptMark, readTranscript, readLesson, cloudWeeks } from './quest.js';
 import { useOffering, offeringOn, offeringPage, keptOffering, offeringState, newMessageAlerts, getStep, keptPage, setAbout, setStep, saveChoice, stillFits, writeToDaniel, seenMessages, chartReading, stepChat, stepTalk, useWords as useOfferedWords, sendSoon as sendOffering, shortText, setShortText } from './offering.js';
 import { stepContext } from './offering-advisor.js';
 import { takeAlerts, alertSwitches, setAlertSwitch } from './alerts.js';
@@ -1907,6 +1907,7 @@ export function startServer({
     //   GET  /api/quest/weeks/:n/transcript?words=        { lines: [{ at, who, text }], found: [line index] }
     //   POST /api/quest/weeks/:n/homework/:p/start        { kind: entry | chat } → { kind, id, href, draft? }
     //   PUT  /api/quest/weeks/:n/homework/:p/done         { on }
+    //   GET  /api/quest/news                              { weeks: [n], calls: [n] }: where something is new;  PUT { week, kind: weeks | calls }: it was opened
     //   PUT  /api/quest/ticks                             { week, day, practice, count }: a ring on Every day
     //   PUT  /api/quest/films/:id                         { at, max, done, week }: where a lesson was left
     //   PUT  /api/quest/marks/:key                        { marks }: all the highlights on that transcript (the older way)
@@ -1919,6 +1920,8 @@ export function startServer({
       try {
         const m = (re) => url.pathname.match(re);
         if (url.pathname === '/api/quest' && req.method === 'GET') return sendJson(res, 200, await questPage(db));
+        if (url.pathname === '/api/quest/news' && req.method === 'GET') return sendJson(res, 200, await questNews(db));
+        if (url.pathname === '/api/quest/news' && req.method === 'PUT') { const { week, kind } = await readJson(req); return sendJson(res, 200, await markSeen(db, week, kind)); }
         // A lesson's cover picture (2026-11-29): from the cloud once with the library key, then kept here (group-feed.js).
         const cover = m(/^\/api\/quest\/covers\/([A-Z0-9-]{2,20}\/[A-Za-z0-9_-]{22}\.jpg)$/);
         if (cover && req.method === 'GET') {
@@ -1947,10 +1950,10 @@ export function startServer({
       } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message, code: err.code }); throw err; }
     }
     // Destiny Quest: Your Offering Unfolds (module offering, offering.js): the 33 steps of a student's own offering.
-    //   GET  /api/offering/state                     { open, unread }: for the sidebar
+    //   GET  /api/offering/state                     { open, unread, stage }: for the sidebar (stage: a stage opened that they haven't been in)
     //   GET  /api/offering                           the page: { open, stages, words, choices, steps, me, messages, waiting, offline }
     //   Whatever changes something answers with { page }, or the page itself (me, text): what this computer now has.
-    //   PUT  /api/offering/me                        { money?, answers? (their words, by the id of a step's start question), sources?, accepted?, told?, mission? }
+    //   PUT  /api/offering/me                        { money?, answers? (their words, by the id of a step's start question), sources?, accepted?, told?, opened?, mission? }
     //   PUT  /api/offering/steps/:n                  { notes?, aside?, draft? }: kept as they type
     //   POST /api/offering/steps/:n/choice           { text, aside } or { left_out: true } → { first, marked, finished }
     //   POST /api/offering/steps/:n/fits             an earlier choice changed and this one still fits

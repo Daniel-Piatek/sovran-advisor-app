@@ -121,13 +121,25 @@ function zoned(day, hhmm, tz) {
   for (let i = 0; i < 3; i += 1) at = wall - offsetAt(at, tz);
   return at;
 }
+// What a week is called: "Week 6", or the name Daniel's app sends with it (label): "INTERMISSION" for the weeks between the two
+// halves, and "Week 7" for the week after it, whose own number is 8 (2026-12-25, the owner's word). The number stays what the
+// ticks and the homework are kept by.
+export const weekName = (w) => String(w.label || `Week ${w.number}`);
+const WEEK = (w) => weekName(w).toUpperCase();
+export const nextName = (list) => { const last = [...list].reverse().find((w) => !w.intermission); return `WEEK ${(last ? Number(weekName(last).match(/\d+/)?.[0] ?? last.number) : -1) + 1}`; };
+const toDo = (w) => (w.intermission ? 'To do' : 'This week');
+// An intermission has only the tabs with something in them, and opens on what there is to do.
+const tabsOf = (w) => ['lessons', 'daily', 'homework'].filter((name) => !w.intermission || name === 'homework' || (name === 'lessons' ? w.films : w.practices)?.length);
+const firstTab = (w) => (w.intermission ? 'homework' : 'lessons');
 // The group's calls around now: the one going on or the next. → { start: Date } or null
 export function callAround(call, now = Date.now()) {
   if (!call || !Number.isInteger(call.weekday) || !/^\d{1,2}:\d{2}$/.test(call.time ?? '')) return null;
   const tz = call.tz || 'Europe/Athens';
-  for (let back = 1; back >= -8; back -= 1) {
+  // not_before: during the intermission there is no call until the day Daniel's app sends with it.
+  for (let back = 1; back >= (call.not_before ? -40 : -8); back -= 1) {
     // Days around today in the group's place, oldest first; the first call that hasn't ended is the one.
     const day = new Date(now - back * 86_400_000 + offsetAt(now, tz)).toISOString().slice(0, 10);
+    if (call.not_before && day < call.not_before) continue;
     if (new Date(`${day}T12:00:00Z`).getUTCDay() !== call.weekday) continue;
     const start = zoned(day, call.time, tz);
     if (start + 90 * 60_000 > now) return { start: new Date(start) };
@@ -331,7 +343,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   const back = (words) => el('button', { type: 'button', class: 'qn-back', 'aria-label': `Back${words ? ` to ${words}` : ''}`, onclick: () => history.back() }, '‹');
   const top = (...rest) => el('div', { class: 'qn-top' }, ...rest);
   const crumb = (words) => el('span', { class: 'qn-crumb' }, words);
-  const capsule = (w) => el('span', { class: 'qn-wk' }, `Week ${w.number}`);
+  const capsule = (w) => el('span', { class: 'qn-wk' }, weekName(w));
   const callsLink = () => {
     const live = liveState(callOf());
     return el('button', { type: 'button', class: `qn-gc${live && live.kind !== 'later' ? ' qn-gc-live' : ''}`, onclick: () => go({ s: 'calls' }) }, 'Group Calls ›');
@@ -349,8 +361,8 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       const c = counts(w);
       const now = w === current();
       const done = allOf(c) > 0 && allDone(c) === allOf(c);
-      return el('button', { type: 'button', class: `qn-wl${now ? ' qn-now' : ''}`, onclick: () => go({ s: 'week', week: w.number, tab: 'lessons' }) },
-        el('span', { class: 'qn-wl-words' }, el('span', { class: 'qn-n' }, `WEEK ${w.number}${now ? ' · THIS WEEK' : ''}`), el('b', {}, w.title || `Week ${w.number}`),
+      return el('button', { type: 'button', class: `qn-wl${now ? ' qn-now' : ''}`, onclick: () => go({ s: 'week', week: w.number, tab: firstTab(w) }) },
+        el('span', { class: 'qn-wl-words' }, el('span', { class: 'qn-n' }, `${WEEK(w)}${now ? (w.intermission ? ' · NOW' : ' · THIS WEEK') : ''}`), el('b', {}, w.title || weekName(w)),
           now && allOf(c) ? el('span', { class: 'qn-mini' }, el('i', { style: { width: `${Math.round((allDone(c) / allOf(c)) * 100)}%` } })) : null),
         el('span', { class: `qn-st${done ? ' qn-ok' : ''}` }, now ? 'Open ›' : done ? '✓ Done' : '›'));
     });
@@ -383,17 +395,17 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   // ---- 1: a week, with its three tabs ----
   function drawWeek() {
     const w = weekOf(where.week);
-    const tab = where.tab ?? 'lessons';
+    const tab = tabsOf(w).includes(where.tab) ? where.tab : firstTab(w);
     const c = counts(w);
     const tabButton = (name, words, [a, b]) => el('button', { type: 'button', role: 'tab', class: 'qn-tab', 'aria-selected': String(tab === name),
       onclick: () => go({ s: 'week', week: w.number, tab: name }, true) }, words, b ? el('small', {}, ` ${a}/${b}`) : null);
     const body = { lessons: lessonsTab, daily: dailyTab, homework: homeworkTab }[tab](w);
     return [
       top(back('Sovran Quest'), capsule(w), callsLink()),
-      eyebrow(`WEEK ${w.number} MISSIONS`), heading(w.title || `Week ${w.number}`),
+      eyebrow(w.intermission ? 'YOUR MISSIONS' : `${WEEK(w)} MISSIONS`), heading(w.title || weekName(w)),
       allOf(c) ? el('div', { class: 'qn-prog' }, el('span', { class: 'qn-bar' }, el('i', { style: { width: `${Math.round((allDone(c) / allOf(c)) * 100)}%` } })), `${allDone(c)} of ${allOf(c)} done`) : null,
       sampleNote(),
-      el('div', { class: 'qn-tabs', role: 'tablist' }, tabButton('lessons', 'Lessons', c.lessons), tabButton('daily', 'Every day', c.daily), tabButton('homework', 'This week', c.homework)),
+      el('div', { class: 'qn-tabs', role: 'tablist' }, ...tabsOf(w).map((name) => tabButton(name, { lessons: 'Lessons', daily: 'Every day', homework: toDo(w) }[name], c[name]))),
       el('div', { class: 'qn-panel qn-under-tabs', role: 'tabpanel' }, ...body),
     ];
   }
@@ -401,7 +413,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   // Lessons: where you left off, then the week's films in order.
   function lessonsTab(w) {
     const list = w.films ?? [];
-    if (!list.length) return [part('THE LESSONS', `The films for Week ${w.number} come here.`)];
+    if (!list.length) return [part('THE LESSONS', `The films for ${weekName(w)} come here.`)];
     const out = [];
     const last = films.last && films.last.week === keyOf(w) ? list.find((f) => f.id === films.last.film) : null;
     const ls = last ? filmState(last) : null;
@@ -413,7 +425,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
           el('span', { class: 'qn-pl', 'aria-hidden': 'true' }, '▶'),
           el('span', {}, el('b', {}, 'Continue where you left off'), el('small', {}, `Lesson ${n}${ch ? ` · Chapter ${ch.n}` : ''} · at ${clock(ls.at)}`))));
     }
-    out.push(part(`THE LESSONS FOR WEEK ${w.number}`, 'Watch them in order. Long films are in chapters.'));
+    out.push(part(`THE LESSONS FOR ${WEEK(w)}`, 'Watch them in order. Long films are in chapters.'));
     list.forEach((f, i) => {
       const s = filmState(f);
       const chapters = (f.chapters ?? []).length > 1 ? ` · ${f.chapters.length} chapters` : '';
@@ -572,9 +584,10 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     const hw = w.homework ?? [];
     const call = w.call ?? callOf();
     const next = call ? DAYS[call.weekday] : 'Monday';
+    const after = w.intermission && call ? callAround(call, dateOf(w.call_on || today()).getTime()) : null; // the first call after the intermission
     if (!hw.length) return [part('TO DO THIS WEEK', `Your homework comes after ${next}’s call.`)];
     return [
-      part('TO DO THIS WEEK', `Any time before ${next}’s call.`),
+      part(w.intermission ? 'TO DO' : 'TO DO THIS WEEK', after ? `Any time before the call on ${after.start.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}.` : `Any time before ${next}’s call.`),
       ...hw.map((h, i) => {
         const kind = KINDS[h.where];
         const done = homeworkDone(w, i);
@@ -650,7 +663,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       (f.chapters ?? []).length > 1 ? fold('THE CHAPTERS OF THIS LESSON', 'Tap one to jump to it. ✓ means watched.', chapters) : null,
       hasWords(w, f) ? transcriptFold(w, false, { film: f, seek, video: f.sample ? null : video, box }, (on) => panel.classList.toggle('qn-lesson-reading', on)) : null);
     return [
-      top(back(`Week ${w.number}`), capsule(w)),
+      top(back(weekName(w)), capsule(w)),
       eyebrow(`LESSON ${n} OF ${list.length}`), heading(f.title),
       panel,
     ];
@@ -733,7 +746,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       line.addEventListener('click', (e) => { const r = line.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * (audio.duration || f.duration); });
     } else play.addEventListener('click', () => say('Sample: your STOP Training audio plays here.'));
     return [
-      top(back(homework ? 'This week' : 'Every day'), crumb(homework ? 'Sovran Quest · This week' : 'Sovran Quest · Every day')),
+      top(back(homework ? toDo(w) : 'Every day'), crumb(homework ? `Sovran Quest · ${toDo(w)}` : 'Sovran Quest · Every day')),
       el('h1', { class: 'qn-stoph' }, p.picture ? el('img', { src: pictureSrc(p.picture), alt: '' }) : null, p.name),
       el('p', { class: 'qn-detail' }, homework ? `HOMEWORK ${where.homework}` : titleCase(practiceLine(p, false))),
       p.how ? el('p', { class: 'qn-how-words' }, p.how) : null,
@@ -742,7 +755,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
         el('div', { class: 'qn-player', style: { '--k': p.colour || '#c71f42' } },
           el('div', { class: 'qn-rowp' }, play, el('div', {}, el('b', {}, f.title), el('small', {}, `Audio · ${clock(f.duration)}`))),
           line, el('div', { class: 'qn-ptm' }, at, length), audio),
-        homework ? part('MARK YOUR HOMEWORK DONE', 'Tick Done on This week.') : part('COMPLETE YOUR TRAINING SESSION', 'Make sure to mark your practice complete.'),
+        homework ? part('MARK YOUR HOMEWORK DONE', `Tick Done on ${toDo(w)}.`) : part('COMPLETE YOUR TRAINING SESSION', 'Make sure to mark your practice complete.'),
         el('button', { type: 'button', class: 'qn-backbtn', onclick: () => history.back() }, homework ? '‹ Mark it done' : '‹ Complete it')),
     ];
   }
@@ -767,12 +780,12 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     calls.forEach((w, i) => {
       const latest = i === calls.length - 1;
       out.push(el('button', { type: 'button', class: `qn-call${latest ? ' qn-latest' : ''}`, onclick: () => go({ s: 'call', week: w.number }) },
-        el('small', {}, `WEEK ${w.number}${w.call_on ? ` · ${titleCase(longDay(w.call_on))}` : ''}`),
-        el('b', {}, w.title || `Week ${w.number} call`), latest ? el('span', { class: 'qn-tagl' }, 'Latest') : null, el('span', { class: 'qn-go', 'aria-hidden': 'true' }, '›')));
+        el('small', {}, `${WEEK(w)}${w.call_on ? ` · ${titleCase(longDay(w.call_on))}` : ''}`),
+        el('b', {}, w.title || `${weekName(w)} call`), latest ? el('span', { class: 'qn-tagl' }, 'Latest') : null, el('span', { class: 'qn-go', 'aria-hidden': 'true' }, '›')));
     });
     if (live?.kind === 'later') {
       out.push(el('div', { class: 'qn-nextq' }, calendarIcon(), el('div', {},
-        el('small', {}, `NEXT CALL · WEEK ${(current()?.number ?? -1) + 1}`),
+        el('small', {}, `NEXT CALL · ${nextName(weeks)}`),
         el('span', {}, `${live.start.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${hourWords(live.start)}`),
         el('span', {}, 'Join opens here 15 minutes before, in Google Meet.'))));
     }
@@ -786,11 +799,11 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   function drawCall(open = false) {
     const w = weekOf(where.week);
     const replay = safeUrl(w.replay_url);
-    const words = `About the Week ${w.number} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}: `;
+    const words = `About the ${weekName(w)} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}: `;
     const fills = Boolean(ai.fill);
     return [
       top(back('Group Calls'), crumb('Group Calls')),
-      eyebrow(`WEEK ${w.number}${w.call_on ? ` · ${titleCase(longDay(w.call_on))}` : ''}`), heading(w.title || `Week ${w.number} call`),
+      eyebrow(`${WEEK(w)}${w.call_on ? ` · ${titleCase(longDay(w.call_on))}` : ''}`), heading(w.title || `${weekName(w)} call`),
       el('div', { class: 'qn-panel qn-flat' },
         w.summary ? part('THE SUMMARY') : null, w.summary ? el('div', { class: 'qn-rich qn-summary' }, ...richText(w.summary)) : null,
         part('THE REPLAY'),
@@ -997,8 +1010,8 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   function callWords(c) {
     const w = weekOf(where.week);
     const lesson = lessonOf.get(c.k);
-    if (lesson) return `From the Week ${w.number} lesson “${lesson.film.title}” of my Sovran Quest${c.at ? `, at ${c.at}` : ''}`;
-    return `From the Week ${w.number} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}${c.who ? `, ${c.who}` : ''}${c.at ? ` at ${c.at}` : ''}`;
+    if (lesson) return `From the ${weekName(w)} lesson “${lesson.film.title}” of my Sovran Quest${c.at ? `, at ${c.at}` : ''}`;
+    return `From the ${weekName(w)} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}${c.who ? `, ${c.who}` : ''}${c.at ? ` at ${c.at}` : ''}`;
   }
   // The selected words, the part of them inside the transcript (a handle pulled past its edge keeps the words inside).
   function selectionInfo() {
@@ -1119,7 +1132,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       if (guide()) { sheet.hidden = true; say('This is what a student sees. Yours wasn’t sent: it would come to you.'); return; }
       try {
         const w = current();
-        const answer = await ask({ action: 'tell', kind: 'question', why: words.value.trim(), place: 'app', context: { from: 'go Sovran', ...(w ? { quest: `Sovran Quest · Week ${w.number}` } : {}) } });
+        const answer = await ask({ action: 'tell', kind: 'question', why: words.value.trim(), place: 'app', context: { from: 'go Sovran', ...(w ? { quest: `Sovran Quest · ${weekName(w)}` } : {}) } });
         if (answer.error) throw new Error(answer.error === 'toomany' ? 'That is a lot of questions for one day. Try again tomorrow.' : 'That didn’t go. Try again in a minute.');
         sheet.hidden = true;
         say('Sent to Daniel. His answer comes to your Sovran Central.');
@@ -1140,7 +1153,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     if (!weeks.length) return;
     if (!week) { go({ s: 'home' }); return; }
     history.pushState({ view: 'qn', s: 'home' }, '');
-    go({ s: 'week', week: current().number, tab: 'lessons' });
+    go({ s: 'week', week: current().number, tab: firstTab(current()) });
   }
   function leaving() { stopPlayer(); hidePick(); document.body.classList.remove('in-qn'); }
   const has = () => weeks.length > 0;
@@ -1149,8 +1162,8 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     if (!weeks.length) return '';
     const w = current();
     const hw = w.homework ?? [];
-    if (sample || !hw.length) return `Week ${w.number}`; // Daniel's phone too, from his own Done (29 Nov 2026)
-    return `Week ${w.number} · ${hw.filter((_, i) => homeworkDone(w, i)).length} of ${hw.length} done`;
+    if (sample || !hw.length) return weekName(w); // Daniel's phone too, from his own Done (29 Nov 2026)
+    return `${weekName(w)} · ${hw.filter((_, i) => homeworkDone(w, i)).length} of ${hw.length} done`;
   };
   // From a Training Reminder (sw.js, ?open=quest&tab=daily): this week's Every day, on today.
   async function openToday() {

@@ -33,7 +33,12 @@ export const useQuest = (options) => Object.assign(where, options);
 export const questOn = (db) => moduleOn(db, 'quest');
 
 export const weekKey = (group, number) => `${group}-${number}`;
-export const labelOf = (number, piece) => `Sovran Quest · Week ${number} · Homework ${piece}`;
+// What a week is called: "Week 6", or the name APP Daniel sends with it (label): "INTERMISSION" for the weeks between the two
+// halves, and "Week 7" for the week after it, whose own number is 8 (2026-12-25, the owner: "Instead of calling it Week 7, call
+// it 'INTERMISSION'"). The number stays what everything is kept and linked by.
+export const weekName = (w) => String(w?.label || `Week ${w?.number}`).slice(0, 40);
+// week: the week, or only its number
+export const labelOf = (week, piece) => `Sovran Quest · ${weekName(typeof week === 'object' ? week : { number: week })} · Homework ${piece}`;
 
 // "Sat 21 Nov" from a day or a time.
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -294,17 +299,50 @@ export function takePhoneTmark(db, note) {
   try { changeTranscriptMark(db, note.k, op, at); return true; } catch { return false; }
 }
 
+// ---- What is new (2026-12-25, the owner: "just to say, Hey, there's something new here") ----
+// A red dot by Sovran Quest, for a new week, or a film, a practice or a piece of homework added to one, and by Group Calls, for
+// a replay, a summary or a transcript. It goes once that week, or that call, was opened. What was opened is kept here, item
+// by item; the first time, everything counts as seen but the newest week. → the numbers of the weeks: { weeks: [], calls: [] }
+const SEEN = 'quest.seen';
+const partsOf = (w) => ({
+  weeks: ['week', ...(w.films ?? []).map((f) => `film:${f.id}`), ...(w.practices ?? []).map((p) => `practice:${p.id || p.name}`), ...(w.homework ?? []).map((_, i) => `homework:${i + 1}`)],
+  calls: [w.replay_url ? 'replay' : '', w.summary ? 'summary' : '', w.transcript || w.has_transcript ? 'transcript' : ''].filter(Boolean),
+});
+const isOpen = (w) => !w.opens_at || Date.parse(w.opens_at) <= Date.now();
+export async function questNews(db) {
+  if (!questOn(db)) return { weeks: [], calls: [] };
+  const weeks = (await allWeeks(db)).filter(isOpen);
+  let seen = readKept(db, SEEN, null);
+  if (!seen && weeks.length) {
+    seen = Object.fromEntries(weeks.slice(1).map((w) => [weekKey(w.group, w.number), Object.values(partsOf(w)).flat()]));
+    writeKept(db, SEEN, seen);
+  }
+  const fresh = (kind) => weeks.filter((w) => partsOf(w)[kind].some((x) => !(seen[weekKey(w.group, w.number)] ?? []).includes(x))).map((w) => w.number).sort((a, b) => a - b);
+  return { weeks: fresh('weeks'), calls: fresh('calls') };
+}
+// A week, or its call, was opened. kind: 'weeks' | 'calls' → what is still new
+export async function markSeen(db, number, kind) {
+  if (!['weeks', 'calls'].includes(kind)) throw fail(400, 'A week or a call.');
+  const w = await oneWeek(db, number);
+  await questNews(db); // the first time: what counts as seen already
+  const key = weekKey(w.group, w.number);
+  const seen = readKept(db, SEEN, {}) ?? {};
+  writeKept(db, SEEN, { ...seen, [key]: [...new Set([...(seen[key] ?? []), ...partsOf(w)[kind]])] });
+  return questNews(db);
+}
+
 // The page: every week, newest first, with this student's own marks and links. Never a week before it opens.
 export async function questPage(db) {
   await Promise.race([syncTicks(db), new Promise((done) => setTimeout(done, 3000).unref?.())]); // never keeps the page waiting long
-  const weeks = (await allWeeks(db)).filter((w) => !w.opens_at || Date.parse(w.opens_at) <= Date.now());
+  const weeks = (await allWeeks(db)).filter(isOpen);
   return {
+    news: await questNews(db),
     guide: Boolean(where.guide),
     kept: questKept(db),
     weeks: weeks.map((w) => {
       const key = weekKey(w.group, w.number);
       return {
-        group: w.group, number: w.number, title: w.title || '', call_on: w.call_on || '',
+        group: w.group, number: w.number, ...(typeof w.label === 'string' && w.label ? { label: weekName(w) } : {}), ...(w.intermission === true ? { intermission: true } : {}), title: w.title || '', call_on: w.call_on || '',
         practice_url: w.practice_url || '', replay_url: w.replay_url || '', has_transcript: Boolean(w.transcript || w.has_transcript), summary: w.summary || '',
         // The new Quest's parts, as APP Daniel sends them with the week (quest-plan.js there): the lessons on Mux, the
         // practices for Every day, and the group's call (day, time, place, Google Meet link).
@@ -315,7 +353,7 @@ export async function questPage(db) {
           return { piece: i + 1, text: h.text, plain: plainWords(String(h.text ?? '')), where: [...WHERE, 'report', 'life'].includes(h.where) ? h.where : 'elsewhere', picture: typeof h.picture === 'string' ? h.picture : '',
             // A line or two on how to do it, and its "How to do it" film, as a daily practice has them (2026-12-20).
             how: typeof h.how === 'string' ? h.how : '', ...(h.how_film && typeof h.how_film === 'object' ? { how_film: h.how_film } : {}),
-            label: labelOf(w.number, i + 1), done, work, ...standing(done, work) };
+            label: labelOf(w, i + 1), done, work, ...standing(done, work) };
         }),
       };
     }),
@@ -328,7 +366,7 @@ export async function startWork(db, number, piece, kind, { dataDir } = {}) {
   const week = await oneWeek(db, number);
   const { n, homework } = onePiece(week, piece);
   if (kind !== 'entry' && kind !== 'chat') throw fail(400, 'Start in the journal or with Sovran Advisor.');
-  const label = labelOf(week.number, n);
+  const label = labelOf(week, n);
   let item;
   if (kind === 'entry') {
     const quoted = String(homework.text).split('\n').map((line) => `> ${line}`).join('\n');
@@ -421,18 +459,18 @@ async function lessonLines(db, w) {
 export async function questText(db, { week = null, words = '' } = {}) {
   const weeks = await allWeeks(db);
   if (!weeks.length) return 'No Quest weeks are here yet.';
-  const homeworkText = (w) => (w.homework ?? []).map((h, i) => `  ${labelOf(w.number, i + 1)}: ${plainWords(String(h.text ?? ''))}`).join('\n') || '  (no homework)';
-  const head = (w) => `Week ${w.number}${w.title ? ` · ${w.title}` : ''}${w.call_on ? ` (call ${w.call_on})` : ''} — /quest/week-${w.number}`;
+  const homeworkText = (w) => (w.homework ?? []).map((h, i) => `  ${labelOf(w, i + 1)}: ${plainWords(String(h.text ?? ''))}`).join('\n') || '  (no homework)';
+  const head = (w) => `${weekName(w)}${w.title ? ` · ${w.title}` : ''}${w.call_on ? ` (call ${w.call_on})` : ''} — /quest/week-${w.number}`;
   const look = String(words ?? '').trim().toLowerCase();
   if (look) {
     const hits = [];
     for (const w of weeks) {
       for (const l of transcriptLines(await textOf(db, w))) {
-        if (l.text.toLowerCase().includes(look)) hits.push(`Week ${w.number} ${l.at} ${l.who}: ${l.text}`);
+        if (l.text.toLowerCase().includes(look)) hits.push(`${weekName(w)} ${l.at} ${l.who}: ${l.text}`);
         if (hits.length >= 60) break;
       }
       for (const { film, lines } of await lessonLines(db, w)) {
-        for (const l of lines) if (hits.length < 60 && String(l.text).toLowerCase().includes(look)) hits.push(`Week ${w.number} lesson “${film.title}” ${mmss(l.at)}: ${l.text}`);
+        for (const l of lines) if (hits.length < 60 && String(l.text).toLowerCase().includes(look)) hits.push(`${weekName(w)} lesson “${film.title}” ${mmss(l.at)}: ${l.text}`);
       }
     }
     return hits.length ? `Lines that say “${words}” (week, time, speaker), link to a week's transcript: /quest/week-<n>/transcript\n${hits.join('\n')}` : `No transcript says “${words}”.`;
@@ -487,6 +525,11 @@ export function takePhoneDone(db, note) {
   return true;
 }
 
+// A week as it was last read from the cloud, for its name; null when this computer has none yet.
+function keptWeek(db, key) {
+  try { return JSON.parse(db.prepare('SELECT value FROM settings WHERE key = ? AND deleted_at IS NULL').get(CACHE)?.value ?? '[]').find((w) => weekKey(w?.group, w?.number) === key) ?? null; } catch { return null; }
+}
+
 // A journal entry written on the phone for a piece ("Start in my Journal" there): named and begun as on this page, the
 // phone's words under the homework, and linked to the piece. quest: { group, number, piece, text }. → the entry, or null.
 export function takePhoneEntry(db, quest, { day, body, written_at } = {}) {
@@ -494,7 +537,7 @@ export function takePhoneEntry(db, quest, { day, body, written_at } = {}) {
   if (!w) return null;
   const homework = String(quest.text ?? '').trim().slice(0, 4000);
   const quoted = homework ? `${homework.split('\n').map((line) => `> ${line}`).join('\n')}\n\n` : '';
-  const entry = createEntry(db, { day, title: labelOf(w.number, w.piece), body: `${quoted}${body}`, origin: 'captured', ...(written_at ? { written_at } : {}) });
+  const entry = createEntry(db, { day, title: labelOf(keptWeek(db, w.key) ?? w.number, w.piece), body: `${quoted}${body}`, origin: 'captured', ...(written_at ? { written_at } : {}) });
   const time = now();
   db.prepare('INSERT INTO quest_work (id, created_at, updated_at, week_key, piece, kind, item_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(randomUUID(), time, time, w.key, w.piece, 'entry', entry.id);

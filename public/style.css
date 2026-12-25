@@ -5255,6 +5255,28 @@ mark[data-highlight] { border-radius: 2px; padding: 0 1px; }
    left; a week's three tabs, the chosen one's deep violet flowing down as the panel of everything under it. Thin dividers
    between sections; small capital headings saying what each block is; colour as a touch (a stripe, a label, a ring). ---- */
 .qd-page { --qd-gap: var(--space-4); }
+/* Quests (public/shell.js questsRow, 2026-12-25, the owner's yes to one place for both Quests): Sovran Quest, Destiny Quest
+   and Group Calls in one row on top of both pages, the chosen one underlined in its Quest's own colour. */
+.quests-row { display: flex; gap: var(--space-1); flex: 1; min-width: 0; border-bottom: 1px solid var(--color-border-strong); overflow-x: auto; scrollbar-width: none; }
+.quests-row[hidden] { display: none; }
+.quests-tab { display: flex; align-items: center; gap: var(--space-2); flex: none; padding: var(--space-2) var(--space-4) calc(var(--space-2) + 1px); border-bottom: 4px solid transparent; font: var(--weight-bold) var(--text-base)/var(--line-height-short) var(--font-ui); color: var(--color-text-muted); text-decoration: none; white-space: nowrap; }
+.quests-tab .icon-picture, .quests-tab img { width: 24px; height: 24px; }
+.quests-words { position: relative; }
+/* Something new here: by a Quest, a week, a call, and by Quests on the left. */
+.new-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--color-accent); }
+.new-dot[hidden] { display: none; }
+:is(.sidebar-link, .more-link) > .new-dot { margin-left: auto; }
+.quests-words > .new-dot { position: absolute; top: 0; left: calc(100% + 3px); }
+:is(.qd-wl-words, .qd-call-words) > small > .new-dot { margin-left: var(--space-2); }
+.quests-tab:hover { color: var(--color-text); }
+.quests-tab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.quests-tab[aria-current="page"] { color: var(--color-text); border-bottom-color: var(--qd-ground); }
+.quests-tab[data-quest="destiny"][aria-current="page"] { border-bottom-color: var(--of-dq); }
+.qd-page > div > .quests-row { margin-bottom: var(--space-4); }
+.quests-row:not([hidden]) + .quest-title > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* On a phone the picture stands over the words, so the three fit side by side. */
+@media (max-width: 600px) { .quests-tab { flex-direction: column; justify-content: flex-end; gap: var(--space-1); padding-inline: var(--space-2); font-size: var(--text-sm); } }
+.qd-page:has(.quests-row:not([hidden])) :is(.qd-side-calls, .qd-pill-gc:not(.qd-pill-live)) { display: none; }
 .qd-preview { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: baseline; font-size: var(--text-sm); color: var(--color-text-muted); line-height: var(--line-height-short); margin: 0 0 var(--space-4); }
 .qd-cols { display: grid; grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr); gap: var(--space-8, 2.5rem); align-items: start; }
 .qd-side { display: flex; flex-direction: column; gap: var(--space-1); }

@@ -4,9 +4,10 @@
 .page.offer-page { display: flex; flex-direction: column; height: calc(100vh - var(--space-3) * 2); min-height: 0; padding: 0; border: 0; background: transparent; --page-width: none; }
 html[data-section] .page.offer-page { border-top: 0; }
 .offer-page > div { width: 100%; }
-.offer-page > div:has(> .of-root) { flex: 1; min-height: 0; }
+.offer-page > div:has(> .of-root) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.offer-page > div > .quests-row { flex: none; margin-bottom: var(--space-3); } /* Sovran Quest · Destiny Quest · Group Calls (shell.js) */
 .offer-page .page-footer { display: none; }
-.of-root { display: flex; flex-direction: column; gap: var(--space-3); height: 100%; }
+.of-root { display: flex; flex-direction: column; flex: 1; gap: var(--space-3); min-height: 0; }
 .of-root, .of-root * { min-width: 0; scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
 .of-root :is(button, textarea) { font: inherit; color: inherit; }
 .of-root button { cursor: pointer; }
@@ -91,7 +92,7 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-root .of-step:disabled { opacity: .5; cursor: default; }
 .of-root .of-step[aria-current="step"] { border-color: var(--of-sc); background: var(--of-wash); font-weight: var(--weight-bold); }
 .of-o { display: grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--color-border-strong); border-radius: 50%; font: var(--weight-bold) var(--text-xs)/1 var(--font-ui); letter-spacing: 0; color: var(--color-text-muted); }
-.of-o.is-done { border-color: var(--of-ok); background: var(--of-ok); color: var(--color-bg); }
+.of-o.is-done { border-color: var(--of-dq); background: var(--of-dq); color: var(--color-bg); }
 .of-o.is-next { border-color: var(--of-sc); background: var(--of-sc); color: var(--color-bg); }
 .of-o.is-look { border-color: var(--of-look); background: var(--of-look); color: var(--kind-tasks-ink); }
 .of-wrote { flex: none; color: var(--of-dq); }
