@@ -42,7 +42,12 @@ Deno.serve(async (req) => {
     }
     if (msg.action === 'open') {
       if (!HASH.test(String(msg.drop_hash ?? '')) || !HASH.test(String(msg.pull_hash ?? ''))) return json(400, { error: 'Send drop_hash and pull_hash.' });
-      const [{ r }] = await sql`SELECT phone_drop.open_box(${box}, ${msg.drop_hash}, ${msg.pull_hash}) AS r`;
+      // A library key, when sent, counts the box against that student only (open_box_keyed); without one the shared limits apply.
+      const keyed = LIBRARY_KEY.test(String(msg.library_key ?? '')) ? await sha256Hex(msg.library_key) : null;
+      if (msg.library_key !== undefined && !keyed) return json(400, { error: 'That box could not be made.' });
+      const [{ r }] = keyed ? await sql`SELECT phone_drop.open_box_keyed(${box}, ${msg.drop_hash}, ${msg.pull_hash}, ${keyed}) AS r`
+        : await sql`SELECT phone_drop.open_box(${box}, ${msg.drop_hash}, ${msg.pull_hash}) AS r`;
+      if (r === 'nokey') return json(403, { error: 'That library key is not in use.' });
       if (r === 'ok') return json(200, { opened: true });
       if (r === 'busy' || r === 'full') return json(429, { error: 'The drop box can’t take a new phone just now. Try again in an hour.' });
       return json(400, { error: 'That box could not be made.' });

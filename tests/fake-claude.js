@@ -51,8 +51,11 @@ if (auth.fails && args.includes('-p')) {
 const after = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : null);
 const session = after('--resume') ?? after('--session-id');
 const memory = path.join(process.cwd(), `.fake-claude-${session}.json`);
+// The app removes its tools' config file once the answer ends, so what it held is kept here for the tests to look at.
+const mcpFile = after('--mcp-config');
+const mcpSeen = mcpFile && fs.existsSync(mcpFile) ? { app: JSON.parse(fs.readFileSync(mcpFile, 'utf8')).mcpServers.app, mode: fs.statSync(mcpFile).mode & 0o777 } : null;
 fs.writeFileSync(path.join(process.cwd(), '.fake-claude-last-run.json'),
-  JSON.stringify({ args, api_key: 'ANTHROPIC_API_KEY' in process.env }));
+  JSON.stringify({ args, api_key: 'ANTHROPIC_API_KEY' in process.env, mcp: mcpSeen }));
 
 const out = (event) => process.stdout.write(`${JSON.stringify({ session_id: session, ...event })}\n`);
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));

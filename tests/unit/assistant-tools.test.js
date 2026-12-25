@@ -135,9 +135,12 @@ test('MCP: only with the app’s secret; tools listed and called; the stand-in C
   assert.equal(about.text, `You wrote in [Bank call](/notes/${note.id}): “They will send the new rate by Friday.”`);
   assert.deepEqual(about.sources, [{ id: note.id, kind: 'note', title: 'Bank call', path: `/notes/${note.id}` }]);
   assert.deepEqual(about.steps.map((s) => s.tool), ['mcp__app__search_notes', 'mcp__app__read_note']);
-  const config = JSON.parse(fs.readFileSync(path.join(dataDir, 'assistant', '.mcp', `${conversation.id}.json`), 'utf8')).mcpServers.app;
-  assert.equal((fs.statSync(path.join(dataDir, 'assistant', '.mcp', `${conversation.id}.json`)).mode & 0o777), 0o600);
   const run = JSON.parse(fs.readFileSync(path.join(dataDir, conversation.folder, '.fake-claude-last-run.json'), 'utf8'));
+  const config = run.mcp.app;
+  assert.equal(run.mcp.mode, 0o600);
+  // The config file holds the keys only while the answer runs: it is gone once the answer ended.
+  for (let i = 0; i < 50 && fs.existsSync(path.join(dataDir, 'assistant', '.mcp', `${conversation.id}.json`)); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(fs.existsSync(path.join(dataDir, 'assistant', '.mcp', `${conversation.id}.json`)), false);
   assert.ok(run.args.includes('--strict-mcp-config') && run.args.includes('mcp__app'));
   const listed = await (await post('/api/mcp', { jsonrpc: '2.0', id: 2, method: 'tools/list' }, config.headers)).json();
   assert.deepEqual(listed.result.tools.map((tool) => tool.name),

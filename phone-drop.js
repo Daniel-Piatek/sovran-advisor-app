@@ -79,7 +79,9 @@ export async function linkPhone(db, { fetcher = fetch, fresh = false, onNew } = 
   }
   const latest = readBox(db) ?? old;
   const box = { box: randomB64(16), drop: randomB64(32), pull: randomB64(32), key: randomB64(32), made_at: now(), ...(latest?.seal ? { seal: latest.seal } : {}) }; // the keys for saved chats stay
-  await call(fetcher, { action: 'open', box: box.box, drop_hash: sha(box.drop), pull_hash: sha(box.pull) });
+  // With a library key the box is counted against this student alone, so boxes others make can't keep this computer from linking its phone.
+  const libKey = libraryKey(db);
+  await call(fetcher, { action: 'open', box: box.box, drop_hash: sha(box.drop), pull_hash: sha(box.pull), ...(libKey ? { library_key: libKey } : {}) });
   writeBox(db, box);
   if (old) await call(fetcher, { action: 'close', box: old.box, pull: old.pull }).catch(() => { /* gone already, or offline: it ages out */ });
   return phoneDropState(db);
