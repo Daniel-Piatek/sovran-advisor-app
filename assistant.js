@@ -301,6 +301,8 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
     instructions, sandbox: 'workspace-write', images,
     servers: { ...(mcp ? { app: { url: `${mcp.url}?conversation=${id}`, token: true } } : {}), ...(mcp && library ? { library: { url: library.url, token: LIBRARY_ENV } } : {}) },
     resume: sameAI ? codexThread : null,
+    // Inside the app the chat is kept already: ChatGPT is not shown the Library's save tool either, nor its "keep this chat saved" offer (D, 25 Dec 2026).
+    toolsOff: mcp && library ? { library: [SAVE_TOOL.replace('mcp__library__', '')] } : {},
     model: pick?.model ?? '', effort: pick?.effort ?? '', // chosen for this chat (ai-pick.js)
   }) : [
     ...command.slice(1), '-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
