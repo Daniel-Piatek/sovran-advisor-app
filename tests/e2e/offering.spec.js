@@ -198,6 +198,11 @@ test.describe('every stage open', () => {
     await expect(page.locator('.of-arrived')).toContainText('Mission accomplished');
     await expect(page.locator('.of-end .of-head')).toContainText('A Week of My Own');
     await expect(page.locator('.of-end')).toContainText('Made up 1');
+    await expect(page.locator('.of-end')).toContainText('There is one more call.');
+    await page.clock.setFixedTime(new Date('2099-02-17T09:00:00')); // the call is over
+    await page.reload();
+    await expect(page.locator('.of-end')).toContainText('When you’re ready, you can share your offering');
+    await expect(page.locator('.of-end')).not.toContainText('There is one more call.');
     await expect(page.locator('[data-fly="big"]')).toHaveAttribute('aria-label', '8 of 8 steps finished');
     await page.getByRole('button', { name: 'See my whole offering' }).click();
     await expect(page.locator('.of-set')).toHaveCount(4);
