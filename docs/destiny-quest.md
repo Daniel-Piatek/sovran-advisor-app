@@ -13,8 +13,8 @@ The Destiny Quest is where **Your Offering Unfolds**: 33 steps, one decision at 
 - **It can also look in** lets it read your journal, your notes or your other chats. Click one to switch it on or off.
 - A step doesn't fit? **Not for me, leave this step out**. You can come back to it any time.
 - Changed your mind? Change the words and save again. Nothing is lost: **Earlier versions** keeps every one, and later steps you may want to look at again get the orange **!**.
-- **Messages with Daniel** is above the Advisor: write to him about this step, and read what he writes to you. **All messages** at the top shows them all.
-- **My offering** shows everything you've decided on one page. You can **Print** it or **Copy** it.
+- **Messages with Daniel** is above the Advisor: write to him about this step, and read what he writes to you. **All messages**, under that heading, shows them all.
+- **My offering**, at the top, shows everything you've decided on one page. You can **Print** it or **Copy** it.
 - A stage is finished when every step in it has a choice or is left out. The next stage then opens, once Daniel has opened it for the group.
 
 ## What Daniel can see

@@ -40,9 +40,11 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-offline { padding: 0 var(--space-3); font-size: var(--text-sm); line-height: var(--line-height-short); color: var(--color-text-muted); }
 
 /* ---- The top row: the badge and the Quest's name; the arrow with the page's name under its arc, in the middle; the buttons ---- */
-.of-top { flex: none; display: grid; grid-template-columns: 328px minmax(0, 1fr) 328px; align-items: center; gap: 0 10px; min-height: 100px; padding: 5px 14px; }
+.of-top { flex: none; display: grid; grid-template-columns: 250px minmax(0, 1fr) 250px; align-items: center; gap: 0 10px; min-height: 100px; padding: 5px 14px; }
 .of-top-left, .of-top-right { display: flex; align-items: center; gap: var(--space-3); }
 .of-top-right { justify-content: flex-end; gap: var(--space-2); }
+.of-top-two { display: grid; gap: 6px; } /* small, and two of them one above the other (D, 26 Dec 2026) */
+.of-root .of-top-two .of-btn { min-height: 30px; padding: 4px 12px; font-size: 13px; }
 .of-top-left img { flex: none; width: 72px; height: 72px; }
 .of-top h1 { flex: none; font: var(--weight-regular) 29px/1.1 var(--font-heading); color: var(--of-dq); white-space: nowrap; }
 .of-top-mid { position: relative; width: 100%; max-width: 780px; margin: 0 auto; }
@@ -185,6 +187,8 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-fold { display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: 13px 0; border: 0; background: none; text-align: left; }
 .of-fold .of-chev { margin-left: auto; color: var(--of-sc); }
 .of-fold b { font: var(--weight-bold) 13px/var(--line-height-short) var(--font-ui); color: var(--of-dq); }
+.of-root .of-all { display: block; margin: -11px 0 7px; } /* under the heading, closed or open (D, 26 Dec 2026) */
+.of-root .of-all.is-new { color: var(--of-dq); }
 .of-daniel-open { display: flex; flex-direction: column; gap: var(--space-2); padding: 12px 0 14px; border-top: var(--line); }
 .of-thread, .of-conv > div { display: flex; flex-direction: column; gap: var(--space-2); }
 .of-thread { max-height: 300px; overflow-y: auto; }
@@ -281,7 +285,7 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-toast { position: fixed; z-index: 20; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: min(92vw, 480px); padding: 10px 16px; border: 1px solid var(--color-border-strong); border-radius: 8px; background: var(--color-text); color: var(--color-bg); font: var(--weight-medium) var(--text-sm)/var(--line-height-short) var(--font-ui); }
 
 /* ---- Less room: the arrow gets a row of its own; then the Advisor goes under the step; on a phone all is one column ---- */
-@media (max-width: 1370px) {
+@media (max-width: 1220px) {
   .of-top { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 14px 6px; }
   .of-top-mid { grid-area: 2 / 1 / 3 / -1; max-width: none; }
   .of-top-right { grid-area: 1 / 2; }
@@ -304,7 +308,8 @@ html[data-section] .page.offer-page { border-top: 0; }
   .of-root { height: auto; }
   .of-top { grid-template-columns: minmax(0, 1fr); }
   .of-top-right { grid-area: 3 / 1; margin: 6px 0 4px; }
-  .of-root .of-top-right .of-btn { flex: 1; }
+  .of-top-two { flex: 1; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-2); }
+  .of-root .of-top-two .of-btn { min-height: 38px; }
   .of-root .of-toggle, .of-join { display: none; }
   .of-top-left img { width: 58px; height: 58px; }
   .of-top h1 { font-size: 30px; }
