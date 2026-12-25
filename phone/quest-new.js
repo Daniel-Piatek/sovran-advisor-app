@@ -127,7 +127,7 @@ function zoned(day, hhmm, tz) {
 export const weekName = (w) => String(w.label || `Week ${w.number}`);
 const WEEK = (w) => weekName(w).toUpperCase();
 export const nextName = (list) => { const last = [...list].reverse().find((w) => !w.intermission); return `WEEK ${(last ? Number(weekName(last).match(/\d+/)?.[0] ?? last.number) : -1) + 1}`; };
-const toDo = (w) => (w.intermission ? 'To do' : 'This week');
+const toDo = (w) => (w.intermission ? 'To Do' : 'This week');
 // An intermission has only the tabs with something in them, and opens on what there is to do.
 const tabsOf = (w) => ['lessons', 'daily', 'homework'].filter((name) => !w.intermission || name === 'homework' || (name === 'lessons' ? w.films : w.practices)?.length);
 const firstTab = (w) => (w.intermission ? 'homework' : 'lessons');
@@ -350,7 +350,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   };
   const eyebrow = (words) => el('p', { class: 'qn-eyebrow' }, words);
   const heading = (words, cls = '') => el('h1', { class: `qn-title ${cls}` }, words);
-  const part = (label, line) => el('div', { class: 'qn-ph' }, el('b', {}, label), line ? el('span', {}, line) : null);
+  const part = (label, line) => el('div', { class: 'qn-ph' }, label ? el('b', {}, label) : null, line ? el('span', {}, line) : null);
   const sampleNote = () => (sample ? el('p', { class: 'qn-sample' }, 'Sample content, to try the screens. Your real weeks show here once their films and practices are in.') : null);
   const panel = (...kids) => el('div', { class: 'qn-panel' }, ...kids);
 
@@ -585,9 +585,9 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     const call = w.call ?? callOf();
     const next = call ? DAYS[call.weekday] : 'Monday';
     const after = w.intermission && call ? callAround(call, dateOf(w.call_on || today()).getTime()) : null; // the first call after the intermission
-    if (!hw.length) return [part('TO DO THIS WEEK', `Your homework comes after ${next}’s call.`)];
+    if (!hw.length) return [part('', `Your homework comes after ${next}’s call.`)];
     return [
-      part(w.intermission ? 'TO DO' : 'TO DO THIS WEEK', after ? `Any time before the call on ${after.start.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}.` : `Any time before ${next}’s call.`),
+      part('', after ? `Any time before the call on ${after.start.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}.` : `Any time before ${next}’s call.`),
       ...hw.map((h, i) => {
         const kind = KINDS[h.where];
         const done = homeworkDone(w, i);

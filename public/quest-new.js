@@ -1,5 +1,5 @@
 // The new Sovran Quest on the computer (2026-11-28, the owner's design: the desktop sketch he approved, after the phone's
-// go Sovran design, sketch version 26). Each week has three tabs on deep violet: Lessons (its films on Mux, in chapters,
+// go Sovran design, sketch version 26). Each week has three tabs on light grey (2026-12-26; deep violet before): Lessons (its films on Mux, in chapters,
 // carried on where they were left), Every day (the practices, Monday to Friday, ticked in rings) and This week (the
 // homework). Group Calls has every call: summary, replay, Ask, and the whole transcript folded under them, searchable,
 // where words can be selected to highlight, comment on, save to the Inbox or ask Sovran Advisor about.
@@ -257,6 +257,7 @@ function preview() {
   return sample ? el('div', { class: 'qd-preview' }, el('span', {}, 'Sample weeks: your real weeks show once their films and practices are in.')) : document.createTextNode(''); // never "null" on the page
 }
 const part = (label, line) => el('p', { class: 'qd-part' }, el('b', {}, label), line ? el('span', {}, line) : null);
+const due = (line) => el('p', { class: 'qd-due' }, line); // by when the homework is due; the tab above already says what it is (the owner, 2026-12-26)
 const rule = () => el('hr', { class: 'qd-rule' });
 const capsule = (w) => el('span', { class: 'qd-wk' }, weekName(w));
 function callsPill() {
@@ -317,12 +318,12 @@ function drawWeek(w, tab) {
     allOf(c) ? el('div', { class: 'qd-prog' }, el('span', { class: 'qd-bar' }, el('i', { style: `width: ${Math.round((allDone(c) / allOf(c)) * 100)}%` })), `${allDone(c)} of ${allOf(c)} done`) : null,
     el('div', { class: 'qd-tabs', role: 'tablist', 'aria-label': weekName(w) },
       ...tabsOf(w).map((name) => tabLink(name, { lessons: 'Lessons', daily: 'Every day', homework: toDo(w) }[name], c[name]))),
-    el('div', { class: 'qd-panel qd-under-tabs', role: 'tabpanel' }, ...body),
+    el('div', { class: 'qd-panel qd-under-tabs qd-light', role: 'tabpanel' }, ...body),
   ]));
 }
 
 // The tabs of a week. An intermission has only the tabs with something in them, and opens on what there is to do.
-const toDo = (w) => (w.intermission ? 'To do' : 'This week');
+const toDo = (w) => (w.intermission ? 'To Do' : 'This week');
 const tabsOf = (w) => ['lessons', 'daily', 'homework'].filter((name) => !w.intermission || name === 'homework' || (name === 'lessons' ? w.films : w.practices)?.length);
 
 // Lessons: where you left off, then the week's films in order.
@@ -408,18 +409,19 @@ async function tick(w, day, p, count) {
 // What a card's button says: a piece with a name of its own that was already started goes on with it (2026-12-26).
 const goWords = (kind, h) => (h.name && (h.work ?? []).some((x) => x.kind === (h.where === 'journal' ? 'entry' : 'chat')) ? `Go on with ${h.name}` : kind.go);
 
-// This week: the homework, each card with the colour of what it uses and the character it is about.
+// This week: the homework, each card with the colour of what it uses and the character it is about. White cards on light
+// grey with dark words (2026-12-26, the owner: "when it's not a wall of purple"): .qd-light in style.css.
 function homeworkTab(w) {
   const hw = w.homework ?? [];
   const call = w.call ?? callOf();
   const next = call ? DAYS[call.weekday] : 'Monday';
   const back = w.intermission && call ? callAround(call, dateOf(w.call_on || today()).getTime()) : null; // the first call after the intermission
-  if (!hw.length) return [part('TO DO THIS WEEK', `Your homework comes after ${next}’s call.`)];
-  return [part(w.intermission ? 'TO DO' : 'TO DO THIS WEEK', back ? `Any time before the call on ${longDay(localDay(back.start))}.` : `Any time before ${next}’s call.`), el('div', { class: 'qd-cards' }, ...hw.map((h) => {
+  if (!hw.length) return [due(`Your homework comes after ${next}’s call.`)];
+  return [due(back ? `Any time before the call on ${longDay(localDay(back.start))}.` : `Any time before ${next}’s call.`), el('div', { class: 'qd-cards' }, ...hw.map((h) => {
     const kind = KINDS[h.where];
     const pic = h.where === 'report' ? 'pattern' : h.picture;
     const done = el('button', { type: 'button', class: 'qd-tk', 'aria-pressed': String(Boolean(h.done)), onclick: () => doneHomework(w, h) }, el('i', { 'aria-hidden': 'true' }, h.done ? '✓' : ''), 'Done');
-    return el('div', { class: `qd-card${kind ? ' qd-kind' : ''}`, style: kind ? `--k: ${kind.colour}` : null },
+    return el('div', { class: `qd-card${kind ? ' qd-kind' : ''}`, 'data-kind': kind ? h.where : null, style: kind ? `--k: ${kind.colour}` : null },
       el('span', { class: 'qd-num' }, String(h.piece)),
       el('div', { class: 'qd-card-words' },
         kind ? el('span', { class: 'qd-kindl' }, kind.label) : null,

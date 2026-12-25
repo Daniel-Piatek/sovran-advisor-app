@@ -143,6 +143,19 @@ test.describe('the new Quest on the computer', () => {
     await expect(card.getByRole('link', { name: 'Call' })).toHaveCount(0);
   });
 
+  test('this week: the homework is on light grey, each card light with dark words, with no second heading under its tab (26 Dec 2026)', async ({ page }) => {
+    await page.goto(`${app.url}/quest/week-1/homework`);
+    const colour = (locator, name) => locator.evaluate((node, n) => getComputedStyle(node)[n], name);
+    await expect(page.locator('.qd-panel')).toHaveClass(/qd-light/);
+    expect(await colour(page.locator('.qd-card').first(), 'backgroundColor')).toBe('rgb(251, 251, 251)');
+    expect(await colour(page.locator('.qd-card .qd-rich').first(), 'color')).toBe('rgb(48, 45, 45)');
+    await expect(page.locator('.qd-due')).toContainText('Any time before');
+    await expect(page.locator('.qd-panel')).not.toContainText('TO DO');
+    await page.getByRole('tab', { name: /Every day/ }).click();
+    await expect(page.locator('.qd-panel')).toHaveClass(/qd-light/);
+    expect(await colour(page.getByRole('tab', { name: /Every day/ }), 'backgroundColor')).toBe(await colour(page.locator('.qd-panel'), 'backgroundColor')); // the chosen tab and its page are one grey
+  });
+
   test('this week: Done is kept', async ({ page }) => {
     const errors = errorsOf(page);
     await page.goto(`${app.url}/quest/week-1/homework`);

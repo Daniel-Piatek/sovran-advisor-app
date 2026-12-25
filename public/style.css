@@ -5252,7 +5252,7 @@ mark[data-highlight] { border-radius: 2px; padding: 0 1px; }
 .help-daniel .told-daniel-intro .tell-daniel { margin-left: var(--space-2); }
 
 /* ---- The new Sovran Quest on the computer (public/quest-new.js, 2026-11-28, the owner's desktop sketch). The weeks on the
-   left; a week's three tabs, the chosen one's deep violet flowing down as the panel of everything under it. Thin dividers
+   left; a week's three tabs, the chosen one's light grey flowing down as the panel of everything under it. Thin dividers
    between sections; small capital headings saying what each block is; colour as a touch (a stripe, a label, a ring). ---- */
 .qd-page { --qd-gap: var(--space-4); }
 /* Quests (public/shell.js questsRow, 2026-12-25, the owner's yes to one place for both Quests): Sovran Quest, Destiny Quest
@@ -5287,17 +5287,15 @@ mark[data-highlight] { border-radius: 2px; padding: 0 1px; }
 .qd-wl-words small { font-family: var(--font-ui); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: 0.06em; color: var(--color-text-muted); }
 .qd-wl-st { color: var(--color-text-muted); font-size: var(--text-sm); white-space: nowrap; }
 .qd-wl-st.qd-ok { color: var(--status-good-text); }
-.qd-wl[aria-current="page"] { background: var(--qd-ground); color: var(--qd-on); }
-.qd-wl[aria-current="page"] small { color: var(--qd-pattern); }
-.qd-wl[aria-current="page"] .qd-wl-st { color: var(--qd-on-muted); }
+.qd-wl[aria-current="page"] { background: var(--color-surface); font-weight: var(--weight-medium); }
+.qd-wl[aria-current="page"] small { color: var(--qd-accent); }
 .qd-every { margin: var(--space-2) 0 0; padding: 0 var(--space-3); font-size: var(--text-sm); color: var(--color-text-muted); }
 .qd-rule { border: 0; border-top: 1px solid var(--color-border); margin: var(--space-4) 0; }
 .qd-panel .qd-rule { border-top-color: var(--qd-line); margin: calc(var(--space-4) + var(--space-1)) 0; }
 .qd-main { min-width: 0; display: flex; flex-direction: column; }
 .qd-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
-.qd-wk { display: inline-block; background: var(--qd-ground); color: var(--qd-on); font-family: var(--font-ui); font-weight: var(--weight-bold); font-size: var(--text-sm); padding: 2px var(--space-3); border-radius: 999px; }
-.qd-pill-gc { font-family: var(--font-ui); font-weight: var(--weight-bold); font-size: var(--text-sm); color: var(--qd-ground); border: 1.5px solid var(--qd-ground); border-radius: 999px; padding: var(--space-1) var(--space-3); text-decoration: none; white-space: nowrap; }
-html[data-theme="dark"] .qd-pill-gc { color: var(--qd-advisor); border-color: var(--qd-advisor); }
+.qd-wk { display: inline-block; background: var(--qd-button); color: var(--qd-on-strong); font-family: var(--font-ui); font-weight: var(--weight-bold); font-size: var(--text-sm); padding: 2px var(--space-3); border-radius: 999px; }
+.qd-pill-gc { font-family: var(--font-ui); font-weight: var(--weight-bold); font-size: var(--text-sm); color: var(--qd-accent); border: 1.5px solid var(--qd-accent); border-radius: 999px; padding: var(--space-1) var(--space-3); text-decoration: none; white-space: nowrap; }
 .qd-pill-gc.qd-pill-live { background: var(--qd-now); border-color: var(--qd-now); color: var(--qd-on); }
 .qd-eyebrow { margin: 0; font-family: var(--font-ui); font-size: var(--text-sm); font-weight: var(--weight-bold); letter-spacing: 0.08em; color: var(--qd-eyebrow); }
 .qd-title { margin: var(--space-1) 0 var(--space-2); font-family: var(--font-heading); font-weight: var(--weight-regular); font-size: var(--text-2xl, 2rem); line-height: 1.2; color: var(--color-text); }
@@ -5306,9 +5304,9 @@ html[data-theme="dark"] .qd-pill-gc { color: var(--qd-advisor); border-color: va
 .qd-bar { width: 14rem; max-width: 40%; height: 6px; border-radius: 3px; background: var(--color-surface); overflow: hidden; display: inline-block; }
 .qd-bar i { display: block; height: 100%; background: var(--status-good); }
 .qd-tabs { display: flex; gap: var(--space-1); }
-.qd-tab { font-family: var(--font-ui); font-weight: var(--weight-bold); font-size: var(--text-base); padding: var(--space-3) calc(var(--space-4) + var(--space-1)); border-radius: var(--radius-md) var(--radius-md) 0 0; background: var(--color-surface); color: var(--color-text-muted); text-decoration: none; }
+.qd-tab { border: 1px solid var(--color-border); border-bottom: 0; font-family: var(--font-ui); font-weight: var(--weight-bold); font-size: var(--text-base); padding: var(--space-3) calc(var(--space-4) + var(--space-1)); border-radius: var(--radius-md) var(--radius-md) 0 0; background: var(--color-bg); color: var(--qd-accent); text-decoration: none; } /* words and numbers in the Quest’s own colour (the owner, 2026-12-26) */
 .qd-tab small { font-weight: var(--weight-regular); }
-.qd-tab[aria-selected="true"] { background: var(--qd-ground); color: var(--qd-on); }
+.qd-tab[aria-selected="true"] { background: var(--color-surface); border-color: var(--color-surface); }
 .qd-panel { background: var(--qd-ground); color: var(--qd-on); border-radius: calc(var(--radius-md) * 1.75); padding: calc(var(--space-4) + var(--space-1)) var(--space-6); display: flex; flex-direction: column; }
 .qd-under-tabs { border-top-left-radius: 0; }
 .qd-narrow { max-width: 44rem; }
@@ -5365,6 +5363,43 @@ html[data-theme="dark"] .qd-pill-gc { color: var(--qd-advisor); border-color: va
 .qd-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .qd-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); background: var(--qd-raised); border-radius: var(--radius-md); padding: var(--space-4); }
 .qd-card.qd-kind { border-left: 4px solid var(--k); }
+.qd-due { margin: 0 0 var(--space-3); font-family: var(--font-ui); font-weight: var(--weight-bold); line-height: var(--line-height-short); }
+/* A week's tabs on light grey (2026-12-26, the owner's wish, after "a wall of purple"): the chosen tab is the same grey as the
+   panel under it, the boxes on it are bright with dark words, and colour only says something. The panel's own names for its
+   colours are given light ones here, so everything in it follows. */
+.qd-light { --qd-on: var(--color-text); --qd-on-muted: var(--color-text-muted); --qd-raised: var(--color-bg); --qd-line: var(--color-border); --qd-good: var(--status-good); --qd-advisor: var(--qd-accent); --qd-life: var(--status-good); --qd-heading: var(--color-text); --qd-on-faint: var(--color-text-muted);
+  background: var(--color-surface); }
+.qd-light .qd-card { border: 1px solid var(--qd-line); padding: calc(var(--space-4) + var(--space-1)) var(--space-4); }
+.qd-light .qd-card.qd-kind { border-left: 4px solid var(--k); }
+.qd-light .qd-num { background: var(--color-text); color: var(--color-bg); }
+.qd-light .qd-kindl { color: var(--color-text); }
+.qd-light [data-kind="advisor"] .qd-num { background: var(--qd-button); color: var(--qd-on-strong); }
+.qd-light [data-kind="advisor"] .qd-kindl { color: var(--qd-accent); }
+.qd-light [data-kind="life"] .qd-num { background: var(--status-good); color: var(--qd-on-strong); }
+.qd-light [data-kind="life"] .qd-kindl { color: var(--status-good-text); }
+.qd-light [data-kind="journal"] .qd-num, .qd-light [data-kind="report"] .qd-num { background: var(--k); color: var(--qd-ink); }
+.qd-light .qd-rich a { color: var(--qd-accent); font-weight: var(--weight-bold); }
+.qd-light .qd-card-how { color: var(--color-text); font-weight: var(--weight-medium); border-top: 1px solid var(--qd-line); padding-top: var(--space-3); margin-top: var(--space-1); }
+.qd-light :is(.qd-part span, .qd-foot, .qd-prac-how, .qd-prac-words) { color: var(--color-text); }
+.qd-light .qd-part span { font-weight: var(--weight-medium); }
+.qd-light .qd-ok { color: var(--status-good-text); font-weight: var(--weight-bold); font-size: var(--text-sm); }
+.qd-light .qd-how, .qd-light .qd-new { color: var(--qd-accent); font-weight: var(--weight-bold); }
+.qd-light :is(.qd-film, .qd-grid, .qd-cont) { background: var(--color-bg); border: 1px solid var(--qd-line); }
+.qd-light .qd-film:hover { border-color: var(--color-border-strong); }
+.qd-light .qd-thumb { color: var(--qd-on-strong); }
+.qd-light .qd-thumb-n { background: var(--color-bg); color: var(--color-text); }
+.qd-light .qd-mini { background: var(--qd-line); }
+.qd-light .qd-mini i { background: var(--qd-accent); }
+.qd-light .qd-cont { color: var(--color-text); }
+.qd-light .qd-cont-play { background: var(--qd-button); color: var(--qd-on-strong); }
+.qd-light .qd-grid { border-radius: var(--radius-md); padding: var(--space-4); }
+.qd-light .qd-cell.qd-today { background: var(--color-surface); }
+.qd-light .qd-ring[aria-pressed="true"] { color: var(--qd-on-strong); }
+.qd-light .qd-ring:disabled { opacity: 0.55; border-color: var(--qd-on-muted); }
+.qd-light .qd-tk { font-weight: var(--weight-medium); }
+.qd-light .qd-tk[aria-pressed="true"] i { color: var(--qd-on-strong); }
+.qd-light .qd-go { background: var(--qd-button); color: var(--qd-on-strong); border-radius: 999px; padding: var(--space-2) var(--space-4); }
+.qd-light .qd-go:hover { background: var(--qd-ground); text-decoration: none; }
 .qd-num { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--qd-on); color: var(--qd-ground); display: grid; place-items: center; font-family: var(--font-ui); font-weight: var(--weight-bold); font-size: var(--text-sm); }
 .qd-card-words { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .qd-kindl { font-family: var(--font-ui); font-weight: var(--weight-bold); font-size: var(--text-xs); letter-spacing: 0.08em; color: var(--k); }
