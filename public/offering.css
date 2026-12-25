@@ -119,8 +119,8 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-box > .of-line:first-child { flex-wrap: nowrap; align-items: center; }
 .of-root .of-box > .of-line:first-child .of-hd { margin: 0; color: inherit; }
 .of-root .of-box > .of-line:first-child .of-lk { padding: 0; color: inherit; text-decoration-color: currentColor; }
-.of-label { display: block; margin: 14px 0 5px; font: var(--weight-bold) var(--text-sm)/var(--line-height-short) var(--font-ui); }
-.of-about .of-hd + .of-label { margin-top: 0; }
+.of-root .of-label { display: block; margin: 14px 0 5px; font: var(--weight-bold) var(--text-sm)/var(--line-height-short) var(--font-ui); }
+.of-root .of-about .of-hd + .of-label { margin-top: 0; }
 .of-older { margin-bottom: 18px; }
 .of-root .of-older .of-hint { margin: 0 0 10px; }
 .of-hint { margin: -2px 0 6px; color: var(--color-text-muted); font: var(--text-sm)/var(--line-height-short) var(--font-body); }
@@ -308,6 +308,7 @@ html[data-section] .page.offer-page { border-top: 0; }
   .of-top-left img { width: 58px; height: 58px; }
   .of-top h1 { font-size: 30px; }
   .of-name { font-size: 18px; }
+  .of-top-mid.has-arrow .of-name { right: 32px; font-size: 17px; } /* between the archer and the target */
   .of-top-mid:not(.has-arrow) { padding: 6px 0; }
   .of-cols, .of-cols.no-left, .of-cols.no-right { display: block; overflow: visible; }
   .of-cols > :is(.of-rail, .of-side) { display: flex; }

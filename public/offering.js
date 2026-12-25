@@ -352,7 +352,7 @@ const offerCard = () => (list(P.page.card).length ? `<div class="of-card">${P.pa
 function shortView(stage) {
   const words = P.me.texts?.[stage];
   if (V.edit) return `<textarea id="of-short" rows="5" maxlength="4000" aria-label="Your offering as one short text">${e(words)}</textarea><div class="of-row"><button type="button" class="of-btn" data-do="keepshort">Keep these words</button></div>`;
-  if (words) return `<p class="of-big">${lines(words)}</p><div class="of-row"><button type="button" class="of-btn" data-do="editshort">Change the words</button><span>When you’re ready, you can read this to the group on a live call.</span></div>`;
+  if (words) return `<p class="of-big">${lines(words)}</p><div class="of-row"><button type="button" class="of-btn" data-do="editshort">Change the words</button>${V.view === 'finished' ? '' : '<span>When you’re ready, you can read this to the group on a live call.</span>'}</div>`;
   if (short.problem) return `<p role="alert">${e(short.problem)}</p><div class="of-row"><button type="button" class="of-btn" data-do="shorten">Try again</button></div>`;
   return `<div class="of-busy" role="status">${dots}Your Advisor is putting your choices together as one short text.</div>`;
 }
@@ -379,13 +379,14 @@ function endView() {
   const begin = list(P.page.begin_steps).filter(has);
   const start = begin.length ? begin : all().filter(has).slice(0, 1);
   const firstWords = (m) => list(P.choices[m]).filter((c) => !c.left_out).at(-1)?.text;
+  const call = P.page.closing_call; // { day: 'YYYY-MM-DD', words }: the group's last call, named until it is over
   const finished = Math.max(...all().map((m) => Date.parse(P.choices[m]?.at(-1)?.at ?? 0)));
   return `<section class="of-panel of-one" id="of-one"><div class="of-in of-end"><div class="of-arrived"><img src="/brand/destiny-badge.png" alt=""><div><h2 class="of-hd">Mission accomplished</h2><p>${e(mission())}</p></div></div><p class="of-quiet">Finished on ${new Date(finished).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
 <div class="of-flight"><svg data-fly="big" role="img"></svg></div>
 <div class="of-sec"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div><div id="of-shorttext">${shortView(last)}</div></div>
 ${start.length ? `<div class="of-sec"><h3 class="of-hd">What you wrote at the beginning</h3>${start.map((m) => `<p>${lines(firstWords(m))}</p>`).join('')}</div>` : ''}
 ${P.page.closing ? `<div class="of-sec"><h3 class="of-hd">From Daniel</h3><p>${lines(P.page.closing)}</p></div>` : ''}
-<div class="of-sec"><p>When you’re ready, you can share your offering with the group on a live call.</p><div class="of-row"><button type="button" class="of-btn of-go" data-go="/offering">See my whole offering</button></div></div></div></section>`;
+<div class="of-sec"><p>${call?.words && new Date() < new Date(`${call.day}T23:59`) ? e(call.words) : 'When you’re ready, you can share your offering with the group on a live call.'}</p><div class="of-row"><button type="button" class="of-btn of-go" data-go="/offering">See my whole offering</button></div></div></div></section>`;
 }
 
 const messagesView = () => {
