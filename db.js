@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const schema = fs.readFileSync(fileURLToPath(new URL('./schema.sql', import.meta.url)), 'utf8');
 
-export const SCHEMA_VERSION = 84;
+export const SCHEMA_VERSION = 85;
 
 // Each step moves the database from version N-1 to N.
 const steps = {
@@ -428,6 +428,9 @@ const steps = {
     const columns = db.prepare("SELECT name FROM pragma_table_info('conversations')").all().map((c) => c.name);
     if (columns.length && !columns.includes('chat_folder_id')) db.exec('ALTER TABLE conversations ADD COLUMN chat_folder_id TEXT REFERENCES chat_folders (id)');
   },
+  // 85: Your Offering Unfolds (offering.js): offer_choices, offer_steps and offer_words are new (made from schema.sql).
+  // Nothing else changes.
+  85() {},
 };
 
 // board_items as schema.sql has it now, every row kept. No table points at it.

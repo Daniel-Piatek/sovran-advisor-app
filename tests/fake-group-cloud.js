@@ -4,11 +4,13 @@ import { createHash } from 'node:crypto';
 // It keeps one group in memory and follows the same main rules: only keys it knows, students post to the Circle only,
 // a name before posting, your own posts to change. The real rules are checked against Postgres in cloud/group-feed.test.sql.
 
-export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran Quest', posts = [], guides = {}, groups = null, questWeeks = [], questLinks = {} } = {}) {
+export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran Quest', posts = [], guides = {}, groups = null, questWeeks = [], questLinks = {}, offering = null } = {}) {
   // students: { <library key>: { id, name, group? } }; guides: { <guide key>: name }; groups: [{ code, title }] (default: just the one)
   const state = { posts: posts.map((p) => ({ comments: [], likes: [], done: [], flags: [], pictures: [], comments_on: true, group: p.tab === 'news' ? null : group, ...p })),
     pictures: new Map(), nextId: 100, asked: [], tells: [], phones: new Map(), guidePhones: new Map(), pushes: new Map(), reminders: new Map(), ticked: [], rings: new Map(), marks: new Map(), ticksOff: false, summaryOff: false, remindersOff: false, groups: (groups ?? [{ code: group, title }]).map((g) => ({ closed: false, ...g })),
     questWeeks: questWeeks.map((w) => ({ group, ...w })), // the Quest shelf (cloud/quest.sql): { group, number, ...week, transcript }
+    // Your Offering Unfolds (cloud/offering.sql): { page, steps, open: { <student id>: 0-4 }, off: [ids], saved, readings, messages }
+    offering: offering && { open: {}, off: [], saved: [], readings: [], messages: [], ...offering },
     questLinks: new Map(Object.entries(questLinks)) }; // each student's own practice link, by student id
   for (const s of Object.values(students)) { s.group ??= group; s.paused ??= false; }
   const keyOf = (auth) => String(auth ?? '').replace(/^Bearer /, '');
@@ -57,6 +59,30 @@ export function fakeGroupCloud({ students = {}, group = 'SQ01', title = 'Sovran 
         const g = s.guide ? msg.group : s.group ?? group;
         const w = state.questWeeks.find((x) => x.group === g && x.number === msg.number);
         return w ? json(200, { transcript: w.transcript ?? '', films: w.film_transcripts ?? {} }) : err('gone', 404);
+      }
+      case 'offer_page': case 'offer_save': case 'offer_reading': case 'offer_write': case 'offer_seen': {
+        const o = state.offering;
+        if (!o) return json(400, { error: `Unknown action: ${msg.action}`, code: 'unknown' }); // the cloud before the Destiny Quest
+        const open = o.open[s.id] ?? 0;
+        if (msg.action === 'offer_page') {
+          if (!open) return json(200, { open: 0, steps: [], messages: [] });
+          const last = o.page.stages.slice(0, open).reduce((sum, x) => sum + x.count, 0);
+          const has = new Set(o.saved.filter((x) => x.student === s.id && (x.left_out || x.text !== null)).map((x) => x.step));
+          const send = !o.off.includes(s.id);
+          return json(200, { open, send, missing: send ? [...new Set(o.saved.filter((x) => x.student === s.id).map((x) => x.step))].filter((n) => !has.has(n)) : [],
+            page: { ...o.page, stages: o.page.stages.map((x, i) => (i < open ? x : { title: x.title, count: x.count, target: x.target })) },
+            steps: o.steps.map((x) => (x.n <= last ? x : { n: x.n, name: x.name, touches: x.touches ?? [] })),
+            messages: o.messages.filter((m) => m.student === s.id).map(({ student, ...m }) => m) });
+        }
+        if (msg.action === 'offer_save') o.saved.push({ student: s.id, step: msg.step, text: msg.text, left_out: msg.left_out, at: msg.at });
+        if (msg.action === 'offer_reading') o.readings.push({ student: s.id, step: msg.step, reading: msg.reading, ai: msg.ai });
+        if (msg.action === 'offer_seen') for (const m of o.messages) if (m.student === s.id && m.step === msg.step && m.from_daniel) m.read_at ??= new Date().toISOString();
+        if (msg.action === 'offer_write') {
+          const message = { id: ++state.nextId, step: msg.step, from_daniel: false, body: msg.body, at: new Date().toISOString(), wants_answer: false, read_at: null };
+          o.messages.push({ student: s.id, ...message });
+          return json(200, { message });
+        }
+        return json(200, { ok: true });
       }
       case 'latest': return s.guide && state.oldGuideLatest ? json(200, { me: meOf(s), flags: openFlags().length }) // the cloud before the guide-phone change
         : s.guide ? json(200, { me: meOf(s), flags: openFlags().length, news_new_ids: [],

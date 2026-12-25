@@ -259,7 +259,7 @@ const discs = {
 };
 
 // The Sovran Quest's own icons, the small-display versions the owner had made, only resized.
-const pictures = { 'quest-expressive': '/brand/sovran-quest-expressive-small.png', 'quest-simple': '/brand/sovran-quest-simple-small.png' };
+const pictures = { 'quest-expressive': '/brand/sovran-quest-expressive-small.png', 'quest-simple': '/brand/sovran-quest-simple-small.png', 'destiny-badge': '/brand/destiny-badge.png' };
 
 export function icon(name) {
   const span = el('span', { class: 'icon', 'data-icon': name }); // style.css colours a kind's icon (Kinds, tokens.css)

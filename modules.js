@@ -206,6 +206,16 @@ export const MODULES = [
     tables: ['quest_work', 'quest_marks'],
   },
   {
+    // Your Offering Unfolds (2026-12-25, the owner's wish; offering.js, public/offering.js, cloud/offering.sql): the Destiny
+    // Quest's 33 steps. On in a new install, but neither the sidebar nor this list in Settings shows it until the Sovran
+    // cloud opens a stage for this student (offeringState), so it is there by itself on the day it opens.
+    id: 'offering',
+    label: 'Destiny Quest',
+    description: 'Your Offering Unfolds: the 33 steps of your own offering, one at a time, with your charts, your own notes and Sovran Advisor beside each step. Your notes and talks stay on this computer; the choices you save, your chart readings and what you write to Daniel go to him. Needs your Sovran Library key and a Quest group.',
+    nav: ['Destiny Quest'],
+    tables: ['offer_choices', 'offer_steps', 'offer_words'],
+  },
+  {
     // Tell Daniel (2026-11-19, the owner's wish; tell-daniel.js, public/tell-daniel.js, cloud/tell-daniel.sql): a button on
     // Assistant answers, notes, journal entries, report passages and Help that lets Daniel know about a problem or a
     // question, with what it was about. On in a new install, like Group Circle: Daniel asked to hear these things.

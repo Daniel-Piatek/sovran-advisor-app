@@ -7,7 +7,7 @@
 // window is in front, the same words show inside the app instead, at the foot of the window in the Notice's look.
 
 import { el, request } from './ui.js';
-import { navigate, refreshGroupCount } from './shell.js';
+import { navigate, refreshGroupCount, refreshOfferingCount } from './shell.js';
 import { moduleOn, onModulesChanged } from './modules.js';
 
 const ASK_EVERY_MS = 60_000;
@@ -62,7 +62,7 @@ export async function askForAlerts() {
   try {
     const { items = [] } = await request('GET', '/api/alerts');
     for (const item of items) sayAlert(item);
-    if (items.length) refreshGroupCount();
+    if (items.length) { refreshGroupCount(); refreshOfferingCount(); }
   } catch { /* the app isn't running, or the cloud can't be reached: ask again later */ }
   finally { asking = false; }
 }

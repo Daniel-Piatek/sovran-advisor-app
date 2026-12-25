@@ -1,0 +1,262 @@
+// Your Offering Unfolds (module offering, offering.js, offering-advisor.js): what is kept on this computer, what later
+// steps are told, and the three things that go to Daniel. The cloud, the Library and the AI are stand-ins; the cloud's own
+// rules are in cloud/offering.test.sql.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+import { prepareDatabase, SCHEMA_VERSION } from '../../db.js';
+import { setLibraryKey, libraryKey } from '../../sovran-library.js';
+import { useGroup, askCloud } from '../../group-feed.js';
+import { createConversation, settleAnswers } from '../../assistant.js';
+import { runTool, offeredTools } from '../../assistant-tools.js';
+import { createNote } from '../../notes.js';
+import * as o from '../../offering.js';
+import { stepBrief, stepContext } from '../../offering-advisor.js';
+import { fakeGroupCloud } from '../fake-group-cloud.js';
+import { madeUpPage, madeUpSteps, madeUpReadings } from '../fake-offering.js';
+
+const KEY = 'sovran_madeupmadeupmadeupmadeup';
+const ME = 'client-aaaaaaaaaaaa';
+const fakeClaude = fileURLToPath(new URL('../fake-claude.js', import.meta.url));
+const ai = () => ({ provider: 'claude', command: [process.execPath, fakeClaude] });
+const json = (status, body) => new Response(JSON.stringify(body), { status });
+
+function setup({ open = 1, off = [], offering = true, readings = madeUpReadings, key = KEY } = {}) {
+  const db = prepareDatabase(new DatabaseSync(':memory:'));
+  if (key) setLibraryKey(db, key);
+  const cloud = fakeGroupCloud({ students: { [KEY]: { id: ME, name: 'Maya' } }, offering: offering ? { page: madeUpPage, steps: madeUpSteps, open: { [ME]: open }, off } : null });
+  const net = { down: false };
+  useGroup({ fetch: (...args) => { if (net.down) throw new TypeError('fetch failed'); return cloud.fetcher(...args); }, url: 'https://cloud.test/group-feed', keyOf: libraryKey, guideApp: false });
+  const asked = [];
+  const library = async (url, init) => { asked.push([url, init.headers.Authorization]); const parts = readings[url.split('/').at(-1)]; return parts ? json(200, { parts }) : json(404, {}); };
+  o.useOffering({ cloud: askCloud, library, everyMs: 0 });
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'offering-'));
+  return { db, cloud, net, asked, dataDir, state: cloud.state.offering };
+}
+
+test('a database from before moves on and keeps what was there', () => {
+  const db = prepareDatabase(new DatabaseSync(':memory:'));
+  createNote(db, { title: 'Kept', body: 'Words' });
+  for (const t of ['offer_words', 'offer_steps', 'offer_choices']) db.exec(`DROP TABLE ${t}`);
+  db.exec('PRAGMA user_version = 84');
+  prepareDatabase(db);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, SCHEMA_VERSION);
+  assert.equal(db.prepare('SELECT title FROM notes').get().title, 'Kept');
+  assert.equal(db.prepare('SELECT count(*) AS n FROM offer_choices').get().n, 0);
+});
+
+test('nothing is there until the cloud opens a stage, or without a key, or with a cloud that doesn’t know it yet', async () => {
+  for (const options of [{ open: 0 }, { offering: false }, { key: null }]) {
+    const { db } = setup(options);
+    assert.deepEqual(await o.offeringState(db), { open: 0, unread: 0 });
+    assert.equal((await o.offeringPage(db)).open, 0);
+  }
+});
+
+test('the page never carries the Advisor’s guides, the reading sheet or its hidden words', async () => {
+  const { db } = setup({ open: 2 });
+  const page = await o.offeringPage(db);
+  assert.equal(page.open, 2);
+  assert.equal(page.words.length, 8);
+  assert.doesNotMatch(JSON.stringify(page), /Ask one question at a time|Help them name an amount|Write what these readings say|gates\?|One clear line/);
+  assert.equal(page.words[5].ask, undefined, 'a step of a stage not open yet is only its name');
+});
+
+test('offline, the page stays as it was, and says so', async () => {
+  const { db, net } = setup();
+  await o.offeringPage(db);
+  net.down = true;
+  const page = await o.offeringPage(db);
+  assert.equal(page.open, 1);
+  assert.equal(page.offline, true);
+});
+
+test('saving a choice: kept with its history, sent to Daniel, and later choices built on it are marked', async () => {
+  const { db, state } = setup({ open: 2 });
+  await o.offeringPage(db);
+  assert.deepEqual(o.saveChoice(db, 1, { text: ' 500 a month ', aside: 'More later' }), { first: true, marked: [], finished: null });
+  o.saveChoice(db, 2, { left_out: true });
+  assert.equal(o.saveChoice(db, 3, { text: 'My neighbour' }).finished, 1);
+  o.saveChoice(db, 4, { text: 'One to one' });
+  assert.deepEqual(o.saveChoice(db, 1, { text: '800 a month' }), { first: false, marked: [3, 4], finished: null });
+  assert.deepEqual(o.getStep(db, 3).look, { step: 1, was: '500 a month', now: '800 a month' });
+  assert.deepEqual(o.allChoices(db)[1].map((c) => c.text), ['800 a month', '500 a month']);
+  assert.equal(o.currentChoice(db, 3).text, 'My neighbour', 'nothing in the later step changed');
+  o.stillFits(db, 3);
+  assert.equal(o.getStep(db, 3).look, null);
+  o.saveChoice(db, 1, { text: '500 a month' });
+  assert.equal(o.getStep(db, 4).look, null, 'changed back: nothing left to look at');
+  assert.equal(await o.send(db), true);
+  assert.equal(state.saved.filter((s) => s.step === 1).at(-1).text, '500 a month');
+  assert.equal(state.saved.find((s) => s.step === 2).left_out, true);
+  assert.doesNotMatch(JSON.stringify(state), /More later/, 'what was set aside stays here');
+});
+
+test('a choice can’t be empty, and a step of a closed stage can’t be decided', async () => {
+  const { db } = setup({ open: 1 });
+  await o.offeringPage(db);
+  assert.throws(() => o.saveChoice(db, 1, { text: '  ' }), /Write your choice first/);
+  assert.throws(() => o.saveChoice(db, 4, { text: 'x' }), /isn’t open yet/);
+  assert.throws(() => o.saveChoice(db, 44, { text: 'x' }), /no such step/);
+});
+
+test('the next stage opens when every step before it is decided or left out, and Daniel has opened it', async () => {
+  const { db, state } = setup({ open: 1 });
+  await o.offeringPage(db);
+  for (const n of [1, 2, 3]) o.saveChoice(db, n, { text: 'x' });
+  assert.throws(() => o.openStep(db, 4), /isn’t open yet/);
+  state.open[ME] = 2;
+  const page = await o.offeringPage(db);
+  assert.deepEqual(page.stages.map((s) => s.open), [true, true, false, false]);
+  assert.equal(o.openStep(db, 4).n, 4);
+});
+
+test('offline, a choice waits and goes up later; only the newest of a step', async () => {
+  const { db, net, state } = setup();
+  await o.offeringPage(db);
+  net.down = true;
+  o.saveChoice(db, 1, { text: 'first' });
+  o.saveChoice(db, 1, { text: 'second' });
+  await o.send(db);
+  assert.equal(o.stillWaiting(db), 1);
+  net.down = false;
+  await o.send(db);
+  assert.equal(o.stillWaiting(db), 0);
+  assert.deepEqual(state.saved.map((s) => s.text), ['second']);
+});
+
+test('switched off by Daniel, only that a step is decided goes; switched on again, the words follow', async () => {
+  const { db, state } = setup({ off: [ME] });
+  assert.equal((await o.offeringPage(db)).send, false);
+  o.saveChoice(db, 1, { text: 'Mine alone' });
+  await o.send(db);
+  assert.equal(state.saved.at(-1).text, null);
+  assert.doesNotMatch(JSON.stringify(state.saved), /Mine alone/);
+  state.off = [];
+  await o.offeringPage(db);
+  await o.send(db);
+  assert.equal(state.saved.at(-1).text, 'Mine alone');
+});
+
+test('the chart reading: the Library’s parts, written once by the student’s own AI, checked, kept and sent', async () => {
+  const { db, asked, state, dataDir } = setup();
+  await o.offeringPage(db);
+  const [a, b] = await Promise.all([o.chartReading(db, 1, { ai, dataDir }), o.chartReading(db, 1, { ai, dataDir })]);
+  assert.equal(a, b, 'two windows, one reading');
+  assert.equal(a.reading_state, 'ready');
+  assert.match(a.reading.more, /what you have lived/);
+  assert.deepEqual(a.reading.parts.map((p) => p.question), ['How does money reach me?', 'How do I work?'], 'under the questions it was given');
+  assert.equal(asked.length, 1);
+  assert.match(asked[0][0], /\/offering-readings\/1$/);
+  assert.equal(asked[0][1], `Bearer ${KEY}`);
+  await o.chartReading(db, 1, { ai, dataDir });
+  assert.equal(asked.length, 1, 'kept');
+  await o.send(db);
+  assert.equal(state.readings[0].reading.more, a.reading.more);
+  assert.equal((await o.chartReading(db, 2, { ai, dataDir })).reading_state, 'none', 'their own practical call');
+});
+
+test('a reading that names the systems is written again; nothing in the charts is said plainly', async () => {
+  const { db, state, dataDir } = setup({ readings: { 1: [{ question: 'Use a hidden word?', text: 'Made up.' }, { question: 'And then?', text: 'Made up.' }] } });
+  await o.offeringPage(db);
+  const row = await o.chartReading(db, 1, { ai, dataDir });
+  assert.doesNotMatch(row.reading.more, /gate/);
+  o.saveChoice(db, 1, { text: 'x' });
+  assert.equal((await o.chartReading(db, 3, { ai, dataDir })).reading_state, 'none');
+  await o.send(db);
+  assert.equal(state.readings.length, 1);
+});
+
+test('readReading says what is wrong with an answer', () => {
+  assert.match(o.readReading('no').problem, /JSON/);
+  assert.match(o.readReading('{"more":"a"}').problem, /"less" is missing/);
+  const good = { more: 'a', less: 'b', needs: 'c', watch: 'd', try: 'e', parts: [{ question: 'q', short: 's', full: 'f' }, { question: 'q', short: 's', full: 'f' }] };
+  assert.ok(o.readReading(`Here: ${JSON.stringify(good)}`).reading);
+  assert.match(o.readReading(JSON.stringify({ ...good, try: 'Look at your Gate.' }), ['gates?']).problem, /"Gate"/);
+  assert.match(o.readReading(JSON.stringify({ ...good, try: 'Go to Mars.' }), [{ exact: 'Mars' }]).problem, /"Mars"/);
+  assert.ok(o.readReading(JSON.stringify({ ...good, try: 'It mars the day.' }), [{ exact: 'Mars' }]).reading, 'an exact word counts only as written');
+  assert.match(o.readReading(JSON.stringify({ ...good, more: 'x'.repeat(300) })).problem, /too long/);
+  const own = o.readReading(JSON.stringify(good), [], ['another question']);
+  assert.ok(own.reading && /word for word/.test(own.better), 'a question of its own: worth a second try, never worth no reading');
+  assert.match(o.readReading(JSON.stringify({ ...good, watch: 'You wait — and wait.' })).better, /dash/);
+});
+
+test('messages with Daniel: written on a step, read, and counted for the sidebar', async () => {
+  const { db, state } = setup();
+  state.messages.push({ student: ME, id: 1, step: 1, from_daniel: true, body: 'How is it going?', at: '2027-01-05T10:00:00Z', wants_answer: true, read_at: null });
+  assert.deepEqual(await o.offeringState(db), { open: 1, unread: 1 });
+  await o.seenMessages(db, 1);
+  await o.send(db);
+  assert.equal((await o.offeringState(db)).unread, 0);
+  assert.ok(state.messages[0].read_at);
+  const thread = await o.writeToDaniel(db, 1, { text: ' Well ' });
+  assert.deepEqual(thread.map((m) => m.body), ['How is it going?', 'Well']);
+  await assert.rejects(o.writeToDaniel(db, 1, { text: ' ' }), /Write your message first/);
+});
+
+test('the Advisor is told this step, the choices before it and what was set aside, afresh each time', async () => {
+  const { db, dataDir } = setup({ open: 2 });
+  await o.offeringPage(db);
+  o.setAbout(db, { money: 'n', answers: { does: 'I teach' } });
+  o.setAbout(db, { answers: { time: 'An hour', 'Not an id': 'x' } });
+  assert.deepEqual(o.aboutMe(db).answers, { does: 'I teach', time: 'An hour' });
+  o.saveChoice(db, 1, { text: 'Quiet evenings', aside: 'A big hall: too loud' });
+  const chat = o.stepChat(db, 3, dataDir);
+  const context = stepContext(db, chat);
+  assert.deepEqual(context, { step: 3, sources: { journal: true, own: false, notes: false, chats: false } });
+  const brief = stepBrief(db, context);
+  assert.match(brief, /step 3 of 8, “Who it’s for”/);
+  assert.match(brief, /What it gives you.*Quiet evenings/);
+  assert.match(brief, /A big hall: too loud/);
+  assert.match(brief, /Ask one question at a time/);
+  assert.match(brief, /don’t want to be paid/);
+  assert.match(brief, /- What do you do now\? I teach\n- How much time do you have\? An hour/);
+  o.saveChoice(db, 1, { text: 'Loud evenings' });
+  assert.match(stepBrief(db, context), /Loud evenings/);
+  assert.equal(stepContext(db, createConversation(db, dataDir).id), null, 'any other chat stays as it is');
+});
+
+test('in a step the Advisor may read only what the student switched on, and can change nothing', async () => {
+  const { db, dataDir } = setup();
+  await o.offeringPage(db);
+  const note = createNote(db, { title: 'Garden plan', body: 'Beans' });
+  const chat = o.stepChat(db, 1, dataDir);
+  const run = () => ({ conversationId: chat, messageId: null, offer: stepContext(db, chat), words: (w) => { run.words = w; } });
+  const names = () => offeredTools(db, run()).map((t) => t.name);
+  assert.ok(!names().includes('add_task') && !names().includes('search_chats') && names().includes('search_notes') && names().includes('offer_words'));
+  assert.throws(() => runTool(db, 'add_task', { text: 'x' }, run()), /hasn’t switched that on/);
+  assert.equal(runTool(db, 'search_notes', { query: 'Garden' }, run()), 'Nothing found for those words.');
+  assert.throws(() => runTool(db, 'read_note', { id: note.id }, run()), /hasn’t switched that on/);
+  o.setAbout(db, { sources: { notes: true, chats: true } });
+  assert.match(runTool(db, 'search_notes', { query: 'Garden' }, run()), /Garden plan/);
+  assert.ok(names().includes('search_chats'));
+});
+
+test('Use these words: into the box, not saved; ideas not used are added under What I set aside', async () => {
+  const { db, dataDir } = setup();
+  await o.offeringPage(db);
+  o.setStep(db, 1, { aside: 'Typed by me' });
+  const run = { conversationId: o.stepChat(db, 1, dataDir), messageId: null, offer: { step: 1, sources: {} }, words: (row) => { run.row = row; } };
+  runTool(db, 'offer_words', { words: 'Enough for the rent', set_aside: ['Double it: too soon', 'Typed by me'] }, run);
+  const row = o.useWords(db, 1, run.row.id);
+  assert.equal(row.draft, 'Enough for the rent');
+  assert.equal(row.aside, 'Typed by me\nDouble it: too soon');
+  assert.equal(o.currentChoice(db, 1), null);
+  assert.ok(o.stepTalk(db, 1).words[0].used_at);
+});
+
+test('the short text of a finished stage is written once, and stays as the student changes it', async () => {
+  const { db, dataDir } = setup();
+  await o.offeringPage(db);
+  await assert.rejects(async () => o.shortText(db, 1, { ai, dataDir }), /no choices/);
+  o.saveChoice(db, 1, { text: 'Quiet evenings' });
+  assert.equal((await o.shortText(db, 1, { ai, dataDir })).texts[1], 'This is my offering. Quiet evenings');
+  o.setShortText(db, 1, 'Mine');
+  assert.equal((await o.shortText(db, 1, { ai, dataDir })).texts[1], 'Mine');
+  settleAnswers(db);
+});

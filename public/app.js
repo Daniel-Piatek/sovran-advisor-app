@@ -21,6 +21,7 @@
 //   /mail/import        import a Takeout .mbox, fill from Gmail, Live with Gmail  (public/mail.js)
 //   /welcome            the first screen of a new install  (public/welcome.js)
 //   /reports, /reports/:report   your own Sovran reports, every one or one to read  (public/reports.js, module reports)
+//   /destiny-quest, /destiny-quest/step-<n>   Your Offering Unfolds: the 33 steps, and My offering, messages  (public/offering.js, module offering)
 //   /group, /group/announcements, /group/circle   Group Circle: your Quest group's space  (public/group.js, module group)
 //   /help, /help/:id    Help: Tell Daniel and his replies, then the help pages (modules tell, help), or one page  (public/help.js)
 //   /library            the design library: every token and piece, with its live value  (public/library.js)
@@ -51,6 +52,7 @@ import { showTour } from './tour.js';
 import { showReports } from './reports.js';
 import { showGroup } from './group.js';
 import { showQuest } from './quest.js';
+import { showOffering } from './offering.js';
 import { showToldDaniel } from './told-daniel.js'; // the first address of What you told Daniel, now on Help (2026-11-24)
 import { showHelp } from './help.js'; // the "?" after every title, while Help pages is on
 import './page-video.js'; // "How <the page> works" at the right of a page's top bar: its film in the Tour
@@ -80,6 +82,7 @@ startRouter([
   { path: /^\/reports(?:\/([a-z0-9-]+))?$/, show: showReports },
   { path: /^\/group(?:\/(announcements|circle|flags|people))?$/, show: showGroup }, // flags, people: the guide's (APP Daniel)
   { path: /^\/quest(?:\/(week-\d+(?:\/(?:transcript|daily|homework|homework\/\d+\/how|lesson\/[\w.:-]+|how\/[\w.:-]+))?|calls(?:\/week-\d+)?))?$/, show: showQuest },
+  { path: /^\/destiny-quest(?:\/(step-\d+|stage-\d+|offering|messages|finished))?$/, show: showOffering },
   { path: /^\/told-daniel$/, show: showToldDaniel },
   { path: /^\/help(?:\/([a-z0-9-]+))?$/, show: showHelp },
   { path: /^\/welcome$/, show: showWelcome },

@@ -20,6 +20,10 @@
 //      the student's phone and computer (cloud/quest-ticks.sql)
 // POST {action:'quest_mark', week, kind: 'film'|'homework', item, done}   a lesson watched to the end, a homework Done
 //      | {action:'quest_summary', group}   the guide's read of each student (cloud/quest-summary.sql)
+// POST {action:'offer_page'} | {action:'offer_save', step, text, left_out, at} | {action:'offer_reading', step, reading, ai}
+//      | {action:'offer_write', step, body} | {action:'offer_seen', step}   Your Offering Unfolds, the student (cloud/offering.sql)
+//      Daniel: {action:'offer_desk', group} | {action:'offer_student', student} | {action:'offer_mark', student, step, mark, why}
+//      | {action:'offer_tell', student, step, body, wants_answer} | {action:'offer_read', student, step} | {action:'offer_switch', student, on}
 // POST {action:'remind_tick'}   the database's own every-minute call (quest-remind-cron.sql): sends what is due
 // POST {action:'picture_put', jpeg: <base64>}   a picture the app already shrank; returns {path}
 // POST {action:'quest_weeks', group?} | {action:'quest_transcript', number, group?} | {action:'quest_publish', group, number, week}
@@ -251,6 +255,18 @@ async function act(h: string, msg: any): Promise<Response> {
       case 'quest_mark': return one(sql`SELECT group_feed.quest_mark_set(${h}, ${text(msg.week, 40)}, ${text(msg.kind, 10)}, ${text(msg.item, 80)},
         ${typeof msg.done === 'boolean' ? msg.done : null}) AS r`);
       case 'quest_summary': return one(sql`SELECT group_feed.quest_summary(${h}, ${text(msg.group, 20)}) AS r`);
+      // Your Offering Unfolds, the Destiny Quest (cloud/offering.sql)
+      case 'offer_page': return one(sql`SELECT offering.for_student(${h}) AS r`);
+      case 'offer_save': return one(sql`SELECT offering.save(${h}, ${id(msg.step)}::int, ${typeof msg.text === 'string' ? text(msg.text, 4001) : null}, ${msg.left_out === true}, ${moment(msg.at)}::timestamptz) AS r`);
+      case 'offer_reading': return one(sql`SELECT offering.reading(${h}, ${id(msg.step)}::int, ${msg.reading && typeof msg.reading === 'object' ? sql.json(msg.reading) : null}::jsonb, ${text(msg.ai, 20)}) AS r`);
+      case 'offer_write': return one(sql`SELECT offering.write(${h}, ${id(msg.step)}::int, ${text(msg.body, 4001)}) AS r`);
+      case 'offer_seen': return one(sql`SELECT offering.seen(${h}, ${id(msg.step)}::int) AS r`);
+      case 'offer_desk': return one(sql`SELECT offering.desk(${h}, ${text(msg.group, 20)}) AS r`);
+      case 'offer_student': return one(sql`SELECT offering.student(${h}, ${text(msg.student, 60)}) AS r`);
+      case 'offer_mark': return one(sql`SELECT offering.mark(${h}, ${text(msg.student, 60)}, ${id(msg.step)}::int, ${typeof msg.mark === 'string' ? msg.mark.slice(0, 10) : null}, ${text(msg.why, 2000)}) AS r`);
+      case 'offer_tell': return one(sql`SELECT offering.tell(${h}, ${text(msg.student, 60)}, ${id(msg.step)}::int, ${text(msg.body, 4001)}, ${msg.wants_answer === true}) AS r`);
+      case 'offer_read': return one(sql`SELECT offering.guide_seen(${h}, ${text(msg.student, 60)}, ${id(msg.step)}::int) AS r`);
+      case 'offer_switch': return one(sql`SELECT offering.switch(${h}, ${text(msg.student, 60)}, ${typeof msg.on === 'boolean' ? msg.on : null}) AS r`);
       default: return json(400, { error: `Unknown action: ${msg.action}` });
     }
 }

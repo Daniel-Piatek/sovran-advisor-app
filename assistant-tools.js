@@ -41,6 +41,7 @@ import { reconnectList } from './reconnect.js';
 import { INTERACTION_KINDS, checkInteractionInput, logInteraction, deleteInteraction, findPerson } from './interactions.js';
 import { reportsOn, reportsText } from './reports.js';
 import { questOn, questText } from './quest.js';
+import { stepTools, runStepTool } from './offering-advisor.js';
 
 const now = () => new Date().toISOString();
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -57,7 +58,8 @@ export const PATHS = {
 
 // A tool that belongs to a module is offered, and runs, while the module is on.
 const MODULE_TOOLS = { log_interaction: 'people-plus', reconnect_list: 'people-plus', mail_search: 'mail', mail_read: 'mail', mail_draft: 'mail', mail_to_task: 'mail', list_comments: 'writing', reply_to_comment: 'writing', board_read: 'writing', board_draw: 'writing', calendar_list: 'calendar-plus', calendar_propose: 'calendar-plus', my_life: 'life', read_life_item: 'life', docs_read: 'help', reports_read: 'reports', quest_read: 'quest' };
-export const offeredTools = (db) => TOOLS.filter((tool) => !MODULE_TOOLS[tool.name] || moduleOn(db, MODULE_TOOLS[tool.name]));
+// run.offer: a chat inside a step of Your Offering Unfolds has its own, smaller set (offering-advisor.js).
+export const offeredTools = (db, run = {}) => (run.offer ? stepTools(TOOLS, run.offer) : TOOLS).filter((tool) => !MODULE_TOOLS[tool.name] || moduleOn(db, MODULE_TOOLS[tool.name]));
 
 export const TOOLS = [
   {
@@ -486,6 +488,16 @@ export const READ_TOOLS = ['docs_read', 'reports_read', 'quest_read', 'search_no
 // for the answer under way. Returns text for the assistant (or a promise of it).
 export function runTool(db, name, args = {}, run = {}) {
   if (run.readOnly && !READ_TOOLS.includes(name)) throw fail(403, 'Here you may only read.');
+  if (run.offer) {
+    const { offer, ...rest } = run;
+    // kinds: the only kinds of page the student lets it read here.
+    return runStepTool(db, name, args, run, (tool, given, kinds) => {
+      if (tool === 'read_note' && !kinds.includes(findPage(db, String(given.id ?? ''))?.kind)) throw fail(403, 'The student hasn’t switched that on in this step.');
+      if (tool !== 'search_notes') return runTool(db, tool, given, rest);
+      const found = search(db, given.query).filter((page) => kinds.includes(page.kind));
+      return found.length ? text(found) : 'Nothing found for those words.';
+    });
+  }
   if (name === 'approve_step') return approveStep(db, args, run);
   if (name === 'search_notes') {
     const found = search(db, args.query);

@@ -1,0 +1,497 @@
+// Destiny Quest: Your Offering Unfolds (module offering, 2026-12-25, the owner's wish): the 33 steps of a student's own
+// offering, one at a time, in four stages. In each step: the teaching, what their charts say, their own notes, a talk with
+// Sovran Advisor (offering-advisor.js), messages with Daniel, and the choice. Every later step knows the choices before it.
+//
+// The words of the steps, the Advisor's guides and which stage is open come from the Sovran cloud (cloud/offering.sql,
+// action offer_page), never from this repository. Until the cloud opens a stage for this student, the page is not there.
+//
+// What a student does stays on this computer: every version of a choice (offer_choices), what they set aside, their notes
+// and words not saved yet (offer_steps), and the talk (a Sovran Advisor chat). Three things go to Daniel: a saved choice
+// (unless he switched that off for them), the chart reading their own AI wrote, and messages they write to him. The page
+// says so before step 1. Notes, talks, the journal and what was set aside are never sent.
+//
+// A chart reading: the Sovran Library hands over this student's own readings for one step, each under a question of theirs; the
+// student's own AI writes them into one short reading, in one go, with no tools; it is checked here before it is shown.
+
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { claudeEnv, createConversation, getConversation, isAnswering, renameConversation } from './assistant.js';
+import { codexArgs, codexEnv, lineReader } from './codex.js';
+import { moduleOn } from './modules.js';
+import { libraryKey, LIBRARY_URL } from './sovran-library.js';
+
+export const MAX_TEXT = 4000;
+export const SOURCES = ['journal', 'own', 'notes', 'chats']; // what the Advisor may look in: the journal is on at first, the rest is the student's to switch on
+const READ_FOR_MS = 5 * 60_000;
+const now = () => new Date().toISOString();
+const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
+
+// cloud: the group's door in the Sovran cloud (group-feed.js askCloud); library: fetches a step's readings; both are
+// given at start (server.js) and by the tests.
+const where = { cloud: null, library: fetch, everyMs: 60_000 };
+export const useOffering = (options) => Object.assign(where, options);
+export const offeringOn = (db) => moduleOn(db, 'offering');
+
+// ---- What is kept in settings ----
+//   offer.page   what the cloud last gave: { open, send, page, steps, messages }
+//   offer.me     { money, answers: { question id: words }, accepted, told, mission, sources, texts: { stage: words } }
+//   offer.wait   what still has to reach the cloud, oldest first
+const PAGE = 'offer.page';
+const ME = 'offer.me';
+const WAIT = 'offer.wait';
+const SAID = 'offer.said';
+const keptRow = (db, key) => db.prepare('SELECT value, updated_at FROM settings WHERE key = ? AND deleted_at IS NULL').get(key);
+const readKept = (db, key, fallback) => {
+  try { const v = JSON.parse(keptRow(db, key)?.value ?? 'null'); return v && typeof v === 'object' ? v : fallback; } catch { return fallback; }
+};
+const writeKept = (db, key, value) => {
+  const time = now();
+  db.prepare(`INSERT INTO settings (id, created_at, updated_at, key, value) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, deleted_at = NULL`)
+    .run(randomUUID(), time, time, key, JSON.stringify(value));
+  return value;
+};
+
+// ---- The page from the cloud ----
+const NOTHING = { open: 0, send: true, page: {}, steps: [], messages: [] };
+const list = (value) => (Array.isArray(value) ? value : []);
+function cleanPage(answer) {
+  const steps = list(answer?.steps).filter((s) => Number.isInteger(s?.n) && s.n > 0 && typeof s.name === 'string');
+  return {
+    open: Number.isInteger(answer?.open) ? answer.open : 0,
+    send: answer?.send !== false,
+    page: answer?.page && typeof answer.page === 'object' ? answer.page : {},
+    steps: steps.sort((a, b) => a.n - b.n),
+    messages: list(answer?.messages).filter((m) => Number.isInteger(m?.step) && typeof m.body === 'string'),
+  };
+}
+export const keptPage = (db) => ({ ...NOTHING, ...readKept(db, PAGE, {}) });
+
+// Asks the cloud, at most once a minute (fresh: now). No key, no group, or a cloud that doesn't know the page yet: nothing
+// is open. Offline: what was kept, marked offline.
+export async function loadPage(db, { fresh = false } = {}) {
+  const row = keptRow(db, PAGE);
+  if (row && !fresh && Date.now() - Date.parse(row.updated_at) < where.everyMs) return keptPage(db);
+  if (!where.cloud) return keptPage(db);
+  let answer;
+  try { answer = await where.cloud(db, { action: 'offer_page' }); } catch (err) {
+    if (['nolibrary', 'nokey', 'unknown'].includes(err.code) || err.status === 401 || /Unknown action/.test(err.message)) return writeKept(db, PAGE, NOTHING);
+    return { ...keptPage(db), offline: true };
+  }
+  const page = writeKept(db, PAGE, cleanPage(answer));
+  // Daniel switched the sending on again: the choices the cloud is missing go up once more.
+  for (const n of list(answer.missing)) if (currentChoice(db, n)) waitFor(db, choiceUp(db, n));
+  return page;
+}
+
+// ---- Stages and steps ----
+export const stagesOf = (kept) => {
+  let from = 1;
+  return list(kept.page.stages).map((s, i) => { const count = Number(s.count) || 0; const stage = { ...s, number: i + 1, from, to: from + count - 1 }; from += count; return stage; });
+};
+const stageOf = (kept, n) => stagesOf(kept).find((s) => n >= s.from && n <= s.to);
+const settled = (db, n) => Boolean(currentChoice(db, n));
+// A stage is open once the cloud opened it and every step before it is decided or left out.
+export function stageOpen(db, kept, number) {
+  if (number > kept.open) return false;
+  return stagesOf(kept).filter((s) => s.number < number).every((s) => stepsIn(s).every((n) => settled(db, n)));
+}
+const stepsIn = (s) => Array.from({ length: s.to - s.from + 1 }, (_, i) => s.from + i);
+export function openStep(db, value) {
+  const n = Number(value);
+  const kept = keptPage(db);
+  const step = kept.steps.find((s) => s.n === n);
+  if (!step) throw fail(404, 'There is no such step.');
+  if (!stageOpen(db, kept, stageOf(kept, n)?.number ?? 99)) throw fail(409, 'This step isn’t open yet.', 'closed');
+  return { n, step, kept };
+}
+// A step's words as this student gets them: whether they want to be paid (yes, no, not sure yet) changes a few.
+export const wordsOf = (step, me) => ({ ...step, ...(step.money?.[me.money || 'u'] ?? {}) });
+
+// ---- What the student keeps ----
+const choiceOf = (row) => ({ text: row.text, left_out: row.left_out === 1, at: row.created_at });
+export function currentChoice(db, n) {
+  const row = db.prepare('SELECT text, left_out, created_at FROM offer_choices WHERE step = ? AND deleted_at IS NULL ORDER BY created_at DESC, rowid DESC LIMIT 1').get(n);
+  return row ? choiceOf(row) : null;
+}
+export function allChoices(db) {
+  const rows = db.prepare('SELECT step, text, left_out, created_at FROM offer_choices WHERE deleted_at IS NULL ORDER BY created_at DESC, rowid DESC').all();
+  const out = {};
+  for (const row of rows) (out[row.step] ??= []).push(choiceOf(row));
+  return out; // { step: [the choice now, then the ones it replaced, newest first] }
+}
+const parse = (text) => { try { return text ? JSON.parse(text) : null; } catch { return null; } };
+const STEP_COLUMNS = 'step, aside, notes, draft, conversation_id, look, reading, reading_state';
+const stepRow = (row) => ({ ...row, look: parse(row.look), reading: parse(row.reading) });
+export function getStep(db, n) {
+  const row = db.prepare(`SELECT ${STEP_COLUMNS} FROM offer_steps WHERE step = ? AND deleted_at IS NULL`).get(n);
+  return row ? stepRow(row) : { step: n, aside: '', notes: '', draft: null, conversation_id: null, look: null, reading: null, reading_state: '' };
+}
+function changeStep(db, n, changes) {
+  const time = now();
+  db.prepare('INSERT OR IGNORE INTO offer_steps (id, created_at, updated_at, step) VALUES (?, ?, ?, ?)').run(randomUUID(), time, time, n);
+  for (const [column, value] of Object.entries(changes)) {
+    const kept = ['look', 'reading'].includes(column) ? (value ? JSON.stringify(value) : '') : value;
+    db.prepare(`UPDATE offer_steps SET ${column} = ?, updated_at = ? WHERE step = ?`).run(kept, time, n);
+  }
+  return getStep(db, n);
+}
+export const aboutMe = (db) => {
+  const me = readKept(db, ME, {});
+  return { money: '', accepted: false, told: false, mission: null, texts: {}, ...me, answers: { ...(me.answers ?? {}) }, sources: { journal: true, own: false, notes: false, chats: false, ...(me.sources ?? {}) } };
+};
+
+const text = (value, max = MAX_TEXT) => {
+  if (typeof value !== 'string') throw fail(400, 'Send words.');
+  const words = value.replace(/\r\n/g, '\n');
+  if (words.length > max) throw fail(400, `At most ${max.toLocaleString('en')} characters.`);
+  return words;
+};
+
+// The answers to the questions about them (a step's `start`), what the Advisor may look in, the student's own mission.
+export function setAbout(db, input) {
+  const me = aboutMe(db);
+  const next = { ...me };
+  if ('money' in input) { if (!['y', 'n', 'u'].includes(input.money)) throw fail(400, 'Pick one of the three.'); next.money = input.money; }
+  if (input.answers && typeof input.answers === 'object') {
+    for (const [id, words] of Object.entries(input.answers)) if (/^[a-z][a-z0-9_-]{0,29}$/.test(id)) next.answers = { ...next.answers, [id]: text(words, 1000) };
+  }
+  for (const key of ['accepted', 'told']) if (input[key] === true) next[key] = true;
+  if ('mission' in input) next.mission = input.mission === null ? null : text(input.mission, 600);
+  if (input.sources && typeof input.sources === 'object') {
+    for (const key of SOURCES) if (typeof input.sources[key] === 'boolean') next.sources = { ...next.sources, [key]: input.sources[key] };
+  }
+  writeKept(db, ME, next);
+  return aboutMe(db);
+}
+
+// Words typed and not saved as the choice yet, the student's own notes, and what they set aside: kept as they type.
+export function setStep(db, value, input) {
+  const { n } = openStep(db, value);
+  const changes = {};
+  for (const key of ['notes', 'aside', 'draft']) if (key in input) changes[key] = key === 'draft' && input.draft === null ? null : text(input[key], key === 'notes' ? 20_000 : MAX_TEXT);
+  return changeStep(db, n, changes);
+}
+
+// Saving a choice. A choice replaced stays in the history, and each later step that builds on it (the step's own list,
+// from the cloud) is marked to look at again, with the words before and after. Nothing in those steps is changed.
+// → { first, marked: [step numbers], finished: the stage this finished, or null }
+export function saveChoice(db, value, input) {
+  const { n, step, kept } = openStep(db, value);
+  const leftOut = input?.left_out === true;
+  const words = leftOut ? '' : text(input?.text ?? '').trim();
+  if (!leftOut && !words) throw fail(400, 'Write your choice first, then save it.');
+  const was = currentChoice(db, n);
+  const stage = stageOf(kept, n);
+  const same = was && was.left_out === leftOut && was.text === words;
+  const time = now();
+  const marked = [];
+  db.exec('BEGIN');
+  try {
+    if (!same) db.prepare('INSERT INTO offer_choices (id, created_at, updated_at, step, text, left_out) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), time, time, n, words, leftOut ? 1 : 0);
+    changeStep(db, n, { draft: null, look: null, ...('aside' in (input ?? {}) ? { aside: text(input.aside) } : {}) });
+    if (was && !same) {
+      for (const m of list(step.touches)) {
+        const later = currentChoice(db, m);
+        if (!later || later.left_out) continue;
+        const before = getStep(db, m).look;
+        const first = before?.step === n ? before.was : was.text; // changed twice: what it was when the later choice was made
+        if (first === words) changeStep(db, m, { look: null }); // changed back: nothing left to look at
+        else { changeStep(db, m, { look: { step: n, was: first, now: words } }); marked.push(m); }
+      }
+    }
+    db.exec('COMMIT');
+  } catch (err) { db.exec('ROLLBACK'); throw err; }
+  waitFor(db, choiceUp(db, n));
+  send(db).catch(() => {});
+  return { first: !was, marked, finished: !was && stage && stepsIn(stage).every((m) => settled(db, m)) ? stage.number : null };
+}
+export function stillFits(db, value) {
+  const { n } = openStep(db, value);
+  return changeStep(db, n, { look: null });
+}
+
+// The short text of a stage just finished, in the student's own words once they change it.
+export function setShortText(db, stage, words) {
+  const me = aboutMe(db);
+  writeKept(db, ME, { ...me, texts: { ...me.texts, [stage]: text(words) } });
+  return aboutMe(db);
+}
+
+// ---- On its way to Daniel ----
+// A choice or a reading waits in offer.wait until the cloud has it, oldest first, so nothing is lost offline.
+const choiceUp = (db, n) => { const c = currentChoice(db, n); return { action: 'offer_save', step: n, text: c.text, left_out: c.left_out, at: c.at }; };
+const sameThing = (a, b) => a.action === b.action && a.step === b.step;
+function waitFor(db, item) {
+  if (!where.cloud) return;
+  writeKept(db, WAIT, [...readKept(db, WAIT, []).filter((x) => !sameThing(x, item)), item].slice(-200));
+}
+const sending = new WeakMap(); // one sender at a time
+export function send(db) {
+  if (!sending.has(db)) sending.set(db, sendWaiting(db).finally(() => sending.delete(db)));
+  return sending.get(db);
+}
+// What was just saved, given a moment to arrive, so the page can say whether it did.
+export const sendSoon = (db, ms = 2000) => Promise.race([send(db), new Promise((done) => { setTimeout(done, ms).unref?.(); })]).catch(() => {});
+async function sendWaiting(db) {
+  if (!where.cloud) return true;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (let wait = readKept(db, WAIT, []); wait.length; wait = readKept(db, WAIT, [])) {
+    const [item] = wait;
+    // Switched off for this student: only that the step is decided goes, never the words.
+    const out = item.action === 'offer_save' && !keptPage(db).send ? { ...item, text: null } : item;
+    try { await where.cloud(db, out); } catch (err) {
+      if (!(err.status === 400 && err.code === 'bad')) return false; // later; only what the cloud calls wrong is let go
+    }
+    writeKept(db, WAIT, readKept(db, WAIT, []).filter((x) => !same(x, item)));
+  }
+  return true;
+}
+export const stillWaiting = (db) => readKept(db, WAIT, []).length;
+
+// Messages with Daniel, each on its step. A message is sent at once, or the page says it could not be.
+export async function writeToDaniel(db, value, input) {
+  const { n } = openStep(db, value);
+  const body = text(input?.text ?? '').trim();
+  if (!body) throw fail(400, 'Write your message first.');
+  if (!where.cloud) throw fail(502, 'Messages can’t be sent just now.');
+  const { message } = await where.cloud(db, { action: 'offer_write', step: n, body });
+  const kept = keptPage(db);
+  writeKept(db, PAGE, { ...kept, messages: [...kept.messages, message].filter(Boolean) });
+  return keptPage(db).messages.filter((m) => m.step === n);
+}
+export async function seenMessages(db, value) {
+  const n = Number(value);
+  const kept = keptPage(db);
+  if (!kept.messages.some((m) => m.step === n && m.from_daniel && !m.read_at)) return kept.messages;
+  const time = now();
+  writeKept(db, PAGE, { ...kept, messages: kept.messages.map((m) => (m.step === n && m.from_daniel && !m.read_at ? { ...m, read_at: time } : m)) });
+  waitFor(db, { action: 'offer_seen', step: n });
+  send(db).catch(() => {});
+  return keptPage(db).messages;
+}
+
+// ---- The chart reading ----
+const line = (value, max) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max + 1) : '');
+// The AI's answer as a reading, or a problem in words. never: words of the systems, which a student doesn't see (from the
+// cloud): a pattern in any case, or { exact } for one that counts only as written ("Mars", not "mars the finish").
+// questions: the ones it was given to answer. better: what a second try should do better, when the reading can be used.
+export function readReading(answer, never = [], questions = []) {
+  const found = String(answer ?? '').match(/\{[\s\S]*\}/);
+  let data;
+  try { data = JSON.parse(found?.[0] ?? ''); } catch { return { problem: 'The answer was not the JSON that was asked for.' }; }
+  const reading = {
+    more: line(data.more, 260), less: line(data.less, 260),
+    parts: list(data.parts).map((p) => ({ question: line(p?.question, 120), short: line(p?.short, 280), full: line(p?.full, 1200) })),
+    needs: line(data.needs, 320), watch: line(data.watch, 320), try: line(data.try, 320),
+  };
+  const lines = [['more', 260], ['less', 260], ['needs', 320], ['watch', 320], ['try', 320]];
+  for (const [key, max] of lines) {
+    if (!reading[key]) return { problem: `"${key}" is missing.` };
+    if (reading[key].length > max) return { problem: `"${key}" is too long: at most ${max} characters.` };
+  }
+  if (reading.parts.length < 2 || reading.parts.length > 8) return { problem: '"parts" needs 2 to 8 questions.' };
+  if (reading.parts.some((p) => !p.question || !p.short || !p.full)) return { problem: 'Every part needs a question, a short line and the fuller picture.' };
+  if (reading.parts.some((p) => p.question.length > 120 || p.short.length > 280 || p.full.length > 1200)) return { problem: 'A part is too long.' };
+  const all = JSON.stringify(reading);
+  for (const w of list(never)) {
+    let hit = null;
+    try { hit = all.match(typeof w === 'string' ? new RegExp(`\\b(?:${w})\\b`, 'i') : new RegExp(`\\b(?:${w.exact})\\b`)); } catch { /* a pattern that can't be read stops nobody */ }
+    if (hit?.[0]) return { problem: `It used the word "${hit[0]}", which the reader does not know. Say it in everyday words.` };
+  }
+  // Worth writing once more, never worth showing nothing for.
+  const other = questions.length ? reading.parts.find((p) => !questions.includes(p.question)) : null;
+  if (other) return { reading, better: `"${other.question}" is not one of the questions you were given. Use those word for word.` };
+  if (/\w\s*[—–]\s*\w|\w - \w/.test(all)) return { reading, better: 'There is a dash in the middle of a sentence. Write two sentences, or use a comma.' };
+  return { reading };
+}
+
+const readingPrompt = (sheet, step, parts, problem) => [
+  sheet,
+  '',
+  `The step: ${step.name}`,
+  step.ask ? `What the reader decides in it: ${step.ask}` : '',
+  step.job ? `What this reading must help with: ${step.job}` : '',
+  '',
+  'The readings to work from, each under the question it answers (the same question may have more than one):',
+  ...parts.map((p) => `\nQuestion: ${p.question}\n"""\n${p.text}\n"""`),
+  '',
+  'Answer with this JSON alone, nothing around it:',
+  '{"more": "...", "less": "...", "parts": [{"question": "...", "short": "...", "full": "..."}], "needs": "...", "watch": "...", "try": "..."}',
+  problem ? `\nYour answer before this one could not be used. ${problem} Write the whole JSON again.` : '',
+].filter((x) => x !== '').join('\n');
+
+// One question to the student's own AI with no tools at all, and its whole answer.
+export function askOnce({ ai, dataDir, prompt, folder = 'offering' }) {
+  return new Promise((resolve, reject) => {
+    const cwd = path.join(dataDir, 'assistant', folder);
+    fs.mkdirSync(cwd, { recursive: true });
+    const { provider, command } = ai();
+    const args = provider === 'codex' ? codexArgs(command) : [...command.slice(1), '-p', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'user', '--tools=', '--disable-slash-commands',
+      '--strict-mcp-config', '--disallowedTools', 'Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebFetch', 'WebSearch'];
+    let out = '';
+    let result = null;
+    const reader = lineReader(provider, (event) => { if (event.type === 'result') result = event; });
+    const no = () => reject(fail(502, 'Sovran Advisor couldn’t answer just now.', 'noai'));
+    let child;
+    try { child = spawn(command[0], args, { cwd, env: provider === 'codex' ? codexEnv() : claudeEnv(), stdio: ['pipe', 'pipe', 'ignore'] }); } catch { no(); return; }
+    const timer = setTimeout(() => child.kill('SIGTERM'), READ_FOR_MS);
+    child.stdout.on('data', (chunk) => { const lines = (out + chunk).split('\n'); out = lines.pop(); for (const l of lines) reader.line(l); });
+    child.on('error', () => {});
+    child.on('close', () => { clearTimeout(timer); if (out.trim()) reader.line(out); if (!result || result.is_error) no(); else resolve({ text: String(result.result ?? ''), ai: provider }); });
+    child.stdin.on('error', () => {});
+    child.stdin.end(prompt);
+  });
+}
+
+// This student's own readings for one step, from the Library: [{ question, text }]. The Library decides which; this app is
+// never told how they were chosen. They have a door of their own, beside the Library's. [] when their charts have nothing on it.
+async function stepReadings(db, n) {
+  const key = libraryKey(db);
+  if (!key) throw fail(409, 'Your charts need your Sovran Library key (Settings › Sovran Library).', 'nolibrary');
+  let res;
+  try {
+    res = await where.library((process.env.SOVRAN_LIBRARY_URL || LIBRARY_URL).replace(/[^/]+$/, `offering-readings/${n}`), { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20_000) });
+  } catch { throw fail(502, 'The Sovran Library can’t be reached just now.', 'offline'); }
+  if (res.status === 404) return [];
+  if (!res.ok) throw fail(502, 'The Sovran Library couldn’t open your readings just now.');
+  const body = await res.json().catch(() => ({}));
+  return list(body.parts).filter((p) => typeof p?.question === 'string' && typeof p.text === 'string' && p.text.trim());
+}
+
+const writing = new Map(); // step → the reading being written now, so two windows never write it twice
+export function chartReading(db, value, { ai, dataDir, again = false }) {
+  const { n, step, kept } = openStep(db, value);
+  const have = getStep(db, n);
+  if (step.no_charts) return Promise.resolve(changeStep(db, n, { reading_state: 'none' }));
+  if (have.reading && !again) return Promise.resolve(have);
+  if (!writing.has(n)) {
+    writing.set(n, (async () => {
+      const parts = await stepReadings(db, n);
+      if (!parts.length) return changeStep(db, n, { reading_state: 'none' });
+      if (!kept.page.sheet) throw fail(409, 'The reading for this step isn’t ready yet.', 'nosheet');
+      let problem = '';
+      let ready = null; // the last answer that can be shown
+      for (let turn = 0; turn < 2; turn++) {
+        const answer = await askOnce({ ai, dataDir, prompt: readingPrompt(kept.page.sheet, wordsOf(step, {}), parts, problem) });
+        const read = readReading(answer.text, kept.page.never, parts.map((p) => p.question));
+        if (read.reading) ready = { reading: read.reading, ai: answer.ai };
+        problem = read.problem ?? read.better ?? '';
+        if (!problem) break;
+      }
+      if (ready) {
+        const saved = changeStep(db, n, { reading: ready.reading, reading_state: 'ready' });
+        waitFor(db, { action: 'offer_reading', step: n, reading: ready.reading, ai: ready.ai });
+        send(db).catch(() => {});
+        return saved;
+      }
+      changeStep(db, n, { reading_state: 'failed' });
+      throw fail(502, 'Your reading couldn’t be written this time. Try again in a minute.', 'reading');
+    })().finally(() => writing.delete(n)));
+  }
+  return writing.get(n);
+}
+
+// ---- The talk in a step ----
+// The step's own Sovran Advisor chat, made with the first question (or again, if it was deleted there).
+export function stepChat(db, value, dataDir) {
+  const { n, step } = openStep(db, value);
+  const have = getStep(db, n);
+  if (have.conversation_id && getConversation(db, have.conversation_id)) return have.conversation_id;
+  const chat = createConversation(db, dataDir);
+  renameConversation(db, chat.id, `Your Offering · ${n}. ${wordsOf(step, aboutMe(db)).name}`.slice(0, 80));
+  changeStep(db, n, { conversation_id: chat.id });
+  return chat.id;
+}
+export const stepOfChat = (db, conversationId) => db.prepare('SELECT step FROM offer_steps WHERE conversation_id = ? AND deleted_at IS NULL').get(conversationId)?.step ?? null;
+const WORDS = 'id, step, message_id, words, aside, used_at, created_at';
+const wordsRow = (row) => ({ ...row, aside: parse(row.aside) ?? [] });
+export const offeredWords = (db, n) => db.prepare(`SELECT ${WORDS} FROM offer_words WHERE step = ? AND deleted_at IS NULL ORDER BY created_at, rowid`).all(n).map(wordsRow);
+export function addWords(db, n, messageId, { words, aside }) {
+  const id = randomUUID();
+  const time = now();
+  db.prepare("INSERT INTO offer_words (id, created_at, updated_at, origin, step, message_id, words, aside) VALUES (?, ?, ?, 'assistant', ?, ?, ?, ?)").run(id, time, time, n, messageId ?? null, words, JSON.stringify(aside));
+  return wordsRow(db.prepare(`SELECT ${WORDS} FROM offer_words WHERE id = ?`).get(id));
+}
+// "Use these words": they go into the choice's box, not saved yet; what came up and wasn't used is added under What I set
+// aside. Only lines are added there: nothing the student typed is changed.
+export function useWords(db, value, id) {
+  const { n } = openStep(db, value);
+  const row = offeredWords(db, n).find((w) => w.id === id);
+  if (!row) throw fail(404, 'Those words are no longer there.');
+  const { aside } = getStep(db, n);
+  const more = row.aside.filter((idea) => !aside.includes(idea));
+  db.prepare('UPDATE offer_words SET used_at = ?, updated_at = ? WHERE id = ?').run(now(), now(), id);
+  return changeStep(db, n, { draft: row.words, aside: [aside.trimEnd(), ...more].filter(Boolean).join('\n').slice(0, MAX_TEXT) });
+}
+export function stepTalk(db, value) {
+  const { n } = openStep(db, value);
+  const { conversation_id: id } = getStep(db, n);
+  const chat = id ? getConversation(db, id) : null;
+  return {
+    conversation_id: chat?.id ?? null, answering: chat ? isAnswering(chat.id) : false, words: offeredWords(db, n),
+    messages: (chat?.messages ?? []).map(({ id: messageId, role, text: said, state }) => ({ id: messageId, role, text: said, state })),
+  };
+}
+
+// The short text that opens a finished stage: the student's own AI puts the choices into a few sentences to read aloud.
+const shortening = new Map();
+export function shortText(db, stage, { ai, dataDir }) {
+  const number = Number(stage);
+  const kept = keptPage(db);
+  if (!stageOpen(db, kept, number)) throw fail(409, 'This stage isn’t open yet.');
+  const me = aboutMe(db);
+  if (me.texts[number]) return Promise.resolve(me);
+  const choices = kept.steps.map((s) => [s, currentChoice(db, s.n)]).filter(([, c]) => c && !c.left_out);
+  if (!choices.length) throw fail(409, 'There are no choices to put together yet.');
+  if (!shortening.has(number)) {
+    shortening.set(number, askOnce({ ai, dataDir, prompt: [
+      'A student is creating their own offering, step by step. These are the choices they saved, in their own words:', '',
+      ...choices.map(([s, c]) => `${s.n}. ${wordsOf(s, me).name}: ${c.text}`), '',
+      'Put them together as one short text of 3 to 5 sentences that the student can read aloud to say what their offering is. Use "I" and "we" as the choices do.',
+      'Keep their words. Add nothing that is not in the choices: no praise, no selling, no promises. Answer with the text alone.',
+    ].join('\n') }).then((answer) => {
+      const words = answer.text.trim().replace(/^["“]+|["”]+$/g, '').slice(0, MAX_TEXT);
+      if (!words) throw fail(502, 'The short text couldn’t be written just now.');
+      return setShortText(db, number, words);
+    }).finally(() => shortening.delete(number)));
+  }
+  return shortening.get(number);
+}
+
+// ---- What the page shows ----
+// The page asks the cloud first; what comes back after a change the student makes is what this computer has (keptOffering).
+export async function offeringPage(db) {
+  await sendSoon(db, 3000);
+  const { offline = false } = await loadPage(db, { fresh: true });
+  return keptOffering(db, { offline });
+}
+export function keptOffering(db, { offline = false } = {}) {
+  const kept = keptPage(db);
+  if (!kept.open) return { open: 0, offline };
+  const steps = {};
+  for (const row of db.prepare(`SELECT ${STEP_COLUMNS} FROM offer_steps WHERE deleted_at IS NULL`).all()) { const { step, conversation_id: chat, ...rest } = stepRow(row); steps[step] = { ...rest, talked: Boolean(chat) }; }
+  // The Advisor's guides, the reading sheet with its words and each reading's job are for the AI, never for the page.
+  const { sheet, never, shared, ...page } = kept.page;
+  return {
+    open: kept.open, send: kept.send, offline, page, stages: stagesOf(kept).map((s) => ({ ...s, open: stageOpen(db, kept, s.number), here: s.number <= kept.open })), words: kept.steps.map(({ guide, job, ...s }) => s),
+    choices: allChoices(db), steps, me: aboutMe(db), messages: kept.messages, waiting: stillWaiting(db),
+  };
+}
+// For the sidebar: is the page there, and how many steps have a message from Daniel not read yet.
+// Daniel's messages this computer hasn't said yet, as alerts (server.js, GET /api/alerts): each is said once.
+export function newMessageAlerts(db) {
+  const unread = offeringOn(db) ? keptPage(db).messages.filter((m) => m.from_daniel && !m.read_at) : [];
+  const said = new Set(readKept(db, SAID, []));
+  const fresh = unread.filter((m) => !said.has(m.id));
+  if (fresh.length) writeKept(db, SAID, unread.map((m) => m.id));
+  return fresh.map((m) => ({ id: `offering-${m.id}`, kind: 'offering', title: `Daniel wrote to you on step ${m.step}`,
+    body: m.body.length > 140 ? `${m.body.slice(0, 139).trimEnd()}…` : m.body, path: `/destiny-quest/step-${m.step}?messages`, action: m.wants_answer ? 'Read and answer' : 'Read' }));
+}
+export async function offeringState(db) {
+  if (!offeringOn(db)) return { open: 0, unread: 0 };
+  const kept = await loadPage(db);
+  return { open: kept.open, unread: kept.open ? new Set(kept.messages.filter((m) => m.from_daniel && !m.read_at).map((m) => m.step)).size : 0 };
+}

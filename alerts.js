@@ -8,6 +8,7 @@
 //   due      homework due today or tomorrow that isn't ticked done          on   (said once for each homework)
 //   answer   Daniel has dealt with something they told him                  on
 //   feed     any new post in the Circle                                     off  (so it isn't noisy)
+//   offering Daniel wrote to them in the Destiny Quest (offering.js)        on   (there once the Destiny Quest is open for them)
 // and one from this computer: update, a new version of Sovran Central is ready (on), which public/update-nudge.js says.
 // APP Daniel (the guide key) has its own: report (a new student report), flag (a post was flagged), reply (a student
 // commented on your post).
@@ -23,6 +24,7 @@ const STUDENT_KINDS = [
   { id: 'reply', label: 'Someone replied to your post or comment', on: true },
   { id: 'due', label: 'Homework is due tomorrow (if not ticked done)', on: true },
   { id: 'answer', label: 'Daniel replied to, or dealt with, something you told him', on: true },
+  { id: 'offering', label: 'Daniel wrote to you in the Destiny Quest', on: true },
   { id: 'update', label: 'A new version of Sovran Central is ready', on: true },
   { id: 'feed', label: 'Any new post in the Circle', on: false },
 ];

@@ -1529,3 +1529,50 @@ CREATE TABLE IF NOT EXISTS quest_marks (
   piece INTEGER NOT NULL CHECK (piece >= 1)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS quest_marks_once ON quest_marks (week_key, piece) WHERE deleted_at IS NULL;
+
+-- Destiny Quest: Your Offering Unfolds (offering.js, 2026-12-25). A student's own work on the 33 steps, on this computer.
+-- offer_choices: every version of the choice in a step; the newest is the choice now, the older ones its history.
+-- left_out: "Not for me".
+CREATE TABLE IF NOT EXISTS offer_choices (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  origin TEXT NOT NULL DEFAULT 'typed' CHECK (origin IN ('typed', 'captured', 'imported', 'assistant')),
+  step INTEGER NOT NULL CHECK (step >= 1),
+  text TEXT NOT NULL DEFAULT '',
+  left_out INTEGER NOT NULL DEFAULT 0 CHECK (left_out IN (0, 1))
+);
+CREATE INDEX IF NOT EXISTS offer_choices_by_step ON offer_choices (step, created_at);
+-- offer_steps: what belongs to a step besides the choice. draft: words in the choice box not saved yet (NULL: none);
+-- look: { step, was, now } when an earlier choice it builds on changed (JSON, '' for none); reading: what the charts say,
+-- as the student's own AI wrote it (JSON), and reading_state: '' not asked, ready, none (nothing on it), failed.
+CREATE TABLE IF NOT EXISTS offer_steps (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  origin TEXT NOT NULL DEFAULT 'typed' CHECK (origin IN ('typed', 'captured', 'imported', 'assistant')),
+  step INTEGER NOT NULL UNIQUE CHECK (step >= 1),
+  aside TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  draft TEXT,
+  conversation_id TEXT REFERENCES conversations (id),
+  look TEXT NOT NULL DEFAULT '',
+  reading TEXT NOT NULL DEFAULT '',
+  reading_state TEXT NOT NULL DEFAULT '' CHECK (reading_state IN ('', 'ready', 'none', 'failed'))
+);
+-- offer_words: words Sovran Advisor offered for a choice ("Use these words"), with the ideas that weren't used (JSON list).
+CREATE TABLE IF NOT EXISTS offer_words (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  origin TEXT NOT NULL DEFAULT 'assistant' CHECK (origin IN ('typed', 'captured', 'imported', 'assistant')),
+  step INTEGER NOT NULL CHECK (step >= 1),
+  message_id TEXT REFERENCES chat_messages (id),
+  words TEXT NOT NULL,
+  aside TEXT NOT NULL DEFAULT '[]',
+  used_at TEXT
+);
+CREATE INDEX IF NOT EXISTS offer_words_by_step ON offer_words (step, created_at);

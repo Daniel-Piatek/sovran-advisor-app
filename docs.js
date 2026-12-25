@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { moduleOn } from './modules.js';
+import { keptPage } from './offering.js';
 
 export const DOCS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'docs');
 export const HOW_IT_WORKS = '## How it works';
@@ -41,10 +42,11 @@ export function allDocs(dir = DOCS_DIR) {
 
 export const helpOn = (db) => moduleOn(db, 'help');
 
-// The pages to show: none while Help pages is off, and none for a module that is off.
+// The pages to show: none while Help pages is off, and none for a module that is off. The Destiny Quest's waits until
+// the Sovran cloud has opened it for this student.
 export function listDocs(db, dir = DOCS_DIR) {
   if (!helpOn(db)) return [];
-  return allDocs(dir).filter((d) => !d.module || moduleOn(db, d.module));
+  return allDocs(dir).filter((d) => !d.module || (moduleOn(db, d.module) && (d.module !== 'offering' || keptPage(db).open)));
 }
 
 export const readDoc = (db, id, dir = DOCS_DIR) => listDocs(db, dir).find((d) => d.id === id) ?? null;

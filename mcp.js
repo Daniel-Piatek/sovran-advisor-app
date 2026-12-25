@@ -50,7 +50,7 @@ export async function handleMcp(req, res, { secret, readJson, sendJson, db, run 
   const messages = Array.isArray(body) ? body : [body];
   const context = run(conversationId);
   const replies = await Promise.all(messages.filter((m) => m && m.id !== undefined && m.method)
-    .map((m) => answer(m, (name, args) => runTool(db, name, args, context), offeredTools(db))));
+    .map((m) => answer(m, (name, args) => runTool(db, name, args, context), offeredTools(db, context))));
   if (!replies.length) { res.writeHead(202); res.end(); return undefined; }
   return sendJson(res, 200, Array.isArray(body) ? replies : replies[0]);
 }

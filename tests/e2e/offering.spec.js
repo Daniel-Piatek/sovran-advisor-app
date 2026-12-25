@@ -1,0 +1,227 @@
+// Destiny Quest: Your Offering Unfolds (module offering, public/offering.js), on a large screen and a small one. The cloud,
+// the Library and the AI are stand-ins (tests/offering-app.js); the words are made up (tests/fake-offering.js).
+
+import { test as base, expect } from '@playwright/test';
+import { offeringApp, ME } from '../offering-app.js';
+
+const test = base.extend({
+  options: [{}, { option: true }],
+  app: async ({ options, page }, use, testInfo) => {
+    const app = await offeringApp(testInfo.outputPath('data'), options);
+    await fetch(`${app.url}/api/welcome`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    app.put = (url, body, method = 'PUT') => fetch(app.url + url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+    app.save = (n, text) => app.put(`/api/offering/steps/${n}/choice`, { text }, 'POST');
+    app.begin = async () => { await (await fetch(`${app.url}/api/offering`)).json(); await app.put('/api/offering/me', { accepted: true, told: true }); }; // past the first screen
+    app.daniel = (step, body, more = {}) => app.offering.messages.push({ id: `m${app.offering.messages.length + 1}`, student: ME, step, from_daniel: true, body, at: new Date().toISOString(), wants_answer: false, read_at: null, ...more });
+    await use(app);
+    await app.close();
+    expect(errors).toEqual([]);
+  },
+});
+const title = (page) => page.locator('.of-title');
+const save = (page) => page.getByRole('button', { name: 'Save my choice' });
+const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+test('from the mission to the first choice, with the Advisor’s words, and on to a finished stage', async ({ page, app }) => {
+  await page.goto(`${app.url}/destiny-quest`);
+  await expect(page.locator('.of-mission')).toContainText('Your mission, should you choose to accept it:');
+  await page.getByRole('button', { name: 'I accept' }).click();
+  await expect(title(page)).toContainText('What is enough');
+  // What Daniel can see comes first; the charts wait for it.
+  await expect(page.locator('.of-told')).toContainText('He can’t see your notes');
+  await page.getByRole('button', { name: 'I’ve read this' }).click();
+  await expect(page.locator('.of-told')).toHaveCount(0);
+  await expect(page.locator('.of-more')).toContainText('More Aligned');
+  await page.getByRole('button', { name: 'Go deeper' }).click();
+  await page.locator('.of-q button').first().click();
+  await expect(page.locator('.of-q p')).toContainText('The fuller picture');
+  expect(app.offering.readings).toHaveLength(1);
+
+  // One answer about being paid changes the words of this step, so that question comes before them.
+  await expect(page.locator('.of-mid .of-hd').first()).toHaveText('First, one question');
+  await page.locator('[data-money="n"]').click();
+  await expect(title(page)).toContainText('What it gives you');
+  await page.locator('[data-money="y"]').click();
+  await expect(title(page)).toContainText('What is enough');
+
+  // The other questions about them: words of their own, or one to tap; both are still there after a reload.
+  await page.getByLabel('What do you do now?').fill('I teach');
+  await page.getByRole('button', { name: 'An hour' }).click();
+  await expect(page.getByRole('button', { name: 'An hour' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('What do you do now?')).toHaveValue('I teach');
+  await expect.poll(async () => (await (await page.request.get(`${app.url}/api/offering`)).json()).me.answers).toEqual({ does: 'I teach', time: 'An hour' });
+
+  // The Advisor opens with its question, and offers words to use.
+  await expect(page.locator('.of-log')).toContainText('What would make this worth doing?');
+  await page.getByLabel('Write to your Advisor').fill('offer me words: Enough for the rent. not: A lot; Nothing');
+  await page.getByLabel('Write to your Advisor').press('Enter');
+  await page.locator('.of-words button').click();
+  await expect(page.locator('#of-choice')).toHaveValue('Enough for the rent.');
+  await expect(page.locator('#of-aside')).toHaveValue('A lot\nNothing');
+  await save(page).click();
+  await expect(page.locator('.of-note')).toContainText('Saved, and sent to Daniel.');
+  expect(app.offering.saved.map((x) => x.text)).toEqual(['Enough for the rent.']);
+  await expect(page.locator('.of-name')).toContainText('1 of 8 decided');
+
+  // A step with a sentence to agree with, then the last one, by a tap.
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await page.getByLabel('I will start small').check();
+  await expect(page.locator('.of-note')).toContainText('Saved');
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await page.getByRole('button', { name: 'Parents' }).click();
+  await save(page).click();
+
+  // The stage is finished: its own page opens by itself, with the choices as one short text.
+  await expect(page).toHaveURL(/\/destiny-quest\/stage-1$/);
+  await expect(page.locator('#of-shorttext')).toContainText('This is my offering.');
+  await page.getByRole('button', { name: 'Change the words' }).click();
+  await page.locator('#of-short').fill('My own words for it.');
+  await page.getByRole('button', { name: 'Keep these words' }).click();
+  await expect(page.locator('.of-big')).toHaveText('My own words for it.');
+  await expect(page.locator('.of-card')).toContainText('Parents.');
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+});
+
+test('what is typed is kept without saving, on this computer only', async ({ page, app }) => {
+  await app.begin();
+  await page.goto(`${app.url}/destiny-quest/step-1`);
+  await page.locator('#of-notes').fill('Only for me');
+  await page.locator('#of-choice').fill('Half a choice');
+  await page.locator('[data-go="/step-3"]').click(); // away at once, before it would save by itself
+  await expect(title(page)).toContainText('Who it’s for');
+  await page.reload();
+  await page.locator('[data-go="/step-1"]').click();
+  await expect(page.locator('#of-notes')).toHaveValue('Only for me');
+  await expect(page.locator('#of-choice')).toHaveValue('Half a choice');
+  expect(JSON.stringify(app.offering)).not.toContain('Only for me');
+  expect(app.offering.saved).toEqual([]);
+});
+
+test('a changed choice marks the later steps it touches, and every version is kept', async ({ page, app }) => {
+  await app.begin();
+  await app.save(1, 'First words');
+  await app.save(3, 'Parents');
+  await page.goto(`${app.url}/destiny-quest/step-1`);
+  await page.locator('#of-choice').fill('Second words');
+  await save(page).click();
+  await expect(page.locator('.of-note')).toContainText('Because of this change, you may want to look at a later step again: 3. Who it’s for');
+  await page.getByRole('button', { name: 'Earlier versions (1)' }).click();
+  await expect(page.locator('.of-history')).toContainText('First words');
+  await expect(page.locator('.of-name')).toContainText('1 to look at again');
+  await page.locator('[data-go="/step-3"]').click();
+  await expect(page.locator('.of-warn')).toContainText('It was: First words');
+  await page.getByRole('button', { name: 'Yes, it still fits' }).click();
+  await expect(page.locator('.of-warn')).toHaveCount(0);
+  await expect(page.locator('.of-name')).not.toContainText('look at again');
+});
+
+test('a step can be left out, and the next stage says when it isn’t open', async ({ page, app }) => {
+  await app.begin();
+  await app.save(1, 'Words');
+  await app.save(2, 'I will');
+  await page.goto(`${app.url}/destiny-quest/step-3`);
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await expect(page.locator('.of-note')).toContainText('Stage 2 isn’t open yet.');
+  await page.getByRole('button', { name: 'Not for me, leave this step out' }).click();
+  await expect(page).toHaveURL(/stage-1$/);
+  await expect(page.locator('.of-pause')).toContainText('This stage isn’t open yet.');
+  await expect(page.getByRole('button', { name: 'Go on to Stage 2' })).toHaveCount(0);
+});
+
+test('messages with Daniel: an alert, the thread on the step, and all of them together', async ({ page, app }) => {
+  await app.begin();
+  app.daniel(2, 'What would small look like?', { wants_answer: true });
+  await fetch(`${app.url}/api/offering`);
+  await page.goto(`${app.url}/journal`);
+  await page.evaluate(() => import('/alerts.js').then((m) => m.askForAlerts()));
+  await expect(page.locator('.alert-notice')).toContainText('Daniel wrote to you on step 2');
+  await page.locator('.alert-notice').getByRole('button', { name: 'Read and answer' }).click();
+  await expect(title(page)).toContainText('Start simple');
+  await expect(page.locator('.of-thread')).toContainText('What would small look like?');
+  await page.getByLabel('Write to Daniel').fill('One afternoon.');
+  await page.locator('.is-daniel .of-send').click();
+  await expect(page.locator('.of-dm.is-mine')).toContainText('One afternoon.');
+  expect(app.offering.messages.map((m) => [m.from_daniel, Boolean(m.read_at)])).toEqual([[true, true], [false, false]]);
+  await page.getByRole('button', { name: /^All messages/ }).click();
+  await expect(page.locator('.of-conv')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Open this step' }).click();
+  await expect(page.locator('.of-thread')).toBeVisible();
+});
+
+test('offline: the page is there, a choice waits, and goes up later', async ({ page, app }) => {
+  await app.begin();
+  app.net.down = true;
+  await page.goto(`${app.url}/destiny-quest/step-1`);
+  await expect(page.locator('.of-offline')).toBeVisible();
+  await page.locator('#of-choice').fill('Written offline');
+  await save(page).click();
+  await expect(page.locator('.of-note')).toContainText('It will go to Daniel as soon as you’re online.');
+  expect(app.offering.saved).toEqual([]);
+  app.net.down = false;
+  await page.reload();
+  await expect(page.locator('.of-offline')).toHaveCount(0);
+  await expect.poll(() => app.offering.saved.map((x) => x.text)).toEqual(['Written offline']);
+});
+
+test.describe('every stage open', () => {
+  test.use({ options: { open: 4 } });
+  test('the closing screen, once every step has a choice', async ({ page, app }) => {
+    await app.begin();
+    for (let n = 1; n <= 7; n++) await app.save(n, n === 5 ? 'A Week of My Own' : `Made up ${n}`);
+    await page.goto(`${app.url}/destiny-quest/finished`); // not yet: it opens the step to go on with
+    await expect(title(page)).toContainText('The first invitation');
+    await page.locator('#of-choice').fill('Come along on Tuesday.');
+    await save(page).click();
+    await expect(page.locator('.of-arrived')).toContainText('Mission accomplished');
+    await expect(page.locator('.of-end .of-head')).toContainText('A Week of My Own');
+    await expect(page.locator('.of-end')).toContainText('Made up 1');
+    await expect(page.locator('[data-fly="big"]')).toHaveAttribute('aria-label', '8 of 8 steps finished');
+    await page.getByRole('button', { name: 'See my whole offering' }).click();
+    await expect(page.locator('.of-set')).toHaveCount(4);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe('not open yet', () => {
+  test.use({ options: { open: 0 } });
+  test('nothing of it shows anywhere', async ({ page, app }) => {
+    const asked = page.waitForResponse('**/api/offering/state');
+    await page.goto(`${app.url}/journal`);
+    await asked;
+    await expect(page.locator('.sidebar-link[data-section="Destiny Quest"]')).toBeHidden();
+    for (const list of ['alerts/settings', 'docs']) expect(JSON.stringify(await (await fetch(`${app.url}/api/${list}`)).json())).not.toContain('Destiny');
+    expect((await fetch(`${app.url}/api/docs/destiny-quest`)).status).toBe(404);
+    await page.goto(`${app.url}/destiny-quest`);
+    await expect(page.locator('.of-one')).toContainText('isn’t open yet');
+  });
+});
+
+// Design rules (design-rules.spec.js), for the stages whose colour isn't the accent's own: one action in Crimson a screen.
+for (const theme of ['light', 'dark']) {
+  test(`one thing in the accent, and no stray words (${theme})`, async ({ page, app }) => {
+    await app.begin();
+    await app.save(1, 'Words');
+    for (const path of ['step-1', 'step-3', 'offering', 'messages']) {
+      await page.goto(`${app.url}/destiny-quest/${path}`);
+      await expect(page.locator('.of-top')).toBeVisible();
+      if (path === 'step-3') await expect(page.locator('.of-more')).toBeVisible();
+      if (theme === 'dark') await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+      const found = await page.evaluate(() => {
+        const probe = document.createElement('div');
+        probe.style.color = 'var(--color-accent)';
+        document.body.append(probe);
+        const accent = getComputedStyle(probe).color;
+        probe.remove();
+        return [...document.querySelectorAll('.of-root *')].filter((node) => {
+          const s = getComputedStyle(node);
+          return node.checkVisibility() && !node.closest('.of-stage, .of-stages, .of-set, svg') && (s.backgroundColor === accent || (s.color === accent && getComputedStyle(node.parentElement).color !== accent));
+        }).map((node) => node.outerHTML.slice(0, 80));
+      });
+      expect(found.length, `${path}: accent on\n${found.join('\n')}`).toBeLessThanOrEqual(1);
+      expect(await page.locator('body').innerText()).not.toMatch(/\b(null|undefined|NaN|\[object Object\])\b/);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+    }
+  });
+}

@@ -13,7 +13,7 @@ const mailbox = async (app) => {
 };
 
 // Every screen of the app, with some test data, and what shows once it is drawn.
-// Add each new screen here.
+// Add each new screen here. (The Destiny Quest needs a cloud with a stage open: its check is in offering.spec.js.)
 // Tags is off in a new install: its screens are checked with it switched on.
 const tagsOn = (app) => fetch(`${app.url}/api/modules`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'tags', on: true }) });
 
