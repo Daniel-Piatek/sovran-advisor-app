@@ -191,7 +191,8 @@ test.describe('not open yet', () => {
     await page.goto(`${app.url}/journal`);
     await asked;
     await expect(page.locator('.sidebar-link[data-section="Destiny Quest"]')).toBeHidden();
-    expect(JSON.stringify(await (await fetch(`${app.url}/api/alerts/settings`)).json())).not.toContain('Destiny');
+    for (const list of ['alerts/settings', 'docs']) expect(JSON.stringify(await (await fetch(`${app.url}/api/${list}`)).json())).not.toContain('Destiny');
+    expect((await fetch(`${app.url}/api/docs/destiny-quest`)).status).toBe(404);
     await page.goto(`${app.url}/destiny-quest`);
     await expect(page.locator('.of-one')).toContainText('isn’t open yet');
   });
