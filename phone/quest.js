@@ -72,7 +72,7 @@ function inline(src) {
         flush();
         const href = safeUrl(link[1]);
         const kids = inline(src.slice(i + 1, end));
-        out.push(...(href ? [el('a', { href, target: '_blank', rel: 'noopener' }, ...kids)] : kids));
+        out.push(...(href ? [el('a', textMessage(href) ? { href } : { href, target: '_blank', rel: 'noopener' }, ...kids)] : kids));
         i = end + 1 + link[0].length;
         continue;
       }
@@ -122,7 +122,10 @@ export const plainText = (markdown) => richText(markdown).map((node) => node.tex
 
 export const weekKey = (group, number) => `${group}-${number}`;
 export const labelOf = (number, piece) => `Sovran Quest · Week ${number} · Homework ${piece}`;
-const safeUrl = (url) => (/^https:\/\/[^\s]+$/i.test(String(url ?? '')) ? url : '');
+// https only, and a text message already written, with nobody chosen yet (sms:?&body=…; the owner, 25 Dec 2026: in the US
+// people text each other): the phone opens its own Messages, the student picks the person and sends it themselves.
+const textMessage = (url) => /^sms:\?&body=[^\s]+$/i.test(String(url ?? ''));
+const safeUrl = (url) => (/^https:\/\/[^\s]+$/i.test(String(url ?? '')) || textMessage(url) ? url : '');
 
 // A transcript as Google's Gemini notes write it (the same reading as the computer's quest.js transcriptLines):
 // "### **00:12:04**" headings for the time, then "**Name Surname:** what was said". → [{ at, who, text }]
