@@ -134,6 +134,15 @@ test.describe('the new Quest on the computer', () => {
     expect(errors).toEqual([]);
   });
 
+  test('this week: a link to a text message already written opens, and one to anybody’s number stays plain words (26 Dec 2026)', async ({ page }) => {
+    useQuest({ weeks: async () => [WEEKS[0], { ...WEEKS[1], homework: [{ text: 'Ask.\n\n[Send it](sms:?&body=Hello%20you)\n\n[Call](sms:+15550100)', where: 'life' }] }], guide: false });
+    await page.goto(`${app.url}/quest/week-1/homework`);
+    const card = page.locator('.qd-card').first();
+    await expect(card.getByRole('link', { name: 'Send it' })).toHaveAttribute('href', 'sms:?&body=Hello%20you');
+    await expect(card).toContainText('Call');
+    await expect(card.getByRole('link', { name: 'Call' })).toHaveCount(0);
+  });
+
   test('this week: Done is kept', async ({ page }) => {
     const errors = errorsOf(page);
     await page.goto(`${app.url}/quest/week-1/homework`);

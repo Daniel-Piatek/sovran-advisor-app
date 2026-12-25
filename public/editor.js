@@ -1023,6 +1023,8 @@ export function renderMarkdown(markdown) {
   const box = document.createElement('div');
   box.append(DOMSerializer.fromSchema(schema).serializeFragment(fromMarkdown(markdown ?? '').content));
   for (const a of box.querySelectorAll('a[href]')) {
+    // A text message already written, with nobody chosen yet (2026-12-26, for the Quest's homework; go Sovran has it too).
+    if (/^sms:\?&body=\S+$/i.test(a.getAttribute('href'))) continue;
     if (!/^(https?:|mailto:)/i.test(a.getAttribute('href'))) { a.replaceWith(...a.childNodes); continue; }
     a.target = '_blank';
     a.rel = 'noopener';
