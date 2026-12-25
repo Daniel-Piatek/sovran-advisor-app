@@ -201,6 +201,20 @@ test('a reading written before the Library’s were renewed says so, and is writ
   assert.equal(state.readings.length, 2, 'and Daniel gets the new one');
 });
 
+test('a step the Library had nothing for gets its reading once the Library has something', async () => {
+  const readings = { 1: madeUpReadings[1] };
+  const { db, dataDir } = setup({ readings });
+  await o.offeringPage(db);
+  assert.equal((await o.chartReading(db, 2, { ai, dataDir })).reading_state, 'none', 'their own practical call');
+  assert.equal((await o.chartReading(db, 3, { ai, dataDir })).reading_state, 'none');
+  assert.equal((await o.offeringPage(db)).steps[3].reading_state, 'none', 'still nothing');
+  readings[3] = madeUpReadings[1];
+  const { steps } = await o.offeringPage(db);
+  assert.equal(steps[3].reading_state, '');
+  assert.equal(steps[2].reading_state, 'none');
+  assert.equal((await o.chartReading(db, 3, { ai, dataDir })).reading_state, 'ready');
+});
+
 test('readReading says what is wrong with an answer', () => {
   assert.match(o.readReading('no').problem, /JSON/);
   assert.match(o.readReading('{"more":"a"}').problem, /"less" is missing/);

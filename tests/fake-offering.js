@@ -16,6 +16,7 @@ export const madeUpPage = {
   card: [['Who it’s for', [3]], ['How we do it', [4]]],
   name_step: 5,
   begin_steps: [1, 2],
+  closing_call: { day: '2099-02-16', words: 'There is one more call. You can read your invitation aloud there.' },
   shared: 'Ask one question at a time.',
   sheet: 'Write what these readings say about the step, in everyday words.',
   check: 'Compare each line with what it was written from.',

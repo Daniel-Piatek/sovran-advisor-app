@@ -369,14 +369,18 @@ async function stepReadings(db, n) {
   const body = await res.json().catch(() => ({}));
   return { parts: list(body.parts).filter((p) => typeof p?.question === 'string' && typeof p.text === 'string' && p.text.trim()), mark: typeof body.mark === 'string' ? body.mark : '' };
 }
-// Which readings the Library has now, asked when the page is opened and at least one reading is written. No answer changes nothing.
+// Which readings the Library has now, asked when the page is opened and a step has its reading, or had nothing to write it from. No
+// answer changes nothing.
 async function lookAtMarks(db) {
   const key = libraryKey(db);
-  if (!key || !db.prepare("SELECT 1 FROM offer_steps WHERE reading != '' AND deleted_at IS NULL").get()) return;
+  if (!key || !db.prepare("SELECT 1 FROM offer_steps WHERE (reading != '' OR reading_state = 'none') AND deleted_at IS NULL").get()) return;
   try {
     const res = await askLibrary(key, 'marks');
     const { marks } = res.ok ? await res.json() : {};
-    if (marks && typeof marks === 'object') writeKept(db, MARKS, marks);
+    if (!marks || typeof marks !== 'object') return;
+    writeKept(db, MARKS, marks);
+    // The Library has something for a step it had nothing for: its reading is written when the step is opened again.
+    for (const { step } of db.prepare("SELECT step FROM offer_steps WHERE reading_state = 'none' AND deleted_at IS NULL").all()) if (marks[step]) changeStep(db, step, { reading_state: '' });
   } catch { /* asked again the next time */ }
 }
 
