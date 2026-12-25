@@ -121,7 +121,7 @@ export function richText(markdown) {
 export const plainText = (markdown) => richText(markdown).map((node) => node.textContent).join('\n');
 
 export const weekKey = (group, number) => `${group}-${number}`;
-export const labelOf = (number, piece) => `Sovran Quest · Week ${number} · Homework ${piece}`;
+export const labelOf = (week, piece) => `Sovran Quest · ${typeof week === 'object' ? week.label || `Week ${week.number}` : `Week ${week}`} · Homework ${piece}`;
 // https only, and a text message already written, with nobody chosen yet (sms:?&body=…; the owner, 25 Dec 2026: in the US
 // people text each other): the phone opens its own Messages, the student picks the person and sends it themselves.
 const textMessage = (url) => /^sms:\?&body=[^\s]+$/i.test(String(url ?? ''));

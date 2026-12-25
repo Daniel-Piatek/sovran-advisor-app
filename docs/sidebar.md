@@ -6,7 +6,7 @@ The sidebar is the column on the left with your sections: Notes, Journal, Inbox 
 ## How you use it
 
 - Click **Arrange** at the very foot of the sidebar, under Settings. Or **right-click** anywhere on the sidebar, or go to **Settings > Sidebar > Arrange the sidebar**. The sidebar switches into Arrange: a red **Done** button sits at the top in place of Capture.
-- **Drag** any section up or down to where you want it. Quest and Group Circle move too.
+- **Drag** any section up or down to where you want it. Quests and Group Circle move too.
 - A small **+** sits between two sections. Click it to add a line there.
 - Each line has a red **×**. Click it to take that line away. You can drag a line to a new place, too.
 - Click **Done** when it looks right. Your sidebar stays that way, even after you restart.

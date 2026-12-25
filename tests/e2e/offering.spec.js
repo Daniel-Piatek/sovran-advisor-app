@@ -4,6 +4,7 @@
 import { test as base, expect } from '@playwright/test';
 import { offeringApp, ME } from '../offering-app.js';
 import { madeUpReadings } from '../fake-offering.js';
+import { useQuest } from '../../quest.js';
 
 const test = base.extend({
   options: [{}, { option: true }],
@@ -216,7 +217,7 @@ test.describe('not open yet', () => {
     const asked = page.waitForResponse('**/api/offering/state');
     await page.goto(`${app.url}/journal`);
     await asked;
-    await expect(page.locator('.sidebar-link[data-section="Destiny Quest"]')).toBeHidden();
+    await expect(page.locator('[href="/destiny-quest"]')).toHaveCount(0);
     for (const list of ['alerts/settings', 'docs']) expect(JSON.stringify(await (await fetch(`${app.url}/api/${list}`)).json())).not.toContain('Destiny');
     expect((await fetch(`${app.url}/api/docs/destiny-quest`)).status).toBe(404);
     await page.goto(`${app.url}/destiny-quest`);
@@ -251,3 +252,57 @@ for (const theme of ['light', 'dark']) {
     }
   });
 }
+
+// Both Quests under one line, Quests (25 Dec 2026): a row on top goes between them, with a red dot where something is new.
+test.describe('Quests', () => {
+  const CALL = { weekday: 1, day: 'Monday', time: '18:00', tz: 'Europe/Athens', meet_url: 'https://meet.example/x' };
+  const week = (number, more) => ({ group: 'SQ01', number, title: `The week ${number}`, call_on: `2026-12-${7 * number - 21}`, call: CALL, films: [], practices: [], homework: [], summary: '', ...more });
+  test('one line in the sidebar, a row between the two Quests and the calls, and a dot until what is new was opened', async ({ page, app }) => {
+    const weeks = [week(6, { films: [{ id: 'f1', title: 'One', duration: 60 }], summary: 'We met.' }), week(7, { label: 'INTERMISSION', intermission: true, homework: [{ text: 'Tell your life story', where: 'journal' }], call: { ...CALL, not_before: '2026-12-29' } })];
+    useQuest({ weeks: async () => weeks, guide: false, cloud: null });
+    await app.begin();
+    const phone = page.viewportSize().width < 700;
+    const line = page.locator('.sidebar-link[data-section="Quest"]');
+    const tab = (name) => page.locator('.quests-tab').filter({ hasText: name });
+    const dot = (name) => tab(name).locator('.new-dot');
+    await page.goto(`${app.url}/journal`);
+    if (!phone) { await expect(line).toHaveText('Quests'); await expect(line.locator('.new-dot')).toBeVisible(); await expect(line).toHaveAttribute('href', '/destiny-quest'); }
+    // The Destiny Quest: a stage has opened, so it has a dot until the page was shown.
+    await page.goto(`${app.url}/destiny-quest`);
+    await expect(tab('Destiny Quest')).toHaveAttribute('aria-current', 'page');
+    await expect(dot('Destiny Quest')).toBeHidden();
+    await expect(dot('Sovran Quest')).toBeVisible();
+    await expect(dot('Group Calls')).toBeHidden();
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    // The Sovran Quest opens on the intermission: what there is to do, before the first call after it.
+    await tab('Sovran Quest').click();
+    await expect(page.locator('.qd-wk')).toHaveText('INTERMISSION');
+    await expect(page.locator('.qd-tab')).toHaveText([/^To do/]);
+    await expect(page.locator('.qd-panel')).toContainText('Any time before the call on Monday 4 January.');
+    await expect(page.locator('.qd-side')).toContainText('INTERMISSION · NOW');
+    await expect(page.locator('.qd-side-calls')).toBeHidden(); // it is in the row
+    await expect(dot('Sovran Quest')).toBeHidden();
+    if (!phone) { await expect(line.locator('.new-dot')).toBeHidden(); await expect(line).toHaveAttribute('href', '/quest'); }
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    // A replay and Daniel's words arrive.
+    weeks[0].replay_url = 'https://replay.example/6';
+    app.daniel(1, 'I like this.');
+    await page.reload();
+    await expect(dot('Group Calls')).toBeVisible();
+    await expect(dot('Destiny Quest')).toBeVisible();
+    await expect(dot('Sovran Quest')).toBeHidden();
+    await tab('Group Calls').click();
+    await expect(page.locator('.qd-nextq')).toContainText('NEXT CALL · WEEK 7');
+    await page.locator('.qd-call').first().click();
+    await expect(dot('Group Calls')).toBeHidden();
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+  test('with only the Sovran Quest open there is no row, and Group Calls stays on the left', async ({ page, app }) => {
+    app.offering.open[ME] = 0;
+    useQuest({ weeks: async () => [week(6, { films: [{ id: 'f1', title: 'One', duration: 60 }] })], guide: false, cloud: null });
+    await page.goto(`${app.url}/quest`);
+    await expect(page.locator('.quest-title')).toBeVisible();
+    await expect(page.locator('.quests-row')).toBeHidden();
+    await expect(page.locator('.qd-side')).toContainText('GROUP CALLS');
+  });
+});

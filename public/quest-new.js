@@ -17,7 +17,7 @@
 // The highlights are shared with go Sovran on the phone (2026-12-04), through its sealed shelf and notes.
 
 import { el, icon, request } from './ui.js';
-import { screen, app, navigate, openAssistantWith, onLeave } from './shell.js';
+import { screen, app, navigate, openAssistantWith, onLeave, questNewsIs, questsRow } from './shell.js';
 import { textIndex, offsetOf, locate, wrap } from './report-marks.js';
 
 const HLS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
@@ -60,6 +60,12 @@ function coverPoster(video, f) {
   probe.src = src;
 }
 const keyOf = (w) => `${w.group}-${w.number}`;
+// What a week is called: "Week 6", or the name Daniel's app sends with it (label): "INTERMISSION" for the weeks between
+// the two halves (2026-12-25, the owner: "Instead of calling it Week 7, call it 'INTERMISSION'"), and "Week 7" for the
+// week after it, whose own number is 8. The number stays what the links, the ticks and the homework are kept by.
+export const weekName = (w) => String(w.label || `Week ${w.number}`);
+const WEEK = (w) => weekName(w).toUpperCase();
+export const nextName = (list) => { const last = [...list].reverse().find((w) => !w.intermission); return `WEEK ${(last ? Number(weekName(last).match(/\d+/)?.[0] ?? last.number) : -1) + 1}`; };
 const calendarIcon = () => { const t = document.createElement('template'); t.innerHTML = '<svg class="qd-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'; return t.content.firstChild; };
 
 // The words of one passage, whole words only, with a little of the text around them (as on Reports and go Sovran).
@@ -93,8 +99,10 @@ function zoned(day, hhmm, tz) {
 export function callAround(call, now = Date.now()) {
   if (!call || !Number.isInteger(call.weekday) || !/^\d{1,2}:\d{2}$/.test(call.time ?? '')) return null;
   const tz = call.tz || 'Europe/Athens';
-  for (let back = 1; back >= -8; back -= 1) {
+  // not_before: during the intermission there is no call until the day Daniel's app sends with it.
+  for (let back = 1; back >= (call.not_before ? -40 : -8); back -= 1) {
     const day = new Date(now - back * 86_400_000 + offsetAt(now, tz)).toISOString().slice(0, 10);
+    if (call.not_before && day < call.not_before) continue;
     if (new Date(`${day}T12:00:00Z`).getUTCDay() !== call.weekday) continue;
     const start = zoned(day, call.time, tz);
     if (start + 90 * 60_000 > now) return { start: new Date(start) };
@@ -178,6 +186,7 @@ const allOf = (c) => c.lessons[1] + c.daily[1] + c.homework[1];
 async function load() {
   ({ renderMarkdown: rich } = await import('./editor.js'));
   page = await request('GET', '/api/quest');
+  questNewsIs(page.news);
   const open = page.weeks.filter((w) => !w.opens_at || Date.parse(w.opens_at) <= Date.now()).sort((a, b) => a.number - b.number);
   // Sample weeks only on Daniel's own copy, while no week has films or practices yet: a student always sees the real weeks.
   sample = Boolean(page.guide) && !open.some((w) => (w.films ?? []).length || (w.practices ?? []).length);
@@ -212,7 +221,7 @@ export async function showQuestNew(sub) {
   stopPlayer();
   hidePick();
   try { await load(); } catch (err) {
-    screen.replaceChildren(el('header', { class: 'top-bar' }, el('h1', { class: 'top-bar-title quest-title' }, 'Sovran Quest')), el('p', { class: 'empty' }, err.message || 'The Quest could not be read just now.'));
+    screen.replaceChildren(title(), el('p', { class: 'empty' }, err.message || 'The Quest could not be read just now.'));
     return;
   }
   draw(String(sub ?? ''));
@@ -235,18 +244,21 @@ function draw(sub) {
   if ((m = sub.match(/^week-(\d+)\/lesson\/([\w.:-]+)$/))) return drawLesson(weekOf(Number(m[1])), m[2]);
   if ((m = sub.match(/^week-(\d+)\/how\/([\w.:-]+)$/))) return drawHow(weekOf(Number(m[1])), m[2]);
   if ((m = sub.match(/^week-(\d+)\/homework\/(\d+)\/how$/))) return drawHow(weekOf(Number(m[1])), Number(m[2]), true);
-  m = sub.match(/^week-(\d+)(?:\/(daily|homework))?$/);
-  return drawWeek(m ? weekOf(Number(m[1])) : current(), m?.[2] ?? 'lessons');
+  m = sub.match(/^week-(\d+)(?:\/(lessons|daily|homework))?$/);
+  const w = m ? weekOf(Number(m[1])) : current();
+  return drawWeek(w, m?.[2] ?? (w.intermission ? 'homework' : 'lessons'));
 }
 
-const title = () => el('header', { class: 'top-bar' }, el('h1', { class: 'top-bar-title quest-title' }, 'Sovran Quest'));
+// The page's top: its title, or, once the Destiny Quest is open too, the row that goes between the two (the title is then
+// there for a screen reader only, and its "?" stands at the end of the row).
+const title = (on = 'sovran') => el('header', { class: 'top-bar' }, questsRow(on), el('h1', { class: 'top-bar-title quest-title' }, el('span', {}, 'Sovran Quest')));
 // Only while the sample weeks are on show (Daniel's own copy): says they are samples.
 function preview() {
   return sample ? el('div', { class: 'qd-preview' }, el('span', {}, 'Sample weeks: your real weeks show once their films and practices are in.')) : document.createTextNode(''); // never "null" on the page
 }
 const part = (label, line) => el('p', { class: 'qd-part' }, el('b', {}, label), line ? el('span', {}, line) : null);
 const rule = () => el('hr', { class: 'qd-rule' });
-const capsule = (w) => el('span', { class: 'qd-wk' }, `Week ${w.number}`);
+const capsule = (w) => el('span', { class: 'qd-wk' }, weekName(w));
 function callsPill() {
   const live = liveState(callOf());
   const now = live && live.kind !== 'later';
@@ -259,6 +271,15 @@ function crumbs(...parts) {
   return out;
 }
 
+// A red dot where something is new (quest.js questNews): by the week and by the call, until it was opened.
+const newHere = (kind, w) => (page.news?.[kind]?.includes(w.number) ? el('span', { class: 'new-dot', role: 'img', 'aria-label': 'Something new' }) : null);
+async function opened(kind, w) {
+  if (!page.news?.[kind]?.includes(w.number)) return;
+  page.news[kind] = page.news[kind].filter((n) => n !== w.number);
+  try { page.news = await request('PUT', '/api/quest/news', { week: w.number, kind }); } catch { /* it stays new the next time */ }
+  questNewsIs(page.news);
+}
+
 // The weeks on the left, in order (Week 0 first), then Group Calls.
 function sideList(on) {
   const newest = current();
@@ -267,39 +288,47 @@ function sideList(on) {
     const done = allOf(c) > 0 && allDone(c) === allOf(c);
     const chosen = on === w.number;
     return el('a', { class: 'qd-wl', href: `/quest/week-${w.number}`, 'aria-current': chosen ? 'page' : 'false' },
-      el('span', { class: 'qd-wl-words' }, el('small', {}, `WEEK ${w.number}${w === newest ? ' · THIS WEEK' : ''}`), el('span', {}, w.title || `Week ${w.number}`)),
+      el('span', { class: 'qd-wl-words' }, el('small', {}, `${WEEK(w)}${w === newest ? (w.intermission ? ' · NOW' : ' · THIS WEEK') : ''}`, newHere('weeks', w)), el('span', {}, w.title || weekName(w))),
       el('span', { class: `qd-wl-st${done ? ' qd-ok' : ''}` }, done ? '✓ Done' : '›'));
   });
   const call = callOf();
   return el('nav', { class: 'qd-side', 'aria-label': 'Your weeks' },
-    el('p', { class: 'qd-side-h' }, 'YOUR WEEKS'), ...rows, rule(),
-    el('p', { class: 'qd-side-h' }, 'GROUP CALLS'),
-    el('a', { class: 'qd-wl', href: '/quest/calls', 'aria-current': on === 'calls' ? 'page' : 'false' }, el('span', { class: 'qd-wl-words' }, el('span', {}, 'Group Calls')), el('span', { class: 'qd-wl-st' }, '›')),
-    call ? el('p', { class: 'qd-every' }, everyWords(call)) : null);
+    el('p', { class: 'qd-side-h' }, 'YOUR WEEKS'), ...rows,
+    // With the row on top (questsRow) Group Calls is there, and not here a second time.
+    el('div', { class: 'qd-side-calls' }, rule(),
+      el('p', { class: 'qd-side-h' }, 'GROUP CALLS'),
+      el('a', { class: 'qd-wl', href: '/quest/calls', 'aria-current': on === 'calls' ? 'page' : 'false' }, el('span', { class: 'qd-wl-words' }, el('span', {}, 'Group Calls')), el('span', { class: 'qd-wl-st' }, '›')),
+      call ? el('p', { class: 'qd-every' }, everyWords(call)) : null));
 }
-const twoColumns = (on, main) => [title(), preview(), el('div', { class: 'qd-cols' }, sideList(on), el('div', { class: 'qd-main' }, ...main))];
+const twoColumns = (on, main) => [title(on === 'calls' ? 'calls' : 'sovran'), preview(), el('div', { class: 'qd-cols' }, sideList(on), el('div', { class: 'qd-main' }, ...main))];
 
 // ---- A week, with its three tabs ----
 function drawWeek(w, tab) {
-  document.title = `Sovran Quest · Week ${w.number}`;
+  opened('weeks', w);
+  document.title = `Sovran Quest · ${weekName(w)}`;
   const c = counts(w);
-  const tabLink = (name, words, [a, b]) => el('a', { role: 'tab', class: 'qd-tab', href: `/quest/week-${w.number}${name === 'lessons' ? '' : `/${name}`}`, 'aria-selected': String(tab === name),
+  const tabLink = (name, words, [a, b]) => el('a', { role: 'tab', class: 'qd-tab', href: `/quest/week-${w.number}${name === 'lessons' && !w.intermission ? '' : `/${name}`}`, 'aria-selected': String(tab === name),
     onclick: (e) => { e.preventDefault(); navigate(e.currentTarget.getAttribute('href'), { replace: true }); } }, words, b ? el('small', {}, ` ${a}/${b}`) : null);
   const body = { lessons: lessonsTab, daily: dailyTab, homework: homeworkTab }[tab](w);
   screen.replaceChildren(...twoColumns(w.number, [
     el('div', { class: 'qd-head' }, capsule(w), callsPill()),
-    el('p', { class: 'qd-eyebrow' }, `WEEK ${w.number} MISSIONS`),
-    el('h2', { class: 'qd-title' }, w.title || `Week ${w.number}`),
+    el('p', { class: 'qd-eyebrow' }, w.intermission ? 'YOUR MISSIONS' : `${WEEK(w)} MISSIONS`),
+    el('h2', { class: 'qd-title' }, w.title || weekName(w)),
     allOf(c) ? el('div', { class: 'qd-prog' }, el('span', { class: 'qd-bar' }, el('i', { style: `width: ${Math.round((allDone(c) / allOf(c)) * 100)}%` })), `${allDone(c)} of ${allOf(c)} done`) : null,
-    el('div', { class: 'qd-tabs', role: 'tablist', 'aria-label': `Week ${w.number}` }, tabLink('lessons', 'Lessons', c.lessons), tabLink('daily', 'Every day', c.daily), tabLink('homework', 'This week', c.homework)),
+    el('div', { class: 'qd-tabs', role: 'tablist', 'aria-label': weekName(w) },
+      ...tabsOf(w).map((name) => tabLink(name, { lessons: 'Lessons', daily: 'Every day', homework: toDo(w) }[name], c[name]))),
     el('div', { class: 'qd-panel qd-under-tabs', role: 'tabpanel' }, ...body),
   ]));
 }
 
+// The tabs of a week. An intermission has only the tabs with something in them, and opens on what there is to do.
+const toDo = (w) => (w.intermission ? 'To do' : 'This week');
+const tabsOf = (w) => ['lessons', 'daily', 'homework'].filter((name) => !w.intermission || name === 'homework' || (name === 'lessons' ? w.films : w.practices)?.length);
+
 // Lessons: where you left off, then the week's films in order.
 function lessonsTab(w) {
   const list = w.films ?? [];
-  if (!list.length) return [part('THE LESSONS', `The films for Week ${w.number} come here.`)];
+  if (!list.length) return [part('THE LESSONS', `The films for ${weekName(w)} come here.`)];
   const out = [];
   const last = kept.films.last && kept.films.last.week === keyOf(w) ? list.find((f) => f.id === kept.films.last.film) : null;
   const ls = last ? filmState(last) : null;
@@ -311,7 +340,7 @@ function lessonsTab(w) {
         el('span', {}, el('b', {}, 'Continue where you left off'), el('small', {}, `Lesson ${list.indexOf(last) + 1}${ch ? ` · Chapter ${ch.n}` : ''} · at ${clock(ls.at)}`))),
       rule());
   }
-  out.push(part(`THE LESSONS FOR WEEK ${w.number}`, 'Watch them in order.'));
+  out.push(part(`THE LESSONS FOR ${WEEK(w)}`, 'Watch them in order.'));
   out.push(el('div', { class: 'qd-films' }, ...list.map((f, i) => {
     const s = filmState(f);
     const chapters = (f.chapters ?? []).length > 1 ? ` · ${f.chapters.length} chapters` : '';
@@ -384,8 +413,9 @@ function homeworkTab(w) {
   const hw = w.homework ?? [];
   const call = w.call ?? callOf();
   const next = call ? DAYS[call.weekday] : 'Monday';
+  const back = w.intermission && call ? callAround(call, dateOf(w.call_on || today()).getTime()) : null; // the first call after the intermission
   if (!hw.length) return [part('TO DO THIS WEEK', `Your homework comes after ${next}’s call.`)];
-  return [part('TO DO THIS WEEK', `Any time before ${next}’s call.`), el('div', { class: 'qd-cards' }, ...hw.map((h) => {
+  return [part(w.intermission ? 'TO DO' : 'TO DO THIS WEEK', back ? `Any time before the call on ${longDay(localDay(back.start))}.` : `Any time before ${next}’s call.`), el('div', { class: 'qd-cards' }, ...hw.map((h) => {
     const kind = KINDS[h.where];
     const pic = h.where === 'report' ? 'pattern' : h.picture;
     const done = el('button', { type: 'button', class: 'qd-tk', 'aria-pressed': String(Boolean(h.done)), onclick: () => doneHomework(w, h) }, el('i', { 'aria-hidden': 'true' }, h.done ? '✓' : ''), 'Done');
@@ -420,6 +450,7 @@ async function startHomework(w, h) {
 
 // ---- A lesson: the film, carry on where it was left, its chapters, then the next lesson ----
 function drawLesson(w, id) {
+  opened('weeks', w);
   const list = w.films ?? [];
   const f = list.find((x) => x.id === id) ?? list[0];
   if (!f) return drawWeek(w, 'lessons');
@@ -450,7 +481,8 @@ function drawLesson(w, id) {
   const nextFilm = list[n];
   drawChapters(-1);
   screen.replaceChildren(
-    crumbs(['Sovran Quest', '/quest'], [`Week ${w.number}`, `/quest/week-${w.number}`], ['Lessons', `/quest/week-${w.number}`]),
+    questsRow('sovran'),
+    crumbs(['Sovran Quest', '/quest'], [weekName(w), `/quest/week-${w.number}`], ['Lessons', `/quest/week-${w.number}`]),
     preview(),
     el('div', { class: 'qd-head' }, capsule(w), callsPill()),
     el('p', { class: 'qd-eyebrow' }, `LESSON ${n} OF ${list.length}`),
@@ -501,6 +533,7 @@ function stopPlayer() { player?.stop(); player = null; }
 // ---- How to do it: the practice's audio, then back to Every day to tick it; or a piece of homework's, then back to
 // This week to mark it Done (2026-12-20) ----
 function drawHow(w, id, homework = false) {
+  opened('weeks', w);
   const h = homework ? (w.homework ?? []).find((x) => x.piece === id) : null;
   const p = homework ? h && { ...h, name: short(h.plain ?? h.text, 80), colour: KINDS[h.where]?.colour ?? '', picture: h.where === 'report' ? 'pattern' : h.picture } : (w.practices ?? []).find((x) => x.id === id);
   if (!p?.how_film) return drawWeek(w, homework ? 'homework' : 'daily');
@@ -520,9 +553,10 @@ function drawHow(w, id, homework = false) {
     line.addEventListener('click', (e) => { const r = line.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * (audio.duration || f.duration); });
   } else play.addEventListener('click', () => { note.textContent = 'Sample: your STOP Training audio plays here.'; });
   screen.replaceChildren(
-    crumbs(['Sovran Quest', '/quest'], [`Week ${w.number}`, `/quest/week-${w.number}`], homework ? ['This week', `/quest/week-${w.number}/homework`] : ['Every day', `/quest/week-${w.number}/daily`]),
+    questsRow('sovran'),
+    crumbs(['Sovran Quest', '/quest'], [weekName(w), `/quest/week-${w.number}`], homework ? [toDo(w), `/quest/week-${w.number}/homework`] : ['Every day', `/quest/week-${w.number}/daily`]),
     preview(),
-    el('p', { class: 'qd-eyebrow' }, homework ? `WEEK ${w.number} · THIS WEEK · HOMEWORK ${p.piece}` : `WEEK ${w.number} · EVERY DAY · ${practiceLine(p).toUpperCase()}`),
+    el('p', { class: 'qd-eyebrow' }, homework ? `${WEEK(w)} · ${toDo(w).toUpperCase()} · HOMEWORK ${p.piece}` : `${WEEK(w)} · EVERY DAY · ${practiceLine(p).toUpperCase()}`),
     el('h1', { class: 'qd-title qd-h1 qd-howh' }, picture(p.picture) ? el('img', { src: picture(p.picture), alt: '' }) : null, p.name),
     el('div', { class: 'qd-panel qd-narrow' },
       p.how ? el('p', { class: 'qd-how-words' }, p.how) : null,
@@ -531,7 +565,7 @@ function drawHow(w, id, homework = false) {
         el('div', { class: 'qd-rowp' }, play, el('div', {}, el('b', {}, f.title), el('small', {}, `Audio · ${clock(f.duration)}`))),
         line, el('div', { class: 'qd-ptm' }, at, el('span', {}, clock(f.duration))), audio),
       note, rule(),
-      homework ? part('MARK YOUR HOMEWORK DONE', 'Tick Done on This week.') : part('COMPLETE YOUR TRAINING SESSION', 'Tick it on Every day.'),
+      homework ? part('MARK YOUR HOMEWORK DONE', `Tick Done on ${toDo(w)}.`) : part('COMPLETE YOUR TRAINING SESSION', 'Tick it on Every day.'),
       el('a', { class: 'qd-btn-light', href: homework ? `/quest/week-${w.number}/homework` : `/quest/week-${w.number}/daily` }, homework ? '‹ Mark it done' : '‹ Complete it')),
   );
 }
@@ -558,12 +592,12 @@ function drawCalls() {
   calls.forEach((w, i) => {
     const latest = i === calls.length - 1;
     out.push(el('a', { class: 'qd-call', href: `/quest/calls/week-${w.number}` },
-      el('span', { class: 'qd-call-words' }, el('small', {}, `WEEK ${w.number}${w.call_on ? ` · ${longDay(w.call_on).toUpperCase()}` : ''}`), el('b', {}, w.title || `Week ${w.number} call`)),
+      el('span', { class: 'qd-call-words' }, el('small', {}, `${WEEK(w)}${w.call_on ? ` · ${longDay(w.call_on).toUpperCase()}` : ''}`, newHere('calls', w)), el('b', {}, w.title || `${weekName(w)} call`)),
       latest ? el('span', { class: 'qd-tagl' }, 'Latest') : null, el('span', { class: 'qd-call-go', 'aria-hidden': 'true' }, '›')));
   });
   if (live?.kind === 'later') {
     out.push(rule(), el('div', { class: 'qd-nextq' }, calendarIcon(), el('div', {},
-      el('small', {}, `NEXT CALL · WEEK ${(current()?.number ?? -1) + 1}`),
+      el('small', {}, `NEXT CALL · ${nextName(weeks)}`),
       el('span', {}, `${live.start.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${hourWords(live.start)}`),
       el('span', {}, 'Join opens here 15 minutes before, in Google Meet.'))));
   }
@@ -577,14 +611,16 @@ function drawCalls() {
 // One call: its summary, the replay, Ask, and the whole transcript folded under them (the owner, 28 Nov: "I want the
 // whole transcript to be able to be seen ... hidden behind an accordion ... then there's a search function").
 function drawCall(w, open) {
-  document.title = `Week ${w.number} call · Sovran Quest`;
+  document.title = `${weekName(w)} call · Sovran Quest`;
+  opened('calls', w);
   const replay = safeUrl(w.replay_url);
-  const askWords = `About the Week ${w.number} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}: `;
+  const askWords = `About the ${weekName(w)} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}: `;
   screen.replaceChildren(
+    questsRow('calls'),
     crumbs(['Sovran Quest', '/quest'], ['Group Calls', '/quest/calls']),
     preview(),
-    el('p', { class: 'qd-eyebrow' }, `WEEK ${w.number}${w.call_on ? ` · ${longDay(w.call_on).toUpperCase()}` : ''}`),
-    el('h1', { class: 'qd-title qd-h1' }, w.title || `Week ${w.number} call`),
+    el('p', { class: 'qd-eyebrow' }, `${WEEK(w)}${w.call_on ? ` · ${longDay(w.call_on).toUpperCase()}` : ''}`),
+    el('h1', { class: 'qd-title qd-h1' }, w.title || `${weekName(w)} call`),
     el('div', { class: 'qd-panel' },
       el('div', { class: 'qd-call-top' },
         el('div', {}, part('THE SUMMARY'), w.summary ? el('div', { class: 'qd-rich' }, ...rich(w.summary)) : el('p', { class: 'qd-foot' }, 'The summary comes after the call.')),
@@ -758,8 +794,8 @@ function hidePick() { if (pick) pick.hidden = true; chosen = null; }
 function callWords(c) {
   const w = weekOf(Number(String(c.k).match(/-(\d+)(?:~|$)/)?.[1]));
   const lesson = lessonOf.get(c.k);
-  if (lesson) return `From the Week ${w.number} lesson “${lesson.film.title}” of my Sovran Quest${c.at ? `, at ${c.at}` : ''}`;
-  return `From the Week ${w.number} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}${c.who ? `, ${c.who}` : ''}${c.at ? ` at ${c.at}` : ''}`;
+  if (lesson) return `From the ${weekName(w)} lesson “${lesson.film.title}” of my Sovran Quest${c.at ? `, at ${c.at}` : ''}`;
+  return `From the ${weekName(w)} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}${c.who ? `, ${c.who}` : ''}${c.at ? ` at ${c.at}` : ''}`;
 }
 function selectionInfo() {
   const sel = window.getSelection();

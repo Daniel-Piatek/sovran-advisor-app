@@ -38,7 +38,7 @@ export const offeringOn = (db) => moduleOn(db, 'offering');
 
 // ---- What is kept in settings ----
 //   offer.page   what the cloud last gave: { open, send, page, steps, messages }
-//   offer.me     { money, answers: { question id: words }, accepted, told, mission, sources, texts: { stage: words } }
+//   offer.me     { money, answers: { question id: words }, accepted, told, opened, mission, sources, texts: { stage: words } }
 //   offer.wait   what still has to reach the cloud, oldest first
 //   offer.marks  { step: mark }: which readings the Library has for each step now (a reading keeps the mark it was written from)
 const PAGE = 'offer.page';
@@ -163,6 +163,7 @@ export function setAbout(db, input) {
     for (const [id, words] of Object.entries(input.answers)) if (/^[a-z][a-z0-9_-]{0,29}$/.test(id)) next.answers = { ...next.answers, [id]: text(words, 1000) };
   }
   for (const key of ['accepted', 'told']) if (input[key] === true) next[key] = true;
+  if (Number.isInteger(input.opened) && input.opened >= 0 && input.opened <= 20) next.opened = input.opened;
   if ('mission' in input) next.mission = input.mission === null ? null : text(input.mission, 600);
   if (input.sources && typeof input.sources === 'object') {
     for (const key of SOURCES) if (typeof input.sources[key] === 'boolean') next.sources = { ...next.sources, [key]: input.sources[key] };
@@ -528,7 +529,6 @@ export function keptOffering(db, { offline = false } = {}) {
     choices: allChoices(db), steps, me: aboutMe(db), messages: kept.messages, waiting: stillWaiting(db),
   };
 }
-// For the sidebar: is the page there, and how many steps have a message from Daniel not read yet.
 // Daniel's messages this computer hasn't said yet, as alerts (server.js, GET /api/alerts): each is said once.
 export function newMessageAlerts(db) {
   const unread = offeringOn(db) ? keptPage(db).messages.filter((m) => m.from_daniel && !m.read_at) : [];
@@ -538,8 +538,11 @@ export function newMessageAlerts(db) {
   return fresh.map((m) => ({ id: `offering-${m.id}`, kind: 'offering', title: `Daniel wrote to you on step ${m.step}`,
     body: m.body.length > 140 ? `${m.body.slice(0, 139).trimEnd()}…` : m.body, path: `/destiny-quest/step-${m.step}?messages`, action: m.wants_answer ? 'Read and answer' : 'Read' }));
 }
+// For the sidebar: is the page there, how many steps have a message from Daniel not read yet, and has a stage opened that
+// they haven't been in (me.opened: the last one the page showed them).
 export async function offeringState(db) {
-  if (!offeringOn(db)) return { open: 0, unread: 0 };
+  if (!offeringOn(db)) return { open: 0, unread: 0, stage: false };
   const kept = await loadPage(db);
-  return { open: kept.open, unread: kept.open ? new Set(kept.messages.filter((m) => m.from_daniel && !m.read_at).map((m) => m.step)).size : 0 };
+  return { open: kept.open, unread: kept.open ? new Set(kept.messages.filter((m) => m.from_daniel && !m.read_at).map((m) => m.step)).size : 0,
+    stage: stagesOf(kept).filter((s) => stageOpen(db, kept, s.number)).length > (aboutMe(db).opened ?? 0) };
 }

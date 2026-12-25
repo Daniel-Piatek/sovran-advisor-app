@@ -56,7 +56,7 @@ test('a database from before moves on and keeps what was there', () => {
 test('nothing is there until the cloud opens a stage, or without a key, or with a cloud that doesn’t know it yet', async () => {
   for (const options of [{ open: 0 }, { offering: false }, { key: null }]) {
     const { db } = setup(options);
-    assert.deepEqual(await o.offeringState(db), { open: 0, unread: 0 });
+    assert.deepEqual(await o.offeringState(db), { open: 0, unread: 0, stage: false });
     assert.equal((await o.offeringPage(db)).open, 0);
   }
 });
@@ -247,7 +247,9 @@ test('readReading says what is wrong with an answer', () => {
 test('messages with Daniel: written on a step, read, and counted for the sidebar', async () => {
   const { db, state } = setup();
   state.messages.push({ student: ME, id: 1, step: 1, from_daniel: true, body: 'How is it going?', at: '2027-01-05T10:00:00Z', wants_answer: true, read_at: null });
-  assert.deepEqual(await o.offeringState(db), { open: 1, unread: 1 });
+  assert.deepEqual(await o.offeringState(db), { open: 1, unread: 1, stage: true }); // stage: they haven't been in it yet
+  o.setAbout(db, { opened: 1 });
+  assert.equal((await o.offeringState(db)).stage, false);
   await o.seenMessages(db, 1);
   await o.send(db);
   assert.equal((await o.offeringState(db)).unread, 0);

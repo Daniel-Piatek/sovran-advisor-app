@@ -197,12 +197,12 @@ export const MODULES = [
   },
   {
     // The Sovran Quest (2026-11-23, the owner's wish; quest.js, public/quest.js, cloud/quest.sql): your Quest group's weeks,
-    // as Daniel publishes them. On in a new install, like Group Circle; the sidebar shows Quest only while you are in a
+    // as Daniel publishes them. On in a new install, like Group Circle; the sidebar shows Quests only while you are in a
     // Quest group, so it is there for SQ01 by itself. Your entries, chats and Done stay on this computer.
     id: 'quest',
     label: 'Quest',
     description: 'The Sovran Quest, week by week: the daily practice, the homework with a place to start it in your journal or with Sovran Advisor, and the weekly group call with its transcript and replay. Needs your Sovran Library key and a Quest group.',
-    nav: ['Quest'],
+    nav: ['Quests'],
     tables: ['quest_work', 'quest_marks'],
   },
   {
@@ -212,7 +212,7 @@ export const MODULES = [
     id: 'offering',
     label: 'Destiny Quest',
     description: 'Your Offering Unfolds: the 33 steps of your own offering, one at a time, with your charts, your own notes and Sovran Advisor beside each step. Your notes and talks stay on this computer; the choices you save, your chart readings and what you write to Daniel go to him. Needs your Sovran Library key and a Quest group.',
-    nav: ['Destiny Quest'],
+    nav: ['Quests'],
     tables: ['offer_choices', 'offer_steps', 'offer_words'],
   },
   {
