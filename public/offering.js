@@ -569,7 +569,7 @@ function goNext() {
   if (!n) return;
   const s = stageOf(n);
   if (s.open) { navigate(`${HOME}/step-${n}`); return; }
-  V.note = { n: V.at, html: s.here ? `Stage ${s.number} opens when every step in the stage before it is decided or left out.` : `Stage ${s.number} isn’t open yet. You’ll find it here as soon as it is.` };
+  V.note = { n: V.at, html: s.here ? `Stage ${s.number} opens when you’ve saved a choice for every step in Stage ${s.number - 1}, or left the step out.` : `Stage ${s.number} isn’t open yet. You’ll find it here as soon as it is.` };
   draw();
   root.querySelector('.of-note')?.scrollIntoView({ block: 'nearest' });
 }
