@@ -33,7 +33,10 @@ function setup({ open = 1, off = [], offering = true, readings = madeUpReadings,
   const net = { down: false };
   useGroup({ fetch: (...args) => { if (net.down) throw new TypeError('fetch failed'); return cloud.fetcher(...args); }, url: 'https://cloud.test/group-feed', keyOf: libraryKey, guideApp: false });
   const asked = [];
-  const library = async (url, init) => { asked.push([url, init.headers.Authorization]); const parts = readings[url.split('/').at(-1)]; return parts ? json(200, { parts }) : json(404, {}); };
+  const library = async (url, init) => { asked.push([url, init.headers.Authorization]); const what = url.split('/').at(-1); const mark = (n) => JSON.stringify(readings[n]);
+    if (net.renewing) return json(409, {});
+    if (what === 'marks') return json(200, { marks: Object.fromEntries(Object.keys(readings).map((n) => [n, mark(n)])) });
+    return readings[what] ? json(200, { parts: readings[what], mark: mark(what) }) : json(404, {}); };
   o.useOffering({ cloud: askCloud, library, everyMs: 0 });
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'offering-'));
   return { db, cloud, net, asked, dataDir, state: cloud.state.offering };
@@ -63,7 +66,7 @@ test('the page never carries the Advisor’s guides, the reading sheet or its hi
   const page = await o.offeringPage(db);
   assert.equal(page.open, 2);
   assert.equal(page.words.length, 8);
-  assert.doesNotMatch(JSON.stringify(page), /Ask one question at a time|Help them name an amount|Write what these readings say|gates\?|One clear line/);
+  assert.doesNotMatch(JSON.stringify(page), /Ask one question at a time|Compare each line|Help them name an amount|Write what these readings say|gates\?|One clear line/);
   assert.equal(page.words[5].ask, undefined, 'a step of a stage not open yet is only its name');
 });
 
@@ -149,7 +152,7 @@ test('the chart reading: the Library’s parts, written once by the student’s 
   const [a, b] = await Promise.all([o.chartReading(db, 1, { ai, dataDir }), o.chartReading(db, 1, { ai, dataDir })]);
   assert.equal(a, b, 'two windows, one reading');
   assert.equal(a.reading_state, 'ready');
-  assert.match(a.reading.more, /what you have lived/);
+  assert.match(a.reading.more, /what you have lived, and it was checked/, 'a second go checks the first');
   assert.deepEqual(a.reading.parts.map((p) => p.question), ['How does money reach me?', 'How do I work?'], 'under the questions it was given');
   assert.equal(asked.length, 1);
   assert.match(asked[0][0], /\/offering-readings\/1$/);
@@ -158,6 +161,7 @@ test('the chart reading: the Library’s parts, written once by the student’s 
   assert.equal(asked.length, 1, 'kept');
   await o.send(db);
   assert.equal(state.readings[0].reading.more, a.reading.more);
+  assert.doesNotMatch(JSON.stringify(state.readings), /mark|changes/, 'the reading alone goes, not what the check changed');
   assert.equal((await o.chartReading(db, 2, { ai, dataDir })).reading_state, 'none', 'their own practical call');
 });
 
@@ -170,6 +174,31 @@ test('a reading that names the systems is written again; nothing in the charts i
   assert.equal((await o.chartReading(db, 3, { ai, dataDir })).reading_state, 'none');
   await o.send(db);
   assert.equal(state.readings.length, 1);
+});
+
+test('a check that gives nothing to use leaves the reading as it was written', async () => {
+  const { db, dataDir } = setup({ readings: { 1: [{ question: 'Check nothing?', text: 'Made up.' }, { question: 'And then?', text: 'Made up.' }] } });
+  await o.offeringPage(db);
+  assert.equal((await o.chartReading(db, 1, { ai, dataDir })).reading.more, 'You speak from what you have lived.');
+});
+
+test('a reading written before the Library’s were renewed says so, and is written anew only when asked', async () => {
+  const readings = structuredClone(madeUpReadings);
+  const { db, net, dataDir, state } = setup({ readings });
+  await o.offeringPage(db);
+  await o.chartReading(db, 1, { ai, dataDir });
+  assert.equal((await o.offeringPage(db)).steps[1].older, false);
+  readings[1][0].text = 'Renewed.';
+  assert.equal((await o.offeringPage(db)).steps[1].older, true);
+  net.renewing = true; // their decodes are being put online this minute
+  assert.equal((await o.offeringPage(db)).steps[1].older, true);
+  await assert.rejects(o.chartReading(db, 1, { ai, dataDir, again: true }), /updating the readings/);
+  assert.equal(o.getStep(db, 1).reading_state, 'ready', 'the one before stays');
+  net.renewing = false;
+  await o.chartReading(db, 1, { ai, dataDir, again: true });
+  assert.equal(o.keptOffering(db).steps[1].older, false);
+  await o.send(db);
+  assert.equal(state.readings.length, 2, 'and Daniel gets the new one');
 });
 
 test('readReading says what is wrong with an answer', () => {

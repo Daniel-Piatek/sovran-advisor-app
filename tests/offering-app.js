@@ -20,8 +20,10 @@ export async function offeringApp(dataDir, { open = 1, off = [], page = madeUpPa
   const net = { down: false };
   useGroup({ fetch: (...args) => { if (net.down) throw new TypeError('fetch failed'); return cloud.fetcher(...args); }, url: 'https://cloud.test/group-feed', keyOf: () => KEY, guideApp: false });
   useOffering({ cloud: askCloud, everyMs: 0, library: async (url) => {
-    const parts = readings[url.split('/').at(-1)];
-    return new Response(JSON.stringify(parts ? { parts } : {}), { status: parts ? 200 : 404 });
+    const what = url.split('/').at(-1);
+    const mark = (n) => JSON.stringify(readings[n]); // changes when a test changes the readings
+    if (what === 'marks') return new Response(JSON.stringify({ marks: Object.fromEntries(Object.keys(readings).map((n) => [n, mark(n)])) }));
+    return new Response(JSON.stringify(readings[what] ? { parts: readings[what], mark: mark(what) } : {}), { status: readings[what] ? 200 : 404 });
   } });
   await fetch(`${app.url}/api/library`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: KEY }) });
   return { ...app, net, offering: cloud.state.offering };

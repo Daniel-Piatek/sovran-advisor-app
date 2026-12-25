@@ -18,6 +18,7 @@ export const madeUpPage = {
   begin_steps: [1, 2],
   shared: 'Ask one question at a time.',
   sheet: 'Write what these readings say about the step, in everyday words.',
+  check: 'Compare each line with what it was written from.',
   never: ['gates?', 'planets?', { exact: 'Mars' }],
 };
 

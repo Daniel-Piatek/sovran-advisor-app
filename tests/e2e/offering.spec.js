@@ -3,6 +3,7 @@
 
 import { test as base, expect } from '@playwright/test';
 import { offeringApp, ME } from '../offering-app.js';
+import { madeUpReadings } from '../fake-offering.js';
 
 const test = base.extend({
   options: [{}, { option: true }],
@@ -23,6 +24,26 @@ const test = base.extend({
 const title = (page) => page.locator('.of-title');
 const save = (page) => page.getByRole('button', { name: 'Save my choice' });
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+test.describe('readings that were renewed', () => {
+  const readings = structuredClone(madeUpReadings);
+  test.use({ options: { readings } });
+  test('a chart reading written before says so, and a new one is written when asked', async ({ page, app }) => {
+    await app.begin();
+    await page.goto(`${app.url}/destiny-quest`);
+    await expect(page.locator('.of-more')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Write a new one' })).toHaveCount(0);
+    readings[1][0].text = 'Renewed.';
+    await page.reload();
+    await expect(page.getByText('Daniel has updated the readings of your charts')).toBeVisible();
+    await expect(page.locator('.of-more')).toBeVisible();
+    if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}-${page.viewportSize().width}.png` });
+    await page.getByRole('button', { name: 'Write a new one' }).click();
+    await expect(page.getByText('Daniel has updated the readings of your charts')).toHaveCount(0);
+    await expect(page.locator('.of-more')).toContainText('it was checked');
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+});
 
 test('from the mission to the first choice, with the Advisor’s words, and on to a finished stage', async ({ page, app }) => {
   await page.goto(`${app.url}/destiny-quest`);

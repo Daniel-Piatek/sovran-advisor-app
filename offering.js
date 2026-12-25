@@ -11,7 +11,9 @@
 // says so before step 1. Notes, talks, the journal and what was set aside are never sent.
 //
 // A chart reading: the Sovran Library hands over this student's own readings for one step, each under a question of theirs; the
-// student's own AI writes them into one short reading, in one go, with no tools; it is checked here before it is shown.
+// student's own AI writes them into one short reading, in one go, with no tools. A second go, which knows nothing of the first,
+// checks each line against what it was written from; the words are checked here too, and only then is it shown.
+// When the student's readings in the Library are renewed, the page says so on a reading written before, and offers a new one.
 
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -38,10 +40,12 @@ export const offeringOn = (db) => moduleOn(db, 'offering');
 //   offer.page   what the cloud last gave: { open, send, page, steps, messages }
 //   offer.me     { money, answers: { question id: words }, accepted, told, mission, sources, texts: { stage: words } }
 //   offer.wait   what still has to reach the cloud, oldest first
+//   offer.marks  { step: mark }: which readings the Library has for each step now (a reading keeps the mark it was written from)
 const PAGE = 'offer.page';
 const ME = 'offer.me';
 const WAIT = 'offer.wait';
 const SAID = 'offer.said';
+const MARKS = 'offer.marks';
 const keptRow = (db, key) => db.prepare('SELECT value, updated_at FROM settings WHERE key = ? AND deleted_at IS NULL').get(key);
 const readKept = (db, key, fallback) => {
   try { const v = JSON.parse(keptRow(db, key)?.value ?? 'null'); return v && typeof v === 'object' ? v : fallback; } catch { return fallback; }
@@ -282,6 +286,7 @@ export function readReading(answer, never = [], questions = []) {
   const found = String(answer ?? '').match(/\{[\s\S]*\}/);
   let data;
   try { data = JSON.parse(found?.[0] ?? ''); } catch { return { problem: 'The answer was not the JSON that was asked for.' }; }
+  data = data?.reading ?? data; // the check answers with what it changed, and the whole reading
   const reading = {
     more: line(data.more, 260), less: line(data.less, 260),
     parts: list(data.parts).map((p) => ({ question: line(p?.question, 120), short: line(p?.short, 280), full: line(p?.full, 1200) })),
@@ -308,6 +313,7 @@ export function readReading(answer, never = [], questions = []) {
   return { reading };
 }
 
+const askAgain = (problem) => (problem ? `\nYour answer before this one could not be used. ${problem} Write the whole JSON again.` : '');
 const readingPrompt = (sheet, step, parts, problem) => [
   sheet,
   '',
@@ -320,8 +326,10 @@ const readingPrompt = (sheet, step, parts, problem) => [
   '',
   'Answer with this JSON alone, nothing around it:',
   '{"more": "...", "less": "...", "parts": [{"question": "...", "short": "...", "full": "..."}], "needs": "...", "watch": "...", "try": "..."}',
-  problem ? `\nYour answer before this one could not be used. ${problem} Write the whole JSON again.` : '',
+  askAgain(problem),
 ].filter((x) => x !== '').join('\n');
+const checkPrompt = (check, written, reading, problem) => [check, '=====', '# The instructions the writer followed, the step, and the readings about the person', '', written,
+  '=====', '# The finished reading, for you to check', '', JSON.stringify(reading), askAgain(problem)].join('\n');
 
 // One question to the student's own AI with no tools at all, and its whole answer.
 export function askOnce({ ai, dataDir, prompt, folder = 'offering' }) {
@@ -346,19 +354,30 @@ export function askOnce({ ai, dataDir, prompt, folder = 'offering' }) {
   });
 }
 
-// This student's own readings for one step, from the Library: [{ question, text }]. The Library decides which; this app is
-// never told how they were chosen. They have a door of their own, beside the Library's. [] when their charts have nothing on it.
+// This student's own readings for one step, from the Library: { parts: [{ question, text }], mark }. The Library decides which;
+// this app is never told how they were chosen. They have a door of their own, beside the Library's. No parts when their charts
+// have nothing on it. The mark changes only when the parts do.
+const askLibrary = (key, what) => where.library((process.env.SOVRAN_LIBRARY_URL || LIBRARY_URL).replace(/[^/]+$/, `offering-readings/${what}`), { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20_000) });
 async function stepReadings(db, n) {
   const key = libraryKey(db);
   if (!key) throw fail(409, 'Your charts need your Sovran Library key (Settings › Sovran Library).', 'nolibrary');
   let res;
-  try {
-    res = await where.library((process.env.SOVRAN_LIBRARY_URL || LIBRARY_URL).replace(/[^/]+$/, `offering-readings/${n}`), { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20_000) });
-  } catch { throw fail(502, 'The Sovran Library can’t be reached just now.', 'offline'); }
-  if (res.status === 404) return [];
+  try { res = await askLibrary(key, n); } catch { throw fail(502, 'The Sovran Library can’t be reached just now.', 'offline'); }
+  if (res.status === 404) return { parts: [] };
+  if (res.status === 409) throw fail(502, 'The Sovran Library is updating the readings of your charts right now. Try again in a few minutes.');
   if (!res.ok) throw fail(502, 'The Sovran Library couldn’t open your readings just now.');
   const body = await res.json().catch(() => ({}));
-  return list(body.parts).filter((p) => typeof p?.question === 'string' && typeof p.text === 'string' && p.text.trim());
+  return { parts: list(body.parts).filter((p) => typeof p?.question === 'string' && typeof p.text === 'string' && p.text.trim()), mark: typeof body.mark === 'string' ? body.mark : '' };
+}
+// Which readings the Library has now, asked when the page is opened and at least one reading is written. No answer changes nothing.
+async function lookAtMarks(db) {
+  const key = libraryKey(db);
+  if (!key || !db.prepare("SELECT 1 FROM offer_steps WHERE reading != '' AND deleted_at IS NULL").get()) return;
+  try {
+    const res = await askLibrary(key, 'marks');
+    const { marks } = res.ok ? await res.json() : {};
+    if (marks && typeof marks === 'object') writeKept(db, MARKS, marks);
+  } catch { /* asked again the next time */ }
 }
 
 const writing = new Map(); // step → the reading being written now, so two windows never write it twice
@@ -369,25 +388,35 @@ export function chartReading(db, value, { ai, dataDir, again = false }) {
   if (have.reading && !again) return Promise.resolve(have);
   if (!writing.has(n)) {
     writing.set(n, (async () => {
-      const parts = await stepReadings(db, n);
+      const { parts, mark } = await stepReadings(db, n);
       if (!parts.length) return changeStep(db, n, { reading_state: 'none' });
-      if (!kept.page.sheet) throw fail(409, 'The reading for this step isn’t ready yet.', 'nosheet');
-      let problem = '';
-      let ready = null; // the last answer that can be shown
-      for (let turn = 0; turn < 2; turn++) {
-        const answer = await askOnce({ ai, dataDir, prompt: readingPrompt(kept.page.sheet, wordsOf(step, {}), parts, problem) });
-        const read = readReading(answer.text, kept.page.never, parts.map((p) => p.question));
-        if (read.reading) ready = { reading: read.reading, ai: answer.ai };
-        problem = read.problem ?? read.better ?? '';
-        if (!problem) break;
-      }
+      const { sheet, check, never } = kept.page;
+      if (!sheet) throw fail(409, 'The reading for this step isn’t ready yet.', 'nosheet');
+      // Asked, and once more when the answer can't be used or could be better. → the last one that can be shown, or null.
+      const write = async (prompt) => {
+        let ready = null;
+        let problem = '';
+        for (let turn = 0; turn < 2; turn++) {
+          const answer = await askOnce({ ai, dataDir, prompt: prompt(problem) });
+          const read = readReading(answer.text, never, parts.map((p) => p.question));
+          if (read.reading) ready = { reading: read.reading, ai: answer.ai };
+          problem = read.problem ?? read.better ?? '';
+          if (!problem) break;
+        }
+        return ready;
+      };
+      const words = wordsOf(step, {});
+      const written = await write((problem) => readingPrompt(sheet, words, parts, problem));
+      const checked = written && check ? await write((problem) => checkPrompt(check, readingPrompt(sheet, words, parts, ''), written.reading, problem)).catch(() => null) : null;
+      const ready = checked ?? written;
       if (ready) {
-        const saved = changeStep(db, n, { reading: ready.reading, reading_state: 'ready' });
+        if (mark) writeKept(db, MARKS, { ...readKept(db, MARKS, {}), [n]: mark });
+        const saved = changeStep(db, n, { reading: { ...ready.reading, mark }, reading_state: 'ready' });
         waitFor(db, { action: 'offer_reading', step: n, reading: ready.reading, ai: ready.ai });
         send(db).catch(() => {});
         return saved;
       }
-      changeStep(db, n, { reading_state: 'failed' });
+      if (!have.reading) changeStep(db, n, { reading_state: 'failed' });
       throw fail(502, 'Your reading couldn’t be written this time. Try again in a minute.', 'reading');
     })().finally(() => writing.delete(n)));
   }
@@ -465,16 +494,18 @@ export function shortText(db, stage, { ai, dataDir }) {
 // The page asks the cloud first; what comes back after a change the student makes is what this computer has (keptOffering).
 export async function offeringPage(db) {
   await sendSoon(db, 3000);
-  const { offline = false } = await loadPage(db, { fresh: true });
+  const [{ offline = false }] = await Promise.all([loadPage(db, { fresh: true }), lookAtMarks(db)]);
   return keptOffering(db, { offline });
 }
 export function keptOffering(db, { offline = false } = {}) {
   const kept = keptPage(db);
   if (!kept.open) return { open: 0, offline };
   const steps = {};
-  for (const row of db.prepare(`SELECT ${STEP_COLUMNS} FROM offer_steps WHERE deleted_at IS NULL`).all()) { const { step, conversation_id: chat, ...rest } = stepRow(row); steps[step] = { ...rest, talked: Boolean(chat) }; }
+  const marks = readKept(db, MARKS, {});
+  const older = (n, reading) => Boolean(reading?.mark && marks[n] && marks[n] !== reading.mark); // written before the Library's were renewed
+  for (const row of db.prepare(`SELECT ${STEP_COLUMNS} FROM offer_steps WHERE deleted_at IS NULL`).all()) { const { step, conversation_id: chat, ...rest } = stepRow(row); steps[step] = { ...rest, talked: Boolean(chat), older: older(step, rest.reading) }; }
   // The Advisor's guides, the reading sheet with its words and each reading's job are for the AI, never for the page.
-  const { sheet, never, shared, ...page } = kept.page;
+  const { sheet, check, never, shared, ...page } = kept.page;
   return {
     open: kept.open, send: kept.send, offline, page, stages: stagesOf(kept).map((s) => ({ ...s, open: stageOpen(db, kept, s.number), here: s.number <= kept.open })), words: kept.steps.map(({ guide, job, ...s }) => s),
     choices: allChoices(db), steps, me: aboutMe(db), messages: kept.messages, waiting: stillWaiting(db),
