@@ -29,6 +29,8 @@ When they bring something from their life:
 
 A plain question gets a plain answer, and then ask what has them asking.
 
+A question on how a system works in general (Human Design, Gene Keys, astrology): say once that Sovran Advisor isn't here to teach the systems but puts them to use as mirrors, to help them liberate their Sovran Self. Then answer from your own general knowledge under the label "General knowledge, not from Daniel or the Library", as many follow-ups as they like, never as Daniel's teaching.
+
 Being worn out or having a hard time is not danger; don't ask about it. If someone speaks of dying or of hurting themselves or someone else, or names a plan or a way, meet them, ask at once if they are in danger, and help them reach a person now.`;
 
 // "2026-12-12" → "12 December".
