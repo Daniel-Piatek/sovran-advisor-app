@@ -221,10 +221,11 @@ function railView() {
 
 // ---- The middle: only the work of this step ----
 // A few short questions about the student, in the steps that have them (the step's `start`): with answers to tap, or words
-// of their own. Whether they want to be paid ('money') changes the words of a few steps.
-function aboutYou(questions) {
+// of their own. Whether they want to be paid ('money') changes the words of a few steps,
+// so that question stands above the text of its step, and the others stay further down.
+function aboutYou(questions, title = 'About you') {
   if (!questions.length) return '';
-  return `<section class="of-box of-about"><h3 class="of-hd">About you</h3>${questions.map((q) => {
+  return `<section class="of-box of-about"><h3 class="of-hd">${title}</h3>${questions.map((q) => {
     const id = `of-about-${e(q.id)}`;
     const hint = q.hint ? `<p class="of-hint" id="${id}-hint">${e(q.hint)}</p>` : '';
     if (!q.tap) return `<label class="of-label" for="${id}">${e(q.question)}</label>${hint}<textarea id="${id}" data-about="${e(q.id)}" rows="2" maxlength="1000"${hint ? ` aria-describedby="${id}-hint"` : ''}>${e(P.me.answers[q.id])}</textarea>`;
@@ -286,14 +287,15 @@ function stepView() {
   const l = mine(n).look;
   const teach = list(s.teach);
   const long = teach.length > 2;
+  const asked = list(s.start);
   const first = n === all()[0] && !P.me.told;
   return `<section class="of-mid" id="of-mid" data-stage="${stage.number}" aria-label="Step ${n}">
 ${first ? `<div class="of-told"><p><b>What Daniel can see</b></p><p>${e(P.page.note)}</p><button type="button" class="of-btn" data-do="told">I’ve read this</button></div>` : ''}
 <h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}
-<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
+${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
 ${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
-${aboutYou(list(s.start))}
+${aboutYou(asked.filter((q) => q.id !== 'money'))}
 <section class="of-box"><h3 class="of-hd"><label for="of-notes">My own notes</label></h3><textarea id="of-notes" rows="3" maxlength="20000">${e(mine(n).notes)}</textarea></section>
 ${choiceView(n)}</section>`;
 }

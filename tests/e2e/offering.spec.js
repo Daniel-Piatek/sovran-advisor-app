@@ -39,7 +39,8 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await expect(page.locator('.of-q p')).toContainText('The fuller picture');
   expect(app.offering.readings).toHaveLength(1);
 
-  // One answer about being paid changes the words of this step.
+  // One answer about being paid changes the words of this step, so that question comes before them.
+  await expect(page.locator('.of-mid .of-hd').first()).toHaveText('First, one question');
   await page.locator('[data-money="n"]').click();
   await expect(title(page)).toContainText('What it gives you');
   await page.locator('[data-money="y"]').click();
