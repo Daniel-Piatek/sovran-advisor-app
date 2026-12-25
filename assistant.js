@@ -25,6 +25,7 @@ import { codexArgs, codexEnv, codexModel, lineReader, LIBRARY_ENV } from './code
 import { pickArgs } from './ai-pick.js';
 import { guideInstructions } from './library-guide.js';
 import { namesIn } from './people-names.js';
+import { stepBrief } from './offering-advisor.js';
 
 const now = () => new Date().toISOString();
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -238,8 +239,9 @@ function handoffHistory(conversation) {
 // { type: 'text', text }, { type: 'step', step }, { type: 'step_done', id, error },
 // { type: 'card', card }, then { type: 'done', message }. Resolves with the finished
 // answer. mcp: { url, secret } of the app's tools; context: { path, title } of the page
-// the question was asked on.
-export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, provider = 'claude', send = () => {}, mcp = null, context = null, notes = [], library = null, images = [], pick = null, libraryGuide = null }) {
+// the question was asked on. offer: { step, sources } when the chat belongs to a step of Your Offering Unfolds
+// (offering-advisor.js): it gets that step's guide and the choices so far, may only read, and send() also gets { type: 'words' }.
+export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, provider = 'claude', send = () => {}, mcp = null, context = null, notes = [], library = null, images = [], pick = null, libraryGuide = null, offer = null }) {
   let conversation = getConversation(db, id);
   if (!conversation) throw fail(404, 'There is no such conversation.');
   if (running.has(id)) throw fail(409, 'Sovran Advisor is still answering here. Stop it first.');
@@ -291,7 +293,7 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
   const noted = notes.length ? `${asked}\n\n${notes.map((n) => `(Note from the app: ${n})`).join('\n')}` : asked; // what it should know since last time, not shown as something the owner wrote
   const prompt = sameAI ? noted : handoffHistory(conversation) + noted;
 
-  const instructions = `${guide()}${guideInstructions(libraryGuide)}${lifeContext(db)}`;
+  const instructions = `${guide()}${guideInstructions(libraryGuide)}${offer ? stepBrief(db, offer) : lifeContext(db)}`;
   const args = provider === 'codex' ? codexArgs(command, {
     instructions, sandbox: 'workspace-write', images,
     servers: { ...(mcp ? { app: { url: `${mcp.url}?conversation=${id}`, token: true } } : {}), ...(mcp && library ? { library: { url: library.url, token: LIBRARY_ENV } } : {}) },
@@ -304,7 +306,7 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
     ...pickArgs(pick),
     // An allow-list of built-ins, by name (assistant/1): reading, finding, searching and writing its own
     // files. No shell, no web, no slash commands: the app's own tools come over MCP above.
-    '--tools=Read,Glob,Grep,Write', '--disable-slash-commands',
+    offer ? '--tools=' : '--tools=Read,Glob,Grep,Write', '--disable-slash-commands',
     '--disallowedTools', ...NEVER_TOOLS, ...(library ? [SAVE_TOOL] : []),
     ...(conversation.started ? ['--resume', conversation.session_id] : ['--session-id', conversation.session_id]),
   ];
@@ -333,6 +335,7 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
         },
         card: (card) => send({ type: 'card', card }),
         cancel: () => cancelWaits(db, id),
+        ...(offer ? { offer, words: (words) => send({ type: 'words', words }) } : {}),
       },
     };
     running.set(id, run);

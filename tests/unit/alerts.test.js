@@ -62,7 +62,7 @@ test('a new announcement, and a comment on my post, each said once; never my own
 
 test('each kind has its own switch; any new Circle post starts off', async () => {
   const { db, add } = setup();
-  assert.deepEqual(alertSwitches(db).map((k) => [k.id, k.on]), [['news', true], ['reply', true], ['due', true], ['answer', true], ['update', true], ['feed', false]]);
+  assert.deepEqual(alertSwitches(db).map((k) => [k.id, k.on]), [['news', true], ['reply', true], ['due', true], ['answer', true], ['offering', true], ['update', true], ['feed', false]]);
   await takeAlerts(db);
   await tick();
   add({ id: 5, tab: 'feed', kind: 'post', student: JON, body: 'Took my Tyrant for a walk', created_at: justNow() });

@@ -27,6 +27,7 @@
 // with JSON: a task for "book/call/send/buy/fix/pay/ask …" (tomorrow if it says so), the
 // journal for "slept/felt/today …", let it go for "spam …", else a note; a home whose
 // name the capture uses; "fail-suggest" fails, "slow-suggest" takes two seconds.
+//   "offer me words: X [not: A; B]"   offer_words, in a step of Your Offering Unfolds; it also writes chart readings there
 //   anything else          "You said: …"
 // `claude auth status` (the Check button, ai.js): signed in on Pro, unless a test wrote another state to
 // <DATA_DIR>/fake-claude-auth.json; with { fails: "…" } in it, every question fails with those words.
@@ -74,6 +75,18 @@ if (tidyFor) {
     : `${words[0].toUpperCase()}${words.slice(1)}`.replace(/ so /, ' so. ').replace(/[.!?]?$/, '.');
   out({ type: 'system', subtype: 'init', cwd: process.cwd(), apiKeySource: 'none' });
   out({ type: 'result', subtype: 'success', is_error: false, result: tidied });
+  process.exit(0);
+}
+// Your Offering Unfolds (offering.js): a chart reading, and the short text of a finished stage.
+if (/"more": "\.\.\."/.test(prompt) || /^A student is creating their own offering/.test(prompt)) {
+  const questions = [...prompt.matchAll(/^Question: (.+)$/gm)].map((m) => m[1]);
+  const slip = /use a hidden word/i.test(prompt) && !/could not be used/.test(prompt); // a made-up part that makes the first answer slip
+  const reading = { more: `You speak from what you have lived${slip ? ' through your gate' : ''}.`, less: 'You repeat what others say it should be.',
+    parts: questions.slice(0, 5).map((question) => ({ question, short: `A short line on “${question}”`, full: 'The fuller picture, for example (a walk, a table, a door).' })),
+    needs: 'Time to say it out loud.', watch: 'Saying yes too soon.', try: 'Tell one person this week.' };
+  const first = /^\d+\. .+?: (.+)$/m.exec(prompt)?.[1] ?? '';
+  out({ type: 'system', subtype: 'init', cwd: process.cwd(), apiKeySource: 'none' });
+  out({ type: 'result', subtype: 'success', is_error: false, result: questions.length ? JSON.stringify(reading) : `This is my offering. ${first}` });
   process.exit(0);
 }
 if (after('--resume') && !fs.existsSync(memory)) {
@@ -151,6 +164,7 @@ const draft = /draft a reply to the mail about (.+?):\s*(.+?)(?: to (\S+@\S+))?\
 const mailTask = /make a task of the mail about (.+?)\.?$/im.exec(prompt);
 const tick = /tick the task (.+?)\.?$/im.exec(prompt);
 const here = /what did I decide here/i.test(prompt) && /\/(?:notes|journal\/entries)\/([0-9a-f-]{36})/.exec(prompt);
+const offerIt = /offer me words: (.+?)(?: not: (.+))?$/im.exec(prompt); // a step of Your Offering Unfolds
 const capture = /You sort one capture from the owner’s Inbox[\s\S]*?"""\n([\s\S]*?)\n"""/.exec(prompt);
 let answer;
 if (/plan my week with me/i.test(prompt)) {
@@ -302,6 +316,9 @@ if (/plan my week with me/i.test(prompt)) {
   const found = open.find((t) => t.text.toLowerCase().includes(tick[1].toLowerCase()));
   await tool('propose_task_change', { id: found.id, done: true, reason: 'You said it is done' });
   answer = 'Ticking it waits on the card for you.';
+} else if (offerIt) {
+  await tool('offer_words', { words: offerIt[1], set_aside: offerIt[2] ? offerIt[2].split(';').map((x) => x.trim()) : [] });
+  answer = 'You can use these words, change them, or keep talking.';
 } else if (here) {
   const page = await tool('read_note', { id: here[1] });
   answer = `Here you decided: “${page.text.split('\n')[0]}” ([${page.title}](${page.path}))`;

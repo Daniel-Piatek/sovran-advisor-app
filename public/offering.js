@@ -1,0 +1,775 @@
+// Destiny Quest: Your Offering Unfolds (module offering, 2026-12-25, the owner's design: his clickable draft). The 33 steps
+// of a student's own offering, one at a time. On the left the steps in their four stages; in the middle only the work of the
+// step that is open: its teaching, what the charts say, their notes, their choice; on the right the messages with Daniel on
+// this step and the talk with Sovran Advisor. Above every step an arrow flies to its target, one dot a step, and the
+// target gains a colour with each stage.
+//
+//   /destiny-quest            the step to go on with       /destiny-quest/step-<n>     one step
+//   /destiny-quest/offering   My offering                  /destiny-quest/messages     every message with Daniel
+//   /destiny-quest/stage-<n>  shown when a stage is finished; /destiny-quest/finished  the closing screen
+//
+// The words come from the Sovran cloud through this computer (GET /api/offering, offering.js). What is typed is kept as it
+// is typed; a choice counts once it is saved. The page is drawn as text (e() makes every word safe) and drawn again when
+// something changes; while an answer streams in, only the talk is.
+
+import markdownit from '/vendor/markdown-it/index.mjs';
+import { request } from './ui.js';
+import { app, screen, navigate, onLeave, refreshOfferingCount } from './shell.js';
+
+const HOME = '/destiny-quest';
+const SAVE_MS = 600;
+const LOOK_MS = 120_000; // how often it asks for something new from Daniel, while the window is in front
+const LAYOUT = 'offering.layout'; // the columns' widths, and which are closed, in this browser
+const markdown = markdownit({ html: false, linkify: true, breaks: true });
+const plainLink = markdown.renderer.rules.link_open ?? ((tokens, i, options, env, self) => self.renderToken(tokens, i, options));
+markdown.renderer.rules.link_open = (tokens, i, options, env, self) => {
+  if (!tokens[i].attrGet('href')?.startsWith('/')) { tokens[i].attrSet('target', '_blank'); tokens[i].attrSet('rel', 'noopener noreferrer'); }
+  return plainLink(tokens, i, options, env, self);
+};
+
+const $ = (id) => document.getElementById(`of-${id}`);
+const e = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const lines = (s) => e(s).replace(/\n/g, '<br>');
+const list = (value) => (Array.isArray(value) ? value : []);
+
+// ---- Drawings ----
+const chev = '<svg class="of-chev" viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+const wrote = '<svg class="of-wrote" viewBox="0 0 18 16" width="17" height="15" role="img" aria-label="Daniel wrote to you"><title>Daniel wrote to you</title><path d="M3.5 1h11A2.5 2.5 0 0 1 17 3.5v5A2.5 2.5 0 0 1 14.5 11H8l-4 4v-4h-.5A2.5 2.5 0 0 1 1 8.5v-5A2.5 2.5 0 0 1 3.5 1z" fill="currentColor"/></svg>';
+const rightArrow = '<svg viewBox="0 0 14 12" width="14" height="12" aria-hidden="true"><path d="M1.5 6h10.5M7.7 1.6 12.2 6 7.7 10.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const flag = '<svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M2 13V1.5h8L7.8 4.5 10 7.5H2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+const columnIcon = (side, shut) => `<svg viewBox="0 0 20 16" width="20" height="16" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M${side === 'l' ? 7 : 13} 1v14" stroke="currentColor" stroke-width="1.6"/>${shut ? '' : `<rect x="${side === 'l' ? 2 : 13.5}" y="2" width="4.5" height="12" fill="currentColor" opacity=".35"/>`}</svg>`;
+const dots = '<span class="of-dots"><i></i><i></i><i></i></span>';
+
+// ---- What the page knows ----
+let P = null; // the page as this computer has it (offering.js keptOffering)
+let root = null;
+const V = { view: 'step', at: 1, stage: 0, fold: {}, more: {}, deeper: {}, part: {}, history: false, mission: null, daniel: false, note: null, edit: false, ownMission: false };
+const talks = {}; // step → { messages, words, live, pending, doing, error }
+const boxes = { say: {}, daniel: {} }; // words in the two writing boxes, not sent yet
+const reading = { busy: new Set(), problem: {} };
+const short = { busy: false, problem: '' };
+const size = { l: 286, r: 330, nl: false, nr: false };
+try { Object.assign(size, JSON.parse(localStorage.getItem(LAYOUT) ?? '{}')); } catch { /* as it comes */ }
+const keepSize = () => { try { localStorage.setItem(LAYOUT, JSON.stringify(size)); } catch { /* not kept: fine */ } };
+
+const all = () => P.words.map((s) => s.n);
+const word = (n) => { const s = P.words.find((x) => x.n === n) ?? { n, name: '' }; return { ...s, ...(s.money?.[P.me.money || 'u'] ?? {}) }; };
+const nameOf = (n) => word(n).name;
+const mine = (n) => P.steps[n] ?? {};
+const choice = (n) => P.choices[n]?.[0];
+const has = (n) => Boolean(choice(n) && !choice(n).left_out);
+const said = (n) => (choice(n)?.left_out ? 'Left out: not for me.' : choice(n)?.text ?? '');
+const stageOf = (n) => P.stages.find((s) => n >= s.from && n <= s.to) ?? P.stages[0];
+const stepsOf = (s) => all().filter((n) => n >= s.from && n <= s.to);
+const threadOf = (n) => P.messages.filter((m) => m.step === n);
+const fresh = (n) => threadOf(n).some((m) => m.from_daniel && !m.read_at);
+const waits = (n) => fresh(n) || Boolean(threadOf(n).at(-1)?.from_daniel && threadOf(n).at(-1).wants_answer);
+const count = () => Object.keys(P.choices).length;
+const toLookAt = () => all().filter((n) => mine(n).look).length;
+const before = (n) => all().filter((m) => m < n && list(word(m).touches).includes(n) && has(m));
+const nextStep = () => all().find((n) => !choice(n) && stageOf(n).open);
+
+// ---- Kept as it is typed ----
+let dirty = {};
+let sending = Promise.resolve();
+let saveTimer = null;
+function typed(n, key, value) {
+  (P.steps[n] ??= {})[key] = value;
+  (dirty[n] ??= {})[key] = value;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, SAVE_MS);
+}
+const typedAnswer = (id, value) => typedMe('answers', { ...P.me.answers, [id]: value });
+const typedMe = (key, value) => { P.me[key] = value; (dirty.me ??= {})[key] = value; clearTimeout(saveTimer); saveTimer = setTimeout(flush, SAVE_MS); };
+function flush() {
+  clearTimeout(saveTimer);
+  const now = dirty;
+  dirty = {};
+  if (Object.keys(now).length) {
+    sending = sending.then(async () => {
+      for (const [n, changes] of Object.entries(now)) {
+        try { await request('PUT', n === 'me' ? '/api/offering/me' : `/api/offering/steps/${n}`, changes, { keepalive: true }); } catch (err) {
+          dirty[n] = { ...changes, ...dirty[n] }; // goes with the next save
+          tell(err.status ? err.message : 'What you typed isn’t saved yet. Is Sovran Central still running?');
+        }
+      }
+    });
+  }
+  return sending;
+}
+function take(page) {
+  if (!page?.open) return;
+  P = page;
+  for (const [n, changes] of Object.entries(dirty)) { if (n === 'me') Object.assign(P.me, changes); else P.steps[n] = { ...P.steps[n], ...changes }; }
+}
+async function change(path, body = {}) {
+  await flush();
+  const answer = await request('POST', `/api/offering/${path}`, body);
+  take('open' in answer ? answer : answer.page);
+  return answer;
+}
+let toastTimer = null;
+function tell(words) {
+  const box = $('toast');
+  if (!box) return;
+  box.textContent = words;
+  box.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.hidden = true; }, 5000);
+}
+
+// ---- The top: the badge and Destiny Quest, the arrow with the page's name under it, the two buttons ----
+function topBar() {
+  const step = V.view === 'step';
+  const unread = all().filter(waits).length;
+  const looks = toLookAt();
+  const back = `‹ Back to step ${V.at}`;
+  const toggle = (side, shut, what) => `<button type="button" class="of-toggle" data-do="${side === 'l' ? 'left' : 'right'}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} ${what}" title="${shut ? 'Show' : 'Hide'} ${what}">${columnIcon(side, shut)}</button>`;
+  const to = (view, path, words) => `<button type="button" class="of-btn" data-go="${V.view === view ? `/step-${V.at}` : path}">${V.view === view ? back : words}</button>`;
+  return `<header class="of-panel of-top">
+<div class="of-top-left">${step ? toggle('l', size.nl, 'the steps') : ''}<img src="/brand/destiny-badge.png" alt=""><h1>Destiny Quest</h1></div>
+<div class="of-top-mid${step ? ' has-arrow' : ''}">${step ? '<svg class="of-fly" data-fly="low" role="img"></svg>' : ''}<p class="of-name"><span><i>Y</i>our <i>O</i>ffering <i>U</i>nfolds</span>${V.view === 'first' ? '' : `<small>${count()} of ${all().length} decided${looks ? ` · ${looks} to look at again` : ''}</small>`}</p></div>
+<div class="of-top-right">${V.view === 'first' ? '' : `${to('messages', '/messages', `All messages${unread ? ` · ${unread} new` : ''}`)}${to('offering', '/offering', 'My offering')}${step ? toggle('r', size.nr, 'the Advisor') : ''}`}</div></header>`;
+}
+
+const STAGE = ['var(--of-s1)', 'var(--of-s2)', 'var(--of-s3)', 'var(--of-s4)'];
+const RING = ['var(--of-ring-1)', 'var(--of-ring-2)', 'var(--of-ring-3)', 'var(--of-ring-4)'];
+const UNLIT = ['var(--of-off-0)', 'var(--of-off-1)', 'var(--of-off-2)', 'var(--of-off-3)', 'var(--of-off-4)'];
+// The arrow (the owner's choice, 25 Dec 2026): it counts steps decided or left out, and only ever flies forward.
+const partsDone = (n) => P.stages.map((s) => { const d = Math.max(0, Math.min(n, s.count)); n -= d; return d / s.count; });
+const yinYang = (x, y, r, a, b) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${b}"/><path d="M${x} ${y - r}A${r} ${r} 0 0 0 ${x} ${y + r}A${r / 2} ${r / 2} 0 0 0 ${x} ${y}A${r / 2} ${r / 2} 0 0 1 ${x} ${y - r}" fill="${a}"/><circle cx="${x}" cy="${y - r / 2}" r="${r * 0.15}" fill="${b}"/><circle cx="${x}" cy="${y + r / 2}" r="${r * 0.15}" fill="${a}"/>`;
+function drawFlight(node, n, at) {
+  const total = all().length;
+  const low = node.dataset.fly === 'low'; // in the top row; larger on My offering and the closing screen
+  const W = node.clientWidth || 600;
+  const narrow = W < (low ? 480 : 560);
+  const small = low && narrow;
+  const s = low ? (narrow ? 0.46 : 0.6) : narrow ? 0.66 : 1;
+  const H = low ? 109 : Math.round(186 * s) + (narrow ? 14 : 0);
+  const done = partsDone(n).map((x) => x >= 1);
+  node.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  node.style.height = `${H}px`;
+  node.setAttribute('aria-label', `${n} of ${total} steps finished`);
+  const r = 70 * s;
+  const [tx, ty] = [W - r - (low ? 26 * s : 8), H / 2 + 4 * s];
+  const oy = small ? 10 : 0;
+  const a = [128 * s, 88 * s + oy];
+  const b = [tx - r * 0.93, ty - r * 0.36];
+  const c = [(a[0] + b[0]) / 2, low ? 0 : 4 * s];
+  const P2 = (t) => [0, 1].map((i) => (1 - t) ** 2 * a[i] + 2 * t * (1 - t) * c[i] + t * t * b[i]);
+  const path = (u, v) => Array.from({ length: 41 }, (_, i) => (i ? 'L' : 'M') + P2(u + (v - u) * i / 40).map((z) => z.toFixed(1))).join('');
+  const p = P2(at);
+  const q = [0, 1].map((i) => 2 * (1 - at) * (c[i] - a[i]) + 2 * at * (b[i] - c[i]));
+  const angle = Math.atan2(q[1], q[0]) * 180 / Math.PI * Math.min(1, at * 12);
+  const pull = at < 0.004;
+  const fly = 'var(--of-fly)';
+  const dot = (m, radius, on, i, w) => `<circle cx="${m[0].toFixed(1)}" cy="${m[1].toFixed(1)}" r="${radius}" fill="${on ? STAGE[i] : 'var(--color-bg)'}" stroke="${on ? STAGE[i] : 'var(--color-text-faint)'}" stroke-width="${w}"/>`;
+  let o = `<path d="${path(at, 1)}" fill="none" stroke="var(--color-border)" stroke-width="1.5"/>`;
+  if (at > 0.01) o += `<path d="${path(0, at)}" fill="none" stroke="${fly}" stroke-width="3" stroke-linecap="round" opacity=".45"/>`;
+  const ends = P.stages.slice(0, -1).map((x) => x.to);
+  for (let k = 1; k < total; k++) if (!ends.includes(k)) o += dot(P2(k / total), narrow ? 2.1 : low ? 2.8 : 3.6, k <= n, stageOf(k).number - 1, 1.3);
+  ends.forEach((k, i) => { o += dot(P2(k / total), small ? 4.2 : Math.max(5, 8 * s), done[i], i, small ? 1.6 : 2); });
+  o += `<g transform="translate(0 ${oy}) scale(${s})" fill="none" stroke="var(--color-text)" stroke-linecap="round" stroke-linejoin="round"><circle cx="55" cy="66" r="10.5" fill="var(--color-text)" stroke="none"/><path d="M52 88L50 126" stroke-width="17"/><path d="M50 128L34 172M51 128L70 172" stroke-width="9"/><path d="M52 88L100 88" stroke-width="7.5"/><path d="M50 88L26 92L${pull ? 66 : 48} ${pull ? 88 : 84}" stroke-width="7.5"/><path d="M92 38Q124 88 92 138" stroke="${fly}" stroke-width="5"/><path d="M92 38L${pull ? 66 : 92} 88L92 138" stroke-width="1.3"/></g>`;
+  if (n === total && at > 0.999) o += `<image href="/brand/destiny-badge.png" x="${tx - r - 7}" y="${ty - r - 7}" width="${2 * r + 14}" height="${2 * r + 14}"/>`;
+  else {
+    const ring = (i, off) => (done[i] ? RING[i] : UNLIT[off]);
+    o += `<circle cx="${tx + 5 * s}" cy="${ty + 2 * s}" r="${r}" fill="${done[0] ? 'var(--of-ring-edge)' : UNLIT[0]}"/><circle cx="${tx}" cy="${ty}" r="${r}" fill="${ring(0, 1)}"/><circle cx="${tx}" cy="${ty}" r="${r * 0.71}" fill="${ring(1, 2)}" stroke="var(--color-bg)" stroke-width="1.5"/>${yinYang(tx, ty, r * 0.42, ring(2, 3), ring(3, 4))}`;
+    o += `<g transform="translate(${p[0].toFixed(1)},${(p[1] - (low ? 10 : 17) * Math.min(1, at * 12)).toFixed(1)}) rotate(${angle.toFixed(1)}) scale(${s})"><path d="M-62 0H-10" stroke="${fly}" stroke-width="4.5"/><path d="M0 0L-17 -8L-12 0L-17 8Z" fill="${fly}"/><path d="M-44 0L-54 -9H-70L-61 0L-70 9H-54Z" fill="${fly}" opacity=".85"/></g>`;
+  }
+  node.innerHTML = o;
+}
+let air = -1; // where the arrow is now, 0 to 1
+let wing = 0;
+const flights = () => { for (const node of root.querySelectorAll('[data-fly]')) drawFlight(node, count(), Math.max(0, air)); };
+// On My offering: the arrow larger, and the four stages under it.
+const bigFlight = () => { const done = partsDone(count()); return `<div class="of-flight"><svg data-fly="big" role="img"></svg><div class="of-stages">${P.stages.map((s, i) => `<div data-stage="${s.number}" style="--of-part:${Math.round(done[i] * 100)}%"><i></i><b>${s.number}. ${e(s.title)}</b>${done[i] >= 1 ? 'Finished' : `${Math.round(done[i] * s.count)} of ${s.count} steps`}</div>`).join('')}</div></div>`; };
+function fly() {
+  const end = count() / all().length;
+  cancelAnimationFrame(wing);
+  if (!root.querySelector('[data-fly]')) return;
+  if (air < 0 || air >= end || matchMedia('(prefers-reduced-motion: reduce)').matches) { air = end; flights(); return; }
+  const from = air;
+  const start = performance.now();
+  const frame = (t) => {
+    const u = Math.min(1, Math.max(0, (t - start) / 700));
+    air = from + (end - from) * (1 - (1 - u) ** 3);
+    flights();
+    if (u < 1) wing = requestAnimationFrame(frame);
+  };
+  wing = requestAnimationFrame(frame);
+}
+
+// ---- The left: the steps in their stages ----
+function railView() {
+  const next = nextStep();
+  return `<nav class="of-panel of-rail" id="of-rail" aria-label="The ${all().length} steps">${P.stages.map((s) => {
+    const ids = stepsOf(s);
+    const show = V.fold[s.number];
+    const look = '<span class="of-o is-look" role="img" aria-label="Look again" title="Look again">!</span>';
+    const flags = show ? '' : `${ids.some(waits) ? wrote : ''}${ids.some((m) => mine(m).look) ? look : ''}`;
+    const head = `<h2 class="of-stage"${!show && stageOf(V.at) === s ? ' data-here' : ''} data-stage="${s.number}"><button type="button" data-fold="${s.number}" aria-expanded="${Boolean(show)}"><span class="of-stage-name"><span>${s.number}.</span> <span>${e(s.title)}${s.target ? `<small>Target: ${e(s.target)}</small>` : ''}</span></span>${flags}${chev}</button></h2>`;
+    if (!show) return head;
+    return `${head}<div class="of-group" data-stage="${s.number}">${s.mission ? `<button type="button" class="of-mission-open" data-mission="${s.number}" aria-expanded="${V.mission === s.number}">${flag}Your mission</button>` : ''}${ids.map((m) => {
+      const l = mine(m).look;
+      const d = choice(m);
+      const isNext = m === next && !l;
+      const tip = l ? 'Look again' : isNext ? 'Next' : '';
+      return `<button type="button" class="of-step" data-go="/step-${m}"${s.open ? '' : ' disabled'}${m === V.at ? ' aria-current="step"' : ''}><span class="of-o ${l ? 'is-look' : d ? 'is-done' : isNext ? 'is-next' : ''}"${tip ? ` title="${tip}"` : ''}>${l ? '!' : d ? '✓' : isNext ? rightArrow : m}</span><span>${e(nameOf(m))}${tip || d ? `<span class="of-vh">. ${tip || 'Decided'}</span>` : ''}</span>${waits(m) ? wrote : ''}</button>`;
+    }).join('')}</div>`;
+  }).join('')}</nav>`;
+}
+
+// ---- The middle: only the work of this step ----
+// A few short questions about the student, in the steps that have them (the step's `start`): with answers to tap, or words
+// of their own. Whether they want to be paid ('money') changes the words of a few steps.
+function aboutYou(questions) {
+  if (!questions.length) return '';
+  return `<section class="of-box of-about"><h3 class="of-hd">About you</h3>${questions.map((q) => {
+    const id = `of-about-${e(q.id)}`;
+    const hint = q.hint ? `<p class="of-hint" id="${id}-hint">${e(q.hint)}</p>` : '';
+    if (!q.tap) return `<label class="of-label" for="${id}">${e(q.question)}</label>${hint}<textarea id="${id}" data-about="${e(q.id)}" rows="2" maxlength="1000"${hint ? ` aria-describedby="${id}-hint"` : ''}>${e(P.me.answers[q.id])}</textarea>`;
+    const one = ([k, words]) => (q.id === 'money' ? `<button type="button" data-money="${e(k)}" aria-pressed="${P.me.money === k}">${e(words)}</button>`
+      : `<button type="button" data-tap="${e(q.id)}" data-words="${e(words)}" aria-pressed="${P.me.answers[q.id] === words}">${e(words)}</button>`);
+    return `<p class="of-label" id="${id}">${e(q.question)}</p>${hint}<div class="of-chips" role="group" aria-labelledby="${id}">${q.tap.map(one).join('')}</div>`;
+  }).join('')}</section>`;
+}
+
+function chartsView(n) {
+  const s = word(n);
+  const m = mine(n);
+  if (s.no_charts) return '<p>This one is your own practical call. Your charts don’t speak to it.</p>';
+  if (m.reading_state === 'none') return '<p>Your charts have nothing special to say here. This one is your own call.</p>';
+  if (!m.reading) {
+    const problem = reading.problem[n];
+    if (problem) return `<p role="alert">${e(problem.message)}</p>${problem.status === 409 ? '' : '<button type="button" class="of-btn" data-do="read">Try again</button>'}`;
+    if (!P.me.told) return '<p>Your Advisor will read your charts once you’ve read “What Daniel can see” above.</p>';
+    return `<div class="of-busy" role="status">${dots}Your Advisor is reading your charts. The first time, this can take a minute.</div>`;
+  }
+  const r = m.reading;
+  const open = V.deeper[n];
+  const ends = [['What this needs', r.needs], ['Watch out for', r.watch], ['Try this first', r.try]];
+  return `<div class="of-two"><div class="of-more"><small>More Aligned</small>${e(r.more)}</div><div class="of-less"><small>Less Aligned</small>${e(r.less)}</div></div>
+<button type="button" class="of-lk of-deeper-open" data-do="deeper" aria-expanded="${Boolean(open)}">${open ? 'Show less' : 'Go deeper'}</button>${open ? `<div class="of-deeper">${r.parts.map((part, i) => {
+    const on = V.part[`${n}.${i}`];
+    return `<div class="of-q"><button type="button" data-part="${i}" aria-expanded="${Boolean(on)}"><span><b>${e(part.question)}</b>${e(part.short)}</span>${chev}</button>${on ? `<p>${e(part.full)}</p><button type="button" class="of-lk" data-ask="${e(part.question)}">Ask my Advisor about this</button>` : ''}</div>`;
+  }).join('')}<dl>${ends.map(([t, x]) => `<div><dt>${t}</dt><dd>${e(x)}</dd></div>`).join('')}</dl></div>` : ''}`;
+}
+
+const when = (iso) => {
+  const d = new Date(iso);
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86_400_000);
+  const day = days === 0 ? 'today' : days === 1 ? 'yesterday' : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+  return `${day}, ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+};
+
+function choiceView(n) {
+  const s = word(n);
+  const m = mine(n);
+  const note = V.note?.n === n ? `<div class="of-note" role="status">${V.note.html}</div>` : '';
+  const next = n < all().at(-1) ? '<button type="button" class="of-btn" data-do="next">Next step</button>' : '';
+  if (s.agree) {
+    return `<section class="of-box of-main"><h3 class="of-hd">Your choice</h3><label class="of-tick"><input type="checkbox" id="of-agree"${has(n) ? ' checked disabled' : ''}><span>${e(s.agree)}</span></label><div class="of-row">${next}</div>${note}</section>`;
+  }
+  const older = list(P.choices[n]).slice(1);
+  const now = m.draft ?? (has(n) ? choice(n).text : '');
+  return `<section class="of-box of-main"><h3 class="of-hd">${e(s.label ?? 'Your choice')}</h3><div class="of-line"><label for="of-choice">${e(s.ask)}</label>${older.length ? `<button type="button" class="of-lk" data-do="history" aria-expanded="${V.history}">Earlier versions (${older.length})</button>` : ''}</div>
+${older.length && V.history ? `<div class="of-history">${older.map((x, k) => `<div><small>Replaced ${e(when(P.choices[n][k].at))}</small><p>${x.left_out ? 'Left out: not for me.' : lines(x.text)}</p>${x.left_out ? '' : `<button type="button" class="of-lk" data-again="${k + 1}">Use this again</button>`}</div>`).join('')}</div>` : ''}
+${s.pick ? `<div class="of-chips of-pick">${s.pick.map((f) => `<button type="button" data-pick="${e(f)}" aria-pressed="${now === `${f}.`}">${e(f)}</button>`).join('')}</div>` : ''}
+<textarea id="of-choice" rows="3" maxlength="4000">${e(now)}</textarea><label class="of-label" for="of-aside">What I set aside, and why</label><textarea id="of-aside" rows="2" maxlength="4000">${e(m.aside)}</textarea>
+<div class="of-row"><button type="button" class="of-btn of-go" data-do="save">${e(s.save_label ?? 'Save my choice')}</button>${next}</div>${choice(n) ? (has(n) ? '' : '<p class="of-quiet">You left this step out. Save a choice any time to bring it back.</p>') : '<button type="button" class="of-lk of-skip" data-do="skip">Not for me, leave this step out</button>'}${note}</section>`;
+}
+
+function stepView() {
+  const n = V.at;
+  const s = word(n);
+  const stage = stageOf(n);
+  const l = mine(n).look;
+  const teach = list(s.teach);
+  const long = teach.length > 2;
+  const first = n === all()[0] && !P.me.told;
+  return `<section class="of-mid" id="of-mid" data-stage="${stage.number}" aria-label="Step ${n}">
+${first ? `<div class="of-told"><p><b>What Daniel can see</b></p><p>${e(P.page.note)}</p><button type="button" class="of-btn" data-do="told">I’ve read this</button></div>` : ''}
+<h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>
+${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice here still fit?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}
+<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
+${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
+${aboutYou(list(s.start))}
+<section class="of-box"><h3 class="of-hd"><label for="of-notes">My own notes</label></h3><textarea id="of-notes" rows="3" maxlength="20000">${e(mine(n).notes)}</textarea></section>
+${choiceView(n)}</section>`;
+}
+
+// ---- The right: messages with Daniel, and Sovran Advisor ----
+const upArrow = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 13.2V3.2M3.6 7.4 8 3l4.4 4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const composer = (id, words, act, value) => `<div class="of-comp${id === 'todan' ? ' is-daniel' : ''}"><textarea id="of-${id}" rows="1" maxlength="4000" aria-label="${words}" placeholder="${words}">${e(value)}</textarea><div class="of-comp-foot"><button type="button" class="of-send" data-do="${act}" aria-label="Send" title="Send">${upArrow}</button></div></div>`;
+const bubble = (m, last) => `<div class="of-dm${m.from_daniel ? '' : ' is-mine'}"><small>${m.from_daniel ? 'Daniel' : 'You'}, ${e(when(m.at))}</small>${lines(m.body)}${m.wants_answer && last && m.from_daniel ? '<em>Daniel would like an answer</em>' : ''}</div>`;
+const thread = (n) => threadOf(n).map((m, i, them) => bubble(m, i === them.length - 1)).join('');
+
+const SOURCES = [['journal', 'Journal'], ['own', 'My notes on this step'], ['notes', 'Other notes'], ['chats', 'Other Advisor chats']];
+function logView(n) {
+  const talk = talks[n] ?? {};
+  const known = before(n).slice(-3);
+  const opening = word(n).opening || 'What feels clear to you here, and what doesn’t?';
+  const card = (w) => `<div class="of-msg of-words"><p>${lines(w.words)}</p><button type="button" class="of-btn" data-use="${e(w.id)}">Use these words</button></div>`;
+  const of = (id) => list(talk.words).filter((w) => w.message_id === id).map(card).join('');
+  const shown = new Set();
+  const messages = list(talk.messages).map((m) => {
+    if (m.role === 'user') return `<div class="of-msg is-mine">${lines(m.text)}</div>`;
+    shown.add(m.id);
+    return `${m.text.trim() ? `<div class="of-msg of-md">${markdown.render(m.text)}</div>` : ''}${of(m.id)}`;
+  }).join('');
+  const loose = list(talk.words).filter((w) => !shown.has(w.message_id)).map(card).join('');
+  return `<div class="of-msg">${known.length ? `<p>Before we start, here is what you have already decided that matters for this step:</p>${known.map((m) => `<p><b>${m}. ${e(nameOf(m))}:</b> ${lines(said(m))}</p>`).join('')}` : ''}<p>${e(opening)}</p></div>${messages}${loose}${talk.pending ? `<div class="of-msg is-mine">${lines(talk.pending)}</div>` : ''}${talk.live ? `<div class="of-msg of-md">${markdown.render(talk.live)}</div>` : ''}${talk.busy ? `<div class="of-msg of-working" role="status" aria-label="Sovran Advisor is writing">${dots}${talk.doing ? `<span>${e(talk.doing)}</span>` : ''}</div>` : ''}${talk.error ? `<p class="of-problem" role="alert">${e(talk.error)}</p>` : ''}`;
+}
+function advisorView() {
+  const n = V.at;
+  const isNew = fresh(n);
+  return `<section class="of-side" id="of-side" data-stage="${stageOf(n).number}" aria-label="Messages and Sovran Advisor">
+<div class="of-panel of-daniel"><button type="button" class="of-fold" data-do="daniel" aria-expanded="${V.daniel}"><span class="of-hd">Messages with Daniel</span>${isNew ? '<b>New</b>' : ''}${chev}</button>
+${V.daniel ? `<div class="of-daniel-open">${threadOf(n).length ? `<div class="of-thread" id="of-thread" tabindex="0" aria-label="Messages with Daniel on this step">${thread(n)}</div>` : ''}${composer('todan', 'Write to Daniel', 'write', boxes.daniel[n])}</div>` : ''}</div>
+<div class="of-panel of-advisor"><h2 class="of-hd">Sovran Advisor</h2>
+<div class="of-log" id="of-log" tabindex="0" role="log" aria-label="The talk about this step">${logView(n)}</div>
+${V.daniel ? '' : `<p class="of-look">It can also look in:</p><div class="of-chips">${SOURCES.map(([k, t]) => `<button type="button" data-source="${k}" aria-pressed="${P.me.sources[k]}">${P.me.sources[k] ? '✓ ' : ''}${t}</button>`).join('')}</div>`}
+${composer('say', 'Write to your Advisor', 'send', boxes.say[n])}</div></section>`;
+}
+
+// ---- The whole-page views ----
+// Shown once, before anything else.
+const firstView = () => {
+  const [head, ...rest] = String(P.page.mission ?? '').split(': ');
+  return `<section class="of-panel of-one is-open"><div class="of-in"><img class="of-badge" src="/brand/destiny-badge.png" alt=""><h2 class="of-mission">${rest.length ? `<span>${e(head)}:</span> <span>${e(rest.join(': '))}</span>` : e(head)}</h2>${P.page.serve ? `<p class="of-serve"><img src="/brand/destiny-arrow.png" alt=""><span>${lines(P.page.serve)}</span></p>` : ''}<button type="button" class="of-btn of-go" data-do="accept">I accept</button></div></section>`;
+};
+
+const title = () => (P.page.name_step && has(P.page.name_step) ? said(P.page.name_step) : 'My offering');
+const tools = '<div class="of-row of-tools"><button type="button" class="of-btn" data-do="print">Print</button><button type="button" class="of-btn" data-do="copy">Copy</button></div>';
+const mission = () => P.me.mission || P.page.mission;
+const offerCard = () => (list(P.page.card).length ? `<div class="of-card">${P.page.card.map(([label, ids]) => `<div><small>${e(label)}</small><p>${ids.filter(has).map((m) => lines(said(m))).join('<br>') || 'Not decided yet'}</p></div>`).join('')}</div>` : '');
+
+function shortView(stage) {
+  const words = P.me.texts?.[stage];
+  if (V.edit) return `<textarea id="of-short" rows="5" maxlength="4000" aria-label="Your offering as one short text">${e(words)}</textarea><div class="of-row"><button type="button" class="of-btn" data-do="keepshort">Keep these words</button></div>`;
+  if (words) return `<p class="of-big">${lines(words)}</p><div class="of-row"><button type="button" class="of-btn" data-do="editshort">Change the words</button><span>You can read it aloud on a live call, whenever you’re ready.</span></div>`;
+  if (short.problem) return `<p role="alert">${e(short.problem)}</p><div class="of-row"><button type="button" class="of-btn" data-do="shorten">Try again</button></div>`;
+  return `<div class="of-busy" role="status">${dots}Your Advisor is putting your choices together as one short text.</div>`;
+}
+
+function offeringView() {
+  const done = V.view === 'stage' ? P.stages[V.stage - 1] : null;
+  const next = done && P.stages[V.stage];
+  const again = done && P.page.mission_again === done.number;
+  const pause = !done ? '' : `<div class="of-pause"><h3 class="of-hd" data-stage="${done.number}">Stage ${done.number} is finished</h3><div id="of-shorttext">${shortView(done.number)}</div>
+${next ? `<div class="of-next" data-stage="${next.number}"><h3 class="of-hd">${next.mission ? `Your mission in Stage ${next.number}` : `Stage ${next.number}: ${e(next.title)}`}</h3><p>${next.mission ? e(next.mission) : 'This stage isn’t open yet. You’ll find it here as soon as it is.'}</p></div>${next.open ? `<div class="of-row"><button type="button" class="of-btn of-go" data-go="/step-${next.from}">Go on to Stage ${next.number}</button></div>` : ''}` : ''}
+${again ? `<div class="of-again"><p class="of-again-words">${e(mission())}</p><p>You’ve come more than halfway. Is this still your mission?</p>${V.ownMission ? `<textarea id="of-mine" rows="2" maxlength="600" aria-label="My mission in my own words">${e(P.me.mission === P.page.mission ? '' : P.me.mission)}</textarea>` : ''}<div class="of-row"><button type="button" class="of-btn" data-do="keepmission" aria-pressed="${P.me.mission === P.page.mission}">${P.me.mission === P.page.mission ? '✓ Kept' : 'Keep it'}</button><button type="button" class="of-btn" data-do="ownmission">Say it in my own words</button></div></div>` : ''}</div>`;
+  const sets = P.stages.map((s) => {
+    const ids = stepsOf(s);
+    const yes = ids.filter(choice);
+    const no = ids.filter((m) => !choice(m));
+    return `<details class="of-set" data-stage="${s.number}"${yes.length && !done ? ' open' : ''}><summary><span>${s.number}. ${e(s.title)}</span>${chev}</summary>${yes.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}${mine(m).look ? '<i>Look again</i>' : ''}</b><span>${lines(said(m))}</span></button>`).join('')}${no.length ? `<p class="of-tocome"><b>Still to come:</b> ${no.map((m) => e(nameOf(m))).join(' · ')}</p>` : ''}</details>`;
+  }).join('');
+  const aside = all().filter((m) => mine(m).aside?.trim());
+  return `<section class="of-panel of-one" id="of-one"><div class="of-in"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div>${bigFlight()}${pause}${offerCard()}<h3 class="of-sub">All my choices</h3>${sets}${aside.length ? `<details class="of-set is-plain"><summary><span>What I set aside</span>${chev}</summary>${aside.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}</b><span>${lines(mine(m).aside)}</span></button>`).join('')}</details>` : ''}</div></section>`;
+}
+
+function endView() {
+  const last = P.stages.at(-1).number;
+  const begin = list(P.page.begin_steps).filter(has);
+  const start = begin.length ? begin : all().filter(has).slice(0, 1);
+  const firstWords = (m) => list(P.choices[m]).filter((c) => !c.left_out).at(-1)?.text;
+  const finished = Math.max(...all().map((m) => Date.parse(P.choices[m]?.at(-1)?.at ?? 0)));
+  return `<section class="of-panel of-one" id="of-one"><div class="of-in of-end"><div class="of-arrived"><img src="/brand/destiny-badge.png" alt=""><div><h2 class="of-hd">Mission accomplished</h2><p>${e(mission())}</p></div></div><p class="of-quiet">Finished on ${new Date(finished).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+<div class="of-flight"><svg data-fly="big" role="img"></svg></div>
+<div class="of-sec"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div><div id="of-shorttext">${shortView(last)}</div></div>
+${start.length ? `<div class="of-sec"><h3 class="of-hd">What you wrote at the beginning</h3>${start.map((m) => `<p>${lines(firstWords(m))}</p>`).join('')}</div>` : ''}
+${P.page.closing ? `<div class="of-sec"><h3 class="of-hd">From Daniel</h3><p>${lines(P.page.closing)}</p></div>` : ''}
+<div class="of-sec"><p>You can share your offering with the group on a live call, whenever you’re ready.</p><div class="of-row"><button type="button" class="of-btn of-go" data-go="/offering">See my whole offering</button></div></div></div></section>`;
+}
+
+const messagesView = () => {
+  const ids = [...new Set(P.messages.map((m) => m.step))].sort((a, b) => a - b);
+  return `<section class="of-panel of-one" id="of-one"><div class="of-in"><div class="of-head"><h2>Messages with Daniel</h2></div>${ids.map((m) => `<div class="of-conv"><h3>Step ${m}. ${e(nameOf(m))}</h3><div>${thread(m)}</div><button type="button" class="of-lk" data-go="/step-${m}" data-daniel="1">Open this step</button></div>`).join('') || '<p class="of-sec">No messages yet. You can write to Daniel from any step.</p>'}</div></section>`;
+};
+
+const missionWindow = () => {
+  const s = P.stages.find((x) => x.number === V.mission);
+  return s ? `<div class="of-window" id="of-window" role="dialog" aria-label="Your mission in Stage ${s.number}" data-stage="${s.number}"><button type="button" class="of-x" data-do="shutmission" aria-label="Close">×</button><h3 class="of-hd">Your mission in Stage ${s.number}</h3><p>${e(s.mission)}</p></div>` : '';
+};
+
+// ---- Drawing ----
+function draw({ top = false, log = false } = {}) {
+  if (!root?.isConnected) return;
+  const kept = Object.fromEntries(['mid', 'rail', 'log', 'one', 'cols'].map((id) => [id, $(id)?.scrollTop]));
+  const field = root.contains(document.activeElement) && document.activeElement.id ? document.activeElement : null;
+  const cursor = field && 'selectionStart' in field && field.tagName === 'TEXTAREA' ? [field.id, field.selectionStart, field.selectionEnd] : field ? [field.id] : null;
+  const grip = (g, label) => `<div class="of-grip is-${g}" data-grip="${g}" role="separator" aria-orientation="vertical" aria-label="${label}" tabindex="0"></div>`;
+  const view = { first: firstView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
+  root.innerHTML = `${topBar()}${P.offline ? '<p class="of-offline" role="status">You’re offline. You can go on working; what you save goes to Daniel later.</p>' : ''}${view ? view() : `<div id="of-cols" class="of-cols${size.nl ? ' no-left' : ''}${size.nr ? ' no-right' : ''}">${railView()}${grip('l', 'Width of the steps')}${stepView()}${grip('r', 'Width of the Advisor')}${advisorView()}<i class="of-join" id="of-join"></i>${missionWindow()}</div>`}<div class="of-toast" id="of-toast" role="status" hidden></div>`;
+  fit();
+  fly();
+  if (!top) for (const [id, y] of Object.entries(kept)) if ($(id) && y !== undefined) $(id).scrollTop = y;
+  if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight;
+  if ($('log')) $('log').scrollTop = log ? $('log').scrollHeight : top ? 0 : kept.log ?? 0;
+  grow();
+  if (top) document.querySelector('.of-step[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest' });
+  if (cursor && !top) {
+    const again = document.getElementById(cursor[0]);
+    again?.focus({ preventScroll: true });
+    if (cursor.length > 1) again?.setSelectionRange?.(cursor[1], cursor[2]);
+  }
+  place();
+}
+function drawLog(n) {
+  if (V.at !== n || !$('log')) return;
+  const box = $('log');
+  const low = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  box.innerHTML = logView(n);
+  if (low) box.scrollTop = box.scrollHeight;
+  grow();
+}
+// A writing box is always as tall as its words; its arrow wakes up with the first one, and is Stop while an answer comes.
+function grow() {
+  for (const t of root.querySelectorAll('.of-comp textarea')) {
+    t.style.height = 'auto';
+    t.style.height = `${t.scrollHeight}px`;
+    const b = t.closest('.of-comp').querySelector('.of-send');
+    const busy = t.id === 'of-say' && talks[V.at]?.busy;
+    if (b.dataset.do !== (busy ? 'stop' : t.id === 'of-say' ? 'send' : 'write')) {
+      b.dataset.do = busy ? 'stop' : 'send';
+      b.innerHTML = busy ? '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor"/></svg>' : upArrow;
+      b.title = busy ? 'Stop' : 'Send';
+      b.setAttribute('aria-label', b.title);
+    }
+    b.disabled = !busy && !t.value.trim();
+  }
+}
+// The columns' widths, never wider than there is room for.
+function fit() {
+  const cols = $('cols');
+  if (!cols) return;
+  const w = cols.clientWidth;
+  size.l = Math.max(180, Math.min(size.l, 400));
+  if (!size.nr) size.r = Math.max(260, Math.min(size.r, w - (size.nl ? 0 : size.l) - 330));
+  cols.style.setProperty('--of-l', `${size.l}px`);
+  cols.style.setProperty('--of-r', `${size.r}px`);
+  place();
+}
+// The chosen step on the left runs into the middle: a piece in the same colour bridges the gap between the two columns.
+function place() {
+  const box = $('cols');
+  const join = $('join');
+  if (!box || !join) return;
+  const row = box.querySelector('.of-step[aria-current="step"], .of-stage[data-here]');
+  const b = box.getBoundingClientRect();
+  const m = $('mid').getBoundingClientRect();
+  const r = row?.getBoundingClientRect();
+  const c = $('rail').getBoundingClientRect();
+  const [x0, y0] = [b.left + box.clientLeft - box.scrollLeft, b.top + box.clientTop - box.scrollTop];
+  const top = r ? Math.max(r.top, c.top + 3, m.top + 10) : 0;
+  const bottom = r ? Math.min(r.bottom, c.bottom - 3, m.bottom - 10) : 0;
+  const ok = Boolean(r?.height) && bottom - top > 8 && m.left >= r.right - 1;
+  join.hidden = !ok;
+  if (ok) {
+    Object.assign(join.style, { left: `${r.right - x0 - 1}px`, top: `${top - y0}px`, width: `${m.left - r.right + 3}px`, height: `${bottom - top}px` });
+    join.dataset.stage = $('mid').dataset.stage;
+    box.querySelector('.of-grip.is-l')?.classList.toggle('is-low', Math.abs((top + bottom) / 2 - (b.top + b.height / 2)) < 50);
+  }
+  const k = box.querySelector('.of-mission-open[aria-expanded="true"]')?.getBoundingClientRect();
+  if ($('window') && k) {
+    const narrow = innerWidth <= 720;
+    Object.assign($('window').style, { left: `${narrow ? 8 : c.right - x0 - 26}px`, top: `${(narrow ? k.bottom + 4 : k.top - 14) - y0}px` });
+  }
+}
+
+// ---- What a step needs when it opens ----
+async function readCharts(n, again = false) {
+  const s = word(n);
+  const m = mine(n);
+  if (s.no_charts || s.agree || m.reading || m.reading_state === 'none' || reading.busy.has(n) || !P.me.told || (reading.problem[n] && !again)) return;
+  delete reading.problem[n];
+  reading.busy.add(n);
+  if (again && $('charts')) $('charts').innerHTML = chartsView(n);
+  try { await change(`steps/${n}/reading`, {}); } catch (err) { reading.problem[n] = { message: err.message, status: err.status }; }
+  reading.busy.delete(n);
+  if (V.view === 'step' && V.at === n && $('charts')) { $('charts').innerHTML = chartsView(n); place(); }
+}
+async function loadTalk(n) {
+  if (talks[n]?.busy) return;
+  try { talks[n] = { ...(await request('GET', `/api/offering/steps/${n}/talk`)), error: talks[n]?.error }; } catch { talks[n] ??= {}; }
+  drawLog(n);
+  if (talks[n].answering) setTimeout(() => loadTalk(n), 2000); // asked in another window, or before the page was opened again
+}
+async function ask() {
+  const n = V.at;
+  const words = $('say').value.trim();
+  const talk = (talks[n] ??= {});
+  if (!words || talk.busy) return;
+  await flush();
+  boxes.say[n] = '';
+  $('say').value = '';
+  Object.assign(talk, { pending: words, live: '', busy: true, doing: '', error: '' });
+  drawLog(n);
+  if ($('log')) $('log').scrollTop = $('log').scrollHeight;
+  try {
+    const res = await fetch(`/api/offering/steps/${n}/ask`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: words }) });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'Sovran Advisor could not answer.');
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let rest = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const got = (rest + value).split('\n');
+      rest = got.pop();
+      for (const line of got.filter(Boolean)) {
+        const event = JSON.parse(line);
+        if (event.type === 'text') { talk.live += event.text; talk.doing = ''; } else if (event.type === 'step') talk.doing = event.step.label ?? '';
+      }
+      drawLog(n);
+    }
+  } catch (err) {
+    talk.error = err instanceof TypeError ? 'The answer was cut off. Is Sovran Central still running?' : err.message;
+    boxes.say[n] = words;
+    if (V.at === n && $('say') && !$('say').value) $('say').value = words;
+  }
+  Object.assign(talk, { busy: false, pending: '', live: '' });
+  await loadTalk(n);
+}
+async function shorten(again = false) {
+  const stage = V.view === 'finished' ? P.stages.at(-1).number : V.stage;
+  if (P.me.texts?.[stage] || short.busy || (short.problem && !again)) return;
+  Object.assign(short, { busy: true, problem: '' });
+  if (again) draw();
+  try { await change(`stages/${stage}/text`, {}); } catch (err) { short.problem = err.message; }
+  short.busy = false;
+  if (['stage', 'finished'].includes(V.view)) draw();
+}
+async function seen(n) {
+  if (!fresh(n)) return;
+  try { await change(`steps/${n}/seen`); refreshOfferingCount(); } catch { /* it stays new, and is marked the next time */ }
+}
+const quiet = () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); V.listening = false; };
+
+// ---- What the buttons do ----
+const sent = () => (!P.send ? 'Saved.' : P.waiting ? 'Saved. It will go to Daniel as soon as you’re online.' : 'Saved, and sent to Daniel.');
+async function save(body) {
+  const n = V.at;
+  const first = !choice(n);
+  let result;
+  try { result = await change(`steps/${n}/choice`, body); } catch (err) { V.note = { n, html: e(err.message) }; draw(); return; }
+  if (result.finished) { V.note = null; navigate(`${HOME}/${result.finished === P.stages.length ? 'finished' : `stage-${result.finished}`}`); return; }
+  const hit = result.marked;
+  const one = hit.length === 1;
+  V.note = { n, html: body.left_out ? 'Left out. You can come back to it any time.'
+    : hit.length ? `${sent()} This may touch ${one ? 'a later choice' : `${hit.length} later choices`}: <b>${hit.map((m) => `${m}. ${e(nameOf(m))}`).join(' · ')}</b>. ${one ? 'It is' : 'They are'} marked with an orange ! on the left. Nothing in ${one ? 'it' : 'them'} was changed.`
+      : `${sent()} ${first && word(n).saved ? e(word(n).saved) : 'Every later step now knows this choice.'}` };
+  draw();
+  root.querySelector('.of-note')?.scrollIntoView({ block: 'nearest' });
+}
+function goNext() {
+  const n = all().find((m) => m > V.at);
+  if (!n) return;
+  const s = stageOf(n);
+  if (s.open) { navigate(`${HOME}/step-${n}`); return; }
+  V.note = { n: V.at, html: s.here ? `Stage ${s.number} opens when every step in the stage before it is decided or left out.` : `Stage ${s.number} isn’t open yet. You’ll find it here as soon as it is.` };
+  draw();
+  root.querySelector('.of-note')?.scrollIntoView({ block: 'nearest' });
+}
+const about = async (changes) => { Object.assign(P.me, changes); await flush(); try { take(await request('PUT', '/api/offering/me', changes)); } catch (err) { tell(err.message); } };
+const keepShort = async (words) => { const stage = V.view === 'finished' ? P.stages.at(-1).number : V.stage; try { take(await request('PUT', `/api/offering/stages/${stage}/text`, { text: words })); V.edit = false; } catch (err) { tell(err.message); } draw(); };
+const toChoice = () => { $('choice').closest('.of-box').scrollIntoView({ block: 'start' }); $('choice').focus({ preventScroll: true }); };
+
+const DO = {
+  left() { size.nl = !size.nl; keepSize(); draw(); },
+  right() { size.nr = !size.nr; keepSize(); draw(); },
+  async accept() { await about({ accepted: true }); navigate(`${HOME}/step-${all()[0]}`); },
+  async told() { await about({ told: true }); draw(); readCharts(V.at); },
+  more() { V.more[V.at] = !V.more[V.at]; draw(); if (!V.more[V.at]) $('mid').scrollTop = 0; },
+  deeper() { V.deeper[V.at] = !V.deeper[V.at]; draw(); },
+  read() { readCharts(V.at, true); },
+  listen() {
+    if (V.listening) { quiet(); draw(); return; }
+    speechSynthesis.cancel();
+    const words = new SpeechSynthesisUtterance(list(word(V.at).teach).join('\n\n'));
+    words.lang = 'en-US';
+    words.onend = words.onerror = () => { V.listening = false; draw(); };
+    V.listening = true;
+    speechSynthesis.speak(words);
+    draw();
+  },
+  history() { V.history = !V.history; draw(); },
+  next: goNext,
+  save() { save({ text: $('choice').value, aside: $('aside').value }); },
+  skip() { save({ left_out: true }); },
+  async fits() { try { await change(`steps/${V.at}/fits`); V.note = null; draw(); tell('Kept as it was.'); } catch (err) { tell(err.message); } },
+  async daniel() { V.daniel = !V.daniel; draw(); if (V.daniel) { await seen(V.at); draw(); } },
+  async write() {
+    const n = V.at;
+    const words = $('todan').value.trim();
+    if (!words) return;
+    try { await change(`steps/${n}/message`, { text: words }); boxes.daniel[n] = ''; } catch (err) { tell(err.message || 'Your message could not be sent. It is still in the box.'); return; }
+    draw();
+  },
+  send: ask,
+  stop() { request('POST', `/api/offering/steps/${V.at}/stop`, {}).catch(() => {}); },
+  shutmission() { const was = V.mission; V.mission = null; draw(); root.querySelector(`[data-mission="${was}"]`)?.focus({ preventScroll: true }); },
+  print() { window.print(); },
+  async copy() {
+    const words = `${title()}\n\n${all().filter(choice).map((m) => `${nameOf(m)}: ${said(m)}`).join('\n')}`;
+    try { await navigator.clipboard.writeText(words); tell('Copied.'); } catch { tell('It couldn’t be copied. Select the words and copy them instead.'); }
+  },
+  shorten() { shorten(true); },
+  editshort() { V.edit = true; draw(); $('short').focus(); },
+  keepshort() { keepShort($('short').value); },
+  async keepmission() { V.ownMission = false; await about({ mission: P.page.mission }); draw(); },
+  ownmission() { V.ownMission = true; draw(); $('mine').focus(); },
+};
+
+async function onClick(event) {
+  const b = event.target.closest('button');
+  if (V.mission !== null && !b && !event.target.closest('.of-window')) { DO.shutmission(); return; }
+  if (!b || !root.contains(b)) return;
+  const d = b.dataset;
+  const focusOn = (selector) => root.querySelector(selector)?.focus({ preventScroll: true });
+  if (d.mission) {
+    const was = V.mission;
+    V.mission = was === Number(d.mission) ? null : Number(d.mission);
+    draw();
+    focusOn(V.mission === null ? `[data-mission="${d.mission}"]` : '.of-x');
+    return;
+  }
+  if (V.mission !== null && d.do !== 'shutmission') V.mission = null;
+  if (d.do) {
+    await DO[d.do]();
+    if (document.activeElement === document.body) focusOn(`[data-do="${d.do}"]`);
+  } else if (d.go) { V.openDaniel = Boolean(d.daniel); navigate(HOME + d.go); }
+  else if (d.fold) { V.fold[d.fold] = !V.fold[d.fold]; draw(); focusOn(`[data-fold="${d.fold}"]`); }
+  else if (d.part) { const k = `${V.at}.${d.part}`; V.part[k] = !V.part[k]; draw(); focusOn(`[data-part="${d.part}"]`); }
+  else if (d.ask) {
+    boxes.say[V.at] = `My charts say something about this: “${d.ask}” What could that look like in my life?`;
+    size.nr = false;
+    draw();
+    $('say').focus();
+  } else if (d.source) { await about({ sources: { ...P.me.sources, [d.source]: !P.me.sources[d.source] } }); draw(); focusOn(`[data-source="${d.source}"]`); }
+  else if (d.money) { await about({ money: d.money }); draw(); focusOn(`[data-money="${d.money}"]`); }
+  else if (d.tap) { typedAnswer(d.tap, P.me.answers[d.tap] === d.words ? '' : d.words); draw(); focusOn(`[data-tap="${d.tap}"][data-words="${CSS.escape(d.words)}"]`); }
+  else if (d.pick) { typed(V.at, 'draft', `${d.pick}.`); draw(); focusOn(`[data-pick="${CSS.escape(d.pick)}"]`); }
+  else if (d.again) { typed(V.at, 'draft', P.choices[V.at][Number(d.again)].text); draw(); $('choice').focus({ preventScroll: true }); }
+  else if (d.use) { try { await change(`steps/${V.at}/words`, { id: d.use }); draw(); toChoice(); } catch (err) { tell(err.message); } }
+}
+function onInput({ target: t }) {
+  const value = t.value;
+  const key = { 'of-choice': 'draft', 'of-aside': 'aside', 'of-notes': 'notes' }[t.id];
+  if (key) typed(V.at, key, value);
+  if (t.dataset.about) typedAnswer(t.dataset.about, value);
+  if (t.id === 'of-mine') typedMe('mission', value.trim() ? value : null);
+  if (t.id === 'of-say') boxes.say[V.at] = value;
+  if (t.id === 'of-todan') boxes.daniel[V.at] = value;
+  if (t.closest('.of-comp')) grow();
+}
+function onKey(event) {
+  if (event.key === 'Escape' && V.mission !== null) { DO.shutmission(); return; }
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.target.closest('.of-comp textarea')) {
+    event.preventDefault();
+    const b = event.target.closest('.of-comp').querySelector('.of-send');
+    if (b.dataset.do !== 'stop') b.click();
+    return;
+  }
+  const g = event.target.dataset?.grip;
+  if (!g || !/^Arrow(Left|Right)$/.test(event.key)) return;
+  event.preventDefault();
+  size[g] += (event.key === 'ArrowRight' ? 1 : -1) * (g === 'l' ? 1 : -1) * 24;
+  fit();
+  keepSize();
+}
+function onGrip(event) {
+  const g = event.target.closest('.of-grip');
+  if (!g) return;
+  event.preventDefault();
+  const side = g.dataset.grip;
+  const [x0, w0] = [event.clientX, size[side]];
+  g.setPointerCapture(event.pointerId);
+  g.classList.add('is-on');
+  const move = (m) => { size[side] = w0 + (side === 'l' ? 1 : -1) * (m.clientX - x0); fit(); };
+  const up = () => { g.classList.remove('is-on'); g.removeEventListener('pointermove', move); keepSize(); };
+  g.addEventListener('pointermove', move);
+  g.addEventListener('pointerup', up, { once: true });
+  g.addEventListener('pointercancel', up, { once: true });
+}
+const here = () => Boolean(root?.isConnected && P);
+document.addEventListener('scroll', () => { if (here()) place(); }, true);
+window.addEventListener('resize', () => { if (here()) { fit(); flights(); } });
+window.addEventListener('pagehide', () => { if (P) flush(); });
+// Something new from Daniel, or a stage he opened: asked for while the window is in front.
+setInterval(async () => {
+  if (!here() || document.visibilityState !== 'visible') return;
+  try {
+    const was = JSON.stringify([P.messages, P.stages, P.words]);
+    take(await request('GET', '/api/offering'));
+    if (JSON.stringify([P.messages, P.stages, P.words]) !== was) draw();
+  } catch { /* the next time */ }
+}, LOOK_MS);
+
+// ---- Opening the page ----
+export async function showOffering(sub = '') {
+  document.title = 'Destiny Quest';
+  app.className = 'page offer-page';
+  onLeave(async () => { quiet(); await flush(); });
+  const from = location.pathname;
+  if (!here()) {
+    root = document.createElement('div');
+    root.className = 'of-root';
+    root.innerHTML = `<div class="of-panel of-one"><div class="of-in of-busy" role="status">${dots}</div></div>`;
+    root.addEventListener('click', onClick);
+    root.addEventListener('input', onInput);
+    root.addEventListener('keydown', onKey);
+    root.addEventListener('pointerdown', onGrip);
+    root.addEventListener('change', (event) => { if (event.target.id === 'of-agree' && event.target.checked) save({ text: word(V.at).agree }); });
+    screen.replaceChildren(root);
+    P = null;
+    let page = null;
+    let problem = '';
+    try { page = await request('GET', '/api/offering'); } catch (err) { problem = err.message; }
+    if (location.pathname !== from) return;
+    if (!page?.open) {
+      root.innerHTML = `<div class="of-panel of-one"><div class="of-in"><h1 class="of-closed">Destiny Quest</h1><p>${e(problem || (page?.offline ? 'You’re offline, and the Destiny Quest hasn’t been opened on this computer before. Try again when you’re online.' : 'The Destiny Quest isn’t open yet. It will appear in your sidebar when it is.'))}</p></div></div>`;
+      return;
+    }
+    take(page);
+  }
+  const asked = String(sub ?? '');
+  const total = all().length;
+  const number = Number(asked.match(/-(\d+)$/)?.[1]);
+  V.note = null;
+  V.history = false;
+  V.mission = null;
+  V.edit = false;
+  V.listening = false;
+  if (new URLSearchParams(location.search).has('messages')) V.openDaniel = true; // from an alert
+  if ((asked === 'messages' || V.openDaniel) && root.childElementCount > 1) try { take(await request('GET', '/api/offering')); } catch { /* what is here */ }
+  if (!P.me.accepted) V.view = 'first';
+  else if (asked === 'offering' || asked === 'messages') V.view = asked;
+  else if (asked === 'finished' && count() === total) V.view = 'finished';
+  else if (/^stage-/.test(asked) && P.stages[number - 1] && stepsOf(P.stages[number - 1]).every(choice)) { V.view = 'stage'; V.stage = number; }
+  else {
+    const goOn = nextStep() ?? all().filter((n) => stageOf(n).open).at(-1);
+    const want = /^step-/.test(asked) && all().includes(number) ? number : goOn;
+    const n = stageOf(want).open ? want : goOn;
+    const was = stageOf(V.at);
+    V.view = 'step';
+    if (stageOf(n) !== was) V.fold[was.number] = false;
+    V.at = n;
+    V.fold[stageOf(n).number] = true;
+    V.daniel = Boolean(V.openDaniel);
+    if (V.openDaniel) size.nr = false;
+    V.openDaniel = false;
+    if (`${HOME}/step-${n}` !== location.pathname) history.replaceState(null, '', `${HOME}/step-${n}`);
+  }
+  short.problem = '';
+  draw({ top: true });
+  if (V.view === 'step') {
+    const n = V.at;
+    if (innerWidth <= 720 && asked) $(V.daniel ? 'side' : 'mid').scrollIntoView();
+    loadTalk(n);
+    readCharts(n);
+    if (V.daniel) { await seen(n); draw(); }
+  }
+  if (V.view === 'messages') { for (const n of all().filter(fresh)) await seen(n); }
+  if (['stage', 'finished'].includes(V.view)) shorten();
+}

@@ -31,6 +31,8 @@ const sections = [
   // Quest and Group Circle have their own section under the others, with a thin line above (2026-11-23, the owner's wish).
   // The Sovran Quest page (quest.js, public/quest.js; module quest): your group's weeks, there while you are in a Quest group.
   { name: 'Quest', quest: true, href: '/quest', icon: 'quest-expressive', more: true, module: 'quest', owns: (path) => /^\/quest(\/|$)/.test(path) },
+  // Destiny Quest: Your Offering Unfolds (offering.js, public/offering.js; module offering): there once Daniel has opened it for you.
+  { name: 'Destiny Quest', quest: true, href: '/destiny-quest', icon: 'destiny-badge', more: true, module: 'offering', owns: (path) => /^\/destiny-quest(\/|$)/.test(path) },
   // Group Circle (group-feed.js, public/group.js; module group, on in a new install): your Quest group's Announcements and Circle.
   { name: 'Group Circle', quest: true, href: '/group', icon: 'group', more: true, module: 'group', owns: (path) => /^\/group(\/|$)/.test(path) },
   // The course's own page online (course.js), in a new tab; there while the module is on and an address is known.
@@ -49,7 +51,8 @@ const sidebar = document.getElementById('sidebar');
 const inboxCount = el('span', { class: 'sidebar-count', hidden: true });
 const groupCount = el('span', { class: 'sidebar-count', hidden: true });
 const helpCount = el('span', { class: 'sidebar-count', hidden: true });
-const countFor = { Inbox: inboxCount, 'Group Circle': groupCount, Help: helpCount };
+const offeringCount = el('span', { class: 'sidebar-count', hidden: true });
+const countFor = { Inbox: inboxCount, 'Group Circle': groupCount, Help: helpCount, 'Destiny Quest': offeringCount };
 const sectionLinks = sections.map((section) => el('a', { class: section.more ? 'sidebar-link in-more' : 'sidebar-link', href: section.href, 'data-section': section.name },
   icon(section.icon), el('span', {}, section.name), countFor[section.name] ?? null));
 // More (a phone only): a small menu above the bar with the sections that don't fit.
@@ -63,13 +66,14 @@ function showModuleSections() {
   for (const link of [...sectionLinks, ...moreMenu.querySelectorAll('.more-link')]) {
     const module = sectionOf(link.dataset.section)?.module;
     // module: one module, or a list of which any one being on is enough
-    if (module) link.hidden = ![module].flat().some(moduleOn) || (sectionOf(link.dataset.section)?.external && !courseUrl) || (module === 'quest' && !inQuestGroup);
+    if (module) link.hidden = ![module].flat().some(moduleOn) || (sectionOf(link.dataset.section)?.external && !courseUrl) || (module === 'quest' && !inQuestGroup) || (module === 'offering' && !offeringOpen);
   }
   if (layoutReady) tidyLines(); // a line between two hidden sections goes too
 }
 let layoutReady = false;
 // Quest shows only while you are in a Quest group (refreshGroupCount asks; 2026-11-23): so it is there for SQ01 by itself.
 let inQuestGroup = false;
+let offeringOpen = false; // Destiny Quest shows once it is open for this student (refreshOfferingCount asks)
 // The Course link's address comes from the app (GET /api/course); Settings tells the sidebar when it changes.
 let courseUrl = '';
 export async function loadCourse() {
@@ -373,6 +377,22 @@ export async function refreshGroupCount() {
 setTimeout(refreshGroupCount, 1500);
 setInterval(() => { if (document.visibilityState === 'visible') refreshGroupCount(); }, 120_000);
 onModulesChanged(refreshGroupCount);
+
+// Destiny Quest: is it open for you, and how many messages from Daniel you haven't opened. Asked like the counts above, and
+// by the page when a message was read.
+export async function refreshOfferingCount() {
+  if (!moduleOn('offering')) { offeringCount.hidden = true; return; }
+  try {
+    const { open, unread } = await request('GET', '/api/offering/state');
+    if (Boolean(open) !== offeringOpen) { offeringOpen = Boolean(open); showModuleSections(); }
+    offeringCount.textContent = unread ? String(unread) : '';
+    offeringCount.hidden = !unread;
+    offeringCount.setAttribute('aria-label', `${unread} new`);
+  } catch { offeringCount.hidden = true; }
+}
+setTimeout(refreshOfferingCount, 400);
+setInterval(() => { if (document.visibilityState === 'visible') refreshOfferingCount(); }, 120_000);
+onModulesChanged(refreshOfferingCount);
 
 // Help: how many of Daniel's replies to what you told him are still unread (2026-11-24). Asked when the app opens, every
 // two minutes while the window is in front, and by the Help page once it has shown them.

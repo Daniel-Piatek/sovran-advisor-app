@@ -70,7 +70,10 @@ notes, and an AI assistant that knows them, all on your own computer.
     went wrong, under Daniel's own account;
   - what you post in **Group Circle**, which your Quest group sees too;
   - your **Sovran Quest** progress: the lessons you watched to the end, the homework you marked Done,
-    and your practice ticks (never what you wrote).
+    and your practice ticks (never what you wrote);
+  - in the **Destiny Quest**, once it opens for you: each choice you save, what your charts say about each step, and
+    what you write to him there. Your own notes, what you set aside and your talks with Sovran Advisor stay with you. If
+    you'd rather he didn't see your choices, tell him: he switches it off for you, and what he had of them is deleted.
 
   With a Sovran Library key, the assistant searches Daniel's library for you. A search can carry a
   few of your own words, for example from your question or from a note. Your notes themselves are

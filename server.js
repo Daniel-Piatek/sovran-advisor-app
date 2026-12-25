@@ -111,6 +111,8 @@ import { listDocs, readDoc } from './docs.js';
 import { listReports, readReport, reportFile, useReports, reportsOn } from './reports.js';
 import * as group from './group-feed.js';
 import { useQuest, questOn, questPage, startWork, setDone, setTick, setFilm, setTranscriptMarks, changeTranscriptMark, readTranscript, readLesson, cloudWeeks } from './quest.js';
+import { useOffering, offeringOn, offeringPage, keptOffering, offeringState, newMessageAlerts, getStep, keptPage, setAbout, setStep, saveChoice, stillFits, writeToDaniel, seenMessages, chartReading, stepChat, stepTalk, useWords as useOfferedWords, sendSoon as sendOffering, shortText, setShortText } from './offering.js';
+import { stepContext } from './offering-advisor.js';
 import { takeAlerts, alertSwitches, setAlertSwitch } from './alerts.js';
 import { tellDaniel, listTells, markTell, tellOn, appVersion, replyOnTell, myTells, unreadTells, seenTell, askClaude } from './tell-daniel.js';
 import { listMarksWithAsks, addMark, changeMark, removeMark, restoreMark, getMark, setMarkConversation, askNote } from './report-marks.js';
@@ -169,6 +171,8 @@ export function startServer({
   // (group-feed.js questWeeks, with your library key), kept here for when this computer is offline.
   useQuest({ weeks: (base) => cloudWeeks(base, (d) => group.questWeeks(d), { everyMs: questEvery }), transcript: (base, w) => group.questTranscript(base, w.number), lessons: (base, w) => group.questLessons(base, w.number), guide: false,
     cloud: (base, body) => group.askCloud(base, body) });
+  // Destiny Quest: Your Offering Unfolds (offering.js): its words, and which stage is open, from the Sovran cloud too.
+  useOffering({ cloud: (base, body) => group.askCloud(base, body), everyMs: questEvery });
   useReports({ dir: path.join(dataDir, 'reports') }); // Reports (reports.js): made-up reports here only without a library key (tests, demo)
   settleAnswers(db);
   settleImports(db);
@@ -1246,6 +1250,7 @@ export function startServer({
         dataDir, ...ai(), send: line, mcp: { url: mcpUrl, secret: mcpSecret }, context: input.context ?? null, library: libraryServer(db), libraryGuide: guideNow,
         // which side won a clash since it last heard (Writing 5), and the pages named with [[ ]] (chat-pages.js)
         notes: [...takeClashNotes(db), ...pagesNamed(db, input.text, input.pages ?? [])],
+        offer: stepContext(db, id), // a chat that began in a step of Your Offering Unfolds stays in that step's hands here too
         pick: moduleOn(db, 'ai-pick') ? getPick(db, id, ai().provider) : null, // the model and effort chosen for this chat (ai-pick.js)
       });
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache' });
@@ -1817,11 +1822,16 @@ export function startServer({
     // Alerts (alerts.js): what is new since the page last asked, ready to show as a Mac or Windows alert, and their switches.
     //   GET    /api/alerts                       { items: [{ id, kind, title, body, path }] }, each said once
     //   GET    /api/alerts/settings              { kinds: [{ id, label, on }] }; PUT { id, on }
-    if (url.pathname === '/api/alerts' && req.method === 'GET') return sendJson(res, 200, await takeAlerts(db, { addToInbox: (text) => createCapture(db, { body: text }) }));
+    if (url.pathname === '/api/alerts' && req.method === 'GET') {
+      const { items } = await takeAlerts(db, { addToInbox: (text) => createCapture(db, { body: text }) });
+      const offering = newMessageAlerts(db); // marked said also while the switch is off
+      return sendJson(res, 200, { items: [...items, ...(alertSwitches(db).find((k) => k.id === 'offering')?.on ? offering : [])] });
+    }
     if (url.pathname === '/api/alerts/settings') {
+      const shown = (kinds) => ({ kinds: kinds.filter((k) => k.id !== 'offering' || keptPage(db).open) }); // the Destiny Quest's once it is open
       try {
-        if (req.method === 'GET') return sendJson(res, 200, { kinds: alertSwitches(db) });
-        if (req.method === 'PUT') return sendJson(res, 200, { kinds: setAlertSwitch(db, await readJson(req)) });
+        if (req.method === 'GET') return sendJson(res, 200, shown(alertSwitches(db)));
+        if (req.method === 'PUT') return sendJson(res, 200, shown(setAlertSwitch(db, await readJson(req))));
         return sendJson(res, 405, { error: 'Method not allowed' });
       } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message }); throw err; }
     }
@@ -1934,6 +1944,57 @@ export function startServer({
         if (hit && hit[2] && req.method === 'DELETE') return sendJson(res, 200, { marks: changeTranscriptMark(db, hit[1], { op: 'remove', id: hit[2] }) });
         return sendJson(res, 404, { error: 'Not found' });
       } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message, code: err.code }); throw err; }
+    }
+    // Destiny Quest: Your Offering Unfolds (module offering, offering.js): the 33 steps of a student's own offering.
+    //   GET  /api/offering/state                     { open, unread }: for the sidebar
+    //   GET  /api/offering                           the page: { open, stages, words, choices, steps, me, messages, waiting, offline }
+    //   Whatever changes something answers with { page }, or the page itself (me, text): what this computer now has.
+    //   PUT  /api/offering/me                        { money?, answers? (their words, by the id of a step's start question), sources?, accepted?, told?, mission? }
+    //   PUT  /api/offering/steps/:n                  { notes?, aside?, draft? }: kept as they type
+    //   POST /api/offering/steps/:n/choice           { text, aside } or { left_out: true } → { first, marked, finished }
+    //   POST /api/offering/steps/:n/fits             an earlier choice changed and this one still fits
+    //   POST /api/offering/steps/:n/reading          { again? }: what their charts say, written by their own AI the first time
+    //   GET  /api/offering/steps/:n/talk             the talk with Sovran Advisor and the words it offered
+    //   POST /api/offering/steps/:n/ask              { text }: the answer streams back as lines of JSON, like a chat's
+    //   POST /api/offering/steps/:n/stop             stops the answer under way
+    //   POST /api/offering/steps/:n/words            { id }: Use these words
+    //   POST /api/offering/steps/:n/message          { text }: to Daniel;  POST …/seen: his messages here were opened
+    //   POST /api/offering/stages/:n/text            the short text of a finished stage;  PUT { text }: in their own words
+    if (url.pathname === '/api/offering' || url.pathname.startsWith('/api/offering/')) {
+      if (!offeringOn(db)) return sendJson(res, 409, { error: 'Destiny Quest is switched off in Settings › Modules.' });
+      try {
+        const read = req.method === 'GET';
+        if (url.pathname === '/api/offering/state' && read) return sendJson(res, 200, await offeringState(db));
+        if (url.pathname === '/api/offering' && read) return sendJson(res, 200, await offeringPage(db));
+        if (url.pathname === '/api/offering/me' && req.method === 'PUT') { setAbout(db, await readJson(req)); return sendJson(res, 200, keptOffering(db)); }
+        const stage = url.pathname.match(/^\/api\/offering\/stages\/(\d+)\/text$/);
+        if (stage && req.method === 'POST') { await readJson(req); await shortText(db, stage[1], { ai, dataDir }); return sendJson(res, 200, keptOffering(db)); }
+        if (stage && req.method === 'PUT') { setShortText(db, Number(stage[1]), (await readJson(req)).text); return sendJson(res, 200, keptOffering(db)); }
+        const [, n, part] = url.pathname.match(/^\/api\/offering\/steps\/(\d+)(?:\/(choice|fits|reading|talk|ask|stop|words|message|seen))?$/) ?? [];
+        if (n && !part && req.method === 'PUT') return sendJson(res, 200, setStep(db, n, await readJson(req)));
+        if (part === 'talk' && read) return sendJson(res, 200, stepTalk(db, n));
+        if (n && part && part !== 'talk' && req.method === 'POST') {
+          const input = await readJson(req);
+          const changed = { choice: () => saveChoice(db, n, input), fits: () => stillFits(db, n), reading: () => chartReading(db, n, { ai, dataDir, again: input.again === true }),
+            words: () => useOfferedWords(db, n, input.id), message: () => writeToDaniel(db, n, input), seen: () => seenMessages(db, n) }[part];
+          if (changed) { const result = await changed(); if (part === 'choice' || part === 'message') await sendOffering(db); return sendJson(res, part === 'message' ? 201 : 200, { ...(part === 'choice' ? result : {}), page: keptOffering(db) }); }
+          if (part === 'stop') return sendJson(res, 200, { stopped: stopAnswer(getStep(db, n).conversation_id) });
+          const problem = checkMessageInput({ text: input?.text });
+          if (problem) return sendJson(res, 400, { error: problem });
+          const chat = stepChat(db, n, dataDir);
+          if (isAnswering(chat)) return sendJson(res, 409, { error: 'Sovran Advisor is still answering here.' });
+          const line = (event) => { if (!res.writableEnded) res.write(`${JSON.stringify(event)}\n`); };
+          const guideNow = await libraryGuide({ key: libraryKey(db), dataDir, fetchGuide });
+          const answered = sendMessage(db, chat, input.text, {
+            dataDir, ...ai(), send: line, mcp: { url: mcpUrl, secret: mcpSecret }, library: libraryServer(db), libraryGuide: guideNow, offer: stepContext(db, chat),
+            pick: moduleOn(db, 'ai-pick') ? getPick(db, chat, ai().provider) : null,
+          });
+          res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache' });
+          await answered;
+          return res.end();
+        }
+        return sendJson(res, 404, { error: 'Not found' });
+      } catch (err) { if (err.status && !res.headersSent) return sendJson(res, err.status, { error: err.message, code: err.code }); throw err; }
     }
     // Tell Daniel (module tell, tell-daniel.js): let Daniel know about a problem or a question, with what it was about.
     //   GET   /api/tell/version   this app's version, as it goes with a report: { version }
@@ -2058,14 +2119,16 @@ export function startServer({
       return doc ? sendJson(res, 200, doc) : sendJson(res, 404, { error: 'There is no such help page, or Help pages is switched off.' });
     }
     if (url.pathname === '/api/modules') {
-      if (req.method === 'GET') return sendJson(res, 200, listModules(db));
+      // Destiny Quest is not listed until the Sovran cloud has opened it for this student.
+      const listed = (all) => all.map((m) => (m.id === 'offering' && !keptPage(db).open ? { ...m, hidden: true } : m));
+      if (req.method === 'GET') return sendJson(res, 200, listed(listModules(db)));
       if (req.method === 'PATCH') {
         const input = await readJson(req);
         const problem = checkModuleInput(input);
         if (problem) return sendJson(res, 400, { error: problem });
         const modules = setModule(db, input.id, input.on);
         if (input.id === 'phone-drop' && !input.on) unlinkPhone(db, { fetcher: phoneDropFetch }).catch(() => {}); // the box in the cloud goes too
-        return sendJson(res, 200, modules);
+        return sendJson(res, 200, listed(modules));
       }
       return sendJson(res, 405, { error: 'Method not allowed' });
     }

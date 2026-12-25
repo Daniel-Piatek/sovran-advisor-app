@@ -1,0 +1,26 @@
+---
+title: Destiny Quest
+module: offering
+paths: ^/destiny-quest(/(step-\d+|stage-\d+|offering|messages|finished))?$
+---
+The Destiny Quest is where **Your Offering Unfolds**: 33 steps, one decision at a time, from your first idea to the first people you invite. It appears in your sidebar once Daniel opens it for your group.
+
+## How you use it
+
+- The steps are on the left, in four stages. A **✓** is a step you've decided, the **arrow** is your next one, and an orange **!** means an earlier choice changed, so look at this one again. The arrow at the top flies one dot further with each step.
+- The middle holds only the step you're on: **What this step is** (**Read on** for all of it, **Listen** to have it read aloud), **What your charts say** (**Go deeper** for more), **My own notes**, and **Your choice**.
+- **Sovran Advisor** on the right knows the step, what your charts say about it and every choice you've made. Just answer its question. When it offers you words, **Use these words** puts them in the box; the other ideas go under **What I set aside**. Change anything you like, then **Save my choice**.
+- **It can also look in** lets it read your journal, your notes or your other chats. Click one to switch it on or off.
+- A step doesn't fit? **Not for me, leave this step out**. You can come back to it any time.
+- Changed your mind? Change the words and save again. Nothing is lost: **Earlier versions** keeps every one, and later steps your change may touch get the orange **!**.
+- **Messages with Daniel** is above the Advisor: write to him about this step, and read what he writes to you. **All messages** at the top shows them all.
+- **My offering** shows everything you've decided on one page. You can **Print** it or **Copy** it.
+- A stage is finished when every step in it has a choice or is left out. The next stage then opens, once Daniel has opened it for the group.
+
+## What Daniel can see
+
+Each choice you save, what your charts say about each step, and what you write to him here. Never your own notes, what you set aside, your talks with Sovran Advisor or your journal. If you'd rather he didn't see your choices, tell him and he switches it off for you.
+
+## How it works
+
+This is the module `offering` (Settings › Modules). `offering.js` keeps everything on this computer: every version of a choice in `offer_choices`, the step's notes, draft, set aside and chart reading in `offer_steps`, the words the Advisor offered in `offer_words`, and the rest in settings rows `offer.*`. The page is `public/offering.js` with `public/offering.css`. The steps' words, and which stage is open, come from the Sovran cloud with your Sovran Library key and are kept here for when you're offline; a choice saved offline goes up later. The talk in a step is one of Sovran Advisor's own chats with the step added to it (`offering-advisor.js`), so your own Claude or ChatGPT answers. It writes your chart reading too, once, from the parts of your own readings the Library hands over for that step.
