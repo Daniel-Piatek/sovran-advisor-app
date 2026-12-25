@@ -91,6 +91,9 @@ function onePiece(week, piece) {
   return { n, homework };
 }
 
+// The name the guide gave a piece ("My Life Story", 2026-12-26, the owner's wish: a chat's name says what is in it), or none.
+const nameOf = (h) => (typeof h?.name === 'string' ? h.name.replace(/\s+/g, ' ').trim().slice(0, 60) : '');
+
 // The links to what was started from one piece: entries and chats still there, oldest first.
 export function workOf(db, key, piece) {
   const rows = db.prepare('SELECT kind, item_id, created_at FROM quest_work WHERE week_key = ? AND piece = ? AND deleted_at IS NULL ORDER BY created_at, rowid').all(key, piece);
@@ -315,7 +318,7 @@ export async function questPage(db) {
           return { piece: i + 1, text: h.text, plain: plainWords(String(h.text ?? '')), where: [...WHERE, 'report', 'life'].includes(h.where) ? h.where : 'elsewhere', picture: typeof h.picture === 'string' ? h.picture : '',
             // A line or two on how to do it, and its "How to do it" film, as a daily practice has them (2026-12-20).
             how: typeof h.how === 'string' ? h.how : '', ...(h.how_film && typeof h.how_film === 'object' ? { how_film: h.how_film } : {}),
-            label: labelOf(w.number, i + 1), done, work, ...standing(done, work) };
+            label: labelOf(w.number, i + 1), name: nameOf(h), done, work, ...standing(done, work) };
         }),
       };
     }),
@@ -323,12 +326,21 @@ export async function questPage(db) {
 }
 
 // "Start in my journal" or "Start with Sovran Advisor": an ordinary journal entry (today, the homework at the top) or a
-// new chat, named with the piece's label, and the link kept here. → { kind, id, href, draft? }
+// new chat, named with the piece's label, and the link kept here. A piece with a name of its own names its entry or chat
+// so, and has only one: started again, the one already there opens, with the words to send only while the chat is still
+// empty (2026-12-26). → { kind, id, href, draft? }
 export async function startWork(db, number, piece, kind, { dataDir } = {}) {
   const week = await oneWeek(db, number);
   const { n, homework } = onePiece(week, piece);
   if (kind !== 'entry' && kind !== 'chat') throw fail(400, 'Start in the journal or with Sovran Advisor.');
-  const label = labelOf(week.number, n);
+  const name = nameOf(homework);
+  const label = name || labelOf(week.number, n);
+  const draft = `I'm working on this week's homework (${label}): “${plainWords(String(homework.text)).replace(/\s*\n\s*/g, ' ')}”\n\n`;
+  const before = name ? workOf(db, weekKey(week.group, week.number), n).filter((x) => x.kind === kind).at(-1) : null;
+  if (before) {
+    const empty = kind === 'chat' && !db.prepare('SELECT 1 FROM chat_messages WHERE conversation_id = ?').get(before.id);
+    return { kind, id: before.id, href: before.href, ...(empty ? { draft } : {}) };
+  }
   let item;
   if (kind === 'entry') {
     const quoted = String(homework.text).split('\n').map((line) => `> ${line}`).join('\n');
@@ -342,7 +354,7 @@ export async function startWork(db, number, piece, kind, { dataDir } = {}) {
     .run(randomUUID(), time, time, weekKey(week.group, week.number), n, kind, item.id);
   return kind === 'entry'
     ? { kind, id: item.id, href: `/journal/entries/${item.id}` }
-    : { kind, id: item.id, href: `/assistant/${item.id}`, draft: `I'm working on this week's homework (${label}): “${plainWords(String(homework.text)).replace(/\s*\n\s*/g, ' ')}”\n\n` };
+    : { kind, id: item.id, href: `/assistant/${item.id}`, draft };
 }
 
 // The private Done on one piece.

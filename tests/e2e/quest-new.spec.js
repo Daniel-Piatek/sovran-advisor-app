@@ -119,6 +119,21 @@ test.describe('the new Quest on the computer', () => {
     expect(errors).toEqual([]);
   });
 
+  test('this week: a card with a name starts one chat called by it, and then goes on with it (26 Dec 2026)', async ({ page }) => {
+    const errors = errorsOf(page);
+    useQuest({ weeks: async () => [WEEKS[0], { ...WEEKS[1], homework: [{ text: 'Tell your story.', where: 'advisor', name: 'My Life Story' }] }], guide: false });
+    await page.goto(`${app.url}/quest/week-1/homework`);
+    const card = page.locator('.qd-card').first();
+    await card.getByRole('button', { name: 'Ask Sovran Advisor ›' }).click();
+    await expect(page).toHaveURL(/\/assistant\/[0-9a-f-]{36}$/);
+    const chat = page.url();
+    await page.goto(`${app.url}/quest/week-1/homework`);
+    await card.getByRole('button', { name: 'Go on with My Life Story ›' }).click();
+    await expect(page).toHaveURL(chat);
+    await expect(page.locator('textarea').filter({ visible: true }).first()).toHaveValue(/My Life Story.*Tell your story\./);
+    expect(errors).toEqual([]);
+  });
+
   test('this week: Done is kept', async ({ page }) => {
     const errors = errorsOf(page);
     await page.goto(`${app.url}/quest/week-1/homework`);
