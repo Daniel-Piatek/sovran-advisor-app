@@ -123,16 +123,24 @@ function tell(words) {
 }
 
 // ---- The top: the badge and Destiny Quest, the arrow with the page's name under it, the two buttons ----
+// Under the page's name: the stage you are in, in its colour, and how many steps are decided.
+function decidedLine() {
+  const n = count();
+  const total = all().length;
+  if (n >= total) return `All ${total} decided`;
+  const i = partsDone(n).findIndex((x) => x < 1);
+  return `<b style="color:${STAGE[i]}">Stage ${P.stages[i].number}</b> · ${n} of ${total} decided`;
+}
 function topBar() {
   const step = V.view === 'step';
   const looks = toLookAt();
   const back = `‹ Back to step ${V.at}`;
   const toggle = (side, shut, what) => `<button type="button" class="of-toggle" data-do="${side === 'l' ? 'left' : 'right'}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} ${what}" title="${shut ? 'Show' : 'Hide'} ${what}">${columnIcon(side, shut)}</button>`;
-  const to = (view, path, words) => `<button type="button" class="of-btn" data-go="${V.view === view ? `/step-${V.at}` : path}">${V.view === view ? back : words}</button>`;
+  const to = (view, path, words, kind = '') => `<button type="button" class="of-btn${kind}" data-go="${V.view === view ? `/step-${V.at}` : path}">${V.view === view ? back : words}</button>`;
   return `<header class="of-panel of-top">
 <div class="of-top-left">${step ? toggle('l', size.nl, 'the steps') : ''}<img src="/brand/destiny-badge.png" alt=""><h1>Destiny<br>Quest</h1></div>
-<div class="of-top-mid${step ? ' has-arrow' : ''}">${step ? '<svg class="of-fly" data-fly="low" role="img"></svg>' : ''}<p class="of-name"><span><i>Y</i>our <i>O</i>ffering <i>U</i>nfolds</span>${atStart() ? '' : `<small>${count()} of ${all().length} decided${looks ? ` · ${looks} to look at again` : ''}</small>`}</p></div>
-<div class="of-top-right">${atStart() ? '' : `<div class="of-top-two">${V.view === 'messages' ? to('messages', '/messages') : ''}${to('offering', '/offering', 'My offering')}</div>${step ? toggle('r', size.nr, 'the Advisor') : ''}`}</div></header>`;
+<div class="of-top-mid${step ? ' has-arrow' : ''}">${step ? '<svg class="of-fly" data-fly="low" role="img"></svg>' : ''}<p class="of-name"><span>Your Targeted Offering</span>${atStart() ? '' : `<small>${decidedLine()}${looks ? ` · ${looks} to look at again` : ''}</small>`}</p></div>
+<div class="of-top-right">${atStart() ? '' : `<div class="of-top-two">${V.view === 'messages' ? to('messages', '/messages') : ''}${to('offering', '/offering', 'My offering', ' of-mine')}</div>${step ? toggle('r', size.nr, 'the Advisor') : ''}`}</div></header>`;
 }
 
 const STAGE = ['var(--of-s1)', 'var(--of-s2)', 'var(--of-s3)', 'var(--of-s4)'];
@@ -142,42 +150,57 @@ const UNLIT = ['var(--of-off-0)', 'var(--of-off-1)', 'var(--of-off-2)', 'var(--o
 const partsDone = (n) => P.stages.map((s) => { const d = Math.max(0, Math.min(n, s.count)); n -= d; return d / s.count; });
 const yinYang = (x, y, r, a, b) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${b}"/><path d="M${x} ${y - r}A${r} ${r} 0 0 0 ${x} ${y + r}A${r / 2} ${r / 2} 0 0 0 ${x} ${y}A${r / 2} ${r / 2} 0 0 1 ${x} ${y - r}" fill="${a}"/><circle cx="${x}" cy="${y - r / 2}" r="${r * 0.15}" fill="${b}"/><circle cx="${x}" cy="${y + r / 2}" r="${r * 0.15}" fill="${a}"/>`;
 function drawFlight(node, n, at) {
+  // The owner's pick, 26 Dec 2026: a slim archer, one straight line in the four stages' colours, and a flat target whose
+  // rings fill in stage by stage. In the top row the page's name stands over the line and the count under it.
   const total = all().length;
   const low = node.dataset.fly === 'low'; // in the top row; larger on My offering and the closing screen
   const W = node.clientWidth || 600;
   const narrow = W < (low ? 480 : 560);
   const small = low && narrow;
-  const s = low ? (narrow ? 0.46 : 0.6) : narrow ? 0.66 : 1;
-  const H = low ? 109 : Math.round(186 * s) + (narrow ? 14 : 0);
+  const s = low ? (narrow ? 0.46 : 0.6) : narrow ? 0.52 : 1;
+  const top = low ? 7 : 4;
+  const H = Math.round(172 * s) + top + 3;
+  const y = 88 * s + top; // the line leaves the archer's hand
   const done = partsDone(n).map((x) => x >= 1);
   node.setAttribute('viewBox', `0 0 ${W} ${H}`);
   node.style.height = `${H}px`;
   node.setAttribute('aria-label', `${n} of ${total} steps finished`);
-  const r = 70 * s;
-  const [tx, ty] = [W - r - (low ? 26 * s : 8), H / 2 + 4 * s];
-  const oy = small ? 10 : 0;
-  const a = [128 * s, 88 * s + oy];
-  const b = [tx - r * 0.93, ty - r * 0.36];
-  const c = [(a[0] + b[0]) / 2, low ? 0 : 4 * s];
-  const P2 = (t) => [0, 1].map((i) => (1 - t) ** 2 * a[i] + 2 * t * (1 - t) * c[i] + t * t * b[i]);
-  const path = (u, v) => Array.from({ length: 41 }, (_, i) => (i ? 'L' : 'M') + P2(u + (v - u) * i / 40).map((z) => z.toFixed(1))).join('');
-  const p = P2(at);
-  const q = [0, 1].map((i) => 2 * (1 - at) * (c[i] - a[i]) + 2 * at * (b[i] - c[i]));
-  const angle = Math.atan2(q[1], q[0]) * 180 / Math.PI * Math.min(1, at * 12);
-  const pull = at < 0.004;
+  if (low) node.parentElement.style.setProperty('--of-line', `${y.toFixed(1)}px`);
+  const r = low ? (narrow ? 24 : 38) : narrow ? 30 : 62;
+  const tx = W - r - 6;
+  const x0 = 143 * s;
+  const x1 = tx - r - (small ? 5 : 8);
+  const X = (t) => x0 + (x1 - x0) * t;
+  const f = (z) => z.toFixed(1);
+  const ink = 'var(--color-text-faint)';
   const fly = 'var(--of-fly)';
-  const dot = (m, radius, on, i, w) => `<circle cx="${m[0].toFixed(1)}" cy="${m[1].toFixed(1)}" r="${radius}" fill="${on ? STAGE[i] : 'var(--color-bg)'}" stroke="${on ? STAGE[i] : 'var(--color-text-faint)'}" stroke-width="${w}"/>`;
-  let o = `<path d="${path(at, 1)}" fill="none" stroke="var(--color-border)" stroke-width="1.5"/>`;
-  if (at > 0.01) o += `<path d="${path(0, at)}" fill="none" stroke="${fly}" stroke-width="3" stroke-linecap="round" opacity=".45"/>`;
+  const pull = at < 0.004;
+  let o = '';
+  P.stages.forEach((st, i) => {
+    const u = (st.to - st.count) / total;
+    const v = st.to / total;
+    o += `<path d="M${f(X(u))} ${f(y)}H${f(X(v))}" stroke="${STAGE[i]}" stroke-opacity=".3" stroke-width="${small ? 1.5 : 2}" stroke-linecap="round"/>`;
+    if (at > u) o += `<path d="M${f(X(u))} ${f(y)}H${f(X(Math.min(at, v)))}" stroke="${STAGE[i]}" stroke-width="${narrow ? 2.4 : low ? 3.2 : 4}" stroke-linecap="round"/>`;
+  });
   const ends = P.stages.slice(0, -1).map((x) => x.to);
-  for (let k = 1; k < total; k++) if (!ends.includes(k)) o += dot(P2(k / total), narrow ? 2.1 : low ? 2.8 : 3.6, k <= n, stageOf(k).number - 1, 1.3);
-  ends.forEach((k, i) => { o += dot(P2(k / total), small ? 4.2 : Math.max(5, 8 * s), done[i], i, small ? 1.6 : 2); });
-  o += `<g transform="translate(0 ${oy}) scale(${s})" fill="none" stroke="var(--color-text)" stroke-linecap="round" stroke-linejoin="round"><circle cx="55" cy="66" r="10.5" fill="var(--color-text)" stroke="none"/><path d="M52 88L50 126" stroke-width="17"/><path d="M50 128L34 172M51 128L70 172" stroke-width="9"/><path d="M52 88L100 88" stroke-width="7.5"/><path d="M50 88L26 92L${pull ? 66 : 48} ${pull ? 88 : 84}" stroke-width="7.5"/><path d="M92 38Q124 88 92 138" stroke="${fly}" stroke-width="5"/><path d="M92 38L${pull ? 66 : 92} 88L92 138" stroke-width="1.3"/></g>`;
-  if (n === total && at > 0.999) o += `<image href="/brand/destiny-badge.png" x="${tx - r - 7}" y="${ty - r - 7}" width="${2 * r + 14}" height="${2 * r + 14}"/>`;
+  const rd = narrow ? 2.1 : low ? 2.8 : 3.6;
+  const rg = narrow ? 4.4 : low ? 6.5 : 9;
+  for (let k = 1; k < total; k++) {
+    const i = stageOf(k).number - 1;
+    const x = f(X(k / total));
+    const on = k <= n;
+    if (!ends.includes(k)) o += `<circle cx="${x}" cy="${f(y)}" r="${on ? rd + 0.3 : rd}" fill="${on ? STAGE[i] : 'var(--color-bg)'}" stroke="${STAGE[i]}" stroke-opacity="${on ? 1 : 0.6}" stroke-width="1.3"/>`;
+    else o += `<circle cx="${x}" cy="${f(y)}" r="${f(rg)}" fill="${on ? STAGE[i] : 'var(--color-bg)'}" stroke="${STAGE[i]}" stroke-width="${narrow ? 1.6 : 2.2}"/>${on && !narrow ? `<path d="M${f(X(k / total) - rg * 0.46)} ${f(y)}l${f(rg * 0.34)} ${f(rg * 0.36)}l${f(rg * 0.58)} ${f(-rg * 0.68)}" fill="none" stroke="var(--color-bg)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}`;
+  }
+  o += `<g transform="translate(0 ${top}) scale(${s})" fill="none" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round"><circle cx="55" cy="66" r="9.5" fill="${ink}" stroke="none"/><path d="M52 88L50.5 126" stroke-width="11"/><path d="M50 128L36 172M51 128L68 172" stroke-width="6"/><path d="M52 88L100 88" stroke-width="5"/><path d="M50 88L28 92L${pull ? 66 : 48} ${pull ? 88 : 84}" stroke-width="5"/><path d="M92 38Q124 88 92 138" stroke="${fly}" stroke-width="5.5"/><path d="M92 38L${pull ? 66 : 92} 88L92 138" stroke="var(--color-text)" stroke-width="1.6"/></g>`;
+  if (n === total && at > 0.999) o += `<image href="/brand/destiny-badge.png" x="${f(tx - r - 5)}" y="${f(y - r - 5)}" width="${2 * r + 10}" height="${2 * r + 10}"/>`;
   else {
-    const ring = (i, off) => (done[i] ? RING[i] : UNLIT[off]);
-    o += `<circle cx="${tx + 5 * s}" cy="${ty + 2 * s}" r="${r}" fill="${done[0] ? 'var(--of-ring-edge)' : UNLIT[0]}"/><circle cx="${tx}" cy="${ty}" r="${r}" fill="${ring(0, 1)}"/><circle cx="${tx}" cy="${ty}" r="${r * 0.71}" fill="${ring(1, 2)}" stroke="var(--color-bg)" stroke-width="1.5"/>${yinYang(tx, ty, r * 0.42, ring(2, 3), ring(3, 4))}`;
-    o += `<g transform="translate(${p[0].toFixed(1)},${(p[1] - (low ? 10 : 17) * Math.min(1, at * 12)).toFixed(1)}) rotate(${angle.toFixed(1)}) scale(${s})"><path d="M-62 0H-10" stroke="${fly}" stroke-width="4.5"/><path d="M0 0L-17 -8L-12 0L-17 8Z" fill="${fly}"/><path d="M-44 0L-54 -9H-70L-61 0L-70 9H-54Z" fill="${fly}" opacity=".85"/></g>`;
+    const ring = (i, at2, r2) => `<circle cx="${f(tx)}" cy="${f(y)}" r="${f(r2)}" ${done[i] ? `fill="${RING[i]}" stroke="var(--color-bg)" stroke-width="1.6"` : `fill="${UNLIT[at2]}" stroke="${RING[i]}" stroke-opacity=".6" stroke-width="1.4"`}/>`;
+    const yr = r * 0.42;
+    o += ring(0, 1, r) + ring(1, 2, r * 0.7) + `<circle cx="${f(tx)}" cy="${f(y)}" r="${f(yr + 1.4)}" fill="var(--color-bg)"/>` + yinYang(Number(f(tx)), Number(f(y)), yr, done[2] ? RING[2] : UNLIT[3], done[3] ? RING[3] : UNLIT[4]);
+    if (!done[2] || !done[3]) o += `<circle cx="${f(tx)}" cy="${f(y)}" r="${f(yr)}" fill="none" stroke="${RING[2]}" stroke-opacity=".5" stroke-width="1.2"/>`;
+    const k = low ? (narrow ? 0.68 : 0.95) : narrow ? 0.75 : 1.5;
+    o += `<g transform="translate(${f(pull ? x0 - 2 : X(at))},${f(y)}) scale(${k})"><path d="M-52 0H-9" stroke="${fly}" stroke-width="3.6" stroke-linecap="round"/><path d="M0 0L-17 -7.5L-12.5 0L-17 7.5Z" fill="${fly}"/><path d="M-38 0L-46 -7.5H-58L-51 0L-58 7.5H-46Z" fill="${fly}" opacity=".8"/></g>`;
   }
   node.innerHTML = o;
 }
@@ -313,11 +336,11 @@ function stepView() {
 ${first ? `<div class="of-told">${seesView()}<button type="button" class="of-btn" data-do="told">I’ve read this</button></div>` : ''}
 <h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}
-${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
+<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
 ${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
 ${aboutYou(asked.filter((q) => q.id !== 'money'))}
-<section class="of-box"><h3 class="of-hd"><label for="of-notes">My own notes</label></h3><textarea id="of-notes" rows="3" maxlength="20000">${e(mine(n).notes)}</textarea></section>
-${choiceView(n)}</section>`;
+</div><div class="of-write"><section class="of-box"><h3 class="of-hd"><label for="of-notes">My own notes</label></h3><textarea id="of-notes" rows="3" maxlength="20000">${e(mine(n).notes)}</textarea></section>
+${choiceView(n)}</div></div></section>`;
 }
 
 // ---- The right: messages with Daniel, and Sovran Advisor ----
@@ -387,7 +410,7 @@ function offeringView() {
   const again = done && P.page.mission_again === done.number;
   const pause = !done ? '' : `<div class="of-pause"><h3 class="of-hd" data-stage="${done.number}">Stage ${done.number} is finished</h3><div id="of-shorttext">${shortView(done.number)}</div>
 ${next ? `<div class="of-next" data-stage="${next.number}"><h3 class="of-hd">Next is Stage ${next.number}: ${e(next.title)}</h3>${next.open ? '' : '<p>This stage isn’t open yet. You’ll find it here as soon as it is.</p>'}</div>${next.open ? `<div class="of-row"><button type="button" class="of-btn of-go" data-go="/step-${next.from}">${next.mission && missionDue(next.number) ? 'See your next mission' : `Go on to Stage ${next.number}`}</button></div>` : ''}` : ''}
-${again ? `<div class="of-again"><p class="of-again-words">${e(mission())}</p><p>You’ve finished more than half of the steps. Is this still your mission?</p>${V.ownMission ? `<textarea id="of-mine" rows="2" maxlength="600" aria-label="My mission in my own words">${e(P.me.mission === P.page.mission ? '' : P.me.mission)}</textarea>` : ''}<div class="of-row"><button type="button" class="of-btn" data-do="keepmission" aria-pressed="${P.me.mission === P.page.mission}">${P.me.mission === P.page.mission ? '✓ Kept' : 'Keep it'}</button><button type="button" class="of-btn" data-do="ownmission">Say it in my own words</button></div></div>` : ''}</div>`;
+${again ? `<div class="of-again"><p class="of-again-words">${e(missionOf(mission()).at(-1))}</p><p>You’ve finished more than half of the steps. Is this still your mission?</p>${V.ownMission ? `<textarea id="of-mine" rows="2" maxlength="600" aria-label="My mission in my own words">${e(P.me.mission === P.page.mission ? '' : P.me.mission)}</textarea>` : ''}<div class="of-row"><button type="button" class="of-btn" data-do="keepmission" aria-pressed="${P.me.mission === P.page.mission}">${P.me.mission === P.page.mission ? '✓ Kept' : 'Keep it'}</button><button type="button" class="of-btn" data-do="ownmission">Say it in my own words</button></div></div>` : ''}</div>`;
   const sets = P.stages.map((s) => {
     const ids = stepsOf(s);
     const yes = ids.filter(choice);
@@ -405,7 +428,7 @@ function endView() {
   const firstWords = (m) => list(P.choices[m]).filter((c) => !c.left_out).at(-1)?.text;
   const call = P.page.closing_call; // { day: 'YYYY-MM-DD', words }: the group's last call, named until it is over
   const finished = Math.max(...all().map((m) => Date.parse(P.choices[m]?.at(-1)?.at ?? 0)));
-  return `<section class="of-panel of-one" id="of-one"><div class="of-in of-end"><div class="of-arrived"><img src="/brand/destiny-badge.png" alt=""><div><h2 class="of-hd">Mission accomplished</h2><p>${e(mission())}</p></div></div><p class="of-quiet">Finished on ${new Date(finished).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+  return `<section class="of-panel of-one" id="of-one"><div class="of-in of-end"><div class="of-arrived"><img src="/brand/destiny-badge.png" alt=""><div><h2 class="of-hd">Mission accomplished</h2><p>${e(missionOf(mission()).at(-1))}</p></div></div><p class="of-quiet">Finished on ${new Date(finished).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
 <div class="of-flight"><svg data-fly="big" role="img"></svg></div>
 <div class="of-sec"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div><div id="of-shorttext">${shortView(last)}</div></div>
 ${start.length ? `<div class="of-sec"><h3 class="of-hd">What you wrote at the beginning</h3>${start.map((m) => `<p>${lines(firstWords(m))}</p>`).join('')}</div>` : ''}
@@ -772,7 +795,7 @@ export async function showOffering(sub = '') {
     V.mission = stageOf(n).number;
     if (stageOf(n) !== was) V.fold[was.number] = false;
     V.at = n;
-    V.fold[stageOf(n).number] = true;
+    V.fold[stageOf(n).number] = innerWidth > 720; // on a phone the step comes first; a tap opens the list
     V.daniel = Boolean(V.openDaniel);
     if (V.openDaniel) size.nr = false;
     if (V.view === 'step') V.openDaniel = false;

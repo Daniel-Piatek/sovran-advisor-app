@@ -211,7 +211,7 @@ export const MODULES = [
     // cloud opens a stage for this student (offeringState), so it is there by itself on the day it opens.
     id: 'offering',
     label: 'Destiny Quest',
-    description: 'Your Offering Unfolds: the 33 steps of your own offering, one at a time, with your charts, your own notes and Sovran Advisor beside each step. Your notes and talks stay on this computer; the choices you save, your chart readings and what you write to Daniel go to him. Needs your Sovran Library key and a Quest group.',
+    description: 'Your Targeted Offering: the 33 steps of your own offering, one at a time, with your charts, your own notes and Sovran Advisor beside each step. Your notes and talks stay on this computer; the choices you save, your chart readings and what you write to Daniel go to him. Needs your Sovran Library key and a Quest group.',
     nav: ['Quests'],
     tables: ['offer_choices', 'offer_steps', 'offer_words'],
   },

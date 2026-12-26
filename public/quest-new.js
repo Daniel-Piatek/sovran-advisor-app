@@ -282,13 +282,13 @@ async function opened(kind, w) {
 }
 
 // The weeks on the left, in order (Week 0 first), then Group Calls.
-function sideList(on) {
+function sideList(on, calls = on === 'calls') {
   const newest = current();
   const rows = weeks.map((w) => {
     const c = counts(w);
     const done = allOf(c) > 0 && allDone(c) === allOf(c);
     const chosen = on === w.number;
-    return el('a', { class: 'qd-wl', href: `/quest/week-${w.number}`, 'aria-current': chosen ? 'page' : 'false' },
+    return el('a', { class: 'qd-wl', href: calls && (w.summary || safeUrl(w.replay_url) || w.has_transcript) ? `/quest/calls/week-${w.number}` : `/quest/week-${w.number}`, 'aria-current': chosen ? 'page' : 'false' },
       el('span', { class: 'qd-wl-words' }, el('small', {}, `${WEEK(w)}${w === newest ? (w.intermission ? ' · NOW' : ' · THIS WEEK') : ''}`, newHere('weeks', w)), el('span', {}, w.title || weekName(w))),
       el('span', { class: `qd-wl-st${done ? ' qd-ok' : ''}` }, done ? '✓ Done' : '›'));
   });
@@ -301,7 +301,7 @@ function sideList(on) {
       el('a', { class: 'qd-wl', href: '/quest/calls', 'aria-current': on === 'calls' ? 'page' : 'false' }, el('span', { class: 'qd-wl-words' }, el('span', {}, 'Group Calls')), el('span', { class: 'qd-wl-st' }, '›')),
       call ? el('p', { class: 'qd-every' }, everyWords(call)) : null));
 }
-const twoColumns = (on, main) => [title(on === 'calls' ? 'calls' : 'sovran'), preview(), el('div', { class: 'qd-cols' }, sideList(on), el('div', { class: 'qd-main' }, ...main))];
+const twoColumns = (on, main, calls = on === 'calls') => [title(calls ? 'calls' : 'sovran'), preview(), el('div', { class: 'qd-cols' }, sideList(on, calls), el('div', { class: 'qd-main' }, ...main))];
 
 // ---- A week, with its three tabs ----
 function drawWeek(w, tab) {
@@ -617,11 +617,8 @@ function drawCall(w, open) {
   opened('calls', w);
   const replay = safeUrl(w.replay_url);
   const askWords = `About the ${weekName(w)} group call of my Sovran Quest${w.title ? ` (${w.title})` : ''}: `;
-  screen.replaceChildren(
-    questsRow('calls'),
-    crumbs(['Sovran Quest', '/quest'], ['Group Calls', '/quest/calls']),
-    preview(),
-    el('p', { class: 'qd-eyebrow' }, `${WEEK(w)}${w.call_on ? ` · ${longDay(w.call_on).toUpperCase()}` : ''}`),
+  screen.replaceChildren(...twoColumns(w.number, [
+    el('p', { class: 'qd-eyebrow' }, `GROUP CALL${w.call_on ? ` · ${longDay(w.call_on).toUpperCase()}` : ''}`),
     el('h1', { class: 'qd-title qd-h1' }, w.title || `${weekName(w)} call`),
     el('div', { class: 'qd-panel qd-light' },
       el('div', { class: 'qd-call-top' },
@@ -633,7 +630,7 @@ function drawCall(w, open) {
           part('ASK ABOUT IT', 'Your Sovran Advisor has read the call.'),
           el('button', { type: 'button', class: 'qd-btn-light', onclick: () => openAssistantWith(askWords) }, 'Ask Sovran Advisor about it ›'))),
       ...(w.has_transcript ? [rule(), transcriptFold(w, open)] : [])),
-  );
+  ], true));
 }
 
 // ---- The transcript: shut until opened; then a search box and every line, and words can be selected ----
