@@ -205,6 +205,12 @@ const icons = {
   timeline: svg('<path d="M4.5 2v12"/><circle cx="4.5" cy="4.5" r="1.6"/><circle cx="4.5" cy="11.5" r="1.6"/><path d="M8.5 4.5h5M8.5 11.5h5"/>'),
   // A mortarboard: the course (course.js).
   course: svg('<path d="M1.5 6L8 3l6.5 3L8 9z"/><path d="M4.5 7.4v3.4c1 .9 2.2 1.4 3.5 1.4s2.5-.5 3.5-1.4V7.4M14.5 6v3.5"/>'),
+  // The menu's own drawings (menuDrawing below; 2026-12-26): the North Star for the Sovran Quest, a target for the Destiny Quest, a camera
+  // for Group Calls, bars for Reports.
+  north_star: svg('<path d="M8.00 1.20L9.41 6.59L14.80 8.00L9.41 9.41L8.00 14.80L6.59 9.41L1.20 8.00L6.59 6.59z"/><path d="M3.6 3.6l1.5 1.5M12.4 3.6l-1.5 1.5M3.6 12.4l1.5-1.5M12.4 12.4l-1.5-1.5"/>'),
+  bars: svg('<path d="M2.5 13.8h11M4.5 11V8.2M8 11V3.8M11.5 11V6.2"/>'),
+  target: svg('<circle cx="8" cy="8" r="6.3"/><circle cx="8" cy="8" r="3.4"/><circle cx="8" cy="8" r=".7"/>'),
+  camera: svg('<rect x="1.5" y="4" width="8.8" height="8" rx="1.6"/><path d="M10.3 7.2l4.2-2.4v6.4l-4.2-2.4"/>'),
   arrange: svg('<path d="M5 2v12M2.5 4.5L5 2l2.5 2.5M11 14V2M8.5 11.5L11 14l2.5-2.5"/>'),
   more: svg('<circle cx="3.5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="12.5" cy="8" r="1"/>'),
   bell: svg('<path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1.2 1.5H2.8zM6.5 14.5h3"/>'),
@@ -268,6 +274,9 @@ export function icon(name) {
   span.innerHTML = discs[name] ?? icons[name];
   return span;
 }
+
+// The thin drawing before a page's name in the menu on a computer: always lines, never on a disc (public/frame.css colours it).
+export const menuDrawing = (name) => { const span = el('span', { class: 'menu-drawing', 'aria-hidden': 'true' }); span.innerHTML = icons[name]; return span; };
 
 // ---- Words and dates ----
 
@@ -402,6 +411,10 @@ export function undoBar(text, undo) {
   return bar;
 }
 
+// A title that says more than about one line is long: it is set in the interface font, a short one in Gloock (2026-12-26,
+// the owner's choice).
+export const isLongTitle = (words) => words.trim().length > 80;
+
 // A title that grows with its text, where Enter goes on to the text below.
 export function titleField({ value, placeholder = 'Untitled', onInput, onEnter }) {
   const field = el('textarea', {
@@ -415,7 +428,7 @@ export function titleField({ value, placeholder = 'Untitled', onInput, onEnter }
       if (event.key === 'Enter') { event.preventDefault(); onEnter(); }
     },
   });
-  const grow = () => { field.style.height = 'auto'; field.style.height = `${field.scrollHeight}px`; };
+  const grow = () => { field.classList.toggle('is-long', isLongTitle(field.value)); field.style.height = 'auto'; field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`; };
   field.value = value;
   return { field, grow };
 }

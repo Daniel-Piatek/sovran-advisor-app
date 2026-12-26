@@ -46,6 +46,8 @@
   --x-quest: #733bc4; --x-quest-soft: #f2edf9; --x-quest-pale: #cdbce8; /* the Sovran Quest's headings, today's column, a bar's empty part */
   --x-notes: #224cff;          /* Notes and Pinned, as words */
   --x-life: #059e30;           /* My Life, as words */
+  --menu-color: var(--x-ink-2); /* the drawing before a page's name in the menu; frame.css sets it per page */
+  --menu-notes: #224cff; --menu-life: #059e30; --menu-quest: #733bc4; --menu-journal: #c9a800; --menu-planner: #5cc4c9; /* a drawing's color where the page's own is too pale on white or too dark in the dark */
   --x-found: #ffe500; --x-found-ink: #302d2d;          /* the word you searched for */
   /* A warning (time/2): the Planner's day when it holds too much. Always with words. */
   --color-warning: #8f5400;
@@ -188,6 +190,7 @@
   --text-xl: 1.5rem;    /* 24px */
   --text-2xl: 2rem;     /* 32px */
 
+  --heading-air: .022em;    /* Gloock's letters stand close by themselves: more space in the titles of captures and notes (2026-12-26, the owner's wish) */
   --line-height-tight: 1.2;
   --line-height-base: 1.44;  /* body text (the owner's rule, 2026-11-16: never 1.5 or more) */
   --line-height-short: 1.36; /* short text in cards, boxes and captions (the same rule) */
@@ -271,6 +274,7 @@
   --x-hint: #98949c;
   --x-sel: #ecebee;
   --x-notes: #b9c6ff; --x-life: #a9ecbb;
+  --menu-notes: #7c95ff; --menu-life: #55c878; --menu-quest: #c6adf2; --menu-journal: #ffe500; --menu-planner: #97e2e4;
   --x-quest: #e4d9fb; --x-quest-soft: #665d7d; --x-quest-pale: #9b98a3;
   --kind-people: #c6adf2;
   --color-bg: #58575d;

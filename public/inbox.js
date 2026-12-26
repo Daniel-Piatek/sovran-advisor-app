@@ -18,7 +18,7 @@
 
 import { tagRow, tagFilter, tagsOn, loadTags, tagMark } from './tags.js';
 import { createEditor, plainText, addFiles, catchPageDrops, focusAtEnd } from './editor.js';
-import { api, el, icon, makeSaver, undoBar, clockTime, weekdayName, dayOf, titleOf } from './ui.js';
+import { api, el, icon, makeSaver, undoBar, clockTime, weekdayName, dayOf, titleOf, isLongTitle } from './ui.js';
 import { app, screen, onLeave, refreshInboxCount, onCaptured } from './shell.js';
 import { isCaptureOpen, openCapture } from './capture.js';
 import { addBar } from './quick-add.js';
@@ -226,16 +226,18 @@ export async function showInbox() {
 
     // The words: shown large, and corrected with Edit; they save as you type.
     const place = el('div', { class: 'inbox-words-place' });
+    const markTitle = () => place.classList.toggle('is-long', isLongTitle(editor.state.doc.firstChild?.textContent ?? ''));
     // Its tags (module tags): they go with it into the note, entry or task it becomes.
     const tagsRow = tagRow('capture', capture.id, { onChange: () => drawOfferedTags() });
     capturedTags = tagsRow;
     saver = makeSaver((changes, options) => api.updateCapture(capture.id, changes, options), { status, onSaved: () => { void tagsRow.refresh(); } });
     editor = createEditor(place, capture.body, {
-      onChange: (markdown) => { capture.body = markdown; saver.change('body', markdown); },
+      onChange: (markdown) => { capture.body = markdown; saver.change('body', markdown); markTitle(); },
       onFileProblem: (message) => { status.textContent = message; },
       label: 'Capture text',
       className: 'note-body inbox-words',
     });
+    markTitle();
     editor.setProps({ editable: () => editing });
     stopDrops = catchPageDrops(editor);
 

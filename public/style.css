@@ -406,7 +406,9 @@ h1 {
   font-size: var(--text-2xl);
   font-weight: var(--weight-regular);
   line-height: var(--line-height-tight);
+  letter-spacing: var(--heading-air);
 }
+.note-title.is-long { font-family: var(--font-ui); font-size: var(--text-xl); font-weight: var(--weight-bold); line-height: var(--line-height-short); letter-spacing: normal; }
 
 .note-body {
   min-height: calc(var(--space-12) * 4);
@@ -450,6 +452,7 @@ h1 {
   font-family: var(--font-heading);
   font-weight: var(--weight-regular);
   line-height: var(--line-height-tight);
+  letter-spacing: var(--heading-air);
 }
 
 .note-body h1 { font-size: var(--text-xl); }
@@ -1184,10 +1187,12 @@ img.ProseMirror-separator { display: inline !important; border: none !important;
 
 .inbox-kind { display: flex; align-items: center; gap: var(--space-1); margin: 0 0 var(--space-2); font-size: var(--text-xs); color: var(--color-text-muted); }
 
-/* The words are the page's title: the first block large, the rest at reading size. */
+/* The words are the page's title: the first paragraph large, a thin line, the rest at reading size. A short title is in
+   Gloock, with more space between its letters; a long one in the interface font (2026-12-26, the owner's choice). */
 .inbox-words { min-height: var(--space-8); }
 
-.inbox-words > :first-child { font-family: var(--font-heading); font-size: var(--text-xl); font-weight: var(--weight-regular); line-height: var(--line-height-tight); }
+.inbox-words > :is(p, h1, h2, h3):first-child { margin-bottom: var(--space-4); padding-bottom: var(--space-4); border-bottom: var(--line); font-family: var(--font-heading); font-size: var(--text-xl); font-weight: var(--weight-regular); line-height: 1.32; letter-spacing: var(--heading-air); }
+.inbox-words-place.is-long .inbox-words > :is(p, h1, h2, h3):first-child { font-family: var(--font-ui); font-size: 1.1875rem; font-weight: var(--weight-bold); line-height: var(--line-height-short); letter-spacing: normal; }
 
 /* Your assistant's suggestion: one bar on the surface colour, Accept inside it at the right
    (the reference's); under it the line "Or make it" with the quiet choices. */

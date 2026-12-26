@@ -1,7 +1,7 @@
 // The frame around every screen: the sidebar (Notes, Journal), the bottom bar with the
 // Light/Dark switch, and moving between screens without reloading.
 
-import { el, icon, api, request } from './ui.js';
+import { el, icon, menuDrawing, api, request } from './ui.js';
 import { openCapture, whenCaptured } from './capture.js';
 import { forgetPageNames } from './editor.js';
 import { moduleOn, onModulesChanged } from './modules.js';
@@ -15,20 +15,21 @@ export const screen = el('div');
 // ---- The sidebar: on a phone, a bar along the bottom ----
 // Capture on top (⌘K), then the sections. The Inbox shows how many captures wait. On a
 // phone, the sections marked `more` (People, My Life, Assistant, Tour, Settings) sit under a More button instead.
+// `drawing` is a section's thin drawing in the menu on a computer.
 
 const sections = [
-  { name: 'Notes', href: '/', icon: 'notes', owns: (path) => path === '/' || path.startsWith('/notes/') || path.startsWith('/boards') || /^\/tags(\/|$)/.test(path) },
-  { name: 'Journal', href: '/journal', icon: 'journal', owns: (path) => path === '/journal' || path.startsWith('/journal/') },
-  { name: 'Tasks', module: 'tasks', href: '/tasks', icon: 'task', owns: (path) => path === '/tasks' },
-  { name: 'Planner', module: 'planner', href: '/planner', icon: 'planner', owns: (path) => /^\/planner(\/|$)/.test(path) },
-  { name: 'Calendar', module: 'calendar', href: '/calendar', icon: 'calendar', owns: (path) => /^\/calendar(\/|$)/.test(path) },
-  { name: 'Timeline', href: '/timeline', icon: 'timeline', more: true, module: 'people-plus', owns: (path) => path === '/timeline' },
-  { name: 'People', href: '/people', icon: 'person', more: true, owns: (path) => /^\/(people|companies)(\/|$)/.test(path) },
-  { name: 'My Life', module: 'life', href: '/life', icon: 'key_element', more: true, owns: (path) => /^\/life(\/|$)/.test(path) },
-  { name: 'Reports', href: '/reports', icon: 'report', more: true, module: 'reports', owns: (path) => /^\/reports(\/|$)/.test(path) },
-  { name: 'Inbox', href: '/inbox', icon: 'inbox_disc', owns: (path) => path === '/inbox' },
-  { name: 'Mail', href: '/mail', icon: 'mail', more: true, module: 'mail', owns: (path) => /^\/mail(\/|$)/.test(path) },
-  { name: 'Sovran Advisor', href: '/assistant', icon: 'assistant', more: true, owns: (path) => /^\/assistant(\/|$)/.test(path) },
+  { name: 'Notes', drawing: 'edit', href: '/', icon: 'notes', owns: (path) => path === '/' || path.startsWith('/notes/') || path.startsWith('/boards') || /^\/tags(\/|$)/.test(path) },
+  { name: 'Journal', drawing: 'report', href: '/journal', icon: 'journal', owns: (path) => path === '/journal' || path.startsWith('/journal/') },
+  { name: 'Tasks', drawing: 'task', module: 'tasks', href: '/tasks', icon: 'task', owns: (path) => path === '/tasks' },
+  { name: 'Planner', drawing: 'clock', module: 'planner', href: '/planner', icon: 'planner', owns: (path) => /^\/planner(\/|$)/.test(path) },
+  { name: 'Calendar', drawing: 'calendar', module: 'calendar', href: '/calendar', icon: 'calendar', owns: (path) => /^\/calendar(\/|$)/.test(path) },
+  { name: 'Timeline', drawing: 'timeline', href: '/timeline', icon: 'timeline', more: true, module: 'people-plus', owns: (path) => path === '/timeline' },
+  { name: 'People', drawing: 'person', href: '/people', icon: 'person', more: true, owns: (path) => /^\/(people|companies)(\/|$)/.test(path) },
+  { name: 'My Life', drawing: 'key_element', module: 'life', href: '/life', icon: 'key_element', more: true, owns: (path) => /^\/life(\/|$)/.test(path) },
+  { name: 'Reports', drawing: 'bars', href: '/reports', icon: 'report', more: true, module: 'reports', owns: (path) => /^\/reports(\/|$)/.test(path) },
+  { name: 'Inbox', drawing: 'inbox', href: '/inbox', icon: 'inbox_disc', owns: (path) => path === '/inbox' },
+  { name: 'Mail', drawing: 'mail', href: '/mail', icon: 'mail', more: true, module: 'mail', owns: (path) => /^\/mail(\/|$)/.test(path) },
+  { name: 'Sovran Advisor', drawing: 'assistant', href: '/assistant', icon: 'assistant', more: true, owns: (path) => /^\/assistant(\/|$)/.test(path) },
   // Quests and Group Circle have their own section under the others, with a thin line above (2026-11-23, the owner's wish).
   // Quests is one line for both Quests (2026-12-25, the owner: "make it all one thing rather than two separate things"): the
   // Sovran Quest (quest.js, public/quest.js; module quest), there while you are in a Quest group, and the Destiny Quest: Your
@@ -36,16 +37,16 @@ const sections = [
   // top of both pages goes between them (questsRow). Its name here stays Quest: a sidebar you arranged is kept by that name.
   { name: 'Quest', label: 'Quests', quest: true, href: '/quest', icon: 'quest-expressive', more: true, module: ['quest', 'offering'], owns: (path) => /^\/(quest|destiny-quest)(\/|$)/.test(path) },
   // Group Circle (group-feed.js, public/group.js; module group, on in a new install): your Quest group's Announcements and Circle.
-  { name: 'Group Circle', quest: true, href: '/group', icon: 'group', more: true, module: 'group', owns: (path) => /^\/group(\/|$)/.test(path) },
+  { name: 'Group Circle', drawing: 'group', quest: true, href: '/group', icon: 'group', more: true, module: 'group', owns: (path) => /^\/group(\/|$)/.test(path) },
   // The course's own page online (course.js), in a new tab; there while the module is on and an address is known.
-  { name: 'Course', module: 'course', external: true, href: '#', icon: 'course', more: true, owns: () => false },
+  { name: 'Course', drawing: 'course', module: 'course', external: true, href: '#', icon: 'course', more: true, owns: () => false },
   // The Tour (tour.js): short films of the app, and of the parts you can switch on (2026-11-16, the owner's wish).
-  { name: 'Tour', href: '/tour', icon: 'play', more: true, owns: (path) => path === '/tour' },
+  { name: 'Tour', drawing: 'play', href: '/tour', icon: 'play', more: true, owns: (path) => path === '/tour' },
   // Help (2026-11-24, the owner's pick): Tell Daniel and what you told him, with his replies and a red number for a new one,
   // then the help pages (public/help.js). There while Tell Daniel or Help pages is on, so it outlasts the Quest.
   // Pinned at the foot between Tour and Settings (the owner's wish, 2026-11-25).
-  { name: 'Help', href: '/help', icon: 'help', more: true, module: ['tell', 'help'], owns: (path) => /^\/help(\/|$)/.test(path) || path === '/told-daniel' },
-  { name: 'Settings', href: '/settings', icon: 'settings', more: true, owns: (path) => path === '/settings' },
+  { name: 'Help', drawing: 'help', href: '/help', icon: 'help', more: true, module: ['tell', 'help'], owns: (path) => /^\/help(\/|$)/.test(path) || path === '/told-daniel' },
+  { name: 'Settings', drawing: 'settings', href: '/settings', icon: 'settings', more: true, owns: (path) => path === '/settings' },
   // The Library (the app's looks) left the sidebar for Settings on 2026-11-24 (the owner's wish); /library still opens it.
 ];
 
@@ -59,11 +60,11 @@ const countFor = { Inbox: inboxCount, 'Group Circle': groupCount, Help: helpCoun
 // While the menu is closed, a dot on its arrow says that something is new in a Quest or in Group Circle.
 const menuDot = el('span', { class: 'new-dot', role: 'img', 'aria-label': 'Something new', hidden: true });
 const linkTo = (section) => el('a', { class: section.more ? 'sidebar-link in-more' : 'sidebar-link', href: section.href, 'data-section': section.name },
-  icon(section.icon), el('span', {}, section.label ?? section.name), countFor[section.name] ?? null);
+  menuDrawing(section.drawing), icon(section.icon), el('span', {}, section.label ?? section.name), countFor[section.name] ?? null);
 // Quests is a small heading with its places under it (2026-12-26, the owner's pick): Sovran Quest, Destiny Quest and Group
 // Calls, each with its own dot. The heading and its places move as one piece while you arrange.
-const questPlaces = [['sovran', 'Sovran Quest', '/quest'], ['destiny', 'Destiny Quest', '/destiny-quest'], ['calls', 'Group Calls', '/quest/calls']]
-  .map(([id, words, href]) => el('a', { class: 'sidebar-link sidebar-quest', href, 'data-quest': id }, el('span', {}, words), newDot(id)));
+const questPlaces = [['sovran', 'Sovran Quest', '/quest', 'north_star'], ['destiny', 'Destiny Quest', '/destiny-quest', 'target'], ['calls', 'Group Calls', '/quest/calls', 'camera']]
+  .map(([id, words, href, drawing]) => el('a', { class: 'sidebar-link sidebar-quest', href, 'data-quest': id }, menuDrawing(drawing), el('span', {}, words), newDot(id)));
 const sectionLinks = sections.map((section) => (section.name === 'Quest'
   ? el('nav', { class: 'sidebar-quests in-more', 'aria-label': 'Quests', 'data-section': 'Quest' }, el('p', { class: 'sidebar-heading' }, 'Quests'), ...questPlaces)
   : linkTo(section)));
@@ -174,9 +175,10 @@ const brand = el('div', { class: 'sidebar-brand', role: 'img', 'aria-label': 'So
   el('span', { class: 'sidebar-brand-words', 'aria-hidden': 'true' },
     el('span', { class: 'sidebar-brand-name' }, 'Sovran'), el('span', { class: 'sidebar-brand-sub' }, 'Central')));
 sidebar.replaceChildren(brand, captureButton, ...movable, moreButton, moreMenu, ...pinned);
-// Arrange (2026-11-23, the owner's pick "A"): a quiet button at the very foot, so arranging is easy to find without a right click.
-const arrangeButton = el('button', { type: 'button', class: 'sidebar-arrange', title: 'Put the sidebar in your own order, with lines where you like', onclick: () => arrangeSidebar() },
-  icon('arrange'), el('span', {}, 'Arrange'));
+// Arrange: two small arrows at the right of Settings (2026-12-26, the owner's pick), so arranging is easy to find without a
+// right click; the name shows while you point at them.
+const arrangeButton = el('button', { type: 'button', class: 'sidebar-arrange', 'aria-label': 'Arrange', onclick: () => arrangeSidebar() },
+  icon('arrange'), el('span', { class: 'tip', 'aria-hidden': 'true' }, 'Arrange'));
 sidebar.append(arrangeButton);
 showModuleSections();
 
@@ -302,7 +304,7 @@ function drawAddButtons(box) {
   visible.forEach((item, i) => {
     const next = visible[i + 1];
     if (!next || item.classList.contains('sidebar-line') || next.classList.contains('sidebar-line')) return;
-    const name = item.querySelector(':scope > span:not(.icon)')?.textContent ?? item.dataset.section;
+    const name = item.querySelector(':scope > span:not(.icon, .menu-drawing)')?.textContent ?? item.dataset.section;
     box.insertBefore(el('button', { type: 'button', class: 'sidebar-add-line', 'aria-label': `Add a line below ${name}`, title: 'Add a line here',
       onclick: (event) => { box.insertBefore(makeLine(), event.currentTarget); changed(); } }, icon('plus')), after(item));
   });

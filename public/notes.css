@@ -76,7 +76,8 @@
 .note-more-menu { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; display: grid; justify-items: stretch; min-width: 200px; padding: 6px; border: 1px solid var(--x-ground-line); border-radius: 10px; background: var(--x-paper); }
 .note-more-menu > * { justify-content: flex-start; width: 100%; box-sizing: border-box; margin: 0; padding: 8px 10px; border-color: transparent; background: none; color: var(--x-ink); text-align: left; white-space: nowrap; }
 .note-more-menu > :hover { background: var(--x-soft); }
-.notes-open .note-title { margin-bottom: 18px; font-size: 38px; line-height: 1.15; }
+.notes-open .note-title { margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--x-line); border-radius: 0; font-size: 38px; line-height: 1.2; }
+.notes-open .note-title.is-long { font-size: 22px; line-height: var(--line-height-short); }
 .notes-open .note-body { font-size: 17px; }
 .notes-open .note-info { margin-top: auto; }
 .notes-open .note-info dl { grid-template-columns: repeat(3, max-content 1fr); gap: 4px 10px; }
@@ -126,5 +127,6 @@
   .notes-title { padding: 7px 0; }
   .notes-open { padding: 18px 16px; }
   .notes-open .note-title { font-size: 28px; }
+  .notes-open .note-title.is-long { font-size: 20px; }
   .notes-open .note-info dl { grid-template-columns: max-content 1fr; }
 }

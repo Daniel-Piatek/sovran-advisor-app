@@ -22,11 +22,11 @@
 
 /* A small name under or beside a button, while the pointer is on it. */
 .tip { position: absolute; z-index: 9; top: calc(100% + 7px); left: 50%; display: none; padding: 6px 10px; transform: translateX(-50%); border-radius: 7px; background: var(--x-ink); color: var(--x-paper); font: var(--weight-medium) 12.5px/var(--line-height-short) var(--font-ui); letter-spacing: 0; white-space: nowrap; pointer-events: none; }
-:is(.menu-toggle, .footer-trash, .of-toggle, .mic-pill, .notes-toggle):is(:hover, :focus-visible) > .tip { display: block; }
+:is(.menu-toggle, .sidebar-arrange, .footer-trash, .of-toggle, .mic-pill, .notes-toggle):is(:hover, :focus-visible) > .tip { display: block; }
 @media (hover: none) { .tip { display: none !important; } }
 
 .menu-toggle, .menu-logo { display: none; }
-.sidebar-heading { display: none; }
+.sidebar-heading, .menu-drawing { display: none; }
 
 /* ---- A computer ---- */
 @media (min-width: 601px) {
@@ -34,21 +34,39 @@
   .layout { column-gap: 0; background: var(--x-frame); }
   :root[data-menu="closed"] { --sidebar-width: 24px; }
 
-  /* The menu: only words. */
-  .sidebar { z-index: 3; gap: 1px; padding-inline: 14px; border-right: 0; background: var(--x-frame); }
+  /* The menu: close together, each name with a thin drawing in the color of its page's title (2026-12-26, the owner's pick,
+     number 5 of picture 64); a page without a color of its own has a gray one. No discs here: they are for the phone's bar. */
+  .sidebar { z-index: 3; gap: 0; padding-inline: 14px; border-right: 0; background: var(--x-frame); }
   .sidebar .sidebar-brand { background: var(--x-frame); }
-  .sidebar .sidebar-link { gap: 11px; min-height: 34px; margin: 0; padding: 0 10px; box-sizing: border-box; border: 0; border-radius: 9px; font-size: 15px; font-weight: var(--weight-medium); line-height: var(--line-height-short); color: var(--x-ink); }
+  .sidebar .sidebar-link { gap: 10px; min-height: 27px; margin: 0; padding: 0 10px; box-sizing: border-box; border: 0; border-radius: 9px; font-size: 15px; font-weight: var(--weight-medium); line-height: var(--line-height-short); color: var(--x-ink); }
+  .sidebar .menu-drawing { display: grid; place-items: center; flex: none; width: 16px; height: 16px; color: var(--menu-color); }
+  .sidebar .menu-drawing svg { width: 16px; height: 16px; stroke-width: 1.4; }
+  .sidebar [data-section="Notes"] { --menu-color: var(--menu-notes); }
+  .sidebar [data-section="Journal"] { --menu-color: var(--menu-journal); }
+  .sidebar [data-section="Tasks"] { --menu-color: var(--kind-tasks); }
+  .sidebar [data-section="Planner"] { --menu-color: var(--menu-planner); }
+  .sidebar [data-section="Calendar"] { --menu-color: var(--kind-time); }
+  .sidebar [data-section="Timeline"] { --menu-color: var(--kind-timeline); }
+  .sidebar :is([data-section="People"], [data-section="Group Circle"]) { --menu-color: var(--kind-people); }
+  .sidebar [data-section="My Life"] { --menu-color: var(--menu-life); }
+  .sidebar [data-section="Sovran Advisor"] { --menu-color: var(--kind-assistant); }
+  .sidebar [data-section="Quest"] { --menu-color: var(--menu-quest); }
+  .sidebar [data-quest="destiny"] { --menu-color: var(--menu-notes); } /* the Destiny Quest's blue */
   .sidebar .sidebar-link:not([aria-current="page"]):hover { background: var(--x-soft); }
   .sidebar .sidebar-link[aria-current="page"] { font-weight: var(--weight-button); }
-  .sidebar .sidebar-link > .icon, .sidebar .sidebar-arrange .icon { display: none; }
+  .sidebar .sidebar-link > .icon { display: none; }
   .sidebar .sidebar-link > :is(.new-dot, .sidebar-count) { margin-left: auto; }
   .sidebar .sidebar-capture { margin-bottom: 10px; border-color: var(--x-edge); background: var(--x-paper); }
-  .sidebar:not(.is-arranging) .sidebar-line { margin: 14px 10px; background: var(--x-frame-line); }
-  .sidebar .sidebar-arrange { min-height: 32px; margin: 0; padding: 0 10px; color: var(--color-text-muted); }
-  .sidebar-quests { display: flex; flex: none; flex-direction: column; gap: 1px; }
+  .sidebar:not(.is-arranging) .sidebar-line { margin: 10px; background: var(--x-frame-line); }
+  .sidebar .sidebar-arrange { position: relative; align-self: flex-end; justify-content: center; width: 27px; min-height: 27px; margin: -27px 6px 0 0; padding: 0; border-radius: 50%; color: var(--x-ink-2); }
+  .sidebar .sidebar-arrange:hover { background: var(--x-soft); color: var(--x-ink); }
+  .sidebar .sidebar-arrange .icon svg { width: 15px; height: 15px; }
+  .sidebar .sidebar-arrange .tip { top: auto; bottom: calc(100% + 4px); left: auto; right: 0; transform: none; }
+  .sidebar-quests { display: flex; flex: none; flex-direction: column; gap: 0; }
   .sidebar-quests[hidden] { display: none; }
   .sidebar-heading { display: block; margin: 0; padding: 4px 10px 8px; font: var(--weight-button) 11px/var(--line-height-short) var(--font-ui); letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-muted); }
   .sidebar.is-arranging .sidebar-link.is-movable, .sidebar.is-arranging .sidebar-quests.is-movable { padding-left: 14px; }
+  .sidebar.is-arranging .sidebar-quests :is(.sidebar-link, .sidebar-heading) { padding-left: 0; }
 
   /* The round button on the edge of the page closes and opens the menu. */
   .menu-toggle { position: fixed; z-index: 7; top: 107px; left: var(--sidebar-width); display: grid; place-items: center; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 1px solid var(--x-line); border-radius: 50%; background: var(--x-paper); color: var(--x-ink); cursor: pointer; }
