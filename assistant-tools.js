@@ -191,7 +191,7 @@ export const TOOLS = [
   },
   {
     name: 'add_note',
-    description: 'Add a new note the owner asked for (a title and its text in Markdown). Depending on their settings it is added at once or waits for their approval on a card.',
+    description: 'Add a new note the owner asked for (a title and its text in Markdown). Depending on their settings it is added at once or waits for their approval on a card. A corrected version of a note that still waits on a card in this chat: call add_note again with the same title, and it takes the place of the one that waits. A different note gets a title of its own.',
     inputSchema: { type: 'object', properties: { title: { type: 'string' }, body: { type: 'string' } }, required: ['title'] },
   },
   {
@@ -420,6 +420,8 @@ const dayName = (day) => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { 
 const STATE_WORDS = { done: 'did', proposed: 'asked', applied: 'approved', dismissed: 'not now', undone: 'undone', refused: 'refused' };
 const KIND_WORDS = { calendar_propose: 'Propose an event', board_draw: 'Draw on a board', mail_send: 'Send a mail', add_task: 'Add a task', add_note: 'Add a note', append_to_journal: 'Write in the journal', edit_note: 'Change a note', change_task: 'Change a task', step: 'Step', plan: 'Plan', close_day: 'Close the day', log_interaction: 'Log an interaction' };
 
+const REPLACED = 'There is a newer version below'; // said on a card whose place a newer one took
+
 function addAction(db, run, { kind, state, target_id = '', title, before = {}, after = {}, reason = '' }) {
   const id = randomUUID();
   const time = now();
@@ -430,6 +432,20 @@ function addAction(db, run, { kind, state, target_id = '', title, before = {}, a
   logActivity(db, { kind: STATE_WORDS[state], what: `${KIND_WORDS[kind]}: ${title}`, conversation_id: run.conversationId ?? null });
   run.card?.(card);
   return card;
+}
+
+// Notes with the same title in one chat are versions of one note (2026-12-26, the owner: a corrected timeline left the old
+// Approve button beside the new one, so a student could end up with two notes). "My Life Timeline (version 2)" counts as the
+// same title. → { waiting: the cards that still ask, added: the note one of them made, if it is still there }
+const titleKey = (title) => title.replace(/\s*[([]?\s*\b(?:version|v)\s*\d+\s*[)\]]?$/i, '').trim().toLowerCase();
+function sameNote(db, conversationId, title) {
+  const cards = db.prepare(`SELECT ${ACTION_COLUMNS} FROM assistant_actions
+    WHERE conversation_id = ? AND kind = 'add_note' AND state IN ('proposed', 'applied', 'done') AND deleted_at IS NULL ORDER BY created_at, rowid`)
+    .all(conversationId ?? '').map(action).filter((c) => titleKey(c.title) === titleKey(title));
+  return {
+    waiting: cards.filter((c) => c.state === 'proposed'),
+    added: cards.filter((c) => c.state !== 'proposed').map((c) => getNote(db, c.target_id)).filter(Boolean).at(-1) ?? null,
+  };
 }
 
 const setState = (db, id, state) => {
@@ -698,7 +714,16 @@ export function runTool(db, name, args = {}, run = {}) {
     const title = String(args.title ?? '').trim();
     if (!title) throw fail(400, 'A note needs a title.');
     const after = { title: title.slice(0, 200), body: String(args.body ?? '') };
+    const before = sameNote(db, run.conversationId, after.title);
+    if (before.added) {
+      return text({ added: false, already_there: { id: before.added.id, title: before.added.title, path: PATHS.note(before.added.id) },
+        note: 'Nothing was added: this chat already made that note. For a new version of it, call propose_note_edit with its id and the whole new text. Only if the owner wants a second note, call add_note with another title.' });
+    }
     if (modeOf(db, 'add_note') === 'ask') {
+      for (const old of before.waiting) {
+        db.prepare('UPDATE assistant_actions SET reason = ? WHERE id = ?').run(REPLACED, old.id);
+        run.cardWas?.(setState(db, old.id, 'dismissed'));
+      }
       const card = addAction(db, run, { kind: 'add_note', state: 'proposed', title: after.title, after });
       return text({ waiting: card.id, note: 'Not added yet: it waits for the owner’s approval on a card. Say so.' });
     }

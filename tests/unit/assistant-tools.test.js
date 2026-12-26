@@ -182,3 +182,41 @@ test('the assistant adds a task from the owner’s own words, as quick add reads
   const plain = listTasks(db).find((t) => t.text === 'file the form tomorrow ~5m');
   assert.deepEqual([plain.due, plain.estimate], ['', null]);
 });
+
+test('a corrected note takes the place of the one that still waits, so only one Approve button is left (26 Dec 2026)', () => {
+  const db = emptyDb();
+  const { run, cards } = withConversation(db);
+  const was = [];
+  run.cardWas = (card) => was.push(card);
+  runTool(db, 'add_note', { title: 'My Timeline', body: 'Left in 1989.' }, run);
+  runTool(db, 'add_note', { title: 'Another list', body: 'Stays.' }, run);
+  runTool(db, 'add_note', { title: 'My timeline (version 2)', body: 'Left in 1988.' }, run);
+  assert.deepEqual(cards.map((c) => getAction(db, c.id).state), ['dismissed', 'proposed', 'proposed']);
+  assert.deepEqual(was.map((c) => [c.id, c.state, c.reason]), [[cards[0].id, 'dismissed', 'There is a newer version below']]);
+  assert.throws(() => applyAction(db, cards[0].id), (err) => err.status === 409);
+  // Another chat's note with the same title is left alone.
+  const other = withConversation(db);
+  runTool(db, 'add_note', { title: 'My Timeline', body: 'Someone else\'s chat.' }, other.run);
+  assert.equal(getAction(db, cards[2].id).state, 'proposed');
+});
+
+test('a note this chat already made is not made twice: a new version goes through a change to it (26 Dec 2026)', () => {
+  const db = emptyDb();
+  const { run, cards } = withConversation(db);
+  runTool(db, 'add_note', { title: 'My Timeline', body: 'Left in 1989.' }, run);
+  const note = getNote(db, applyAction(db, cards[0].id).target_id);
+  const again = JSON.parse(runTool(db, 'add_note', { title: 'My Timeline', body: 'Left in 1988.' }, run));
+  assert.equal(again.added, false);
+  assert.equal(again.already_there.id, note.id);
+  assert.equal(cards.length, 1);
+  runTool(db, 'propose_note_edit', { id: note.id, body: 'Left in 1988.', reason: 'The year' }, run);
+  applyAction(db, cards[1].id);
+  assert.equal(getNote(db, note.id).body, 'Left in 1988.');
+  // Taken back, it may be made again.
+  const second = withConversation(db);
+  runTool(db, 'add_note', { title: 'List', body: 'One' }, second.run);
+  applyAction(db, second.cards[0].id);
+  undoAction(db, second.cards[0].id);
+  runTool(db, 'add_note', { title: 'List', body: 'Two' }, second.run);
+  assert.equal(second.cards.length, 2);
+});

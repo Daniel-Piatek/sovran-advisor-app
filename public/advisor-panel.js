@@ -85,10 +85,18 @@ function makePanel() {
       shown.replaceWith(next);
       shown = next;
     };
+    (self.answers ??= []).push({ answer, redraw });
+    // A newer version of a note took the place of one that still asked: that one's buttons go.
+    const cardWas = (card) => {
+      for (const a of self.answers) {
+        const old = a.answer.cards.find((c) => c.id === card.id);
+        if (old) { Object.assign(old, card); a.redraw(); }
+      }
+    };
     question.scrollIntoView({ block: 'start' });
     try {
       if (!self.id) { self.id = (await assistantApi.create()).id; whole.href = `/assistant/${self.id}`; }
-      await streamAnswer(self.id, { text, context }, answer, (event) => { if (!event) redraw(); });
+      await streamAnswer(self.id, { text, context }, answer, (event) => { if (event?.type === 'card_was') cardWas(event.card); if (!event) redraw(); });
     } catch (err) {
       problem.textContent = err.message;
       answer.state = 'failed';

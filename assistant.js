@@ -339,6 +339,7 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
           if (step) step.detail = page.title;
         },
         card: (card) => send({ type: 'card', card }),
+        cardWas: (card) => send({ type: 'card_was', card }), // a card of an earlier answer that changed: a newer one took its place
         cancel: () => cancelWaits(db, id),
         ...(offer ? { offer, words: (words) => send({ type: 'words', words }) } : {}),
       },
