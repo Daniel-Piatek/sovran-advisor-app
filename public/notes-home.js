@@ -253,6 +253,11 @@ export async function showNotes(drawNote, id = null) {
     const tags = tagsOn() ? await request('GET', `/api/item-tags?kind=note&id=${id}`).catch(() => []) : [];
     list = tags.length ? tagList(tags[0].id) : onlyList(tagsOn() ? 'none' : 'all');
   }
+  const named = list.q ? await tagNamed(list.q).catch(() => null) : null; // "#garden", typed or pasted at once
+  if (named) {
+    list = tagList(named.id);
+    if (!id) history.replaceState(null, '', `/${listAddress(list)}`);
+  }
   const key = listAddress(list);
   const pane = kept && listAddress(kept.pane.list()) === key ? kept.pane : makeList(list);
   const scrolled = kept?.pane === pane ? kept.scrolled : 0;

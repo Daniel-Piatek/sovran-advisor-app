@@ -10,8 +10,9 @@ test('the sidebar shows Capture and every section, and marks where you are', asy
     ? ['Notes', 'Journal', 'Tasks', 'Planner', 'Calendar', 'Inbox']
     : ['Notes', 'Journal', 'Tasks', 'Planner', 'Calendar', 'Timeline', 'People', 'My Life', 'Reports', 'Inbox', 'Mail', 'Sovran Advisor', 'Group Circle', 'Tour', 'Help', 'Settings']);
   const inboxIcon = sections(page).getByRole('link', { name: 'Inbox', exact: true }).locator('[data-icon="inbox_disc"] svg.kind-disc');
-  await expect(inboxIcon).toBeVisible();
-  if (!isMobile) await expect(sections(page).getByRole('link', { name: 'Group Circle' }).locator('[data-icon="group"]')).toBeVisible();
+  // On a computer the menu is only words (2026-12-26, the owner's choice); the phone's bar keeps its icons.
+  if (isMobile) await expect(inboxIcon).toBeVisible();
+  else await expect(sections(page).locator('a > .icon:visible')).toHaveCount(0);
   await expect(sections(page).getByRole('button', { name: 'More' })).toHaveCount(isMobile ? 1 : 0);
   await expect(sections(page).getByRole('button', { name: /Capture/ })).toBeVisible();
   await expect(sections(page).getByRole('link', { name: 'Notes' })).toHaveAttribute('aria-current', 'page');

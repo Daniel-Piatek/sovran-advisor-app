@@ -35,8 +35,8 @@ test('no page spills sideways, in a large window, a small one and on a phone', a
     await page.setViewportSize({ width, height: 800 });
     for (const path of ['/', '/journal', '/people', '/inbox', '/timeline', '/life', '/tasks', '/planner', '/assistant', '/group', '/settings', '/help', '/tour', '/deleted']) {
       await page.goto(app.url + path);
-      await expect(page.locator('.page-footer')).toBeAttached();
-      expect(await overflow(page), `${path} at ${width}`).toBeLessThanOrEqual(0);
+      await expect(page.locator('.page-footer'), path).toBeAttached();
+      expect.soft(await overflow(page), `${path} at ${width}`).toBeLessThanOrEqual(0);
     }
   }
 });

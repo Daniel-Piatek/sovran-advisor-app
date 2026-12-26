@@ -61,7 +61,7 @@ test('Boards, on top of Notes: New board opens an endless board; a note, a journ
   await expect(tile).toContainText('3 cards');
   await expect(tile.getByRole('listitem')).toHaveText(['Pricing the workshop', 'Long walk by the sea', 'Idea: a price for groups of 5 or more']);
   await page.getByRole('tab', { name: 'All notes' }).click();
-  await expect(page.getByRole('heading', { name: 'Pricing the workshop' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Pricing the workshop' })).toBeVisible();
 });
 
 test('drag a note from the list onto the board: it lands where it is let go', async ({ page, app }) => {

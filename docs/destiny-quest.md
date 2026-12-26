@@ -3,12 +3,14 @@ title: Destiny Quest
 module: offering
 paths: ^/destiny-quest(/(step-\d+|stage-\d+|mission(-\d+)?|offering|messages|finished))?$
 ---
-The Destiny Quest is where you make **Your Targeted Offering**: 33 steps, one decision at a time, from your first idea to the first people you invite. Once Daniel opens it for your group, it is under **Quests** in your sidebar, in the row at the top between **Sovran Quest** and **Group Calls**.
+The Destiny Quest is where you make **Your Targeted Offering**: 33 steps, one decision at a time, from your first idea to the first people you invite. Once Daniel opens it for your group, it is in your sidebar under **Quests**, between **Sovran Quest** and **Group Calls**.
 
 ## How you use it
 
 - The page opens with your mission for the whole Destiny Quest. Each of the four stages has a mission too: it opens when you come to that stage, and after that it stays on the left, above the stage's steps. Click it to see it large again.
-- The steps are on the left, in four stages. A **✓** is a step you've decided, the **arrow** is your next one, and an orange **!** means an earlier choice changed, so look at this one again. The arrow at the top flies one dot further with each step, the line behind it fills in with the stage's colour, and a ring of the target fills in when you finish a stage. Under the page's name you see which stage you are in and how many steps you've decided.
+- The steps are on the left, in four stages. A **✓** is a step you've decided, the **arrow** is your next one, and an orange **!** means an earlier choice changed, so look at this one again. Beside each stage you see how many of its steps you've decided and the date to finish it by, and once you've finished it, a target with an arrow in it.
+- At the top you see which stage you are in and how many of the 33 steps you've decided. Point at it, or click it, and the archer opens: the arrow flies one dot further with each step, the line behind it fills in with the stage's colour, and a ring of the target fills in when you finish a stage.
+- The small round arrows on both sides of the step close the columns on the left and on the right, so you have more room. Click them again to bring a column back.
 - The middle holds only the step you're on: **What this step is** (**Read on** for all of it, **Listen** to have it read aloud), **What your charts say** (**Go deeper** for more), **My own notes**, and **Your choice**.
 - **Sovran Advisor** on the right knows the step, what your charts say about it and every choice you've made. Just answer its question. When it offers you words, **Use these words** puts them in the box; the other ideas go under **What I set aside**. Change anything you like, then **Save my choice**.
 - **It can also look in** lets it read your journal, your notes or your other chats. Click one to switch it on or off.

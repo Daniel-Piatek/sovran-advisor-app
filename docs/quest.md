@@ -9,8 +9,7 @@ The Sovran Quest page shows your Quest group's weeks, Week 0 first: each week's 
 
 ## How you use it
 
-- Open **Quests** in the sidebar, in its own part at the bottom with Group Circle. It shows while you are in a Quest group. The weeks are on the left; the newest is **This week** and opens first.
-- Once the Destiny Quest is open for you too, a row at the top goes between **Sovran Quest**, **Destiny Quest** and **Group Calls**. **Quests** opens the one you were in last.
+- In the sidebar, under **Quests**, are **Sovran Quest** and **Group Calls**, and **Destiny Quest** once it is open for you. They show while you are in a Quest group. On a phone, press **Quests** in the bar at the bottom, and a row at the top of the page goes between them. The weeks are on the left; the newest is **This week** and opens first.
 - A small **red dot** means something is new there: a new week, or a film, a practice or homework added to one; a replay, a summary or a transcript of a group call; a message from Daniel or a new stage in the Destiny Quest. It goes once you've opened it.
 - **INTERMISSION** is the time between the two halves of the Quest: a few things to do, and no group call until the date it names.
 - Each week has three tabs:

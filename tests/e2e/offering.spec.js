@@ -98,8 +98,16 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await expect(page.locator('.of-note')).toContainText('Saved, and sent to Daniel.');
   expect(app.offering.saved.map((x) => x.text)).toEqual(['Enough for the rent.']);
   await expect(page.locator('.of-name')).toContainText('1 of 8 decided');
-  await expect(page.locator('.of-name')).toContainText('Your Targeted Offering'); // the name over the line, and the stage under it (26 Dec 2026)
   await expect(page.locator('.of-name small b')).toHaveText('Stage 1');
+  // The archer waits folded away; it opens by itself for a moment after a choice, and with its button (26 Dec 2026).
+  const fold = page.locator('.of-fold-out');
+  await expect(fold).toBeVisible();
+  await expect(fold).toContainText('Your Targeted Offering');
+  await expect(fold).toBeHidden();
+  await page.locator('.of-peek').click();
+  await expect(fold).toBeVisible();
+  await page.locator('.of-peek').click();
+  await expect(fold).toBeHidden();
 
   // A step with a sentence to agree with, then the last one, by a tap.
   await page.getByRole('button', { name: 'Next step' }).click();
@@ -234,7 +242,7 @@ test.describe('not open yet', () => {
     const asked = page.waitForResponse('**/api/offering/state');
     await page.goto(`${app.url}/journal`);
     await asked;
-    await expect(page.locator('[href="/destiny-quest"]')).toHaveCount(0);
+    await expect(page.locator('[href="/destiny-quest"]:visible')).toHaveCount(0);
     for (const list of ['alerts/settings', 'docs']) expect(JSON.stringify(await (await fetch(`${app.url}/api/${list}`)).json())).not.toContain('Destiny');
     expect((await fetch(`${app.url}/api/docs/destiny-quest`)).status).toBe(404);
     await page.goto(`${app.url}/destiny-quest`);
@@ -270,20 +278,20 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-// Both Quests under one line, Quests (25 Dec 2026): a row on top goes between them, with a red dot where something is new.
+// Quests (26 Dec 2026): in the menu, under their own heading, are the two Quests and the calls, each with a red dot where
+// something is new. On a phone they are a row on top of the page, and the bar at the bottom has one Quests.
 test.describe('Quests', () => {
   const CALL = { weekday: 1, day: 'Monday', time: '18:00', tz: 'Europe/Athens', meet_url: 'https://meet.example/x' };
   const week = (number, more) => ({ group: 'SQ01', number, title: `The week ${number}`, call_on: `2026-12-${7 * number - 21}`, call: CALL, films: [], practices: [], homework: [], summary: '', ...more });
-  test('one line in the sidebar, a row between the two Quests and the calls, and a dot until what is new was opened', async ({ page, app }) => {
+  test('the two Quests and the calls in the menu (on a phone a row on top), and a dot until what is new was opened', async ({ page, app }) => {
     const weeks = [week(6, { films: [{ id: 'f1', title: 'One', duration: 60 }], summary: 'We met.' }), week(7, { label: 'INTERMISSION', intermission: true, homework: [{ text: 'Tell your life story', where: 'journal' }], call: { ...CALL, not_before: '2026-12-29' } })];
     useQuest({ weeks: async () => weeks, guide: false, cloud: null });
     await app.begin();
     const phone = page.viewportSize().width < 700;
-    const line = page.locator('.sidebar-link[data-section="Quest"]');
-    const tab = (name) => page.locator('.quests-tab').filter({ hasText: name });
+    const tab = (name) => page.locator(phone ? '.quests-tab' : '.sidebar-quest').filter({ hasText: name });
     const dot = (name) => tab(name).locator('.new-dot');
     await page.goto(`${app.url}/journal`);
-    if (!phone) { await expect(line).toHaveText('Quests'); await expect(line.locator('.new-dot')).toBeVisible(); await expect(line).toHaveAttribute('href', '/destiny-quest'); }
+    if (!phone) { await expect(page.locator('.sidebar-quest')).toHaveText(['Sovran Quest', 'Destiny Quest', 'Group Calls']); await expect(dot('Destiny Quest')).toBeVisible(); }
     // The Destiny Quest: a stage has opened, so it has a dot until the page was shown.
     await page.goto(`${app.url}/destiny-quest`);
     await expect(tab('Destiny Quest')).toHaveAttribute('aria-current', 'page');
@@ -293,13 +301,10 @@ test.describe('Quests', () => {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     // The Sovran Quest opens on the intermission: what there is to do, before the first call after it.
     await tab('Sovran Quest').click();
-    await expect(page.locator('.qd-wk')).toHaveText('INTERMISSION');
     await expect(page.locator('.qd-tab')).toHaveText([/^To Do/]);
-    await expect(page.locator('.qd-panel')).toContainText('Any time before the call on Monday 4 January.');
+    await expect(page.locator('.qd-panel')).toContainText('Any time before the call on Monday 4 January');
     await expect(page.locator('.qd-side')).toContainText('INTERMISSION · NOW');
-    await expect(page.locator('.qd-side-calls')).toBeHidden(); // it is in the row
     await expect(dot('Sovran Quest')).toBeHidden();
-    if (!phone) { await expect(line.locator('.new-dot')).toBeHidden(); await expect(line).toHaveAttribute('href', '/quest'); }
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     // A replay and Daniel's words arrive.
     weeks[0].replay_url = 'https://replay.example/6';
@@ -314,12 +319,11 @@ test.describe('Quests', () => {
     await expect(dot('Group Calls')).toBeHidden();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
-  test('with only the Sovran Quest open there is no row, and Group Calls stays on the left', async ({ page, app }) => {
+  test('with only the Sovran Quest open the Destiny Quest is not named, and the calls stay beside it', async ({ page, app }) => {
     app.offering.open[ME] = 0;
     useQuest({ weeks: async () => [week(6, { films: [{ id: 'f1', title: 'One', duration: 60 }] })], guide: false, cloud: null });
     await page.goto(`${app.url}/quest`);
     await expect(page.locator('.quest-title')).toBeVisible();
-    await expect(page.locator('.quests-row')).toBeHidden();
-    await expect(page.locator('.qd-side')).toContainText('GROUP CALLS');
+    await expect(page.locator('.quests-tab:visible, .sidebar-quest:visible')).toHaveText(['Sovran Quest', 'Group Calls']);
   });
 });

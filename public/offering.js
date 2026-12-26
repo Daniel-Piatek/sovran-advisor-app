@@ -36,7 +36,6 @@ const list = (value) => (Array.isArray(value) ? value : []);
 const chev = '<svg class="of-chev" viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
 const wrote = '<span class="of-wrote" role="img" aria-label="Daniel wrote to you" title="Daniel wrote to you"></span>';
 const rightArrow = '<svg viewBox="0 0 14 12" width="14" height="12" aria-hidden="true"><path d="M1.5 6h10.5M7.7 1.6 12.2 6 7.7 10.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const flag = '<svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M2 13V1.5h8L7.8 4.5 10 7.5H2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 const dots = '<span class="of-dots"><i></i><i></i><i></i></span>';
 
 // ---- What the page knows ----

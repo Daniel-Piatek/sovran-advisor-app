@@ -63,7 +63,7 @@ test('Delete takes a note off the list, and Undo brings it straight back', async
 
   await expect(page).toHaveURL(`${app.url}/?list=all`);
   await expect(page.locator('.notes-line b')).toHaveText(['Other note']);
-  await expect(page.getByRole('status')).toContainText('“Call with Z” deleted.');
+  await expect(page.locator('.undo-bar')).toContainText('“Call with Z” deleted.');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.notes-line b')).toHaveText(['Call with Z', 'Other note']);
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
