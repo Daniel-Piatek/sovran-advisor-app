@@ -97,20 +97,22 @@
 #app .page-video-line .tour-watch { font-size: 13.5px; font-weight: var(--weight-medium); color: var(--color-text-muted); }
 /* "How the page works" stands clear of the line or the box above it. */
 #app .page-video-line { margin-top: calc(-1 * var(--space-2)); }
+#app a:is(.chip, .tab) { text-decoration: none; }
 #app:is(.planner-page, .life-page) .page-video-line { margin: 0 var(--space-1) var(--space-2); }
 /* The green of My Life is too dark to read as words on charcoal. */
 [data-theme="dark"][data-section="key_element"] { --section: var(--x-life); }
 #app :is(.tray, .plan-board, .life-list, .life-main) { border-color: var(--x-edge); border-radius: 12px; }
-#app:is(.planner-page, .life-page, .inbox-page, .assistant-page) .top-bar { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
+#app:is(.planner-page, .life-page, .inbox-page, .mail-app-page, .assistant-page) .top-bar { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
 .capture-box { border: 1px solid var(--x-sel); border-radius: 12px; }
 #app .tour-card { border-left-width: 1px; border-left-color: var(--color-border); }
 @media (min-width: 601px) {
   /* Most pages are one white box; the ones made of panels have a box for each. */
-  #app.page:not(.qd-page, .offer-page, .page-journal, .planner-page, .assistant-page, .notes-home, .inbox-page) > :first-child { max-width: none; min-height: calc(100vh - 118px); margin: 0; padding: 28px 32px; box-sizing: border-box; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
+  #app.page:not(.qd-page, .offer-page, .page-journal, .planner-page, .assistant-page, .notes-home, .inbox-page, .mail-app-page) > :first-child { max-width: none; min-height: calc(100vh - 118px); margin: 0; padding: 28px 32px; box-sizing: border-box; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
   #app :is(.journal-main, .journal-aside, .chat-list, .chat-pane) { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
-  #app.assistant-page .top-bar, #app.inbox-page .top-bar, #app.inbox-page .top-bar + * > * { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
+  #app:is(.assistant-page, .mail-app-page) .top-bar, #app.mail-app-page :is(.mail-list-panel, .mail-reader-col), #app.inbox-page .top-bar, #app.inbox-page .top-bar + * > * { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
   #app:is(.assistant-page, .inbox-page) .top-bar { display: flex; align-items: center; gap: 14px; min-height: 0; margin-bottom: 14px; padding: 14px 22px; }
   #app:is(.assistant-page, .inbox-page) .top-bar .page-add { margin-left: 14px; }
+  #app.mail-app-page .top-bar { margin-bottom: 14px; padding: 14px var(--space-4); } /* New email stays level with the conversation */
 }
 
 /* A narrow window: the panels stand closer, so the words keep their room. */
