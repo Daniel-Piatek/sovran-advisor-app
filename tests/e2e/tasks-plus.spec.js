@@ -484,7 +484,7 @@ test('the Inbox has four views with their counts; s snoozes, d marks done, l let
   await items(page).filter({ hasText: 'Slept badly' }).click();
   await page.keyboard.press('d');
   await page.goto(`${app.url}/inbox`);
-  await expect(viewTab(page, 'Done')).toContainText('1');
+  await expect(viewTab(page, 'Done')).toHaveAttribute('title', 'Done · 1'); // a picture; its count shows when the mouse is on it
   // l: let it go
   await items(page).filter({ hasText: 'Newsletter' }).click();
   await page.keyboard.press('l');
