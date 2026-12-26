@@ -19,7 +19,7 @@
 import { tagRow, tagFilter, tagsOn, loadTags, tagMark } from './tags.js';
 import { createEditor, plainText, addFiles, catchPageDrops, focusAtEnd } from './editor.js';
 import { api, el, icon, makeSaver, undoBar, clockTime, weekdayName, dayOf, titleOf } from './ui.js';
-import { app, screen, onLeave, setFooterLink, recentlyDeletedLink, refreshInboxCount, onCaptured } from './shell.js';
+import { app, screen, onLeave, refreshInboxCount, onCaptured } from './shell.js';
 import { isCaptureOpen, openCapture } from './capture.js';
 import { addBar } from './quick-add.js';
 import { dueLabel } from './due.js';
@@ -107,7 +107,6 @@ export async function showInbox() {
 
   app.className = 'page page-wide planner-page inbox-page';
   screen.replaceChildren(el('header', { class: 'top-bar' }, heading, captureButton), layout, undoPlace);
-  setFooterLink(recentlyDeletedLink());
 
   async function closeEditor() {
     if (saver) await saver.close();

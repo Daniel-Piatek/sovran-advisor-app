@@ -23,7 +23,7 @@
 
 import { tagFilter } from './tags.js';
 import { api, el, icon, undoBar, giveCursorBack } from './ui.js';
-import { app, screen, setFooterLink, onLeave } from './shell.js';
+import { app, screen, onLeave } from './shell.js';
 import { dueLabel, todayDay, addDays, estimateLabel, timeLabel, isSpeedy } from './due.js';
 import { linkShape } from './editor.js';
 import { flagChip, starButton, kindMark, repeatChip } from './quick-add.js';
@@ -151,7 +151,6 @@ export async function showTasks() {
     list,
     undoPlace,
   );
-  setFooterLink(null);
 
   // Opened from a tag's page (?tags= and no view): All, so every task with the tag shows.
   const asked = new URLSearchParams(location.search);

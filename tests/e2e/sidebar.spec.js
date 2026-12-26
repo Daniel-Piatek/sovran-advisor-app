@@ -25,7 +25,7 @@ test('the sidebar shows Capture and every section, and marks where you are', asy
   await expect(sections(page).getByRole('link', { name: 'Notes' })).not.toHaveAttribute('aria-current', 'page');
 
   await sections(page).getByRole('link', { name: 'Notes' }).click();
-  await expect(page.locator('.note-card')).toHaveCount(1);
+  await expect(page.locator('.notes-title')).toHaveCount(1);
 });
 
 test('on a phone it is a bar along the bottom; on a computer, a column on the left', async ({ page, app, isMobile }) => {
@@ -55,7 +55,7 @@ test('the bottom of the screen is not hidden behind the phone bar', async ({ pag
   test.skip(!isMobile, 'only a phone has the bar along the bottom');
   for (let i = 0; i < 12; i++) await app.createNote({ title: `Note ${i}` });
   await page.goto(app.url);
-  await expect(page.locator('.note-card')).toHaveCount(12);
+  await expect(page.locator('.notes-title')).toHaveCount(12);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const theme = await page.getByRole('group', { name: 'Theme' }).boundingBox();
   const bar = await sections(page).boundingBox();

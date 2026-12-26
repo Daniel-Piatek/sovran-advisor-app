@@ -18,7 +18,7 @@ const mailbox = async (app) => {
 const tagsOn = (app) => fetch(`${app.url}/api/modules`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'tags', on: true }) });
 
 const screens = [
-  { name: 'the notes list', ready: '.note-card', open: async (app) => { await app.createNote({ title: 'A note', body: 'Text' }); return '/'; } },
+  { name: 'the notes list', ready: '.notes-title', open: async (app) => { await app.createNote({ title: 'A note', body: 'Text' }); return '/'; } },
   { name: 'a note', ready: '.note-info', open: async (app) => `/notes/${(await app.createNote({ title: 'A note', body: 'Text' })).id}` },
   { name: 'the journal', ready: '.entry-list .entry-row', open: async (app) => {
     const add = (body) => fetch(`${app.url}/api/entries`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });

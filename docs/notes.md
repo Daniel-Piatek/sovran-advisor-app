@@ -6,20 +6,23 @@ Your notes: anything you want to keep and find again, each on its own page.
 
 ## How you use it
 
-- **New note** (top left) opens an empty page. Give it a title and write. It saves by itself as you type; there is no Save button.
-- **Search** finds a note by any word in its title or text.
-- The switch at the top shows your notes as **cards** or as **rows**.
+- **New note** (at the top) opens an empty page. Give it a title and write. It saves by itself as you type; there is no Save button.
+- Notes opens with the notes you **pinned**, and then a box for each of your **tags** with how many notes it holds and the newest three. Notes without a tag are in the last box, **No tag yet**. While Tags is switched off (Settings › Modules), all your notes are in one box, the newest first.
+- **Click a tag's name** and its notes are listed on the left with their dates, with one of them open beside the list. Click another title to open that one. On a phone you see the list first, and then the note you tap.
+- **Search** (at the top) finds a note by any word in its title or text, and shows the sentence the word is in. In a tag's list it searches only the notes with that tag. Type a tag with its sign, like **#family**, to go to that tag.
+- **Pin** (at the top right of a note) puts the note in the Pinned row on top of Notes. Click it again to take it out.
+- The small **round arrow** between the list and the note closes the list, so you see only the note. Click it again to bring the list back.
 - Type **[[** in a note to link to another note or a journal day. The page you linked to shows the link under **Linked from**.
 - Type **/** at the start of a line for the menu: headings, lists, a to-do line, a picture or a file.
 - Paste or drop a picture or a file into a note, and it is kept with it.
 - On a Mac, a PDF or a picture asks first what you'd like to do with it: keep it and make a note of its words, make a note of its words only, or keep it only. The note of its words is a normal note you can highlight and comment on; it says which file the words came from and links to it. A kept picture has a small **Lift the words** button under it, for later. The words are read on your own computer by the Mac itself: nothing is sent anywhere and no AI is used. A scan or a picture may get a few words wrong, so its note says "check the words". Tables in a PDF can come out jumbled.
 - **Select words** and a small bar shows under them, apart from the bar for how words look: **Highlight** (yellow behind the words; on highlighted words it reads **Remove highlight**; the other colours are on the bar above), **Comment** (your comment, kept with the words under the text) and **Ask about this** (your question, kept as a comment, and Sovran Advisor answers it in the comment's thread). The words may run over several lines, as the words of a PDF do. This needs Writing and thinking on (Settings › Modules).
-- **Delete** moves a note to **Recently deleted** (at the bottom of the list). Nothing is ever really gone: open it there and put it back.
-- The **Ask your notes** box at the bottom of every page asks Sovran Advisor about what you are looking at.
+- **…** (at the top right of a note) holds **Delete** and the other things you can do with a note, like sharing it to Group Circle. **Delete** moves the note to **Recently deleted**, which you open with the small **trash can** at the top of every page. Nothing is ever really gone: open it there and put it back.
+- **Ask your Advisor**, at the top of every page, asks Sovran Advisor about what you are looking at. The answer opens beside the page, so you can go on reading while you ask. **Open the whole chat** takes you to the same chat on Sovran Advisor's own page. On a phone the box is at the bottom of the page, and the answer fills the screen.
 
 ## Boards
 
-The **Boards** tab (next to **All notes**) holds whiteboards of their own, each an endless space to work through ideas.
+**Boards** (at the top of Notes) holds whiteboards of their own, each an endless space to work through ideas.
 
 - **New board** makes one and opens it. Give it a name at the top.
 - On the left is a list of your **notes**, **journal entries** and **Inbox items**. Search it, then drag one onto the board, or press its **+**. The card stays linked: change the note and the card changes too. A thing already on the board says *On the board*.
@@ -38,6 +41,6 @@ The **Boards** tab (next to **All notes**) holds whiteboards of their own, each 
 
 ## How it works
 
-Every note is one row in the `notes` table of your database (`schema.sql`), kept on your own computer in the `data` folder. The list and the note page are drawn by `public/notes-screens.js`; the editor every page shares is `public/editor.js`, and the / menu is `public/slash-menu.js`. Notes are stored as Markdown. Search uses the database's own full-text index. Deleting only marks a note as deleted, so it can always come back. Links are kept in `links.js`; files you add are kept once in `data/files` by `files.js`, with a copy in `data/backups/files`. The words of a PDF or picture are read by `file-words.js` (macOS's own PDFKit and Vision, through `scripts/read-text.js`); the question is `public/file-choice.js`.
+Every note is one row in the `notes` table of your database (`schema.sql`), kept on your own computer in the `data` folder. The page as it opens, the lists and the search are `public/notes-home.js` (`GET /api/notes/overview`; its look is `public/notes.css`), and the open note is `public/notes-screens.js`; a pin is `notes.pinned_at`; the editor every page shares is `public/editor.js`, and the / menu is `public/slash-menu.js`. Notes are stored as Markdown. Search uses the database's own full-text index. Deleting only marks a note as deleted, so it can always come back. Links are kept in `links.js`; files you add are kept once in `data/files` by `files.js`, with a copy in `data/backups/files`. The words of a PDF or picture are read by `file-words.js` (macOS's own PDFKit and Vision, through `scripts/read-text.js`); the question is `public/file-choice.js`.
 
 Boards are the `boards` and `board_items` tables, kept by `boards.js`. A board of its own has `endless` set: its canvas is 20000 by 20000 units, and the page shows a window onto it that you move and zoom (`public/board.js`; where you were is remembered in this browser). A card that points at a note, a journal entry (`journal_entries`) or an Inbox item (`captures`) only keeps which one; its words are read live every time. A group is an item of kind `group` with a `color`; moving it moves the cards whose middle is inside it, in one step on the server. The Boards tab is `public/boards-list.js`, a board's page `public/board-screen.js` (with the list on the left), and the opened card on the right `public/board-peek.js`. Boards have their own switch, **Boards** in Settings › Modules (off until you switch it on), and need Writing and thinking on too.

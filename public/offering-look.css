@@ -1,0 +1,112 @@
+/* The Destiny Quest in the look of 26 December 2026 (the owner's design round; the frame around it is public/frame.css).
+   Loaded after offering.css, which holds the page's bones: this file is how it looks now. The open step is one white page
+   in a frame of its stage's colour, its parts split by thin lines; each stage in the left column has a target that fills. */
+.of-panel { border: 1px solid var(--x-edge); border-top: 1px solid var(--x-edge); border-radius: 12px; }
+.of-rail { padding: 4px 0 8px; }
+.of-group { padding: 0 0 12px 8px; }
+.of-root .of-mission-open { margin: 0 0 12px; padding: 0 6px 14px 8px; border: 0; border-bottom: 1px solid var(--x-line); border-radius: 0; background: none; }
+.of-root .of-mission-open:hover { padding: 0 6px 14px 8px; border-width: 0 0 1px; border-color: var(--of-sc); }
+.of-root .of-mission-open b { margin-bottom: 5px; font-size: 12px; letter-spacing: .07em; }
+.of-root .of-mission-open span { font: 500 14.5px/1.42 var(--font-body); color: var(--x-ink); }
+.of-root .of-step { border: 0; border-radius: 8px 0 0 8px; min-height: 36px; padding: 6px 10px 6px 8px; }
+.of-root .of-step[aria-current=step] { border: 0; font-weight: 700; }
+.of-o { width: 22px; height: 22px; border-color: var(--x-ground-line); }
+.of-o.is-done { border-color: var(--of-sc); background: none; color: var(--of-sc); }
+.of-mid { border: 0; border-radius: 14px; padding-top: 30px; padding-bottom: 36px; }
+.of-root .of-title { font-size: 32px; gap: 14px; padding: 0 0 10px; }
+.of-root .of-box>.of-hd:first-child,
+.of-root .of-box>.of-line:first-child { background: none; color: var(--of-sc); }
+.of-root .of-box>.of-line:first-child .of-lk { color: var(--x-ink-2); }
+.of-told { border: 1px solid var(--x-edge); border-left: 1px solid var(--x-edge); border-radius: 10px; --of-sc: var(--x-ink); padding: 22px 28px 24px; margin-bottom: 28px; }
+.of-side { --of-sc: var(--x-ink) !important; }
+.of-root .of-side .of-chips button[aria-pressed=true] { background: var(--x-ground); border-color: var(--x-ground); color: var(--x-ink); }
+.of-log .of-msg:first-child { border: 0; padding: 0; max-width: 100%; }
+.of-box,
+.of-box.of-main { margin-top: 14px; border: 1px solid var(--x-edge); border-radius: 10px; padding: 0 28px 24px; }
+.of-root .of-box>.of-hd:first-child,
+.of-root .of-box>.of-line:first-child { margin: 0 0 12px; padding: 22px 0 0; }
+.of-box>.of-hd+* { margin-top: 0; }
+.of-root .of-hd { font-size: 13.5px; }
+.of-root .of-box.of-main .of-line label { font: 600 17px/1.36 var(--font-ui); }
+.of-root .of-mission-open span { font-size: 15px; line-height: 1.4; }
+.of-root .is-open { border-radius: 12px; }
+.of-root .of-lk { color: var(--x-ink-2); }
+@media (max-width:600px) {
+  .of-mid { padding: 18px 10px 14px; }
+  .of-box,
+  .of-box.of-main { padding: 0 16px 18px; }
+  .of-root .of-box>.of-hd:first-child,
+  .of-root .of-box>.of-line:first-child { padding-top: 16px; }
+  .of-told { padding: 16px; }
+  .of-root .of-title { font-size: 26px; }
+  .of-root .of-step[aria-current=step] { border-radius: 8px; width: calc(100% - 8px); }
+}
+.of-panel { background: var(--x-paper); }
+.of-mid { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 14px; padding: 26px 20px 28px; }
+.of-mid > * { flex: 1 1 100%; }
+.of-root .of-mid > .of-title { padding: 0 6px 4px; font-size: 34px; }
+.of-mid > :is(.of-box, .of-box.of-main) { flex: 1 1 max(calc(50% - 7px), 500px); max-width: 100%; margin: 0; border-color: var(--x-edge); border-radius: 12px; }
+.of-mid > :is(.of-told, .of-warn) { margin: 0; }
+.of-box > p { max-width: 38.5rem; }
+.of-root :is(.of-box > p, #of-charts > p, .of-about .of-hint, .of-msg, .of-dm, .of-q, .of-deeper dd) { font-family: var(--font-body); }
+.of-box:has([data-do="listen"]) { columns: 2 21rem; column-gap: 44px; }
+.of-box:has([data-do="listen"]) > :is(.of-line, .of-lk) { column-span: all; }
+.of-box > .of-lk { display: block; }
+.of-box:has(> #of-notes) { display: flex; flex-direction: column; }
+.of-root .of-hd { letter-spacing: .07em; }
+.of-root textarea { border-color: var(--x-field-edge); background: var(--x-field); }
+.of-root .of-btn { border-radius: 8px; }
+.of-in { max-width: 980px; }
+.is-open .of-in { max-width: 760px; }
+.of-card { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
+[data-theme="dark"] .of-panel { border-color: transparent; }
+[data-theme="dark"] .of-mid > :is(.of-box, .of-box.of-main, .of-told, .of-warn) { border-color: transparent; background: var(--x-paper); }
+[data-theme="dark"] .of-mid { --color-border: color-mix(in srgb, var(--x-ink) 16%, transparent); --x-field-edge: color-mix(in srgb, var(--x-ink) 30%, transparent); }
+[data-theme="dark"] .of-root .of-btn:not(.of-go, .of-mine) { border-color: transparent; background: color-mix(in srgb, var(--x-ink) 13%, transparent); }
+[data-theme="dark"] .of-root .of-btn.of-go { border-color: var(--of-go); background: var(--of-go); color: var(--of-on-bar); }
+[data-theme="dark"] .of-root .of-mid .of-chips button { background: none; }
+[data-theme="dark"] .of-root .of-mid .of-chips button[aria-pressed="true"] { background: var(--color-text); color: var(--x-ground); }
+@media (max-width: 600px) {
+  .of-mid { gap: 10px; padding: 18px 10px 14px; }
+  .of-root .of-mid > .of-title { font-size: 27px; }
+}
+.of-root .of-tocome { color: var(--x-ink-2); }
+.of-work { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
+.of-read,
+.of-write { flex: 1 1 500px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.of-root .of-mid :is(.of-box,.of-box.of-main) { margin: 0; border-color: var(--x-edge); border-radius: 12px; }
+.of-read>:empty,
+.of-write>:empty { display: none; }
+[data-theme="dark"] .of-mid :is(.of-box,.of-box.of-main) { border-color: transparent; background: var(--x-paper); }
+.of-root .of-step[aria-current=step] { margin-right: 0 !important; width: 100% !important; border-radius: 9px !important; }
+.of-group { padding-right: 8px; }
+.of-root .of-mission-open { width: 100%; }
+[data-theme="dark"] .of-mid { --x-field: var(--x-ground); --of-raise: var(--x-ground); }
+[data-theme="dark"] .of-o { border-color: var(--x-field-edge); }
+[data-theme="dark"] .of-root .of-side .of-chips button { background: none; }
+[data-theme="dark"] .of-root .of-side .of-chips button[aria-pressed=true] { background: var(--x-line); border-color: var(--x-line); }
+#app .of-rail .of-group { padding-top: 4px; }
+#app .of-cols>.of-mid { background: var(--x-paper) !important; border: 2px solid var(--of-sc) !important; border-radius: 14px !important; }
+#app .of-mid .of-box { border: 0 !important; border-radius: 0 !important; background: none !important; padding-left: 4px !important; padding-right: 4px !important; overflow: visible !important; }
+#app .of-mid .of-box+.of-box { border-top: 1px solid var(--x-line) !important; padding-top: 6px; }
+#app .of-mid .of-title { padding-left: 4px; }
+#app .of-rail .of-step[aria-current] { background: none !important; outline: 2px solid var(--x-sel); outline-offset: -2px; }
+#app .of-mid .of-write>.of-box:first-child { border-top: 1px solid var(--x-line) !important; padding-top: 6px; }
+#app .no-left.no-right .of-mid .of-write>.of-box:first-child { border-top: 0 !important; padding-top: 0; }
+#app .no-left.no-right .of-mid .of-write { border-left: 1px solid var(--x-line); padding-left: 26px; }
+#app .no-left.no-right .of-mid .of-read { padding-right: 14px; }
+#app .of-arrived .of-hd { color: var(--of-dq) !important; }
+#app .of-arrived p { color: var(--x-ink) !important; }
+#app .of-told { margin-bottom: 28px !important; }
+/* A mission: white, with a thin line around it in the stage's colour and an arrow that flies to its target (offering.js drawFrame). */
+.of-root .of-one.is-open { position: relative; border-color: var(--x-edge); background: var(--x-paper); }
+.of-one.is-open > .of-in { position: relative; z-index: 1; }
+.of-frame { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
+/* The page fills the space beside the menu, and each column scrolls on its own. */
+@media (min-width: 601px) {
+  #app.page.offer-page { height: calc(100vh - 78px); min-height: 0; padding: 20px; }
+  .of-root { gap: 20px; }
+}
+@media (max-width: 720px) {
+  .of-root .is-open .of-in { padding: 34px 30px 92px; }
+}

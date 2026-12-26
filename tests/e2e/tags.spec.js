@@ -18,7 +18,7 @@ test('off in a new install: no tag row, no Tags button, no Settings › Tags', a
 test.describe('switched on', () => {
   test.beforeEach(async ({ app }) => { await send(app, 'PATCH', '/api/modules', { id: 'tags', on: true }); });
 
-  test('a note gets a tag from + Tag and from #word; the Tags button narrows the list', async ({ page, app }) => {
+  test('a note gets a tag from + Tag and from #word; the tag has its own box on Notes', async ({ page, app }) => {
     const venues = await app.createNote({ title: 'Venues', body: 'For the #retreat' });
     await app.createNote({ title: 'Shopping', body: 'Bread' });
     await page.goto(`${app.url}/notes/${venues.id}`);
@@ -30,11 +30,9 @@ test.describe('switched on', () => {
     await expect(row.locator('.tag-chip')).toHaveText(['retreat', 'Workshop']);
 
     await page.goto(`${app.url}/`);
-    await expect(page.locator('.note-card')).toHaveCount(2);
-    await page.locator('.tag-filter-button').click();
-    await page.getByLabel('Find a tag').fill('retr');
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.note-card')).toHaveCount(1);
+    await expect(page.locator('.notes-box h2')).toHaveText(['retreat', 'Workshop', 'No tag yet']);
+    await page.getByRole('heading', { name: 'retreat' }).click();
+    await expect(page.locator('.notes-line b')).toHaveText(['Venues']);
     await expect(page).toHaveURL(/\?tags=[0-9a-f-]{36}/);
   });
 
@@ -49,7 +47,7 @@ test.describe('switched on', () => {
     await expect(notes.locator('.tagged-row')).toHaveCount(2);
     await notes.getByRole('link', { name: /Open all 3/ }).click();
     await expect(page).toHaveURL(new RegExp(`/\\?tags=${tags[0].id}$`));
-    await expect(page.locator('.note-card')).toHaveCount(3);
+    await expect(page.locator('.notes-line')).toHaveCount(3);
   });
 
   test('Sovran Advisor offers tags on a capture; nothing goes on until you tap one', async ({ page, app }) => {

@@ -74,11 +74,11 @@ test('Backspace straight after takes the formatting back', async ({ page, app })
   await expect(page.getByLabel('Text')).toHaveText('# ');
 });
 
-test('formatting survives a reload, and cards show the words without the signs', async ({ page, app }) => {
+test('formatting survives a reload, and what a search finds shows the words without the signs', async ({ page, app }) => {
   await app.createNote({ title: 'Saved formatting', body: '## Next steps\n\n* **one** price' });
-  await page.goto(app.url);
-  await expect(page.locator('.note-card p')).toHaveText('Next steps one price');
-  await page.locator('.note-card').click();
+  await page.goto(`${app.url}/?q=price`);
+  await expect(page.locator('.notes-line span')).toHaveText('Next steps one price');
+  await page.locator('.notes-line').click();
   await expect(page.getByLabel('Text').locator('h2')).toHaveText('Next steps');
   await expect(page.getByLabel('Text').locator('li strong')).toHaveText('one');
   await expect(page.getByRole('region', { name: 'Info' })).toContainText('4 words');
@@ -106,8 +106,6 @@ test('its lines are still separate after editing and reloading', async ({ page, 
   await page.reload();
   await expect.poll(() => page.getByLabel('Text').evaluate((el) => el.innerText.split('\n').filter(Boolean)))
     .toEqual(['eggs', 'milk', 'bread']);
-  await page.getByRole('link', { name: 'Back to Notes' }).click();
-  await expect(page.locator('.note-card p')).toHaveText('eggs milk bread');
   expect(await savedBody(app, note.id)).toContain('milk');
 });
 

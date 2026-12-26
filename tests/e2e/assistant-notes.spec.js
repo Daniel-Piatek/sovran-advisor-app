@@ -72,23 +72,50 @@ test('ticking a task it was not asked to tick waits on a card; Dismiss leaves it
   expect((await (await fetch(`${app.url}/api/tasks`)).json()).find((t) => t.text === 'Pay rent').done).toBe(false);
 });
 
-test('Ask your notes on a journal entry: the question carries the page, and the answer links back to it', async ({ page, app }) => {
+test('Ask your Advisor on a journal entry: the answer opens beside the page, links back to it, and can be opened as a chat', async ({ page, app }) => {
   const entry = await (await fetch(`${app.url}/api/entries`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Planning', body: 'We go with the smaller venue.\nBook it next week.' }),
   })).json();
   await page.goto(`${app.url}/journal/entries/${entry.id}`);
   await expect(page.locator('.note-info')).toBeVisible();
-  const box = page.getByRole('textbox', { name: 'Ask your notes' });
+  const box = page.getByRole('textbox', { name: 'Ask your Advisor' });
   await box.fill('What did I decide here?');
   await box.press('Enter');
-  await expect(page).toHaveURL(/\/assistant\/[0-9a-f-]{36}$/);
-  await expect(bubbles(page, 'user')).toContainText('What did I decide here?');
-  await expect(bubbles(page, 'user').locator('.chat-context')).toHaveAttribute('href', `/journal/entries/${entry.id}`);
-  const answer = bubbles(page, 'assistant');
+  // The page stays where it is; the answer has its own box.
+  const panel = page.locator('.ask-panel');
+  await expect(panel.locator('.ask-panel-question')).toHaveText('What did I decide here?');
+  const answer = panel.locator('.chat-bubble');
   await expect(answer).toHaveAttribute('data-state', 'done');
   await expect(answer.locator('.chat-text')).toContainText('Here you decided: “We go with the smaller venue.”');
   await expect(answer.locator('.citation')).toHaveAttribute('href', `/journal/entries/${entry.id}`);
-  await expect(page.getByRole('textbox', { name: 'Ask your notes' })).toBeHidden(); // not on the Assistant itself
+  await expect(page).toHaveURL(`${app.url}/journal/entries/${entry.id}`);
+
+  // A second question goes on in the same chat.
+  await panel.getByRole('textbox').fill('And when?');
+  await panel.getByRole('textbox').press('Enter');
+  await expect(panel.locator('.ask-panel-question')).toHaveText(['What did I decide here?', 'And when?']);
+  await expect(panel.locator('.chat-bubble').nth(1)).toHaveAttribute('data-state', 'done');
+
+  // Open the whole chat: the same questions, on the Sovran Advisor's page.
+  await panel.locator('.ask-panel-whole').click();
+  await expect(page).toHaveURL(/\/assistant\/[0-9a-f-]{36}$/);
+  await expect(panel).toHaveCount(0);
+  await expect(bubbles(page, 'user')).toHaveCount(2);
+  await expect(bubbles(page, 'user').first().locator('.chat-context')).toHaveAttribute('href', `/journal/entries/${entry.id}`);
+  await expect(page.getByRole('textbox', { name: 'Ask your Advisor' })).toBeHidden(); // not on the Advisor's own page
+});
+
+test('the answer beside the page closes with its ×, with Escape, and when you go to another page', async ({ page, app }) => {
+  const box = page.getByRole('textbox', { name: 'Ask your Advisor' });
+  const panel = page.locator('.ask-panel');
+  const ask = async () => { await box.fill('What did I write?'); await box.press('Enter'); await expect(panel.locator('.chat-bubble')).toHaveAttribute('data-state', 'done'); };
+  await page.goto(`${app.url}/journal`);
+  await ask();
+  await panel.getByRole('button', { name: 'Close' }).click();
+  await expect(panel).toHaveCount(0);
+  await ask();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
 });
 
 test('save and share stand apart from a group of journal sources', async ({ page, app }, info) => {

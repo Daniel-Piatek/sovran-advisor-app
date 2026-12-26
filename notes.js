@@ -13,6 +13,7 @@ import { syncTasks } from './tasks.js';
 export const PREVIEW_LENGTH = 280;
 export const MAX_TITLE_LENGTH = 1_000;
 export const MAX_BODY_LENGTH = 1_000_000;
+const OVERVIEW_ALL = 18; // with no tags there is one wide box: this many titles
 export const ORIGINS = ['typed', 'captured', 'imported', 'assistant'];
 
 const now = () => new Date().toISOString();
@@ -28,6 +29,7 @@ export function checkNoteInput(input) {
     if (field in input && typeof input[field] !== 'string') return `${field} must be text.`;
     if (typeof input[field] === 'string' && input[field].length > max) return `${field} is longer than ${max} characters.`;
   }
+  if ('pinned' in input && typeof input.pinned !== 'boolean') return 'pinned is true or false.';
   if ('home_id' in input && input.home_id !== null && typeof input.home_id !== 'string') return 'home_id must be an id.';
   if ('base_version' in input && input.base_version !== null && !Number.isInteger(input.base_version)) return 'base_version is the number of the version the text started from.';
   return null;
@@ -51,12 +53,12 @@ export function createNote(db, { title = '', body = '', origin = 'typed', captur
 // note is only found when asked for with { deleted: true }.
 export function getNote(db, id, { deleted = false } = {}) {
   const note = db.prepare(`SELECT n.id, n.title, n.body, n.origin, n.capture_id, n.home_id, n.created_at, n.updated_at, n.source_key,
-      n.deleted_at, h.title AS home_title, h.kind AS home_kind, h.state AS home_state
+      n.pinned_at, n.deleted_at, h.title AS home_title, h.kind AS home_kind, h.state AS home_state
     FROM notes n LEFT JOIN life_items h ON h.id = n.home_id AND h.deleted_at IS NULL
     WHERE n.id = ? ${deleted ? '' : 'AND n.deleted_at IS NULL'}`).get(id);
   if (!note) return null;
-  const { home_title: title, home_kind: kind, home_state: state, source_key: sourceKey, ...rest } = note;
-  return { ...rest, ...(sourceKey ? { source_key: sourceKey } : {}), home: kind ? { id: note.home_id, title, kind, state } : null };
+  const { home_title: title, home_kind: kind, home_state: state, source_key: sourceKey, pinned_at: pinnedAt, ...rest } = note;
+  return { ...rest, pinned: Boolean(pinnedAt), ...(sourceKey ? { source_key: sourceKey } : {}), home: kind ? { id: note.home_id, title, kind, state } : null };
 }
 
 // The notes at home in a My Life item, newest first, a page at a time. A Key Element's
@@ -74,10 +76,43 @@ export function notesAtHome(db, homeId, { limit = 20, offset = 0 } = {}) {
   return { total, notes };
 }
 
-// Last edited first: what was worked on most recently comes first.
-export function listNotes(db) {
+// Which notes a list holds: every one, only the pinned ones, the ones with no tag, or the ones that carry every tag named.
+const CARRIES = "SELECT 1 FROM item_tags it JOIN tags t ON t.id = it.tag_id AND t.deleted_at IS NULL WHERE it.item_kind = 'note' AND it.item_id = notes.id AND it.deleted_at IS NULL";
+function narrowed({ tags = [], only = null } = {}) {
+  return {
+    where: [...tags.map(() => ` AND EXISTS (${CARRIES} AND it.tag_id = ?)`), ...(only === 'pinned' ? [' AND notes.pinned_at IS NOT NULL'] : []),
+      ...(only === 'none' ? [` AND NOT EXISTS (${CARRIES})`] : [])].join(''),
+    values: tags,
+  };
+}
+
+// Last edited first: what was worked on most recently comes first (the pinned ones: the last pinned first).
+export function listNotes(db, which = {}) {
+  const { where, values } = narrowed(which);
   return plain(db.prepare(`SELECT ${LIST_COLUMNS} FROM notes
-    WHERE deleted_at IS NULL ORDER BY updated_at DESC, created_at DESC, rowid DESC`).all());
+    WHERE notes.deleted_at IS NULL${where} ORDER BY ${which.only === 'pinned' ? 'pinned_at DESC, ' : ''}updated_at DESC, created_at DESC, rowid DESC`).all(...values));
+}
+
+// The Notes page as it opens (2026-12-26, the owner's wish: "scrolling is just not a thing"): how many notes there are, the
+// pinned ones, and for each tag how many notes carry it with the newest three; the notes with no tag last.
+export function notesOverview(db, { tagged = true } = {}) {
+  const few = (rows) => rows.map(({ id, title, preview }) => ({ id, title, preview }));
+  const { n: total } = db.prepare('SELECT count(*) AS n FROM notes WHERE deleted_at IS NULL').get();
+  const pinned = few(listNotes(db, { only: 'pinned' }));
+  if (!tagged) return { total, pinned, tags: [], untagged: { count: total, newest: few(listNotes(db)).slice(0, OVERVIEW_ALL) } };
+  const tags = db.prepare(`SELECT t.id, t.name, count(*) AS count FROM tags t
+      JOIN item_tags it ON it.tag_id = t.id AND it.item_kind = 'note' AND it.deleted_at IS NULL
+      JOIN notes n ON n.id = it.item_id AND n.deleted_at IS NULL
+    WHERE t.deleted_at IS NULL GROUP BY t.id ORDER BY count DESC, t.name_key`).all()
+    .map((tag) => ({ ...tag, newest: few(listNotes(db, { tags: [tag.id] })).slice(0, 3) }));
+  const none = listNotes(db, { only: 'none' });
+  return { total, pinned, tags, untagged: { count: none.length, newest: few(none).slice(0, tags.length ? 3 : OVERVIEW_ALL) } };
+}
+
+// Pins a note to the top of the Notes page, or takes the pin out. The note's edited time stays.
+export function pinNote(db, id, pinned) {
+  db.prepare('UPDATE notes SET pinned_at = ? WHERE id = ? AND deleted_at IS NULL').run(pinned ? now() : null, id);
+  return getNote(db, id);
 }
 
 // Recently deleted: most recently deleted first.
@@ -95,15 +130,18 @@ export function searchQuery(text) {
 }
 
 // Search by any word, best match first (a word in the title counts more). Deleted notes
-// are left out.
-export function searchNotes(db, text) {
+// are left out. found: the words around what was found, between the marks FOUND (a control character no note holds).
+export const FOUND = ['\u0001', '\u0002'];
+export function searchNotes(db, text, which = {}) {
   const query = searchQuery(text);
-  if (!query) return listNotes(db);
+  if (!query) return listNotes(db, which);
+  const { where, values } = narrowed(which);
   return plain(db.prepare(`SELECT notes.id, notes.title, substr(notes.body, 1, ${PREVIEW_LENGTH}) AS preview,
-      notes.origin, notes.created_at, notes.updated_at, notes.deleted_at
+      notes.origin, notes.created_at, notes.updated_at, notes.deleted_at,
+      snippet(notes_search, 2, '${FOUND[0]}', '${FOUND[1]}', '…', 16) AS found
     FROM notes_search JOIN notes ON notes.id = notes_search.id
-    WHERE notes_search MATCH ? AND notes.deleted_at IS NULL
-    ORDER BY bm25(notes_search, 0, 10, 1), notes.updated_at DESC`).all(query));
+    WHERE notes_search MATCH ? AND notes.deleted_at IS NULL${where}
+    ORDER BY bm25(notes_search, 0, 10, 1), notes.updated_at DESC`).all(query, ...values));
 }
 
 // Changes the title, the text and/or the home (null: no home). The edited time moves

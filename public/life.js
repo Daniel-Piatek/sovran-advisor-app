@@ -19,7 +19,7 @@
 import { createEditor, catchPageDrops, linkShape } from './editor.js';
 import { advisorChatsSection } from './chat-folders.js';
 import { api, el, icon, makeSaver, undoBar, linkedFromSection, dayOf, today, addDays, showPicked } from './ui.js';
-import { app, screen, navigate, onLeave, setFlash, takeFlash, setFooterLink, recentlyDeletedLink } from './shell.js';
+import { app, screen, navigate, onLeave, setFlash, takeFlash } from './shell.js';
 import { addBar, flagChip } from './quick-add.js';
 import { dueLabel } from './due.js';
 import { moduleOn } from './modules.js';
@@ -238,7 +238,6 @@ export async function showLife(id) {
       drawMain();
     }));
   }
-  setFooterLink(recentlyDeletedLink());
   drawList();
   if (open) showItem(open, main, items, {
     changed: (fields) => {

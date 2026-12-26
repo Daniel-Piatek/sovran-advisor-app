@@ -8,8 +8,8 @@
 // It reaches your notes, journal and tasks through the app's own tools (assistant/2):
 // under an answer, the pages it used are Citations (each opens its page), and what it did
 // or proposes is a card: a task you asked for is added at once (Undo); a change you did
-// not ask for in so many words waits for Apply or Dismiss (then Undo). The Ask your notes
-// box at the bottom of every page (public/shell.js) asks from that page.
+// not ask for in so many words waits for Apply or Dismiss (then Undo). The Ask your
+// Advisor box at the top of every page (public/shell.js) asks from that page, and its answer opens beside it (advisor-panel.js).
 
 import markdownit from '/vendor/markdown-it/index.mjs';
 import { el, icon, request, undoBar, clockTime, showPicked } from './ui.js';
@@ -213,7 +213,7 @@ function callMarkNodes(mark) {
 }
 
 // A bubble: yours on the right, the assistant's on the left with its label.
-function bubble(message, changed = () => {}, mark = null, question = '') {
+export function bubble(message, changed = () => {}, mark = null, question = '') {
   if (message.role === 'user') {
     return el('div', { class: 'chat-bubble is-user', 'data-role': 'user' }, el('p', { class: 'chat-text' }, message.text),
       ...(message.context ? [el('a', { class: 'chat-context', href: message.context.path }, 'Asked on: ', message.context.title || message.context.path)] : []),
@@ -236,6 +236,36 @@ function bubble(message, changed = () => {}, mark = null, question = '') {
     ...(message.cards ?? []).map((card) => cardNode(card, (next) => { Object.assign(card, next); changed(); })),
     stepsNode(message.steps));
   return node;
+}
+
+// Sends a question and fills `answer` in as it streams. changed(event) after each event, changed() once per piece that came:
+// the time to draw. The chat page and the answer beside a page (public/advisor-panel.js) both read it here.
+export async function streamAnswer(id, asked, answer, changed) {
+  const res = await fetch(`/api/conversations/${id}/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(asked) });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'The assistant could not answer.');
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const lines = buffer.split('\n');
+    buffer = lines.pop();
+    for (const line of lines.filter(Boolean)) {
+      const event = JSON.parse(line);
+      if (event.type === 'text') answer.text += event.text;
+      else if (event.type === 'step') answer.steps.push(event.step);
+      else if (event.type === 'card') {
+        const known = answer.cards.findIndex((c) => c.id === event.card.id);
+        if (known >= 0) answer.cards[known] = event.card; else answer.cards.push(event.card);
+      } else if (event.type === 'step_done') {
+        const step = answer.steps.find((s) => s.id === event.id);
+        if (step) step.state = event.error ? 'failed' : 'done';
+      } else if (event.type === 'done') Object.assign(answer, event.message);
+      changed(event);
+    }
+    changed();
+  }
 }
 
 export async function showAssistant(id) {
@@ -529,34 +559,9 @@ export async function showAssistant(id) {
       thread.scrollTop = thread.scrollHeight;
     };
     try {
-      const res = await fetch(`/api/conversations/${conversation.id}/messages`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ...(context ? { context } : {}), ...(pages.length ? { pages } : {}) }),
+      await streamAnswer(conversation.id, { text, ...(context ? { context } : {}), ...(pages.length ? { pages } : {}) }, answer, (event) => {
+        if (event) onEvent(event, answer); else if (!left) redraw();
       });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'The assistant could not answer.');
-      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-      let buffer = '';
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += value;
-        const lines = buffer.split('\n');
-        buffer = lines.pop();
-        for (const line of lines.filter(Boolean)) {
-          const event = JSON.parse(line);
-          if (event.type === 'text') answer.text += event.text;
-          else if (event.type === 'step') answer.steps.push(event.step);
-          else if (event.type === 'card') {
-            const known = answer.cards.findIndex((c) => c.id === event.card.id);
-            if (known >= 0) answer.cards[known] = event.card; else answer.cards.push(event.card);
-          }
-          else if (event.type === 'step_done') {
-            const step = answer.steps.find((s) => s.id === event.id);
-            if (step) step.state = event.error ? 'failed' : 'done';
-          } else if (event.type === 'done') Object.assign(answer, event.message);
-          onEvent(event, answer);
-        }
-        if (!left) redraw();
-      }
     } catch (err) {
       problem.textContent = err.message;
       answer.state = 'failed';
@@ -590,7 +595,7 @@ export async function showAssistant(id) {
     // Words written in for you (the Quest page's starts): there to finish and send, not sent.
     const drafted = takeDraft();
     if (drafted) { input.value = drafted; input.focus(); input.setSelectionRange(drafted.length, drafted.length); return; }
-    // A question from the Ask your notes box on another page.
+    // A question asked from another page (askOnItsPage).
     const asked = id ? null : takeQuestion();
     if (asked) { await send(asked.text, asked.context); return; }
   } catch {

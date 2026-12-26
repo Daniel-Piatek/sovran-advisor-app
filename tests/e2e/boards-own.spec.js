@@ -23,10 +23,10 @@ async function openList(page) {
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
 }
 
-test('the Boards tab: New board opens an endless board; a note, a journal entry and an Inbox item go on with +, live; the tile lists them', async ({ page, app }) => {
+test('Boards, on top of Notes: New board opens an endless board; a note, a journal entry and an Inbox item go on with +, live; the tile lists them', async ({ page, app }) => {
   await things(app);
   await page.goto(app.url);
-  await page.getByRole('tab', { name: 'Boards' }).click();
+  await page.getByRole('link', { name: 'Boards', exact: true }).click();
   await expect(page).toHaveURL(/\/boards$/);
   await expect(page.getByText('No boards yet.')).toBeVisible();
   await page.getByRole('button', { name: 'New board' }).click();
@@ -170,12 +170,12 @@ test('drag the empty board to move around: where you were is kept for next time'
   expect(Math.abs(again.x - end.x)).toBeLessThan(2);
 });
 
-test('Boards switched off (Settings › Modules): no Boards tab and no new board of its own; boards inside notes are untouched', async ({ page, app }) => {
+test('Boards switched off (Settings › Modules): no Boards on Notes and no new board of its own; boards inside notes are untouched', async ({ page, app }) => {
   const note = await app.createNote({ title: 'Workshop', body: '' });
   await send(app, 'PATCH', '/api/modules', { id: 'boards', on: false });
   await page.goto(app.url);
-  await expect(page.getByRole('heading', { name: 'Workshop' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Boards' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Workshop' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Boards', exact: true })).toHaveCount(0);
   const refused = await fetch(`${app.url}/api/boards`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endless: true }) });
   expect(refused.status).toBe(409);
   const inNote = await send(app, 'POST', '/api/boards', { note_id: note.id, title: 'Still works' });

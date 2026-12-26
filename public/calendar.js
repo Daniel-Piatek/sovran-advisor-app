@@ -16,7 +16,7 @@ import {
 import { moduleOn } from './modules.js';
 import { readEvent } from './event-words.js';
 import { startTiming } from './timings.js';
-import { app, screen, onLeave, setFooterLink, recentlyDeletedLink, navigate } from './shell.js';
+import { app, screen, onLeave, navigate } from './shell.js';
 
 const HOUR_PX = () => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hour-height')) || 48;
 const STEP = 15; // minutes: what a move snaps to
@@ -215,7 +215,6 @@ export async function showCalendar(dayParam) {
     extra,
     undoPlace,
   );
-  setFooterLink(recentlyDeletedLink());
 
   const days = () => (view === 'day' ? [day]
     : view === '3' ? Array.from({ length: 3 }, (_, i) => addDays(day, i))

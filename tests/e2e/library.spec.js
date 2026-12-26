@@ -10,7 +10,7 @@ test('the Library shows every token with its value, the components, and follows 
   const bg = page.locator('.lib-swatch', { hasText: '--color-bg' }).locator('.lib-value');
   await expect(bg).toHaveText('#fbfbfb');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
-  await expect(bg).toHaveText('#1f1d1d');
+  await expect(bg).toHaveText('#58575d');
 });
 
 test('the Library is the last part of Settings, not in the sidebar: it opens on a click and shows the same page', async ({ page, app }) => {
@@ -26,7 +26,7 @@ test('the Library is the last part of Settings, not in the sidebar: it opens on 
   const bg = part.locator('.lib-swatch', { hasText: '--color-bg' }).locator('.lib-value');
   await expect(bg).toHaveText('#fbfbfb');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
-  await expect(bg).toHaveText('#1f1d1d');
+  await expect(bg).toHaveText('#58575d');
   await toggle.click();
   await expect(part.locator('.lib-swatch')).toHaveCount(0);
 });

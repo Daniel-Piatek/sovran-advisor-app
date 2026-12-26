@@ -4024,11 +4024,6 @@ html[data-section="timeline"] { --section: var(--kind-timeline); }
 html[data-section="key_element"] { --section: var(--kind-life); }
 html[data-section="assistant"] { --section: var(--kind-assistant); }
 html[data-section="play"] { --section: var(--color-accent); } /* the Tour: Crimson, as in the approved draft (2026-11-16) */
-html[data-section] .page { border-top: calc(var(--border-width) * 3) solid var(--section, var(--color-border)); }
-html[data-section] .page.planner-page, html[data-section] .page.page-journal, html[data-section] .page.assistant-page { border-top: 0; }
-html[data-section] .page.planner-page .tray, html[data-section] .page.planner-page .plan-board,
-html[data-section] .journal-main, html[data-section] .journal-aside, html[data-section] .life-list, html[data-section] .life-main,
-html[data-section] .assistant-page .chat-list, html[data-section] .assistant-page .chat-pane { border-top: calc(var(--border-width) * 3) solid var(--section, var(--color-border)); }
 /* A person's or a company's face is the People colour too: its ring. */
 .face { border-color: var(--kind-people); }
 
@@ -4081,11 +4076,6 @@ html[data-section] .assistant-page .chat-list, html[data-section] .assistant-pag
    the Calendar's in Turquoise, the Journal's in Yellow. Inbox, Settings and Library keep the text colour. */
 html[data-section]:not([data-section=""]) { --page-title-color: var(--section); }
 .top-bar-title, .life-overview-title { color: var(--page-title-color); }
-/* On a phone My Life's list and page are no panels, so they have no line on top either. */
-@media (max-width: 600px) {
-  html[data-section] .life-list, html[data-section] .life-main { border-top: 0; }
-}
-
 /* The Journal's panel, top to bottom with a line between each (2026-11-10, the owner's wish):
    Journal and New entry, the week's days, the day, then the day's entries. */
 .journal-main > .top-bar { margin-bottom: var(--space-4); }
@@ -4125,7 +4115,6 @@ html[data-section]:not([data-section=""]) { --page-title-color: var(--section); 
   margin: 0 0 var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: var(--line);
-  border-top: calc(var(--border-width) * 3) solid var(--section, var(--color-border));
   border-radius: var(--radius-md);
   background: var(--color-bg);
 }
@@ -4280,7 +4269,6 @@ html[data-section] .page.mail-app-page { border-top: 0; }
   margin: 0 0 var(--space-3);
   padding: var(--space-3) var(--space-4);
   border: var(--line);
-  border-top: calc(var(--border-width) * 3) solid var(--section, var(--color-border));
   border-radius: var(--radius-md);
   background: var(--color-bg);
 }

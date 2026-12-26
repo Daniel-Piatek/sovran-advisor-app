@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDatabase } from './db.js';
 import {
-  checkNoteInput, createNote, getNote, listNotes, listDeletedNotes, searchNotes, updateNote, deleteNote, restoreNote,
+  checkNoteInput, createNote, getNote, notesOverview, pinNote, listNotes, listDeletedNotes, searchNotes, updateNote, deleteNote, restoreNote,
   notesAtHome,
 } from './notes.js';
 import {
@@ -223,10 +223,12 @@ export function startServer({
   // The app's data, as JSON:
   //   GET    /api/notes                 every note, last edited first (title and the start of the text)
   //   GET    /api/notes?q=words         search: notes with every word, best match first
+  //   GET    /api/notes?tags=id,id&list=pinned|none   either of these, only the notes with every tag, the pinned ones, or the ones with no tag
+  //   GET    /api/notes/overview        the Notes page as it opens: the pinned notes, and each tag with its newest three
   //   GET    /api/notes?deleted=1       Recently deleted, most recently deleted first
   //   POST   /api/notes                 make a note: { title?, body? }
   //   GET    /api/notes/:id             one note
-  //   PATCH  /api/notes/:id             change its title, text and/or home: { title?, body?, home_id? }
+  //   PATCH  /api/notes/:id             change its title, text and/or home: { title?, body?, home_id? }, or { pinned: true | false } alone
   //   DELETE /api/notes/:id             mark it deleted (never really removed)
   //   POST   /api/notes/:id/restore     bring a deleted note back
   async function api(req, res, url) {
@@ -531,7 +533,10 @@ export function startServer({
       if (req.method === 'GET') {
         if (url.searchParams.get('deleted') === '1') return sendJson(res, 200, listDeletedNotes(db));
         const q = url.searchParams.get('q');
-        return sendJson(res, 200, q ? searchNotes(db, q) : listNotes(db));
+        const which = { tags: (url.searchParams.get('tags') ?? '').split(',').filter((t) => /^[0-9a-f-]{36}$/.test(t)), only: url.searchParams.get('list') };
+        const notes = q ? searchNotes(db, q, which) : listNotes(db, which);
+        // The first tag of each, for the line it stands on.
+        return sendJson(res, 200, q && moduleOn(db, 'tags') ? notes.map((n) => ({ ...n, tag: tagsOf(db, 'note', n.id)[0]?.name ?? '' })) : notes);
       }
       if (req.method === 'POST') {
         const input = await readJson(req);
@@ -540,6 +545,11 @@ export function startServer({
         return sendJson(res, 201, createNote(db, { title: input.title, body: input.body, ...(input.origin === 'assistant' ? { origin: 'assistant' } : {}) }));
       }
       return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+
+    if (url.pathname === '/api/notes/overview') {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
+      return sendJson(res, 200, notesOverview(db, { tagged: moduleOn(db, 'tags') }));
     }
 
     const match = url.pathname.match(/^\/api\/notes\/([0-9a-f-]{36})$/);
@@ -553,6 +563,10 @@ export function startServer({
         const input = await readJson(req);
         const problem = checkNoteInput(input);
         if (problem) return sendJson(res, 400, { error: problem });
+        if ('pinned' in input) {
+          const note = pinNote(db, match[1], input.pinned);
+          return note ? sendJson(res, 200, note) : sendJson(res, 404, { error: 'No such note' });
+        }
         // A save that says which version its text started from is merged three ways if the note moved on since (Writing 5).
         const saved = saveWithMerge(db, match[1], { title: input.title, body: input.body, home_id: input.home_id, base: input.base_version });
         if (!saved?.note) return sendJson(res, 404, { error: 'No such note' });

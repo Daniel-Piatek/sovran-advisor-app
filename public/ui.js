@@ -188,6 +188,7 @@ const icons = {
   house: svg('<path d="M2 7.5L8 2.5l6 5M3.5 6.5V13.5h9V6.5M6.5 13.5V9.5h3v4"/>'),
   check: svg('<path d="M3 8.5l3.2 3.2L13 4.5"/>'),
   down: svg('<path d="M3 6l5 5 5-5"/>'),
+  up: svg('<path d="M8 13V3M4 7l4-4 4 4"/>'),
   clock: svg('<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>'),
   board: svg('<rect x="1.5" y="2.5" width="5" height="4" rx="1"/><rect x="9.5" y="9.5" width="5" height="4" rx="1"/><path d="M6.5 4.5h3a2 2 0 0 1 2 2v3"/>'),
   open: svg('<path d="M9 2.5h4.5V7M13.5 2.5L7 9M11.5 10v3.5h-9v-9H6"/>'),

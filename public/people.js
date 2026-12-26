@@ -16,7 +16,7 @@ import { cadenceChip, reconnectSection } from './cadence.js';
 import { openImport } from './import.js';
 import { duplicatesSection } from './merge.js';
 import { moduleOn } from './modules.js';
-import { app, screen, navigate, onLeave, setFlash, takeFlash, setFooterLink, recentlyDeletedLink } from './shell.js';
+import { app, screen, navigate, onLeave, setFlash, takeFlash } from './shell.js';
 
 export const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? '').join('') || '?';
 
@@ -128,7 +128,6 @@ export async function showPeople(kind = 'person') {
       })]
       : []),
   );
-  setFooterLink(recentlyDeletedLink());
 
   let run = 0;
   async function load() {

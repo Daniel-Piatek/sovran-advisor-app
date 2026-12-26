@@ -9,7 +9,7 @@ test('search in Notes also finds journal entries, and opens the journal at that 
   await post(app, '/api/entries', { day: '2026-10-20', body: 'Walked to the harbour after lunch.' });
   await page.goto(app.url);
   await page.getByLabel('Search notes').fill('walked');
-  await expect(page.getByText('No notes with “walked”.')).toBeVisible();
+  await expect(page.getByText('No notes with “walked”')).toBeVisible();
   const journal = page.getByRole('region', { name: 'Journal results' });
   await expect(journal.getByRole('heading', { name: 'Journal' })).toBeVisible();
   await expect(journal.locator('.entry-row-line')).toHaveText(['Walked to the harbour after lunch.']);
@@ -24,7 +24,7 @@ test('notes come first, then entries; without a search there is no Journal part'
   await page.goto(app.url);
   await expect(page.getByRole('region', { name: 'Journal results' })).toBeHidden();
   await page.getByLabel('Search notes').fill('harb');
-  await expect(page.locator('.note-card h2')).toHaveText(['Harbour plans']);
+  await expect(page.locator('.notes-line b')).toHaveText(['Harbour plans']);
   await expect(page.getByRole('region', { name: 'Journal results' }).locator('.entry-row')).toHaveCount(1);
 });
 

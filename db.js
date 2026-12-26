@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const schema = fs.readFileSync(fileURLToPath(new URL('./schema.sql', import.meta.url)), 'utf8');
 
-export const SCHEMA_VERSION = 85;
+export const SCHEMA_VERSION = 86;
 
 // Each step moves the database from version N-1 to N.
 const steps = {
@@ -431,6 +431,11 @@ const steps = {
   // 85: Your Offering Unfolds (offering.js): offer_choices, offer_steps and offer_words are new (made from schema.sql).
   // Nothing else changes.
   85() {},
+  // 86: a note can be pinned to the top of the Notes page (notes.pinned_at, NULL for every note so far).
+  86(db) {
+    const columns = db.prepare("SELECT name FROM pragma_table_info('notes')").all().map((c) => c.name);
+    if (columns.length && !columns.includes('pinned_at')) db.exec('ALTER TABLE notes ADD COLUMN pinned_at TEXT');
+  },
 };
 
 // board_items as schema.sql has it now, every row kept. No table points at it.

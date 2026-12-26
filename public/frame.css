@@ -1,0 +1,186 @@
+/* The frame around every page (2026-12-26, the owner's design round: "Yes, yes, yes, yes, yes to this frame").
+   White, with the menu at the left and the top row over the page: what belongs to the whole app and not to one page. The page
+   itself stands on one rounded gray area, and what you read and write in white boxes on it. What is chosen, anywhere, has a
+   thin charcoal frame. Loaded after style.css; the colours are in tokens.css (--x-…). On a phone the menu is the bar at the
+   bottom and the top row stands at the foot of the page. */
+
+/* ---- What is chosen: white inside, charcoal words, one frame, the same on every page (the owner: "B2 across the site") ---- */
+#app :is(.tab, .chip):is([aria-selected="true"], [aria-pressed="true"], [aria-current]):not([aria-current="false"]):not(:has(> .icon[data-icon])),
+#app :is(.inbox-item[aria-current="true"], .chat-list-item[aria-current="page"], .group-tab[aria-current="page"]),
+.sidebar .sidebar-link[aria-current="page"],
+.quests-tab[aria-current="page"],
+#app .switch-button[aria-pressed="true"]:not(.page-footer *),
+#app :is(.day-strip-day[aria-pressed="true"], .life-overview[aria-current="page"], .life-row[aria-current="page"], .mail-row-open[aria-current="true"]),
+#app .qx-board .qd-tab[aria-selected="true"],
+#app .qd-side .qd-wl[aria-current="page"],
+#app .of-rail .of-step[aria-current="step"] {
+  border-color: transparent; background: none; color: var(--x-sel); text-decoration: none; outline: 2px solid var(--x-sel); outline-offset: -2px;
+}
+#app :is(.chat-list-item, .inbox-item, .group-tab) { border-radius: 9px; }
+#app .group-tab { border-bottom: 0; }
+#app .switch-button { border-radius: var(--radius-sm); }
+
+/* A small name under or beside a button, while the pointer is on it. */
+.tip { position: absolute; z-index: 9; top: calc(100% + 7px); left: 50%; display: none; padding: 6px 10px; transform: translateX(-50%); border-radius: 7px; background: var(--x-ink); color: var(--x-paper); font: var(--weight-medium) 12.5px/var(--line-height-short) var(--font-ui); letter-spacing: 0; white-space: nowrap; pointer-events: none; }
+:is(.menu-toggle, .footer-trash, .of-toggle, .mic-pill, .notes-toggle):is(:hover, :focus-visible) > .tip { display: block; }
+@media (hover: none) { .tip { display: none !important; } }
+
+.menu-toggle, .menu-logo { display: none; }
+.sidebar-heading { display: none; }
+
+/* ---- A computer ---- */
+@media (min-width: 601px) {
+  .layout { column-gap: 0; background: var(--x-frame); }
+  :root[data-menu="closed"] { --sidebar-width: 24px; }
+
+  /* The menu: only words. */
+  .sidebar { z-index: 3; gap: 1px; padding-inline: 14px; border-right: 0; background: var(--x-frame); }
+  .sidebar .sidebar-brand { background: var(--x-frame); }
+  .sidebar .sidebar-link { gap: 11px; min-height: 34px; margin: 0; padding: 0 10px; box-sizing: border-box; border: 0; border-radius: 9px; font-size: 15px; font-weight: var(--weight-medium); line-height: var(--line-height-short); color: var(--x-ink); }
+  .sidebar .sidebar-link:not([aria-current="page"]):hover { background: var(--x-soft); }
+  .sidebar .sidebar-link[aria-current="page"] { font-weight: var(--weight-button); }
+  .sidebar .sidebar-link > .icon, .sidebar .sidebar-arrange .icon { display: none; }
+  .sidebar .sidebar-link > :is(.new-dot, .sidebar-count) { margin-left: auto; }
+  .sidebar .sidebar-capture { margin-bottom: 10px; border-color: var(--x-edge); background: var(--x-paper); }
+  .sidebar:not(.is-arranging) .sidebar-line { margin: 14px 10px; background: var(--x-frame-line); }
+  .sidebar .sidebar-arrange { min-height: 32px; margin: 0; padding: 0 10px; color: var(--color-text-muted); }
+  .sidebar-quests { display: flex; flex: none; flex-direction: column; gap: 1px; }
+  .sidebar-quests[hidden] { display: none; }
+  .sidebar-heading { display: block; margin: 0; padding: 4px 10px 8px; font: var(--weight-button) 11px/var(--line-height-short) var(--font-ui); letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-muted); }
+  .sidebar.is-arranging .sidebar-link.is-movable, .sidebar.is-arranging .sidebar-quests.is-movable { padding-left: 14px; }
+
+  /* The round button on the edge of the page closes and opens the menu. */
+  .menu-toggle { position: fixed; z-index: 7; top: 107px; left: var(--sidebar-width); display: grid; place-items: center; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 1px solid var(--x-line); border-radius: 50%; background: var(--x-paper); color: var(--x-ink); cursor: pointer; }
+  .menu-toggle:hover { border-color: var(--x-sel); }
+  .menu-toggle:focus-visible { outline: 2px solid var(--x-sel); outline-offset: 2px; }
+  .menu-toggle-arrow svg { display: block; width: 12px; height: 12px; }
+  html:not([data-menu="closed"]) .menu-toggle-arrow { transform: rotate(180deg); }
+  .menu-toggle > .tip { top: 50%; left: calc(100% + 9px); transform: translateY(-50%); }
+  .menu-toggle > .new-dot { display: none; position: absolute; top: -7px; right: -7px; width: 12px; height: 12px; box-sizing: border-box; border: 2px solid var(--x-frame); }
+  [data-menu="closed"] .menu-toggle > .new-dot:not([hidden]) { display: block; }
+  [data-menu="closed"] .sidebar { visibility: hidden; padding: 0; overflow: hidden; }
+  [data-menu="closed"] .menu-logo { position: fixed; z-index: 6; top: 7px; left: 26px; display: block; }
+  .menu-logo img { display: block; width: auto; height: 54px; }
+
+  /* The page on its gray area. */
+  #app.page { position: relative; min-height: calc(100vh - var(--top-row-height) - 12px); margin: var(--top-row-height) 12px 12px 0; padding: 20px; box-sizing: border-box; border: 1px solid var(--x-frame-line); border-radius: 16px; background: var(--x-ground); }
+  [data-theme="dark"] #app.page { border-color: transparent; }
+
+  /* The top row. */
+  #app .page-footer { position: fixed; z-index: 5; top: 0; left: var(--sidebar-width); right: 12px; display: flex; justify-content: flex-end; align-items: center; gap: 14px; max-width: none; height: var(--top-row-height); margin: 0; padding: 0; box-sizing: border-box; border: 0; background: var(--x-frame); }
+  [data-menu="closed"] #app .page-footer { padding-left: 78px; }
+  #app .page-footer .ask-notes { flex: 0 1 420px; max-width: none; min-height: 34px; margin: 0; border-color: var(--x-edge); background: var(--x-paper); }
+  #app .page-footer .ask-notes:focus-within { border-color: var(--x-sel); }
+}
+.ask-notes .ask-input::placeholder { color: var(--x-hint); opacity: 1; }
+.ask-notes .ask-button { padding: 1px var(--space-2); border: 1px solid var(--x-edge); border-radius: var(--radius-sm); }
+/* The microphone sits in the box, and dictation works in every field. */
+.ask-notes button.mic-pill, .footer-trash { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--color-text-muted); }
+.ask-notes button.mic-pill[hidden] { display: none; }
+:is(.ask-notes button.mic-pill, .footer-trash) .icon svg { display: block; width: 17px; height: 17px; }
+:is(.ask-notes button.mic-pill, .footer-trash):hover { color: var(--x-ink); }
+.footer-trash[aria-current="page"] { outline: 2px solid var(--x-sel); outline-offset: -2px; color: var(--x-ink); }
+/* What the microphone says ("Hold Right ⌥ to dictate") shows under it, while the pointer is on it. */
+.ask-notes button.mic-pill > span:not(.icon) { position: absolute; z-index: 9; top: calc(100% + 7px); left: 50%; display: none; padding: 6px 10px; transform: translateX(-50%); border-radius: 7px; background: var(--x-ink); color: var(--x-paper); font: var(--weight-medium) 12.5px/var(--line-height-short) var(--font-ui); white-space: nowrap; pointer-events: none; }
+@media (hover: hover) { .ask-notes button.mic-pill:is(:hover, :focus-visible) > span:not(.icon) { display: block; } }
+/* Light or Dark: the chosen half is white, the other gray. */
+.page-footer .switch-button { background: var(--x-ground); color: var(--x-ink-2); }
+.page-footer .switch-button[aria-pressed="true"] { background: var(--x-paper); color: var(--x-ink); font-weight: var(--weight-button); }
+
+/* ---- The pages: titles in the section's colour, no line in that colour along the top any more ---- */
+#app .top-bar-title { color: var(--page-title-color, var(--x-ink)); }
+#app.timeline-page .top-bar-title { color: var(--x-ink); }
+[data-theme="dark"] :is(input, textarea)::placeholder { color: var(--x-ink-2); opacity: 1; }
+[data-theme="dark"] .ask-notes .ask-input::placeholder { color: var(--x-hint); }
+#app .page-video-line .tour-watch { font-size: 13.5px; font-weight: var(--weight-medium); color: var(--color-text-muted); }
+/* "How the page works" stands clear of the line or the box above it. */
+#app .page-video-line { margin-top: calc(-1 * var(--space-2)); }
+#app:is(.planner-page, .life-page) .page-video-line { margin: 0 var(--space-1) var(--space-2); }
+/* The green of My Life is too dark to read as words on charcoal. */
+[data-theme="dark"][data-section="key_element"] { --section: var(--x-life); }
+#app :is(.tray, .plan-board, .life-list, .life-main) { border-color: var(--x-edge); border-radius: 12px; }
+#app:is(.planner-page, .life-page, .inbox-page, .assistant-page) .top-bar { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
+.capture-box { border: 1px solid var(--x-sel); border-radius: 12px; }
+#app .tour-card { border-left-width: 1px; border-left-color: var(--color-border); }
+@media (min-width: 601px) {
+  /* Most pages are one white box; the ones made of panels have a box for each. */
+  #app.page:not(.qd-page, .offer-page, .page-journal, .planner-page, .assistant-page, .notes-home, .inbox-page) > :first-child { max-width: none; min-height: calc(100vh - 118px); margin: 0; padding: 28px 32px; box-sizing: border-box; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
+  #app :is(.journal-main, .journal-aside, .chat-list, .chat-pane) { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
+  #app.assistant-page .top-bar, #app.inbox-page .top-bar, #app.inbox-page .top-bar + * > * { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
+  #app:is(.assistant-page, .inbox-page) .top-bar { display: flex; align-items: center; gap: 14px; min-height: 0; margin-bottom: 14px; padding: 14px 22px; }
+  #app:is(.assistant-page, .inbox-page) .top-bar .page-add { margin-left: 14px; }
+}
+
+/* A narrow window: the panels stand closer, so the words keep their room. */
+@media (min-width: 601px) and (max-width: 800px) {
+  :root { --inbox-list-width: 200px; }
+  #app.page { padding: 12px; }
+}
+
+/* ---- The two Quests on a phone: a row on top (a computer has them in the menu) ---- */
+@media (min-width: 601px) { .quests-row { display: none; } }
+@media (max-width: 600px) {
+  .quests-row { gap: var(--space-1); margin-bottom: 10px; border: 0; }
+  .quests-tab, .quests-tab[aria-current="page"] { position: relative; margin: 0; padding: 7px 10px; border: 0; border-radius: 10px; font-size: var(--text-sm); }
+  .quests-tab[hidden] { display: none; }
+  .quests-tab:has(.new-dot:not([hidden])) { padding-right: 18px; }
+
+  .sidebar .sidebar-brand, .sidebar .sidebar-quests { display: none; }
+  #app.page { background: var(--x-paper); }
+  #app:is(.qd-page, .offer-page, .notes-home, .page-journal, .assistant-page) { background: var(--x-ground); }
+  #app.notes-home { padding: 10px 10px var(--space-6); }
+  html, body { background: var(--x-paper); }
+  html:has(#app:is(.qd-page, .offer-page, .notes-home, .page-journal, .assistant-page)), html:has(#app:is(.qd-page, .offer-page, .notes-home, .page-journal, .assistant-page)) body { background: var(--x-ground); }
+  #app :is(.life-list, .life-main) { border: 0; border-radius: 0; }
+  #app.planner-page { padding-top: 10px; }
+  #app.welcome-page .top-bar-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: var(--line-height-tight); }
+  #app.life-page .top-bar { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); padding: 0; border: 0; border-radius: 0; }
+  #app.life-page .top-bar .page-add { margin-left: auto; }
+  #app :is(.journal-main, .chat-list, .chat-pane, .assistant-page .top-bar) { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
+  #app .page-footer { flex-wrap: wrap; justify-content: flex-end; border-top-color: var(--x-ground-line); }
+  #app .ask-notes { background: var(--x-paper); }
+  #app select { max-width: 100%; min-width: 0; }
+  #app .chat-pane * { min-width: 0; }
+}
+
+/* ---- The answer beside the page (public/advisor-panel.js) ---- */
+.ask-panel { position: fixed; z-index: 8; top: 84px; right: 32px; bottom: 32px; display: flex; flex-direction: column; width: 372px; box-sizing: border-box; padding: 16px 18px; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); color: var(--x-ink); font: var(--weight-regular) 15px/var(--line-height-base) var(--font-body); }
+.ask-panel > header { flex: none; display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--x-line); }
+.ask-panel > header b { margin-right: auto; font: var(--weight-bold) 13px/var(--line-height-short) var(--font-ui); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--of-advisor-title); }
+.ask-panel-whole { font: var(--weight-medium) 13px/var(--line-height-short) var(--font-ui); color: var(--x-ink); text-underline-offset: 3px; }
+.ask-panel button { cursor: pointer; }
+.ask-panel-close { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--x-ink); }
+.ask-panel-close:hover { background: var(--x-soft); }
+.ask-panel-close svg { display: block; width: 14px; height: 14px; }
+.ask-panel-thread { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.ask-panel-question { align-self: flex-end; max-width: 84%; margin: 18px 0 14px; padding: 10px 14px; border-radius: 12px; background: var(--x-ground); line-height: var(--line-height-short); white-space: pre-wrap; overflow-wrap: anywhere; scroll-margin-top: 14px; }
+.ask-panel .chat-bubble { flex: none; width: 100%; max-width: 100%; box-sizing: border-box; padding: 0; border: 0; background: none; }
+.ask-panel :is(.chat-who, .chat-keep) { display: none; } /* what you can do with an answer is in the whole chat */
+.ask-panel-problem { margin: 0; color: var(--color-accent); font-size: 14px; line-height: var(--line-height-short); }
+.ask-panel-problem:empty { display: none; }
+.ask-panel-write { flex: none; display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 10px 8px 14px; border: 1px solid var(--x-field-edge); border-radius: 12px; background: var(--x-field); }
+.ask-panel-write:focus-within { border-color: var(--x-sel); }
+.ask-panel-write textarea { flex: 1; min-width: 0; max-height: 9rem; padding: 5px 0; border: 0; background: none; color: inherit; font: inherit; line-height: var(--line-height-short); resize: none; field-sizing: content; }
+.ask-panel-write textarea:focus { outline: 0; }
+.ask-panel-send { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--x-ground); color: var(--x-ink); }
+.ask-panel-send:disabled { opacity: .5; }
+.ask-panel-send svg { display: block; width: 14px; height: 14px; }
+/* A Destiny Quest step: in the right column's place. */
+[data-ask="column"] .ask-panel { top: var(--ask-top); left: var(--ask-left); right: auto; bottom: auto; width: var(--ask-width); height: var(--ask-height); }
+[data-ask="column"] .of-side { visibility: hidden; }
+/* No room beside the page: over it. */
+[data-ask="over"] .ask-panel { left: calc(var(--sidebar-width) + 20px); width: auto; bottom: 20px; }
+@media (min-width: 601px) {
+  [data-ask="beside"] #app.page { padding-right: 412px; }
+  [data-ask="beside"] #app.qd-page .qx-words .qd-title { font-size: 28px; }
+  [data-ask="beside"] #app.qd-page .qd-light .qd-card.qd-card { grid-template-columns: 68px minmax(0, 1fr) !important; }
+  [data-ask="beside"] #app.qd-page .qd-light .qd-card .qd-card-acts { grid-column: 2 !important; grid-row: 4; flex-direction: row; margin-top: 12px; }
+  [data-ask="beside"] #app.qd-page .qd-cont { grid-template-columns: 200px minmax(0, 1fr); }
+  [data-ask="beside"] #app.qd-page .qd-cont .qx-cover { grid-row: 1 / 3; height: 100%; aspect-ratio: auto; }
+  [data-ask="beside"] #app.qd-page .qd-cont > b { grid-column: 2; justify-self: start; margin: 0 0 16px; }
+  [data-ask="beside"] #app.qd-page .qx-cont-words { padding: 16px 0 12px; }
+}
+@media (max-width: 600px) {
+  [data-ask] .ask-panel { inset: 0; width: auto; height: auto; z-index: 20; border: 0; border-radius: 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
+}
+@media print { .ask-panel { display: none; } }

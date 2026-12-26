@@ -3,3 +3,7 @@
 try {
   if (localStorage.getItem('notes.theme') === 'dark') document.documentElement.dataset.theme = 'dark';
 } catch { /* the browser won't say: stay light */ }
+// The menu, closed the last time: closed from the start.
+try {
+  if (localStorage.getItem('sidebar.closed') === '1') document.documentElement.dataset.menu = 'closed';
+} catch { /* the menu starts open */ }
