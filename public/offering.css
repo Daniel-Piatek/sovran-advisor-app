@@ -52,7 +52,13 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-name { font: var(--weight-regular) 27px/1.12 var(--font-heading); text-align: center; white-space: nowrap; }
 .of-name i { font-style: normal; color: var(--of-dq); }
 .of-name small { display: block; margin-top: var(--space-1); font: var(--weight-medium) 13px/var(--line-height-short) var(--font-ui); color: var(--color-text-muted); }
-.of-top-mid.has-arrow .of-name { position: absolute; inset: auto 0 5px; pointer-events: none; }
+.of-name small b { font-weight: var(--weight-bold); }
+/* Over the arrow: the name stands above the line and the count under it (the line's height comes from offering.js) */
+.of-top-mid.has-arrow .of-name { position: absolute; inset: 0; pointer-events: none; }
+.of-top-mid.has-arrow .of-name > span { position: absolute; inset: 6px 0 auto; }
+.of-top-mid.has-arrow .of-name small { position: absolute; inset: calc(var(--of-line, 60px) + 17px) 0 auto; margin: 0; }
+/* My offering: larger, in the Destiny Quest's Cobalt (the owner, 26 Dec 2026) */
+.of-root .of-top .of-btn.of-mine { min-height: 48px; padding: 11px 22px; border-color: var(--of-b4); background: var(--of-b4); color: var(--of-on-bar); font-size: 17px; }
 .of-toggle { display: grid; padding: 9px; border: 0; border-radius: var(--radius-sm); background: none; }
 .of-root .of-toggle { color: var(--color-text-muted); }
 .of-toggle:hover { background: var(--color-surface); }
@@ -314,7 +320,10 @@ html[data-section] .page.offer-page { border-top: 0; }
   .of-top-left img { width: 58px; height: 58px; }
   .of-top h1 { font-size: 30px; }
   .of-name { font-size: 18px; }
-  .of-top-mid.has-arrow .of-name { right: 32px; font-size: 17px; } /* between the archer and the target */
+  .of-top-mid.has-arrow .of-name { font-size: 17px; }
+  .of-top-mid.has-arrow .of-name > span { inset: 2px 0 auto; }
+  .of-top-mid.has-arrow .of-name small { inset: calc(var(--of-line, 47px) + 11px) 0 auto; font-size: 12px; }
+  .of-root .of-top .of-btn.of-mine { min-height: 44px; font-size: 16px; }
   .of-top-mid:not(.has-arrow) { padding: 6px 0; }
   .of-cols, .of-cols.no-left, .of-cols.no-right { display: block; overflow: visible; }
   .of-cols > :is(.of-rail, .of-side) { display: flex; }

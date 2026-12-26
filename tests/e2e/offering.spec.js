@@ -86,6 +86,8 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await expect(page.locator('.of-note')).toContainText('Saved, and sent to Daniel.');
   expect(app.offering.saved.map((x) => x.text)).toEqual(['Enough for the rent.']);
   await expect(page.locator('.of-name')).toContainText('1 of 8 decided');
+  await expect(page.locator('.of-name')).toContainText('Your Targeted Offering'); // the name over the line, and the stage under it (26 Dec 2026)
+  await expect(page.locator('.of-name small b')).toHaveText('Stage 1');
 
   // A step with a sentence to agree with, then the last one, by a tap.
   await page.getByRole('button', { name: 'Next step' }).click();

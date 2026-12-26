@@ -78,9 +78,9 @@
   --of-link: #aaa6a6; --of-link-strong: #7b7777; /* a small link that opens or closes something: quiet (the owner, 2026-12-25) */
   --of-fly: #5b34c9;                       /* the arrow, from the Destiny Quest badge */
   --of-ring-1: #1f5fe0; --of-ring-2: #1c8a35; --of-ring-3: #d9202b; --of-ring-4: #f5cf0c; --of-ring-edge: #1746ad; /* the badge's target */
-  --of-off-0: #cfcaca; --of-off-1: #e6e3e3; --of-off-2: #d6d2d2; --of-off-3: #c4bfbf; --of-off-4: #f1efef; /* a part of the target not reached yet */
+  --of-off-0: #cfcaca; --of-off-1: #e8eefb; --of-off-2: #e4f1e7; --of-off-3: #f3d9dc; --of-off-4: #fbf3c9; /* a part of the target not reached yet: its own colour, pale (the owner, 26 Dec 2026) */
   --of-sc: var(--of-s1); --of-wash: var(--of-w1); --of-bar: var(--of-b1); /* the stage on the screen (offering.css, data-stage) */
-  --of-l: 286px; --of-r: 330px; --of-part: 0%; /* the columns, dragged wider or narrower; how far a stage is */
+  --of-l: 286px; --of-r: 330px; --of-part: 0%; --of-line: 60px; /* the columns, dragged wider or narrower; how far a stage is; how high the arrow's line is in the top row */
   /* Calendars (time/1): each subscribed calendar's line and dot, never anything else. */
   /* Calendars (2026-11-11, the owner's wish): a calendar's colour is one of the kinds' brand colours, lighter, so the
      Calendar and the Planner sit with the rest of the app. 1 Turquoise (events), 2 Orange, 3 Violet, 4 Gold, 5 Cobalt, 6 Green. */
@@ -277,7 +277,7 @@
   --of-s1: #4fd0d3; --of-s2: #b79be8; --of-s3: #ea5575; --of-s4: #8ea2ff;
   --of-w1: #17302f; --of-w2: #2c2442; --of-w3: #3b2028; --of-w4: #242b4c;
   --of-dq: #8ea2ff; --of-advisor-title: #d9c14b; --of-dq-wash: #262d4d; --of-ok: #3cc061; --of-raise: #262323; --of-link-strong: #d4d1d1; --of-fly: #a98be0;
-  --of-off-0: #2b2828; --of-off-1: #413d3d; --of-off-2: #524d4d; --of-off-3: #6b6666; --of-off-4: #353131;
+  --of-off-0: #2b2828; --of-off-1: #1f2942; --of-off-2: #1d3223; --of-off-3: #45252c; --of-off-4: #403a1b;
   --kind-timeline: #d4d1d1;  --kind-timeline-ink: #1f1d1d; /* Charcoal would vanish on the dark page: a light stone instead */
 }
 
