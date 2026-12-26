@@ -89,9 +89,9 @@ export async function showInbox() {
     viewTabs.hidden = !moduleOn('tasks-plus');
     viewTabs.replaceChildren(...VIEWS.map(([key, name, count, symbol]) => el('button', {
       type: 'button', class: symbol ? 'tab tab-symbol' : 'tab', role: 'tab', 'aria-selected': String(shownView === key),
-      ...(symbol ? { 'aria-label': name, title: name } : {}),
+      ...(symbol ? { 'aria-label': name, title: counts[count] ? `${name} · ${counts[count]}` : name } : {}),
       onclick: () => { shownView = key; draw(); },
-    }, symbol ? icon(symbol) : name, counts[count] ? el('span', { class: 'tab-count' }, String(counts[count])) : null)));
+    }, symbol ? icon(symbol) : name, counts[count] && !symbol ? el('span', { class: 'tab-count' }, String(counts[count])) : null)));
   };
   // The Tags button (module tags): only the captures that carry every tag picked.
   let tagged = null;

@@ -115,6 +115,26 @@
   #app.mail-app-page .top-bar { margin-bottom: 14px; padding: 14px var(--space-4); } /* New email stays level with the conversation */
 }
 
+/* The pages made of two panels fill the window exactly, so only the panels scroll and the page itself stays put.
+   A very low window, and the widths where the panels stack, scroll as a page. */
+@media (min-width: 601px) and (min-height: 560px) {
+  #app:is(.inbox-page, .life-page):has(> * > :is(.inbox-layout, .life-layout)) { display: flex; flex-direction: column; height: calc(100vh - var(--top-row-height) - 12px); }
+  #app:is(.inbox-page, .life-page) > :has(> :is(.inbox-layout, .life-layout)) { display: flex; flex-direction: column; flex: 1; width: 100%; min-height: 0; }
+  #app:is(.inbox-page, .life-page) > * > :is(.inbox-layout, .life-layout) { flex: 1; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+  #app :is(.inbox-layout > *, .life-layout > *) { max-height: none; min-height: 0; }
+  #app.page-journal .journal-layout { min-height: calc(100vh - var(--top-row-height) - 54px); }
+}
+@media (min-width: 901px) and (min-height: 560px) {
+  #app:is(.assistant-page, .mail-app-page):has(> * > :is(.chat-layout, .mail-layout)) { display: flex; flex-direction: column; height: calc(100vh - var(--top-row-height) - 12px); }
+  #app:is(.assistant-page, .mail-app-page) > :has(> :is(.chat-layout, .mail-layout)) { display: flex; flex-direction: column; flex: 1; width: 100%; min-height: 0; }
+  #app:is(.assistant-page, .mail-app-page) > * > :is(.chat-layout, .mail-layout) { flex: 1; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+  #app:is(.assistant-page, .mail-app-page) :is(.chat-layout > *, .mail-layout > *) { max-height: none; min-height: 0; }
+}
+/* Sort, Snoozed, Done and Trash stay inside the list, also with large numbers and a visible scroll bar. */
+#app .inbox-views { flex-wrap: wrap; gap: 4px; }
+#app .inbox-views .tab { padding-left: 7px; padding-right: 7px; }
+#app .inbox-views .tab-symbol { padding-left: 6px; padding-right: 6px; }
+
 /* A narrow window: the panels stand closer, so the words keep their room. */
 @media (min-width: 601px) and (max-width: 800px) {
   :root { --inbox-list-width: 200px; --life-list-width: 200px; }

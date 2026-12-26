@@ -40,3 +40,21 @@ test('no page spills sideways, in a large window, a small one and on a phone', a
     }
   }
 });
+
+test('the pages made of two panels fill the window, and only their panels scroll', async ({ page, app, isMobile }) => {
+  test.skip(isMobile, 'on a phone the panels stack and the page scrolls');
+  for (let i = 0; i < 20; i += 1) {
+    await fetch(`${app.url}/api/captures`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: `Thought ${i}` }) });
+  }
+  await page.setViewportSize({ width: 1300, height: 760 });
+  for (const path of ['/inbox', '/life', '/assistant']) {
+    await page.goto(app.url + path);
+    await expect(page.locator('#app :is(.inbox-list-panel, .life-list, .chat-list)').first(), path).toBeVisible();
+    expect.soft(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), path).toBeLessThanOrEqual(0);
+  }
+  await page.goto(`${app.url}/inbox`);
+  const list = page.locator('.inbox-list-panel');
+  await expect(list.locator('.inbox-item')).toHaveCount(20);
+  expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+});
