@@ -39,7 +39,7 @@
 // until you apply it.
 
 import { api, el, icon, request, today, addDays, dateOf, isDay, undoBar, giveCursorBack, weekStart } from './ui.js';
-import { app, screen, onLeave, setFooterLink } from './shell.js';
+import { app, screen, onLeave } from './shell.js';
 import { estimateLabel, dueLabel } from './due.js';
 import { moduleOn } from './modules.js';
 import { startTiming } from './timings.js';
@@ -257,7 +257,6 @@ export async function showPlanner(dayParam) {
     layout,
     undoPlace,
   );
-  setFooterLink(null);
 
   // Only the latest load is drawn: an older answer that comes back later would draw a page
   // that is already out of date over the newer one.

@@ -39,55 +39,82 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-quiet { font-size: 14.5px; line-height: var(--line-height-short); color: var(--color-text-muted); }
 .of-offline { padding: 0 var(--space-3); font-size: var(--text-sm); line-height: var(--line-height-short); color: var(--color-text-muted); }
 
-/* ---- The top row: the badge and the Quest's name; the arrow with the page's name under its arc, in the middle; the buttons ---- */
-.of-top { flex: none; display: grid; grid-template-columns: 250px minmax(0, 1fr) 250px; align-items: center; gap: 0 10px; min-height: 100px; padding: 5px 14px; }
-.of-top-left, .of-top-right { display: flex; align-items: center; gap: var(--space-3); }
+/* ---- The top row: the badge and the Quest's name; how far you are, with the small arrow that opens the way to your target;
+   the buttons ---- */
+.of-top { position: relative; z-index: 6; flex: none; display: grid; grid-template-columns: 250px minmax(0, 1fr) 250px; align-items: center; gap: 0 10px; min-height: 66px; padding: 4px 14px; }
+.of-top-left, .of-top-right { display: flex; align-items: center; gap: 10px; }
 .of-top-right { justify-content: flex-end; gap: var(--space-2); }
-.of-top-two { display: grid; gap: 6px; } /* small, and two of them one above the other (D, 26 Dec 2026) */
-.of-root .of-top-two .of-btn { min-height: 30px; padding: 4px 12px; font-size: 13px; }
-.of-top-left img { flex: none; width: 72px; height: 72px; }
-.of-top h1 { flex: none; font: var(--weight-regular) 29px/1.1 var(--font-heading); color: var(--of-dq); white-space: nowrap; }
-.of-top-mid { position: relative; width: 100%; max-width: 780px; margin: 0 auto; }
+.of-top-two { display: flex; align-items: center; gap: 10px; }
+.of-root .of-top-two .of-btn { min-height: 38px; padding: 6px 16px; font-size: var(--text-sm); }
+.of-top-left img { flex: none; width: 46px; height: 46px; }
+.of-top h1 { flex: none; font: var(--weight-regular) 25px/1 var(--font-heading); color: var(--of-dq); white-space: nowrap; }
+.of-top-mid { width: 100%; }
 .of-root [data-fly] { display: block; width: 100%; }
-.of-name { font: var(--weight-regular) 27px/1.12 var(--font-heading); text-align: center; white-space: nowrap; }
-.of-name i { font-style: normal; color: var(--of-dq); }
-.of-name small { display: block; margin-top: var(--space-1); font: var(--weight-medium) 13px/var(--line-height-short) var(--font-ui); color: var(--color-text-muted); }
-.of-top-mid.has-arrow .of-name { position: absolute; inset: auto 0 5px; pointer-events: none; }
-.of-toggle { display: grid; padding: 9px; border: 0; border-radius: var(--radius-sm); background: none; }
-.of-root .of-toggle { color: var(--color-text-muted); }
-.of-toggle:hover { background: var(--color-surface); }
-.of-top-left .of-toggle { margin-left: -6px; }
+.of-name { display: flex; align-items: center; justify-content: center; gap: 5px; text-align: center; }
+.of-name small { font: var(--weight-medium) 14.5px/var(--line-height-short) var(--font-ui); color: var(--color-text-muted); }
+.of-name small b { font-weight: var(--weight-bold); }
+.of-peek { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.of-root .of-peek { color: var(--color-text-muted); }
+.of-peek:hover { background: var(--x-soft); }
+.of-peek svg { width: 14px; height: 14px; }
+.of-peek[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* The way to your target folds out over the page: nothing under it moves. */
+.of-fold-out { position: absolute; z-index: 6; left: 50%; top: calc(100% - 8px); visibility: hidden; opacity: 0; width: min(820px, calc(100% - 28px)); padding: 14px 24px 16px; transform: translate(-50%, -6px);
+  border: 1px solid var(--x-ground-line); border-radius: 12px; background: var(--x-paper); transition: opacity .16s, transform .16s, visibility .16s; }
+.of-fold-out[data-open] { visibility: visible; opacity: 1; transform: translate(-50%, 0); }
+.of-root .of-fold-out p { margin-bottom: 6px; font: var(--weight-bold) var(--text-base)/1.3 var(--font-ui); text-align: center; }
+/* My offering: in the Destiny Quest's Cobalt (the owner, 26 Dec 2026) */
+.of-root .of-top .of-btn.of-mine { min-height: 40px; padding: 8px 18px; border-color: var(--of-mine); background: var(--of-mine); color: var(--of-on-bar); font-size: 15px; }
 
 /* ---- The three columns ---- */
-.of-cols { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: var(--of-l) 12px minmax(0, 1fr) 12px var(--of-r); }
-.of-cols.no-left { grid-template-columns: minmax(0, 1fr) 12px var(--of-r); }
-.of-cols.no-right { grid-template-columns: var(--of-l) 12px minmax(0, 1fr); }
+.of-cols { --of-gap: 14px; position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: var(--of-l) var(--of-gap) minmax(0, 1fr) var(--of-gap) var(--of-r); }
+.of-cols.no-left { grid-template-columns: minmax(0, 1fr) var(--of-gap) var(--of-r); }
+.of-cols.no-right { grid-template-columns: var(--of-l) var(--of-gap) minmax(0, 1fr); }
 .of-cols.no-left.no-right { grid-template-columns: minmax(0, 1fr); }
-.no-left > :is(.of-rail, .is-l), .no-right > :is(.of-side, .is-r) { display: none; }
+.no-left > :is(.of-rail, .of-grip.is-l), .no-right > :is(.of-side, .of-grip.is-r) { display: none; }
 .of-grip { position: relative; cursor: col-resize; touch-action: none; }
-.of-grip::after { content: ""; position: absolute; left: 4px; top: calc(50% - 20px); width: 4px; height: 40px; border-radius: 4px; background: var(--color-border-strong); }
-.of-grip.is-low::after { top: calc(50% + 60px); } /* the chosen step runs into the middle just there */
-.of-grip:hover::after, .of-grip.is-on::after, .of-grip:focus-visible::after { background: var(--of-dq); }
+.of-grip:is(:hover, .is-on, :focus-visible)::after { content: ""; position: absolute; left: calc(50% - 1px); top: 0; bottom: 0; width: 2px; border-radius: 2px; background: var(--of-dq); }
 .of-root .of-grip:focus-visible { outline: 0; }
+/* The small round button on the line between two columns, half way down; it waits at the edge once its column is closed. */
+.of-toggle { position: absolute; z-index: 4; top: 50%; display: grid; place-items: center; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 1px solid var(--x-line); border-radius: 50%; background: var(--x-paper); touch-action: none; }
+.of-root .of-toggle { color: var(--x-ink); }
+.of-toggle:hover, .of-toggle.is-on { border-color: var(--of-dq); background: var(--of-dq); }
+.of-root .of-toggle:is(:hover, .is-on) { color: var(--x-paper); }
+.of-toggle svg { width: 12px; height: 12px; }
+.of-toggle.is-l { left: calc(var(--of-l) + var(--of-gap) / 2); }
+.of-toggle.is-r { left: calc(100% - var(--of-r) - var(--of-gap) / 2); }
+.no-left > .of-toggle.is-l { left: 0; }
+.no-right > .of-toggle.is-r { left: 100%; }
+.of-toggle .tip { top: 50%; left: calc(100% + 9px); transform: translateY(-50%); }
+.of-toggle.is-r .tip { left: auto; right: calc(100% + 9px); }
+.no-left > .of-mid { padding-left: 30px; }
+.no-right > .of-mid { padding-right: 30px; }
 
 /* Left: the stages, and the steps of the one that is open. */
 .of-rail, .of-mid, .of-one { overflow-y: auto; overscroll-behavior: contain; }
 .of-rail { padding: var(--space-1) 0; }
 .of-root .of-rail { scrollbar-color: transparent transparent; }
 .of-root .of-rail:is(:hover, :focus-within) { scrollbar-color: var(--color-border-strong) transparent; }
-.of-stage button { display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: 13px 14px; border: 0; background: none; text-align: left; font: var(--weight-button) 13px/var(--line-height-short) var(--font-ui); letter-spacing: .03em; text-transform: uppercase; }
+.of-stage button { position: relative; display: flex; align-items: flex-start; gap: 6px; width: 100%; padding: 13px 10px 13px 14px; border: 0; background: none; text-align: left; font: var(--weight-button) 13px/var(--line-height-short) var(--font-ui); letter-spacing: .03em; text-transform: uppercase; }
 .of-root .of-stage button { color: var(--of-sc); }
 .of-stage:not(:first-child) { border-top: var(--line); }
-.of-stage-name { flex: 1; display: grid; grid-template-columns: 18px 1fr; }
-.of-stage small { display: block; margin-top: 2px; font: var(--weight-medium) 13px/var(--line-height-short) var(--font-body); letter-spacing: 0; text-transform: none; color: var(--color-text-muted); }
+.of-stage-name { flex: 1; display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 0 10px; align-items: center; font-size: 12.5px; letter-spacing: .02em; }
+.of-target, .of-target svg { display: block; width: 38px; height: 38px; overflow: visible; }
+.of-target text { font: var(--weight-button) 14px var(--font-ui); }
+.of-target.is-shot .of-shaft { animation: of-shot .55s cubic-bezier(.3, 0, .2, 1) .35s both; }
+@keyframes of-shot { from { transform: translate(-60px, 60px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .of-target.is-shot .of-shaft { animation: none; } .of-fold-out { transition: none; } }
+.of-stage small.is-won { font-weight: var(--weight-button); color: var(--of-sc); }
+.of-stage small + small { margin-top: 0; }
+.of-stage small { display: block; white-space: nowrap; margin-top: 2px; font: var(--weight-medium) 13px/var(--line-height-short) var(--font-body); letter-spacing: 0; text-transform: none; color: var(--color-text-muted); }
 .of-stage .of-o { width: 20px; height: 20px; }
-.of-stage[data-here] { margin-left: var(--space-1); border: 1.5px solid var(--of-sc); border-right: 0; border-radius: 9px 0 0 9px; background: var(--of-wash); }
 .of-root :is(.of-stage button, .of-step):focus-visible { outline-offset: -2px; }
 .of-group { padding: 0 0 10px var(--space-2); }
-.of-mission-open { display: inline-flex; align-items: center; gap: 9px; margin: -5px 0 5px; padding: 5px 7px 5px 8.5px; border: 0; border-radius: var(--radius-sm); background: none; }
-.of-root .of-mission-open { font: var(--weight-bold) var(--text-sm)/var(--line-height-short) var(--font-ui); color: var(--of-sc); }
-.of-mission-open:hover { background: var(--color-surface); }
-.of-mission-open svg { width: 24px; }
+.of-mission-open { display: block; width: calc(100% - var(--space-2)); margin: 0 0 10px; padding: 9px 11px 11px; border: 1px solid var(--of-sc); border-radius: 9px; background: var(--of-wash); text-align: left; }
+.of-mission-open b { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; font: var(--weight-button) 13px/var(--line-height-short) var(--font-ui); letter-spacing: .03em; text-transform: uppercase; color: var(--of-sc); }
+.of-mission-open span { display: block; font: var(--weight-regular) var(--text-base)/1.3 var(--font-heading); }
+.of-mission-open:hover { border-width: 2px; padding: 8px 10px 10px; }
+.of-mission-open svg { width: 22px; }
 .of-step { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 6px 10px 6px 7px; border: 1.5px solid transparent; border-right: 0; border-radius: 9px 0 0 9px; background: none; text-align: left; }
 .of-root .of-step { font: var(--weight-regular) var(--text-sm)/1.3 var(--font-body); }
 .of-step:hover:not(:disabled) { background: var(--color-surface); }
@@ -97,16 +124,11 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-o.is-done { border-color: var(--of-dq); background: var(--of-dq); color: var(--color-bg); }
 .of-o.is-next { border-color: var(--of-sc); background: var(--of-sc); color: var(--color-bg); }
 .of-o.is-look { border-color: var(--of-look); background: var(--of-look); color: var(--kind-tasks-ink); }
-.of-wrote { flex: none; color: var(--of-dq); }
-.of-join { position: absolute; z-index: 2; border: solid var(--of-sc); border-width: 1.5px 0; background: var(--of-wash); pointer-events: none; }
-.of-window { position: absolute; z-index: 6; width: min(330px, calc(100vw - 32px)); padding: 15px 18px 17px; border: 1px solid var(--color-border-strong); border-left: 4px solid var(--of-sc); border-radius: 4px 12px 12px 4px; background: var(--of-raise); }
-.of-window p { font: var(--weight-regular) 21px/1.32 var(--font-heading); }
-.of-window .of-hd { padding-right: 26px; }
-.of-x { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; }
-.of-root .of-x { font: var(--weight-regular) 22px/1 var(--font-ui); color: var(--color-text-muted); }
-.of-x:hover { background: var(--color-surface); }
+/* Daniel wrote to you: the app's red dot, at the right of the stage under its arrow; on the step itself once the stage is open. */
+.of-wrote { flex: none; width: 11px; height: 11px; margin-right: 3px; border-radius: 50%; background: var(--color-accent); }
+.of-stage button > .of-wrote { position: absolute; right: 11px; top: 38px; margin: 0; }
 
-/* Middle: the stage's wash, and a white box per section, each with its title on a bar in the stage's colour. */
+/* Middle: the open step. How it looks now is in offering-look.css. */
 .of-mid { container: of-mid / inline-size; padding: 20px max(18px, calc((100% - 760px) / 2)) 24px; border: 1.5px solid var(--of-sc); border-radius: var(--radius-md); background: var(--of-wash); }
 .of-title { display: flex; align-items: center; gap: var(--space-3); padding: 2px 0 4px; }
 .of-root .of-title { font: var(--weight-regular) 28px/1.15 var(--font-heading); }
@@ -128,7 +150,11 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-root .of-older .of-hint { margin: 0 0 10px; }
 .of-hint { margin: -2px 0 6px; color: var(--color-text-muted); font: var(--text-sm)/var(--line-height-short) var(--font-body); }
 .of-told, .of-warn, .of-note { padding: 13px 16px; border: var(--line); border-left: 4px solid var(--of-dq); border-radius: 4px 12px 12px 4px; background: var(--color-bg); }
-.of-told { margin-bottom: 20px; }
+.of-told { margin-bottom: 20px; --of-sc: var(--of-dq); }
+.of-sees { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 26px; margin-bottom: 14px; }
+.of-sees ul { margin: 0; padding-left: 18px; line-height: var(--line-height-short); }
+.of-sees li + li { margin-top: 5px; }
+.of-sees + p { padding-top: 12px; border-top: var(--line); }
 .of-told p, .of-warn p { margin-bottom: 8px; line-height: 1.4; }
 .of-warn { margin-top: var(--space-3); border-left-color: var(--of-look); }
 .of-note { margin-top: var(--space-3); border-left-color: var(--of-ok); line-height: 1.4; }
@@ -235,6 +261,10 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-root .of-mission, .of-root .of-serve { font: var(--weight-regular) 34px/1.26 var(--font-heading); }
 .of-mission span { display: block; }
 .of-mission span:first-child:not(:last-child) { margin-bottom: 16px; color: var(--of-dq); }
+.of-root .is-open .of-lk { color: var(--color-text-muted); }
+.is-open[data-stage] { border-color: var(--of-sc); background: var(--of-wash); }
+.is-open[data-stage] .of-mission { margin: 14px 0 34px; }
+.is-open[data-stage] .of-mission span:first-child:not(:last-child) { color: var(--of-sc); }
 .of-serve { display: flex; align-items: flex-start; gap: 18px; color: var(--of-dq); }
 .of-root .of-serve { margin: 26px 0 36px; }
 .of-serve img { flex: none; width: 104px; margin-top: 7px; }
@@ -284,17 +314,16 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-conv > div { max-width: 580px; margin: 8px 0; }
 .of-toast { position: fixed; z-index: 20; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: min(92vw, 480px); padding: 10px 16px; border: 1px solid var(--color-border-strong); border-radius: 8px; background: var(--color-text); color: var(--color-bg); font: var(--weight-medium) var(--text-sm)/var(--line-height-short) var(--font-ui); }
 
-/* ---- Less room: the arrow gets a row of its own; then the Advisor goes under the step; on a phone all is one column ---- */
+/* ---- Less room: the top row closes up; then the Advisor goes under the step; on a phone all is one column ---- */
 @media (max-width: 1220px) {
-  .of-top { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 14px 6px; }
-  .of-top-mid { grid-area: 2 / 1 / 3 / -1; max-width: none; }
-  .of-top-right { grid-area: 1 / 2; }
-  .of-top-left img { width: 60px; height: 60px; }
+  .of-top { grid-template-columns: auto minmax(0, 1fr) auto; }
 }
 @media (max-width: 1080px) {
-  .of-cols, .of-cols.no-right { grid-template-columns: 210px minmax(0, 1fr); gap: var(--space-3); overflow-y: auto; }
-  .of-cols.no-left, .of-cols.no-left.no-right { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); overflow-y: auto; }
-  .of-cols > .of-grip { display: none; }
+  .of-cols, .of-cols:is(.no-left, .no-right) { grid-template-columns: 230px minmax(0, 1fr); gap: var(--space-3); overflow-y: auto; }
+  .of-cols > :is(.of-grip, .of-toggle) { display: none; }
+  .of-cols > :is(.of-rail, .of-side) { display: flex; } /* nothing is closed here: there is no button to open it again */
+  .of-cols > .of-rail { display: block; }
+  .of-cols > .of-mid { padding-inline: 20px; }
   .of-cols > :is(.of-rail, .of-mid, .of-side) { overflow: visible; }
   .of-rail { align-self: start; }
   .of-side { grid-column: 1 / -1; }
@@ -306,16 +335,11 @@ html[data-section] .page.offer-page { border-top: 0; }
   .offer-page .page-footer { display: flex; }
   .offer-page > div { overflow: visible; }
   .of-root { height: auto; }
-  .of-top { grid-template-columns: minmax(0, 1fr); }
-  .of-top-right { grid-area: 3 / 1; margin: 6px 0 4px; }
-  .of-top-two { flex: 1; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-2); }
-  .of-root .of-top-two .of-btn { min-height: 38px; }
-  .of-root .of-toggle, .of-join { display: none; }
-  .of-top-left img { width: 58px; height: 58px; }
-  .of-top h1 { font-size: 30px; }
-  .of-name { font-size: 18px; }
-  .of-top-mid.has-arrow .of-name { right: 32px; font-size: 17px; } /* between the archer and the target */
-  .of-top-mid:not(.has-arrow) { padding: 6px 0; }
+  .of-top { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 14px 12px; }
+  .of-top-left { justify-content: center; }
+  .of-top-two { flex: 1; }
+  .of-root .of-top .of-top-two .of-btn { flex: 1; min-height: 42px; }
+  .of-fold-out { padding: 12px 12px 14px; }
   .of-cols, .of-cols.no-left, .of-cols.no-right { display: block; overflow: visible; }
   .of-cols > :is(.of-rail, .of-side) { display: flex; }
   .of-cols > .of-rail { display: block; max-height: 270px; overflow-y: auto; }

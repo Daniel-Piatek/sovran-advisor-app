@@ -1,6 +1,6 @@
 // The notes screens:
-//   /            the notes list, as a grid of cards or as rows, with search
-//   /notes/:id   one note, to read and write in; it saves by itself as you type
+//   / and /notes/:id   the Notes page (public/notes-home.js), and here the open note in it, to read and write in; it saves by
+//                      itself as you type
 //   /deleted     Recently deleted
 
 import { createEditor, plainText, catchPageDrops, showTaskAt, markdownOf, setMarkdown } from './editor.js';
@@ -15,21 +15,12 @@ import { setComments } from './comment-marks.js';
 import { advisorChatsSection } from './chat-folders.js';
 import { api, request, el, icon, titleOf, wordsLabel, shortDate, timeAgo, makeSaver, undoBar, titleField, dateOf, linkedFromSection } from './ui.js';
 
+const longDay = (iso) => { const day = new Date(iso); return day.toLocaleDateString(undefined, { month: 'long', day: 'numeric', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
 const shortDay = (day) => dateOf(day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-import { app, screen, setFooterLink, navigate, onLeave, setFlash, takeFlash, recentlyDeletedLink } from './shell.js';
-import { entryRow } from './journal.js';
+import { app, screen, navigate, setFlash } from './shell.js';
+import { showNotes, listAddress } from './notes-home.js';
 import { homeChip } from './home.js';
-import { tagRow, tagFilter, tagNamed, tagsOn } from './tags.js';
-
-// The grid/rows choice is remembered in this browser only. If the browser won't
-// keep it (a private window), the list simply starts as a grid.
-const VIEW_KEY = 'notes.view';
-function savedView() {
-  try { return localStorage.getItem(VIEW_KEY) === 'rows' ? 'rows' : 'grid'; } catch { return 'grid'; }
-}
-function rememberView(view) {
-  try { localStorage.setItem(VIEW_KEY, view); } catch { /* not kept: fine */ }
-}
+import { tagRow, tagsOn } from './tags.js';
 
 // ---- The tabs over the notes list: All notes and Boards (2026-11-15, the owner's wish; while Boards and Writing and thinking are on) ----
 
@@ -42,165 +33,34 @@ export function notesTabs(current) {
     ...(boards ? [tab('boards', 'Boards', '/boards')] : []), ...(tagsOn() ? [tab('tags', 'Tags', '/tags')] : []));
 }
 
-// ---- The notes list ----
+// ---- The Notes page (notes-home.js), with a note open in it ----
 
-const SEARCH_AFTER_MS = 120;
-
-export async function showList() {
-  document.title = 'Notes';
-  let view = savedView();
-  let notes = [];
-  // What is being searched for is part of the address (/?q=harb), so it is still there
-  // when you come back from a note.
-  let query = new URLSearchParams(location.search).get('q') ?? '';
-
-  const content = el('div', { class: 'notes' });
-  // While searching, journal entries with the words are listed under the notes.
-  const journalResults = el('section', { class: 'search-journal', 'aria-label': 'Journal results' });
-  let foundEntries = [];
-
-  let searchTimer = null;
-  let searchRun = 0;
-  const search = el('input', {
-    type: 'search', class: 'search-input', placeholder: 'Search notes', 'aria-label': 'Search notes',
-    autocomplete: 'off', spellcheck: 'false',
-    oninput: () => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => runSearch(search.value), SEARCH_AFTER_MS);
-    },
-    onkeydown: (event) => {
-      if (event.key === 'Escape' && search.value) { search.value = ''; runSearch(''); }
-    },
-  });
-  search.value = query;
-
-  // The Tags button (module tags): only the notes that carry every tag picked.
-  let tagged = null;
-  const filter = tagFilter('note', async () => { tagged = await filter.ids().catch(() => null); draw(); });
-  async function runSearch(text) {
-    // "#retreat" typed in the search box picks that tag.
-    const named = await tagNamed(text);
-    if (named) { search.value = ''; text = ''; if (!filter.picked().includes(named.id)) filter.set([...filter.picked(), named.id]); }
-    query = text;
-    const keep = [...(query.trim() ? [`q=${encodeURIComponent(query)}`] : []), ...(filter.picked().length ? [`tags=${filter.picked().join(',')}`] : [])];
-    history.replaceState(null, '', keep.length ? `/?${keep.join('&')}` : '/');
-    const run = ++searchRun;
-    try {
-      const [found, entries] = await Promise.all(query.trim()
-        ? [api.searchNotes(query), api.searchEntries(query)]
-        : [api.listNotes(), []]);
-      if (run !== searchRun) return; // a newer search has started: show that one
-      notes = found;
-      foundEntries = entries;
-      draw();
-    } catch {
-      content.replaceChildren(el('p', { class: 'empty' }, "Your notes couldn't be loaded. Is the app still running?"));
-    }
-  }
-
-  const switchButtons = {};
-  const viewSwitch = el('div', { class: 'switch', role: 'group', 'aria-label': 'Show notes as' },
-    ...['grid', 'rows'].map((name) => (switchButtons[name] = el('button', {
-      type: 'button',
-      class: 'switch-button',
-      'aria-label': name === 'grid' ? 'Grid' : 'Rows',
-      title: name === 'grid' ? 'Grid' : 'Rows',
-      onclick: () => { view = name; rememberView(name); draw(); },
-    }, icon(name)))));
-
-  const newNote = el('button', {
-    type: 'button',
-    class: 'button button-primary page-add',
-    onclick: async () => {
-      newNote.disabled = true;
-      try {
-        const note = await api.createNote();
-        await navigate(`/notes/${note.id}`);
-      } catch {
-        newNote.disabled = false;
-        content.prepend(el('p', { class: 'empty' }, "The note couldn't be made. Is the app still running?"));
-      }
-    },
-  }, icon('plus'), 'New note');
-
-  // After a delete: "… deleted. Undo" brings the note straight back into the list.
-  const deleted = takeFlash();
-  app.className = 'page page-wide notes-page';
-  screen.replaceChildren(
-    el('header', { class: 'top-bar' },
-      el('h1', { class: 'top-bar-title' }, 'Notes'),
-      newNote,
-      el('label', { class: 'search' }, icon('search'), search),
-      viewSwitch),
-    notesTabs('notes'),
-    filter.element,
-    content,
-    journalResults,
-    ...(deleted?.kind === 'note'
-      ? [undoBar(`“${titleOf(deleted)}” deleted.`, async () => { await api.restoreNote(deleted.id); await runSearch(query); })]
-      : []),
-  );
-  setFooterLink(recentlyDeletedLink());
-
-  function draw() {
-    for (const [name, button] of Object.entries(switchButtons)) button.setAttribute('aria-pressed', String(name === view));
-    // Each entry found opens the journal at its day.
-    journalResults.replaceChildren(...(foundEntries.length ? [
-      el('h2', { class: 'earlier-title' }, 'Journal'),
-      el('div', { class: 'entry-list' }, ...foundEntries.map((entry) => entryRow(entry, {
-        when: shortDay(entry.day), href: `/journal/${entry.day}`,
-      }))),
-    ] : []));
-    const shown = tagged ? notes.filter((n) => tagged.has(n.id)) : notes;
-    if (shown.length === 0) {
-      content.className = 'notes';
-      content.replaceChildren(el('p', { class: 'empty' }, tagged ? (query.trim() ? `No notes with “${query.trim()}” and these tags.` : 'No notes with these tags.')
-        : query.trim() ? `No notes with “${query.trim()}”.` : 'No notes yet.'));
-      return;
-    }
-    content.className = view === 'rows' ? 'notes note-rows' : 'notes note-grid';
-    content.replaceChildren(...shown.map(view === 'rows' ? noteRow : noteCard));
-  }
-
-  draw();
-  if (filter.picked().length) tagged = await filter.ids().catch(() => null);
-  await runSearch(query);
-}
-
-function noteCard(note) {
-  return el('a', { class: 'note-card', href: `/notes/${note.id}`, 'data-note-id': note.id },
-    el('h2', { class: note.title.trim() ? 'note-card-title' : 'note-card-title untitled' }, titleOf(note)),
-    plainText(note.preview).trim() ? el('p', { class: 'note-card-preview' }, plainText(note.preview)) : null,
-  );
-}
-
-function noteRow(note) {
-  return el('a', { class: 'note-row', href: `/notes/${note.id}`, 'data-note-id': note.id },
-    el('span', { class: note.title.trim() ? 'note-row-title' : 'note-row-title untitled' }, titleOf(note)),
-    el('span', { class: 'note-row-preview' }, plainText(note.preview).replace(/\s+/g, ' ').trim()),
-  );
-}
+export const showList = () => showNotes(drawNote);
+export const showNote = (id) => showNotes(drawNote, id);
 
 // ---- One note ----
 
-export async function showNote(id) {
+// Draws a note, to read and write in, into `place`. list, listName: the list it was opened from (the way back to it, where the
+// two take turns); quiet: it opened by itself beside a list, so it takes no focus. Answers { close }, which saves it first.
+async function drawNote(place, id, { list = {}, listName = 'Notes', onTitle = () => {}, quiet = false } = {}) {
+  const back = `/${listAddress(list)}`;
   const status = el('span', { class: 'save-status', role: 'status' });
-  const actions = el('div', { class: 'note-bar-actions' }, status);
-  app.className = 'page';
-  screen.replaceChildren(
-    el('header', { class: 'note-bar' }, el('a', { class: 'back-link', href: '/', 'aria-label': 'Back to Notes' }, icon('back'), 'Notes'), actions),
-  );
+  const top = el('header', { class: 'note-top' }, el('a', { class: 'notes-back', href: back }, `‹ ${listName}`));
+  place.replaceChildren(top);
+  // What you can do with a note waits behind "…": the page holds the note.
+  const actions = el('div', { class: 'note-more-menu' });
+  const more = el('details', { class: 'note-more' }, el('summary', { 'aria-label': 'More' }, icon('more')), actions);
 
   let note;
   try {
     note = await request('GET', `/api/notes/${id}${moduleOn('writing') ? '?version=1' : ''}`); // with the version its text starts from, for a save that may have to merge
   } catch (err) {
     document.title = 'Notes';
-    screen.append(err.status === 404
+    place.append(err.status === 404
       ? el('p', { class: 'empty' }, "This note doesn't exist, or it was deleted. A deleted note can be brought back in ",
         el('a', { href: '/deleted' }, 'Recently deleted'), '.')
       : el('p', { class: 'empty' }, "This note couldn't be loaded. Is the app still running?"));
-    return;
+    return { close: async () => {} };
   }
 
   const words = el('dd', {}, wordsLabel(plainText(note.body)));
@@ -237,7 +97,7 @@ export async function showNote(id) {
       try {
         if (!(await saver.settled())) throw new Error('not saved');
         setFlash({ kind: 'note', ...(await api.deleteNote(id)) });
-        await navigate('/');
+        await navigate(back);
       } catch {
         deleteButton.disabled = false;
         status.textContent = "Couldn't delete. Is the app still running?";
@@ -266,6 +126,7 @@ export async function showNote(id) {
         const versions = await request('GET', `/api/notes/${id}/versions`);
         const next = clockButton(versions.length, () => openVersions(id, { onRestored: () => navigate(`/notes/${id}?v=${Date.now()}`) }));
         actions.querySelector('[aria-label^="Versions:"]')?.remove();
+        next.append(versions.length === 1 ? 'version' : 'versions');
         actions.prepend(next);
         status.dataset.versions = String(versions.length);
       } catch { /* no clock */ }
@@ -276,7 +137,7 @@ export async function showNote(id) {
 
   const title = titleField({
     value: note.title,
-    onInput: (value) => { document.title = titleOf({ title: value }); saver.change('title', value); },
+    onInput: (value) => { document.title = titleOf({ title: value }); onTitle(value); saver.change('title', value); },
     onEnter: () => editor.focus(),
   });
 
@@ -331,7 +192,7 @@ export async function showNote(id) {
     // A blank new note takes a PDF's or picture's words itself, and the file's name (public/editor.js, D 14 Dec 2026).
     fillPage: {
       canFill: () => !title.field.value.trim(),
-      fill: (name) => { title.field.value = name; title.grow(); document.title = titleOf({ title: name }); saver.change('title', name); },
+      fill: (name) => { title.field.value = name; title.grow(); document.title = titleOf({ title: name }); onTitle(name); saver.change('title', name); },
     },
   });
   // A file let go anywhere on the page goes into the text.
@@ -340,13 +201,29 @@ export async function showNote(id) {
   const home = homeChip(note.home, (chosen) => saver.change('home_id', chosen?.id ?? null));
   // Its tags (module tags): under the home, with + Tag.
   const tagsRow = tagRow('note', note.id);
-  onLeave(async () => { pane?.destroy(); home.close(); tagsRow.close(); await saver.close(); clearInterval(clock); stopDrops(); editor.destroy(); });
+  const outside = (event) => { if (more.open && !more.contains(event.target)) more.open = false; };
+  document.addEventListener('pointerdown', outside);
+  const close = async () => {
+    pane?.destroy(); home.close(); tagsRow.close();
+    await saver.close();
+    clearInterval(clock); stopDrops(); editor.destroy();
+    document.removeEventListener('pointerdown', outside);
+    globalThis.CSS?.highlights?.delete('found');
+  };
+  // Pinned (2026-12-26): it stands in the Pinned row on top of the Notes page.
+  const pin = el('button', { type: 'button', class: 'note-pin', onclick: async () => {
+    pin.disabled = true;
+    try { drawPin((await request('PATCH', `/api/notes/${id}`, { pinned: pin.getAttribute('aria-pressed') !== 'true' })).pinned); } catch { status.textContent = "Couldn't be pinned. Is the app still running?"; }
+    pin.disabled = false;
+  } });
+  const drawPin = (on) => { pin.setAttribute('aria-pressed', String(on)); pin.title = on ? 'Take the pin out' : 'Pin it to the top of Notes'; pin.replaceChildren(icon('pin'), on ? 'Pinned' : 'Pin'); };
+  drawPin(note.pinned);
 
   document.title = titleOf(note);
-  screen.append(
+  top.append(tagsRow.element, el('small', { class: 'note-day' }, longDay(note.updated_at)), status, pin, more);
+  place.append(
     title.field,
-    home.element,
-    tagsRow.element,
+    ...(moduleOn('life') || note.home ? [home.element] : []),
     zoomPath,
     bodyPlace,
     ...(clashes ? [clashes.element] : []),
@@ -377,12 +254,31 @@ export async function showNote(id) {
   }
 
   // A new, empty note starts with the title ready to type in.
-  if (!note.title && !note.body) {
+  if (!note.title && !note.body && !quiet) {
     title.field.focus();
     // The New note button may still hold the focus as the page changes: take it back once the page has settled.
     requestAnimationFrame(() => { if (!document.activeElement || ['BODY', 'BUTTON', 'A'].includes(document.activeElement.tagName)) title.field.focus(); });
     setTimeout(() => { if (!document.activeElement || ['BODY', 'BUTTON', 'A'].includes(document.activeElement.tagName)) title.field.focus(); }, 150);
   }
+  if (list.q?.trim()) markFound(bodyPlace, list.q);
+  return { close };
+}
+
+// The words you searched for, marked in the open note (only on the screen: nothing in its text changes).
+function markFound(place, q) {
+  const words = q.match(/[\p{L}\p{N}]+/gu);
+  if (!words || !globalThis.CSS?.highlights) return;
+  const find = new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.join('|')})[\\p{L}\\p{N}]*`, 'giu');
+  const ranges = [];
+  const walker = document.createTreeWalker(place, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) for (const hit of walker.currentNode.data.matchAll(find)) {
+    const range = new Range();
+    range.setStart(walker.currentNode, hit.index);
+    range.setEnd(walker.currentNode, hit.index + hit[0].length);
+    ranges.push(range);
+  }
+  CSS.highlights.set('found', new Highlight(...ranges));
+  ranges[0]?.startContainer.parentElement.scrollIntoView({ block: 'nearest' });
 }
 
 // ---- Recently deleted ----

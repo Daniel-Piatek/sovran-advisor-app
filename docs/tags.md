@@ -3,13 +3,13 @@ title: Tags
 module: tags
 paths: ^/tags(/|$)
 ---
-Tags cut across everything: one tag can be on notes, journal entries, people, companies, tasks and Inbox items at once. The **Tags** tab in Notes lists them, and one tag's page shows all that carries it.
+Tags cut across everything: one tag can be on notes, journal entries, people, companies, tasks and Inbox items at once. **Tags** (at the top of Notes) lists them, and one tag's page shows all that carries it.
 
 ## How you use it
 
 - **Put a tag on**: press **+ Tag** under the title of a note, a journal entry, a person, a company, a task or an Inbox item. Find a tag, or type a new name and choose **Make tag**. Or type **#word** in your writing (for example #retreat); it goes on when the words are saved, and comes off when you take the #word out.
 - **Take a tag off**: the small × on the tag. The item stays as it is.
-- **Find everything with a tag**: the **Tags** button over each list (Notes, Journal, People, Tasks, Inbox) shows only what carries the tags you pick. In a search box you can also type **#retreat**.
+- **Find everything with a tag**: in Notes, click the tag's name on the page as it opens. In the Journal, People, Tasks and the Inbox, the **Tags** button over the list shows only what carries the tags you pick. In a search box you can also type **#retreat**.
 - **One tag's page** (Notes › Tags, then a tag): a heading for each kind with how many there are and the newest two. **Open all** opens that kind's own screen with the tag picked. **Narrow with another tag** shows only what carries both.
 - **A few words and a picture**: on a tag's page, **Add a description** says what the tag is about, and **Add a picture** puts a picture beside its name (it shows small in the Tags list too, never on the tags themselves). You can also write the words in Settings › Tags.
 - **The Sovran starter tags**: Settings › Tags › **Add the Sovran starter tags** adds the 13 characters (Medusa to Mystic, in a group Characters) and the 5 Quests (Hero Quest, Phoenix Quest, Quantum Quest, Sovran Quest, Destiny Quest, in a group Quests), each with what it represents and its picture. A tag you already have keeps your own words, picture and group.

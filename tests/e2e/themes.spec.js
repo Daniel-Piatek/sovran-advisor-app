@@ -6,6 +6,7 @@ const pureWhite = 'rgb(255, 255, 255)';
 for (const theme of ['light', 'dark']) {
   test(`the ${theme} theme comes from the tokens, with no pure black or white`, async ({ page, app }) => {
     await page.goto(`${app.url}/notes`);
+    await expect(page.locator('.empty').first()).toBeVisible(); // the page is drawn
     if (theme === 'dark') await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
 
     const seen = await page.evaluate(() => {
@@ -20,19 +21,19 @@ for (const theme of ['light', 'dark']) {
         return rgb;
       };
       return {
-        // The frame around the screen is the surface's grey; the screen itself, the page colour.
+        // The frame around the page is white (on a phone: the page's own grey), and the page stands on a grey area (2026-12-26).
         frame: getComputedStyle(document.body).backgroundColor,
-        tokenSurface: asRgb('--color-surface'),
+        tokenFrame: asRgb(innerWidth > 600 ? '--x-frame' : '--x-ground'),
         background: getComputedStyle(document.getElementById('app')).backgroundColor,
         text: getComputedStyle(document.body).color,
         muted: getComputedStyle(document.querySelector('.empty')).color,
-        tokenBackground: asRgb('--color-bg'),
+        tokenBackground: asRgb('--x-ground'),
         tokenText: asRgb('--color-text'),
         tokenMuted: asRgb('--color-text-muted'),
       };
     });
 
-    expect(seen.frame).toBe(seen.tokenSurface);
+    expect(seen.frame).toBe(seen.tokenFrame);
     expect(seen.background).toBe(seen.tokenBackground);
     expect(seen.text).toBe(seen.tokenText);
     expect(seen.muted).toBe(seen.tokenMuted);

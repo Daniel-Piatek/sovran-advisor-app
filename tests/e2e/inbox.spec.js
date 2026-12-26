@@ -488,3 +488,28 @@ test('a long Inbox: the list and the capture scroll on their own, so one picked 
   const height = page.viewportSize().height;
   for (const panel of [list, shown]) expect((await panel.boundingBox()).height).toBeLessThan(height);
 });
+
+test('a short first line is in Gloock, a long one in the interface font, both with a thin line under them; notes too', async ({ page, app }) => {
+  const long = 'A first paragraph that goes on for a while, because it was spoken and not written, and says more than one thing at once.';
+  await capture(app, `${long}\n\nThe rest.`);
+  await openInbox(page, app);
+  const first = page.locator('.inbox-words > :first-child');
+  await expect(first).toHaveText(long);
+  await expect(first).toHaveCSS('font-family', /Plus Jakarta Sans/);
+  await expect(first).toHaveCSS('border-bottom-width', '1px');
+  await pause();
+  await capture(app, 'A short thought\n\nThe rest.');
+  await openInbox(page, app);
+  await expect(first).toHaveText('A short thought');
+  await expect(first).toHaveCSS('font-family', /Gloock/);
+  await expect(first).toHaveCSS('border-bottom-width', '1px');
+
+  const note = await app.createNote({ title: 'A short title', body: 'Words' });
+  await page.goto(`${app.url}/notes/${note.id}`);
+  const title = page.getByRole('textbox', { name: 'Title' });
+  await expect(title).toHaveCSS('font-family', /Gloock/);
+  await expect(title).toHaveCSS('border-bottom-width', '1px');
+  await title.fill(long);
+  await expect(title).toHaveCSS('font-family', /Plus Jakarta Sans/);
+  expect(await title.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0); // every line shows
+});

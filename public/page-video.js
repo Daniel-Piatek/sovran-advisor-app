@@ -28,12 +28,14 @@ export function pageVideo(film, name, back = location.pathname + location.search
 // page, whatever its bar holds (Planner, Calendar and My Life fill theirs, and on a phone the bars wrap).
 function place() {
   const hit = PAGE_FILMS.find((p) => p.path.test(location.pathname));
+  const help = document.querySelector('#app .board-help'); // the Sovran Quest: beside its "?"
   const bar = document.querySelector('#app .top-bar');
   const has = document.querySelector('#app .page-video-line');
   if (!hit || !bar) { has?.remove(); return; }
-  if (has && has.previousElementSibling === bar && has.firstElementChild?.dataset.film === hit.film) return;
+  if (has && (help ? has.parentElement === help : has.previousElementSibling === bar) && has.firstElementChild?.dataset.film === hit.film) return;
   has?.remove();
-  bar.after(el('div', { class: 'page-video-line' }, pageVideo(hit.film, hit.name)));
+  const line = el('div', { class: 'page-video-line' }, pageVideo(hit.film, hit.name));
+  if (help) help.prepend(line); else bar.after(line);
 }
 const app = document.getElementById('app');
 if (app) new MutationObserver(place).observe(app, { childList: true, subtree: true });

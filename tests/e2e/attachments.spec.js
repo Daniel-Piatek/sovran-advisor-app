@@ -202,10 +202,10 @@ test('a file let go on the title, or anywhere else on the page, goes at the end 
 test('a file dragged onto the notes list is ignored, never opened in place of the app', async ({ page, app }) => {
   await app.createNote({ title: 'A card' });
   await page.goto(app.url);
-  const card = await page.locator('.note-card').boundingBox();
+  const card = await page.locator('.notes-title').boundingBox();
   const result = await dragFileTo(page, card.x + 10, card.y + 10, { name: 'x.png', type: 'image/png', base64: png });
   expect(result.taken).toBe(true); // the browser's own handling (opening the file) is stopped
-  await expect(page.locator('.note-card')).toHaveCount(1);
+  await expect(page.locator('.notes-title')).toHaveCount(1);
   expect(filesOnDisk(app)).toHaveLength(0);
 });
 

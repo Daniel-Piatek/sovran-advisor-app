@@ -18,8 +18,8 @@
 
 import { tagRow, tagFilter, tagsOn, loadTags, tagMark } from './tags.js';
 import { createEditor, plainText, addFiles, catchPageDrops, focusAtEnd } from './editor.js';
-import { api, el, icon, makeSaver, undoBar, clockTime, weekdayName, dayOf, titleOf } from './ui.js';
-import { app, screen, onLeave, setFooterLink, recentlyDeletedLink, refreshInboxCount, onCaptured } from './shell.js';
+import { api, el, icon, makeSaver, undoBar, clockTime, weekdayName, dayOf, titleOf, isLongTitle } from './ui.js';
+import { app, screen, onLeave, refreshInboxCount, onCaptured } from './shell.js';
 import { isCaptureOpen, openCapture } from './capture.js';
 import { addBar } from './quick-add.js';
 import { dueLabel } from './due.js';
@@ -89,9 +89,9 @@ export async function showInbox() {
     viewTabs.hidden = !moduleOn('tasks-plus');
     viewTabs.replaceChildren(...VIEWS.map(([key, name, count, symbol]) => el('button', {
       type: 'button', class: symbol ? 'tab tab-symbol' : 'tab', role: 'tab', 'aria-selected': String(shownView === key),
-      ...(symbol ? { 'aria-label': name, title: name } : {}),
+      ...(symbol ? { 'aria-label': name, title: counts[count] ? `${name} · ${counts[count]}` : name } : {}),
       onclick: () => { shownView = key; draw(); },
-    }, symbol ? icon(symbol) : name, counts[count] ? el('span', { class: 'tab-count' }, String(counts[count])) : null)));
+    }, symbol ? icon(symbol) : name, counts[count] && !symbol ? el('span', { class: 'tab-count' }, String(counts[count])) : null)));
   };
   // The Tags button (module tags): only the captures that carry every tag picked.
   let tagged = null;
@@ -107,7 +107,6 @@ export async function showInbox() {
 
   app.className = 'page page-wide planner-page inbox-page';
   screen.replaceChildren(el('header', { class: 'top-bar' }, heading, captureButton), layout, undoPlace);
-  setFooterLink(recentlyDeletedLink());
 
   async function closeEditor() {
     if (saver) await saver.close();
@@ -227,16 +226,18 @@ export async function showInbox() {
 
     // The words: shown large, and corrected with Edit; they save as you type.
     const place = el('div', { class: 'inbox-words-place' });
+    const markTitle = () => place.classList.toggle('is-long', isLongTitle(editor.state.doc.firstChild?.textContent ?? ''));
     // Its tags (module tags): they go with it into the note, entry or task it becomes.
     const tagsRow = tagRow('capture', capture.id, { onChange: () => drawOfferedTags() });
     capturedTags = tagsRow;
     saver = makeSaver((changes, options) => api.updateCapture(capture.id, changes, options), { status, onSaved: () => { void tagsRow.refresh(); } });
     editor = createEditor(place, capture.body, {
-      onChange: (markdown) => { capture.body = markdown; saver.change('body', markdown); },
+      onChange: (markdown) => { capture.body = markdown; saver.change('body', markdown); markTitle(); },
       onFileProblem: (message) => { status.textContent = message; },
       label: 'Capture text',
       className: 'note-body inbox-words',
     });
+    markTitle();
     editor.setProps({ editable: () => editing });
     stopDrops = catchPageDrops(editor);
 

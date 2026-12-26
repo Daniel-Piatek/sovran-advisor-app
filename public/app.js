@@ -82,7 +82,7 @@ startRouter([
   { path: /^\/reports(?:\/([a-z0-9-]+))?$/, show: showReports },
   { path: /^\/group(?:\/(announcements|circle|flags|people))?$/, show: showGroup }, // flags, people: the guide's (APP Daniel)
   { path: /^\/quest(?:\/(week-\d+(?:\/(?:transcript|lessons|daily|homework|homework\/\d+\/how|lesson\/[\w.:-]+|how\/[\w.:-]+))?|calls(?:\/week-\d+)?))?$/, show: showQuest },
-  { path: /^\/destiny-quest(?:\/(step-\d+|stage-\d+|offering|messages|finished))?$/, show: showOffering },
+  { path: /^\/destiny-quest(?:\/(step-\d+|stage-\d+|mission(?:-\d+)?|offering|messages|finished))?$/, show: showOffering },
   { path: /^\/told-daniel$/, show: showToldDaniel },
   { path: /^\/help(?:\/([a-z0-9-]+))?$/, show: showHelp },
   { path: /^\/welcome$/, show: showWelcome },

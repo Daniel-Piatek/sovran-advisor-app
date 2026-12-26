@@ -20,17 +20,17 @@ test('what you type is saved, and the list shows it at the top', async ({ page, 
   await expect(page.getByRole('status')).toHaveText('Saved');
   await expect(page).toHaveTitle('Pricing for the workshop');
 
-  await page.getByRole('link', { name: 'Back to Notes' }).click();
-  await expect(page).toHaveURL(`${app.url}/`);
-  await expect(page.locator('.note-card h2')).toHaveText(['Pricing for the workshop', 'Older note']);
-  await expect(page.locator('.note-card').first()).toContainText('Three tiers felt like too many.');
+  await page.goto(app.url);
+  await expect(page.locator('.notes-title')).toHaveText(['Pricing for the workshop', 'Older note']);
+  await page.locator('.notes-title').first().click();
+  await expect(page.getByLabel('Text')).toHaveText('Three tiers felt like too many.');
 });
 
-test('opening a card shows the note, and changes survive a reload', async ({ page, app }) => {
+test('opening a title shows the note, and changes survive a reload', async ({ page, app }) => {
   const note = await app.createNote({ title: 'Call with Z', body: 'Budget is fixed.' });
   await page.goto(app.url);
-  await page.locator('.note-card', { hasText: 'Call with Z' }).click();
-  await expect(page).toHaveURL(`${app.url}/notes/${note.id}`);
+  await page.locator('.notes-title', { hasText: 'Call with Z' }).click();
+  await expect(page).toHaveURL(`${app.url}/notes/${note.id}?list=all`);
   await expect(page.getByLabel('Title')).toHaveValue('Call with Z');
   await expect(page.getByLabel('Text')).toHaveText('Budget is fixed.');
 
@@ -45,20 +45,21 @@ test('nothing is lost when you go back straight after typing', async ({ page, ap
   const note = await app.createNote({ title: 'Quick' });
   await page.goto(`${app.url}/notes/${note.id}`);
   await page.getByLabel('Text').fill('Typed and gone at once');
-  await page.getByRole('link', { name: 'Back to Notes' }).click();
-  await expect(page.locator('.note-card').first()).toContainText('Typed and gone at once');
+  await page.locator('.notes-back:visible').click();
+  await expect(page.getByRole('link', { name: 'Quick' }).first()).toBeVisible();
+  await expect.poll(async () => (await (await fetch(`${app.url}/api/notes/${note.id}`)).json()).body).toBe('Typed and gone at once');
 });
 
 test('nothing is lost when the browser back button is used straight after typing', async ({ page, app }) => {
   const note = await app.createNote({ title: 'Back button' });
   await page.goto(app.url);
-  await page.locator('.note-card').click();
+  await page.locator('.notes-title').click();
   await expect(page.getByLabel('Title')).toHaveValue('Back button');
   await page.getByLabel('Text').fill('Still here');
   await page.goBack();
-  await expect(page.locator('.note-card').first()).toContainText('Still here');
+  await expect(page.locator('.notes-title')).toHaveText(['Back button']);
   await page.goForward();
-  await expect(page).toHaveURL(`${app.url}/notes/${note.id}`);
+  await expect(page).toHaveURL(`${app.url}/notes/${note.id}?list=all`);
   await expect(page.getByLabel('Text')).toHaveText('Still here');
 });
 
@@ -91,7 +92,7 @@ test.describe('a missing note', () => {
     await page.goto(`${app.url}/notes/00000000-0000-0000-0000-000000000000`);
     await expect(page.getByText("This note doesn't exist, or it was deleted.")).toBeVisible();
     await expect(page.locator('.empty').getByRole('link', { name: 'Recently deleted' })).toHaveAttribute('href', '/deleted');
-    await page.getByRole('link', { name: 'Back to Notes' }).click();
+    await page.goto(app.url);
     await expect(page.getByText('No notes yet.')).toBeVisible();
   });
 });

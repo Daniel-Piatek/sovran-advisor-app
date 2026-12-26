@@ -14,7 +14,7 @@ import {
 import { startGroupDraft } from './group.js';
 import { tellDanielButton } from './tell-daniel.js';
 import { moduleOn } from './modules.js';
-import { app, screen, navigate, onLeave, setFlash, takeFlash, setFooterLink, recentlyDeletedLink } from './shell.js';
+import { app, screen, navigate, onLeave, setFlash, takeFlash } from './shell.js';
 import { tagRow, tagFilter, taggedRow } from './tags.js';
 import { readDate } from './go-to-date.js';
 
@@ -303,7 +303,6 @@ export async function showJournalDay(dayInAddress) {
         el('div', { class: 'journal-section' }, linkedFromSection('day', day))),
       monthPlace),
   );
-  setFooterLink(recentlyDeletedLink());
 
   try {
     journals = await api.listJournals();

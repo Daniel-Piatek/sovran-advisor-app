@@ -603,10 +603,9 @@ test('on a large screen the list and the page are two panels on the grey; on a p
       for (const panel of [listLook, mainLook]) expect(panel.border).toBe('0px');
       expect(await look('.page')).toMatchObject({ background: await colour('--color-bg') });
     } else {
-      // Each panel wears the section's line along its top (2026-11-09).
-      for (const panel of [listLook, mainLook]) expect(panel).toEqual({ border: '3px', radius: await page.evaluate(() => { const p = document.createElement('i'); p.style.borderRadius = 'var(--radius-md)'; document.body.append(p); const r = getComputedStyle(p).borderTopLeftRadius; p.remove(); return r; }), background: await colour('--color-bg') });
-      // No outer panel: the screen itself has no border and no fill, the grey of the frame shows between the panels.
-      expect(await look('.page')).toMatchObject({ border: '0px', background: 'rgba(0, 0, 0, 0)' });
+      // Two white boxes on the grey page (2026-12-26: no coloured line along their top any more).
+      for (const panel of [listLook, mainLook]) expect(panel).toEqual({ border: '1px', radius: '12px', background: await colour('--x-paper') });
+      expect(await look('.page')).toMatchObject({ background: await colour('--x-ground') });
       const [a, b] = await Promise.all([page.locator('.life-list').boundingBox(), page.locator('.life-main').boundingBox()]);
       expect(b.x).toBeGreaterThan(a.x + a.width);
     }

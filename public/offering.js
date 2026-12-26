@@ -19,7 +19,7 @@ import { app, screen, navigate, onLeave, questsRow, refreshOfferingCount } from 
 const HOME = '/destiny-quest';
 const SAVE_MS = 600;
 const LOOK_MS = 120_000; // how often it asks for something new from Daniel, while the window is in front
-const LAYOUT = 'offering.layout'; // the columns' widths, and which are closed, in this browser
+const LAYOUT = 'offering.columns'; // the columns' shares of the row, and which are closed, in this browser
 const markdown = markdownit({ html: false, linkify: true, breaks: true });
 const plainLink = markdown.renderer.rules.link_open ?? ((tokens, i, options, env, self) => self.renderToken(tokens, i, options));
 markdown.renderer.rules.link_open = (tokens, i, options, env, self) => {
@@ -34,21 +34,20 @@ const list = (value) => (Array.isArray(value) ? value : []);
 
 // ---- Drawings ----
 const chev = '<svg class="of-chev" viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
-const wrote = '<svg class="of-wrote" viewBox="0 0 18 16" width="17" height="15" role="img" aria-label="Daniel wrote to you"><title>Daniel wrote to you</title><path d="M3.5 1h11A2.5 2.5 0 0 1 17 3.5v5A2.5 2.5 0 0 1 14.5 11H8l-4 4v-4h-.5A2.5 2.5 0 0 1 1 8.5v-5A2.5 2.5 0 0 1 3.5 1z" fill="currentColor"/></svg>';
+const wrote = '<span class="of-wrote" role="img" aria-label="Daniel wrote to you" title="Daniel wrote to you"></span>';
 const rightArrow = '<svg viewBox="0 0 14 12" width="14" height="12" aria-hidden="true"><path d="M1.5 6h10.5M7.7 1.6 12.2 6 7.7 10.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const flag = '<svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M2 13V1.5h8L7.8 4.5 10 7.5H2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-const columnIcon = (side, shut) => `<svg viewBox="0 0 20 16" width="20" height="16" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M${side === 'l' ? 7 : 13} 1v14" stroke="currentColor" stroke-width="1.6"/>${shut ? '' : `<rect x="${side === 'l' ? 2 : 13.5}" y="2" width="4.5" height="12" fill="currentColor" opacity=".35"/>`}</svg>`;
 const dots = '<span class="of-dots"><i></i><i></i><i></i></span>';
 
 // ---- What the page knows ----
 let P = null; // the page as this computer has it (offering.js keptOffering)
 let root = null;
-const V = { view: 'step', at: 1, stage: 0, fold: {}, more: {}, deeper: {}, part: {}, history: false, mission: null, daniel: false, note: null, edit: false, ownMission: false };
+const V = { view: 'step', at: 1, stage: 0, fold: {}, more: {}, deeper: {}, part: {}, history: false, mission: 0, daniel: false, note: null, edit: false, ownMission: false };
 const talks = {}; // step → { messages, words, live, pending, doing, error }
 const boxes = { say: {}, daniel: {} }; // words in the two writing boxes, not sent yet
 const reading = { busy: new Set(), problem: {} };
 const short = { busy: false, problem: '' };
-const size = { l: 326, r: 330, nl: false, nr: false };
+const size = { l: 0.16, r: 0.25, nl: false, nr: false }; // the two outer columns, as shares of the row (D, 26 Dec 2026)
+const wide = { l: 0, r: 0 }; // what they are now, in pixels
 try { Object.assign(size, JSON.parse(localStorage.getItem(LAYOUT) ?? '{}')); } catch { /* as it comes */ }
 const keepSize = () => { try { localStorage.setItem(LAYOUT, JSON.stringify(size)); } catch { /* not kept: fine */ } };
 
@@ -122,18 +121,39 @@ function tell(words) {
 }
 
 // ---- The top: the badge and Destiny Quest, the arrow with the page's name under it, the two buttons ----
+// Under the page's name: the stage you are in, in its colour, and how many steps are decided.
+function decidedLine() {
+  const n = count();
+  const total = all().length;
+  if (n >= total) return `All ${total} decided`;
+  const i = partsDone(n).findIndex((x) => x < 1);
+  return `<b style="color:${STAGE[i]}">Stage ${P.stages[i].number}</b> · ${n} of ${total} decided`;
+}
 function topBar() {
   const step = V.view === 'step';
   const looks = toLookAt();
   const back = `‹ Back to step ${V.at}`;
-  const toggle = (side, shut, what) => `<button type="button" class="of-toggle" data-do="${side === 'l' ? 'left' : 'right'}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} ${what}" title="${shut ? 'Show' : 'Hide'} ${what}">${columnIcon(side, shut)}</button>`;
-  const to = (view, path, words) => `<button type="button" class="of-btn" data-go="${V.view === view ? `/step-${V.at}` : path}">${V.view === view ? back : words}</button>`;
+  const to = (view, path, words, kind = '') => `<button type="button" class="of-btn${kind}" data-go="${V.view === view ? `/step-${V.at}` : path}">${V.view === view ? back : words}</button>`;
   return `<header class="of-panel of-top">
-<div class="of-top-left">${step ? toggle('l', size.nl, 'the steps') : ''}<img src="/brand/destiny-badge.png" alt=""><h1>Destiny<br>Quest</h1></div>
-<div class="of-top-mid${step ? ' has-arrow' : ''}">${step ? '<svg class="of-fly" data-fly="low" role="img"></svg>' : ''}<p class="of-name"><span><i>Y</i>our <i>O</i>ffering <i>U</i>nfolds</span>${V.view === 'first' ? '' : `<small>${count()} of ${all().length} decided${looks ? ` · ${looks} to look at again` : ''}</small>`}</p></div>
-<div class="of-top-right">${V.view === 'first' ? '' : `<div class="of-top-two">${V.view === 'messages' ? to('messages', '/messages') : ''}${to('offering', '/offering', 'My offering')}</div>${step ? toggle('r', size.nr, 'the Advisor') : ''}`}</div></header>`;
+<div class="of-top-left"><img src="/brand/destiny-badge.png" alt=""><h1>Destiny Quest</h1></div>
+<div class="of-top-mid">${atStart() ? '' : `<p class="of-name"><small>${decidedLine()}${looks ? ` · ${looks} to look at again` : ''}</small>${step ? `<button type="button" class="of-peek" data-do="peek" aria-expanded="${peek.on}" aria-controls="of-fold" aria-label="${peek.on ? 'Hide' : 'Show'} the way to your target">${down}</button>` : ''}</p>`}</div>
+<div class="of-top-right">${atStart() ? '' : `<div class="of-top-two">${V.view === 'messages' ? to('messages', '/messages') : ''}${to('offering', '/offering', 'My offering', ' of-mine')}</div>`}</div>${step ? `<div class="of-fold-out" id="of-fold"${peek.on ? ' data-open' : ''}><p>Your Targeted Offering</p><svg class="of-fly" data-fly="low" role="img"></svg></div>` : ''}</header>`;
 }
 
+// The archer on the way to the target stays folded away; the small arrow by the count opens it (the owner, 26 Dec 2026: the
+// students' "bird's-eye view"). It opens under the pointer, a click keeps it open, and it opens by itself for a moment when a
+// choice was saved. It folds out over the page, so nothing under it moves.
+const down = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const peek = { on: false, pinned: false, left: true, timer: 0 }; // left: the pointer has been away since a click closed it
+function showPeek(on, { pin = false, ms = 0 } = {}) {
+  clearTimeout(peek.timer);
+  peek.on = on;
+  peek.pinned = on && pin;
+  const [fold, button] = [$('fold'), root?.querySelector('.of-peek')];
+  if (fold) fold.toggleAttribute('data-open', on);
+  if (button) { button.setAttribute('aria-expanded', String(on)); button.setAttribute('aria-label', `${on ? 'Hide' : 'Show'} the way to your target`); }
+  if (on) { flights(); if (ms) peek.timer = setTimeout(() => showPeek(false), ms); }
+}
 const STAGE = ['var(--of-s1)', 'var(--of-s2)', 'var(--of-s3)', 'var(--of-s4)'];
 const RING = ['var(--of-ring-1)', 'var(--of-ring-2)', 'var(--of-ring-3)', 'var(--of-ring-4)'];
 const UNLIT = ['var(--of-off-0)', 'var(--of-off-1)', 'var(--of-off-2)', 'var(--of-off-3)', 'var(--of-off-4)'];
@@ -141,42 +161,56 @@ const UNLIT = ['var(--of-off-0)', 'var(--of-off-1)', 'var(--of-off-2)', 'var(--o
 const partsDone = (n) => P.stages.map((s) => { const d = Math.max(0, Math.min(n, s.count)); n -= d; return d / s.count; });
 const yinYang = (x, y, r, a, b) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${b}"/><path d="M${x} ${y - r}A${r} ${r} 0 0 0 ${x} ${y + r}A${r / 2} ${r / 2} 0 0 0 ${x} ${y}A${r / 2} ${r / 2} 0 0 1 ${x} ${y - r}" fill="${a}"/><circle cx="${x}" cy="${y - r / 2}" r="${r * 0.15}" fill="${b}"/><circle cx="${x}" cy="${y + r / 2}" r="${r * 0.15}" fill="${a}"/>`;
 function drawFlight(node, n, at) {
+  // The owner's pick, 26 Dec 2026: a slim archer, one straight line in the four stages' colours, and a flat target whose
+  // rings fill in stage by stage.
   const total = all().length;
   const low = node.dataset.fly === 'low'; // in the top row; larger on My offering and the closing screen
   const W = node.clientWidth || 600;
   const narrow = W < (low ? 480 : 560);
   const small = low && narrow;
-  const s = low ? (narrow ? 0.46 : 0.6) : narrow ? 0.66 : 1;
-  const H = low ? 109 : Math.round(186 * s) + (narrow ? 14 : 0);
+  const s = low ? (narrow ? 0.46 : 0.6) : narrow ? 0.52 : 1;
+  const top = low ? 7 : 4;
+  const H = Math.round(172 * s) + top + 3;
+  const y = 88 * s + top; // the line leaves the archer's hand
   const done = partsDone(n).map((x) => x >= 1);
   node.setAttribute('viewBox', `0 0 ${W} ${H}`);
   node.style.height = `${H}px`;
   node.setAttribute('aria-label', `${n} of ${total} steps finished`);
-  const r = 70 * s;
-  const [tx, ty] = [W - r - (low ? 26 * s : 8), H / 2 + 4 * s];
-  const oy = small ? 10 : 0;
-  const a = [128 * s, 88 * s + oy];
-  const b = [tx - r * 0.93, ty - r * 0.36];
-  const c = [(a[0] + b[0]) / 2, low ? 0 : 4 * s];
-  const P2 = (t) => [0, 1].map((i) => (1 - t) ** 2 * a[i] + 2 * t * (1 - t) * c[i] + t * t * b[i]);
-  const path = (u, v) => Array.from({ length: 41 }, (_, i) => (i ? 'L' : 'M') + P2(u + (v - u) * i / 40).map((z) => z.toFixed(1))).join('');
-  const p = P2(at);
-  const q = [0, 1].map((i) => 2 * (1 - at) * (c[i] - a[i]) + 2 * at * (b[i] - c[i]));
-  const angle = Math.atan2(q[1], q[0]) * 180 / Math.PI * Math.min(1, at * 12);
-  const pull = at < 0.004;
+  const r = low ? (narrow ? 24 : 38) : narrow ? 30 : 62;
+  const tx = W - r - 6;
+  const x0 = 143 * s;
+  const x1 = tx - r - (small ? 5 : 8);
+  const X = (t) => x0 + (x1 - x0) * t;
+  const f = (z) => z.toFixed(1);
+  const ink = 'var(--color-text-faint)';
   const fly = 'var(--of-fly)';
-  const dot = (m, radius, on, i, w) => `<circle cx="${m[0].toFixed(1)}" cy="${m[1].toFixed(1)}" r="${radius}" fill="${on ? STAGE[i] : 'var(--color-bg)'}" stroke="${on ? STAGE[i] : 'var(--color-text-faint)'}" stroke-width="${w}"/>`;
-  let o = `<path d="${path(at, 1)}" fill="none" stroke="var(--color-border)" stroke-width="1.5"/>`;
-  if (at > 0.01) o += `<path d="${path(0, at)}" fill="none" stroke="${fly}" stroke-width="3" stroke-linecap="round" opacity=".45"/>`;
+  const pull = at < 0.004;
+  let o = '';
+  P.stages.forEach((st, i) => {
+    const u = (st.to - st.count) / total;
+    const v = st.to / total;
+    o += `<path d="M${f(X(u))} ${f(y)}H${f(X(v))}" stroke="${STAGE[i]}" stroke-opacity=".3" stroke-width="${small ? 1.5 : 2}" stroke-linecap="round"/>`;
+    if (at > u) o += `<path d="M${f(X(u))} ${f(y)}H${f(X(Math.min(at, v)))}" stroke="${STAGE[i]}" stroke-width="${narrow ? 2.4 : low ? 3.2 : 4}" stroke-linecap="round"/>`;
+  });
   const ends = P.stages.slice(0, -1).map((x) => x.to);
-  for (let k = 1; k < total; k++) if (!ends.includes(k)) o += dot(P2(k / total), narrow ? 2.1 : low ? 2.8 : 3.6, k <= n, stageOf(k).number - 1, 1.3);
-  ends.forEach((k, i) => { o += dot(P2(k / total), small ? 4.2 : Math.max(5, 8 * s), done[i], i, small ? 1.6 : 2); });
-  o += `<g transform="translate(0 ${oy}) scale(${s})" fill="none" stroke="var(--color-text)" stroke-linecap="round" stroke-linejoin="round"><circle cx="55" cy="66" r="10.5" fill="var(--color-text)" stroke="none"/><path d="M52 88L50 126" stroke-width="17"/><path d="M50 128L34 172M51 128L70 172" stroke-width="9"/><path d="M52 88L100 88" stroke-width="7.5"/><path d="M50 88L26 92L${pull ? 66 : 48} ${pull ? 88 : 84}" stroke-width="7.5"/><path d="M92 38Q124 88 92 138" stroke="${fly}" stroke-width="5"/><path d="M92 38L${pull ? 66 : 92} 88L92 138" stroke-width="1.3"/></g>`;
-  if (n === total && at > 0.999) o += `<image href="/brand/destiny-badge.png" x="${tx - r - 7}" y="${ty - r - 7}" width="${2 * r + 14}" height="${2 * r + 14}"/>`;
+  const rd = narrow ? 2.1 : low ? 2.8 : 3.6;
+  const rg = narrow ? 4.4 : low ? 6.5 : 9;
+  for (let k = 1; k < total; k++) {
+    const i = stageOf(k).number - 1;
+    const x = f(X(k / total));
+    const on = k <= n;
+    if (!ends.includes(k)) o += `<circle cx="${x}" cy="${f(y)}" r="${on ? rd + 0.3 : rd}" fill="${on ? STAGE[i] : 'var(--color-bg)'}" stroke="${STAGE[i]}" stroke-opacity="${on ? 1 : 0.6}" stroke-width="1.3"/>`;
+    else o += `<circle cx="${x}" cy="${f(y)}" r="${f(rg)}" fill="${on ? STAGE[i] : 'var(--color-bg)'}" stroke="${STAGE[i]}" stroke-width="${narrow ? 1.6 : 2.2}"/>${on && !narrow ? `<path d="M${f(X(k / total) - rg * 0.46)} ${f(y)}l${f(rg * 0.34)} ${f(rg * 0.36)}l${f(rg * 0.58)} ${f(-rg * 0.68)}" fill="none" stroke="var(--color-bg)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}`;
+  }
+  o += `<g transform="translate(0 ${top}) scale(${s})" fill="none" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round"><circle cx="55" cy="66" r="9.5" fill="${ink}" stroke="none"/><path d="M52 88L50.5 126" stroke-width="11"/><path d="M50 128L36 172M51 128L68 172" stroke-width="6"/><path d="M52 88L100 88" stroke-width="5"/><path d="M50 88L28 92L${pull ? 66 : 48} ${pull ? 88 : 84}" stroke-width="5"/><path d="M92 38Q124 88 92 138" stroke="${fly}" stroke-width="5.5"/><path d="M92 38L${pull ? 66 : 92} 88L92 138" stroke="var(--color-text)" stroke-width="1.6"/></g>`;
+  if (n === total && at > 0.999) o += `<image href="/brand/destiny-badge.png" x="${f(tx - r - 5)}" y="${f(y - r - 5)}" width="${2 * r + 10}" height="${2 * r + 10}"/>`;
   else {
-    const ring = (i, off) => (done[i] ? RING[i] : UNLIT[off]);
-    o += `<circle cx="${tx + 5 * s}" cy="${ty + 2 * s}" r="${r}" fill="${done[0] ? 'var(--of-ring-edge)' : UNLIT[0]}"/><circle cx="${tx}" cy="${ty}" r="${r}" fill="${ring(0, 1)}"/><circle cx="${tx}" cy="${ty}" r="${r * 0.71}" fill="${ring(1, 2)}" stroke="var(--color-bg)" stroke-width="1.5"/>${yinYang(tx, ty, r * 0.42, ring(2, 3), ring(3, 4))}`;
-    o += `<g transform="translate(${p[0].toFixed(1)},${(p[1] - (low ? 10 : 17) * Math.min(1, at * 12)).toFixed(1)}) rotate(${angle.toFixed(1)}) scale(${s})"><path d="M-62 0H-10" stroke="${fly}" stroke-width="4.5"/><path d="M0 0L-17 -8L-12 0L-17 8Z" fill="${fly}"/><path d="M-44 0L-54 -9H-70L-61 0L-70 9H-54Z" fill="${fly}" opacity=".85"/></g>`;
+    const ring = (i, at2, r2) => `<circle cx="${f(tx)}" cy="${f(y)}" r="${f(r2)}" ${done[i] ? `fill="${RING[i]}" stroke="var(--color-bg)" stroke-width="1.6"` : `fill="${UNLIT[at2]}" stroke="${RING[i]}" stroke-opacity=".6" stroke-width="1.4"`}/>`;
+    const yr = r * 0.42;
+    o += ring(0, 1, r) + ring(1, 2, r * 0.7) + `<circle cx="${f(tx)}" cy="${f(y)}" r="${f(yr + 1.4)}" fill="var(--color-bg)"/>` + yinYang(Number(f(tx)), Number(f(y)), yr, done[2] ? RING[2] : UNLIT[3], done[3] ? RING[3] : UNLIT[4]);
+    if (!done[2] || !done[3]) o += `<circle cx="${f(tx)}" cy="${f(y)}" r="${f(yr)}" fill="none" stroke="${RING[2]}" stroke-opacity=".5" stroke-width="1.2"/>`;
+    const k = low ? (narrow ? 0.68 : 0.95) : narrow ? 0.75 : 1.5;
+    o += `<g transform="translate(${f(pull ? x0 - 2 : X(at))},${f(y)}) scale(${k})"><path d="M-52 0H-9" stroke="${fly}" stroke-width="3.6" stroke-linecap="round"/><path d="M0 0L-17 -7.5L-12.5 0L-17 7.5Z" fill="${fly}"/><path d="M-38 0L-46 -7.5H-58L-51 0L-58 7.5H-46Z" fill="${fly}" opacity=".8"/></g>`;
   }
   node.innerHTML = o;
 }
@@ -201,7 +235,28 @@ function fly() {
   wing = requestAnimationFrame(frame);
 }
 
+// Before the first mission is accepted, the top row has no buttons yet.
+const atStart = () => V.view === 'mission' && missionDue(0);
+// A mission is written 'Your mission, should you choose to accept it: By …', and shown in those two parts.
+const missionOf = (words) => { const [head, ...rest] = String(words ?? '').split(': '); return rest.length ? [head, rest.join(': ')] : [head]; };
+const missionDue = (n) => !list(P.me.missions).includes(n) && Boolean(n ? P.stages[n - 1]?.mission : P.page.mission);
+
 // ---- The left: the steps in their stages ----
+const shortMonth = (words) => String(words).replace(/\b(January|February|March|April|June|July|August|September|October|November|December)\b/g, (m) => m.slice(0, 3));
+// The day the last choice of a finished stage was first made.
+const lastDay = (ids) => new Date(Math.max(...ids.map((m) => Date.parse(P.choices[m]?.at(-1)?.at ?? 0)))).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+// Each stage is a target (the owner, 26 Dec 2026: "so they really see their progress"): the ring around its number fills with
+// every choice, and once all are saved the whole target stands there, with an arrow in it.
+let shot = 0; // the stage just finished: its arrow flies in once
+function stageTarget(number, n, of) {
+  const whole = 2 * Math.PI * 17;
+  const words = `<span class="of-vh">Stage ${number}${n === of ? ', finished' : ''}.</span>`;
+  const at = (r, fill) => `<circle cx="20" cy="20" r="${r}" fill="${fill}"/>`;
+  if (n === of) {
+    return `<span class="of-target${shot === number ? ' is-shot' : ''}">${words}<svg viewBox="0 0 40 40" aria-hidden="true">${at(19, 'var(--of-sc)')}${at(13.5, 'var(--x-paper)')}${at(9, 'var(--of-sc)')}${at(4, 'var(--x-paper)')}<g class="of-shaft"><path d="M-3 43L15 25" stroke="var(--x-paper)" stroke-width="7" stroke-linecap="round"/><path d="M20 20L10.5 23l6.5 6.5z" fill="var(--x-paper)" stroke="var(--x-paper)" stroke-width="4" stroke-linejoin="round"/><path d="M-3 43L15 25" stroke="var(--x-ink)" stroke-width="2.4" stroke-linecap="round"/><path d="M4.5 35.5h-6.5M4.5 35.5v6.5M.8 39.2h-6.5M.8 39.2v6.5" fill="none" stroke="var(--x-ink)" stroke-width="2" stroke-linecap="round"/><path d="M20.5 19.5L10.8 23l6.2 6.2z" fill="var(--x-ink)"/></g></svg></span>`;
+  }
+  return `<span class="of-target">${words}<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="color-mix(in srgb, var(--of-sc) 26%, var(--x-paper))" stroke-width="4"/>${n ? `<circle cx="20" cy="20" r="17" fill="none" stroke="var(--of-sc)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(whole * n / of).toFixed(1)} ${whole.toFixed(1)}" transform="rotate(-90 20 20)"/>` : ''}<text x="20" y="25" text-anchor="middle" fill="var(--of-sc)">${number}</text></svg></span>`;
+}
 function railView() {
   const next = nextStep();
   return `<nav class="of-panel of-rail" id="of-rail" aria-label="The ${all().length} steps">${P.stages.map((s) => {
@@ -209,9 +264,13 @@ function railView() {
     const show = V.fold[s.number];
     const look = '<span class="of-o is-look" role="img" aria-label="Look again" title="Look again">!</span>';
     const flags = show ? '' : `${ids.some(waits) ? wrote : ''}${ids.some((m) => mine(m).look) ? look : ''}`;
-    const head = `<h2 class="of-stage"${!show && stageOf(V.at) === s ? ' data-here' : ''} data-stage="${s.number}"><button type="button" data-fold="${s.number}" aria-expanded="${Boolean(show)}"><span class="of-stage-name"><span>${s.number}.</span> <span>${e(s.title)}${s.target ? `<small>Target: ${e(s.target)}</small>` : ''}</span></span>${flags}${chev}</button></h2>`;
+    const n = ids.filter(choice).length;
+    const won = n === ids.length;
+    const target = s.target ? `<small>Target: ${e(shortMonth(s.target))}</small>` : '';
+    const how = won ? `<small class="is-won">Completed ${e(lastDay(ids))}</small>` : `${n || stageOf(nextStep()) === s ? `<small>${n} of ${ids.length} decided</small>` : ''}${target}`;
+    const head = `<h2 class="of-stage"${!show && stageOf(V.at) === s ? ' data-here' : ''} data-stage="${s.number}"><button type="button" data-fold="${s.number}" aria-expanded="${Boolean(show)}"><span class="of-stage-name">${stageTarget(s.number, n, ids.length)}<span>${e(s.title)}${how}</span></span>${flags}${chev}</button></h2>`;
     if (!show) return head;
-    return `${head}<div class="of-group" data-stage="${s.number}">${s.mission ? `<button type="button" class="of-mission-open" data-mission="${s.number}" aria-expanded="${V.mission === s.number}">${flag}Your mission</button>` : ''}${ids.map((m) => {
+    return `${head}<div class="of-group" data-stage="${s.number}">${s.mission ? `<button type="button" class="of-mission-open" data-go="/mission-${s.number}"><b>Your mission</b><span>${e(missionOf(s.mission).at(-1))}</span></button>` : ''}${ids.map((m) => {
       const l = mine(m).look;
       const d = choice(m);
       const isNext = m === next && !l;
@@ -285,6 +344,14 @@ ${s.pick ? `<div class="of-chips of-pick">${s.pick.map((f) => `<button type="but
 <div class="of-row"><button type="button" class="of-btn of-go" data-do="save">${e(s.save_label ?? 'Save my choice')}</button>${next}</div>${choice(n) ? (has(n) ? '' : '<p class="of-quiet">You left this step out. Save a choice any time to bring it back.</p>') : '<button type="button" class="of-lk of-skip" data-do="skip">Not for me, leave this step out</button>'}${note}</section>`;
 }
 
+// What Daniel can see of this page, and what he can't: two short lists side by side.
+function seesView() {
+  const { can, cannot, off } = P.page.sees ?? {};
+  if (!list(can).length) return `<h3 class="of-hd">What Daniel can see</h3><p>${e(P.page.note)}</p>`;
+  const part = (head, items) => `<div><h3 class="of-hd">${head}</h3><ul>${list(items).map((x) => `<li>${e(x)}</li>`).join('')}</ul></div>`;
+  return `<div class="of-sees">${part('What Daniel can see', can)}${part('What Daniel can’t see', cannot)}</div>${off ? `<p>${e(off)}</p>` : ''}`;
+}
+
 function stepView() {
   const n = V.at;
   const s = word(n);
@@ -295,14 +362,14 @@ function stepView() {
   const asked = list(s.start);
   const first = n === all()[0] && !P.me.told;
   return `<section class="of-mid" id="of-mid" data-stage="${stage.number}" aria-label="Step ${n}">
-${first ? `<div class="of-told"><p><b>What Daniel can see</b></p><p>${e(P.page.note)}</p><button type="button" class="of-btn" data-do="told">I’ve read this</button></div>` : ''}
+${first ? `<div class="of-told">${seesView()}<button type="button" class="of-btn" data-do="told">I’ve read this</button></div>` : ''}
 <h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}
-${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
+<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
 ${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
 ${aboutYou(asked.filter((q) => q.id !== 'money'))}
-<section class="of-box"><h3 class="of-hd"><label for="of-notes">My own notes</label></h3><textarea id="of-notes" rows="3" maxlength="20000">${e(mine(n).notes)}</textarea></section>
-${choiceView(n)}</section>`;
+</div><div class="of-write"><section class="of-box"><h3 class="of-hd"><label for="of-notes">My own notes</label></h3><textarea id="of-notes" rows="3" maxlength="20000">${e(mine(n).notes)}</textarea></section>
+${choiceView(n)}</div></div></section>`;
 }
 
 // ---- The right: messages with Daniel, and Sovran Advisor ----
@@ -341,11 +408,41 @@ ${composer('say', 'Write to your Advisor', 'send', boxes.say[n])}</div></section
 }
 
 // ---- The whole-page views ----
-// Shown once, before anything else.
-const firstView = () => {
-  const [head, ...rest] = String(P.page.mission ?? '').split(': ');
-  return `<section class="of-panel of-one is-open"><div class="of-in"><img class="of-badge" src="/brand/destiny-badge.png" alt=""><h2 class="of-mission">${rest.length ? `<span>${e(head)}:</span> <span>${e(rest.join(': '))}</span>` : e(head)}</h2>${P.page.serve ? `<p class="of-serve"><img src="/brand/destiny-arrow.png" alt=""><span>${lines(P.page.serve)}</span></p>` : ''}<button type="button" class="of-btn of-go" data-do="accept">I accept</button></div></section>`;
-};
+// The mission of the whole Quest comes before anything else, and a stage's mission before its first step. Each is there again
+// whenever the student wants to see it.
+function missionView() {
+  const s = P.stages[V.mission - 1];
+  const [head, words] = missionOf(s ? s.mission : P.page.mission);
+  const due = missionDue(V.mission);
+  const eyebrow = s ? `<p class="of-hd">Stage ${s.number} of ${P.stages.length}: ${e(s.title)}</p>` : '<img class="of-badge" src="/brand/destiny-badge.png" alt="">';
+  const serve = !s && P.page.serve ? `<p class="of-serve"><img src="/brand/destiny-arrow.png" alt=""><span>${lines(P.page.serve)}</span></p>` : '';
+  const go = due ? '<button type="button" class="of-btn of-go" data-do="accept">I accept</button>' : `<button type="button" class="of-btn" data-go="/step-${V.at}">Back to step ${V.at}</button>`;
+  return `<section class="of-panel of-one is-open" id="of-one"${s ? ` data-stage="${s.number}"` : ''}><svg class="of-frame" id="of-frame" aria-hidden="true"></svg><div class="of-in">${eyebrow}<h2 class="of-mission">${words ? `<span>${e(head)}:</span> <span>${e(words)}</span>` : e(head)}</h2>${serve}<div class="of-row">${go}${s && !due ? '<button type="button" class="of-lk" data-go="/mission">See the mission for the whole Destiny Quest</button>' : ''}</div></div></section>`;
+}
+
+// A thin line around the mission, in the stage's colour; at the end of it an arrow flies to its target (the owner, 26 Dec 2026).
+function drawFrame() {
+  const svg = $('frame');
+  if (!svg) return;
+  const box = svg.parentElement;
+  const [W, H] = [box.clientWidth, box.scrollHeight];
+  const small = W < 640;
+  const c = 'var(--of-sc)';
+  const i = small ? 12 : 30;      // how far the line stands from the edge
+  const [x, y] = [W - i, H - i - 2]; // the target's corner
+  const ax = W - (small ? 118 : 190); // the arrow's feathers
+  const r = small ? 15 : 22;
+  const k = small ? 0.72 : 1;
+  const ring = (radius, width) => `<circle cx="${x - 6}" cy="${y}" r="${radius}" fill="none" stroke="${c}" stroke-width="${width}"/>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.style.height = `${H}px`;
+  svg.innerHTML = `<rect x="${i}" y="${i}" width="${W - 2 * i}" height="${H - 2 * i}" rx="14" fill="none" stroke="${c}" stroke-width="3"/>
+<rect x="${ax - 12 * k}" y="${y - 30}" width="${x - ax + 60}" height="60" fill="var(--x-paper)"/>
+<path d="M${x} ${y - (small ? 42 : 60)}V${y - (small ? 24 : 34)}M${ax - 2} ${y + 0.5}H${x - 44 * k}" stroke="${c}" stroke-width="3"/>
+${[0, 10, 20].map((d) => `<path d="M${ax + (d - 12) * k} ${y - 10 * k}h${9 * k}l${9 * k} ${10.5 * k}l${-9 * k} ${10.5 * k}h${-9 * k}l${9 * k} ${-10.5 * k}z" fill="${c}"/>`).join('')}
+<path d="M${x - 60 * k} ${y - 9 * k}l${20 * k} ${9.5 * k}l${-20 * k} ${9.5 * k}l${5 * k} ${-9.5 * k}z" fill="${c}"/>
+<circle cx="${x - 6}" cy="${y}" r="${r + 8}" fill="var(--x-paper)"/>${ring(r, 3)}${ring(r * 0.53, 2.5)}<circle cx="${x - 6}" cy="${y}" r="${r * 0.19}" fill="${c}"/>`;
+}
 
 const title = () => (P.page.name_step && has(P.page.name_step) ? said(P.page.name_step) : 'My offering');
 const tools = '<div class="of-row of-tools"><button type="button" class="of-btn" data-do="print">Print</button><button type="button" class="of-btn" data-do="copy">Copy</button></div>';
@@ -365,8 +462,8 @@ function offeringView() {
   const next = done && P.stages[V.stage];
   const again = done && P.page.mission_again === done.number;
   const pause = !done ? '' : `<div class="of-pause"><h3 class="of-hd" data-stage="${done.number}">Stage ${done.number} is finished</h3><div id="of-shorttext">${shortView(done.number)}</div>
-${next ? `<div class="of-next" data-stage="${next.number}"><h3 class="of-hd">${next.mission ? `Your mission in Stage ${next.number}` : `Stage ${next.number}: ${e(next.title)}`}</h3><p>${next.mission ? e(next.mission) : 'This stage isn’t open yet. You’ll find it here as soon as it is.'}</p></div>${next.open ? `<div class="of-row"><button type="button" class="of-btn of-go" data-go="/step-${next.from}">Go on to Stage ${next.number}</button></div>` : ''}` : ''}
-${again ? `<div class="of-again"><p class="of-again-words">${e(mission())}</p><p>You’ve finished more than half of the steps. Is this still your mission?</p>${V.ownMission ? `<textarea id="of-mine" rows="2" maxlength="600" aria-label="My mission in my own words">${e(P.me.mission === P.page.mission ? '' : P.me.mission)}</textarea>` : ''}<div class="of-row"><button type="button" class="of-btn" data-do="keepmission" aria-pressed="${P.me.mission === P.page.mission}">${P.me.mission === P.page.mission ? '✓ Kept' : 'Keep it'}</button><button type="button" class="of-btn" data-do="ownmission">Say it in my own words</button></div></div>` : ''}</div>`;
+${next ? `<div class="of-next" data-stage="${next.number}"><h3 class="of-hd">Next is Stage ${next.number}: ${e(next.title)}</h3>${next.open ? '' : '<p>This stage isn’t open yet. You’ll find it here as soon as it is.</p>'}</div>${next.open ? `<div class="of-row"><button type="button" class="of-btn of-go" data-go="/step-${next.from}">${next.mission && missionDue(next.number) ? 'See your next mission' : `Go on to Stage ${next.number}`}</button></div>` : ''}` : ''}
+${again ? `<div class="of-again"><p class="of-again-words">${e(missionOf(mission()).at(-1))}</p><p>You’ve finished more than half of the steps. Is this still your mission?</p>${V.ownMission ? `<textarea id="of-mine" rows="2" maxlength="600" aria-label="My mission in my own words">${e(P.me.mission === P.page.mission ? '' : P.me.mission)}</textarea>` : ''}<div class="of-row"><button type="button" class="of-btn" data-do="keepmission" aria-pressed="${P.me.mission === P.page.mission}">${P.me.mission === P.page.mission ? '✓ Kept' : 'Keep it'}</button><button type="button" class="of-btn" data-do="ownmission">Say it in my own words</button></div></div>` : ''}</div>`;
   const sets = P.stages.map((s) => {
     const ids = stepsOf(s);
     const yes = ids.filter(choice);
@@ -384,7 +481,7 @@ function endView() {
   const firstWords = (m) => list(P.choices[m]).filter((c) => !c.left_out).at(-1)?.text;
   const call = P.page.closing_call; // { day: 'YYYY-MM-DD', words }: the group's last call, named until it is over
   const finished = Math.max(...all().map((m) => Date.parse(P.choices[m]?.at(-1)?.at ?? 0)));
-  return `<section class="of-panel of-one" id="of-one"><div class="of-in of-end"><div class="of-arrived"><img src="/brand/destiny-badge.png" alt=""><div><h2 class="of-hd">Mission accomplished</h2><p>${e(mission())}</p></div></div><p class="of-quiet">Finished on ${new Date(finished).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+  return `<section class="of-panel of-one" id="of-one"><div class="of-in of-end"><div class="of-arrived"><img src="/brand/destiny-badge.png" alt=""><div><h2 class="of-hd">Mission accomplished</h2><p>${e(missionOf(mission()).at(-1))}</p></div></div><p class="of-quiet">Finished on ${new Date(finished).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
 <div class="of-flight"><svg data-fly="big" role="img"></svg></div>
 <div class="of-sec"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div><div id="of-shorttext">${shortView(last)}</div></div>
 ${start.length ? `<div class="of-sec"><h3 class="of-hd">What you wrote at the beginning</h3>${start.map((m) => `<p>${lines(firstWords(m))}</p>`).join('')}</div>` : ''}
@@ -397,22 +494,25 @@ const messagesView = () => {
   return `<section class="of-panel of-one" id="of-one"><div class="of-in"><div class="of-head"><h2>Messages with Daniel</h2></div>${ids.map((m) => `<div class="of-conv"><h3>Step ${m}. ${e(nameOf(m))}</h3><div>${thread(m)}</div><button type="button" class="of-lk" data-go="/step-${m}" data-daniel="1">Open this step</button></div>`).join('') || '<p class="of-sec">No messages yet. You can write to Daniel from any step.</p>'}</div></section>`;
 };
 
-const missionWindow = () => {
-  const s = P.stages.find((x) => x.number === V.mission);
-  return s ? `<div class="of-window" id="of-window" role="dialog" aria-label="Your mission in Stage ${s.number}" data-stage="${s.number}"><button type="button" class="of-x" data-do="shutmission" aria-label="Close">×</button><h3 class="of-hd">Your mission in Stage ${s.number}</h3><p>${e(s.mission)}</p></div>` : '';
-};
-
 // ---- Drawing ----
 function draw({ top = false, log = false } = {}) {
   if (!root?.isConnected) return;
   const kept = Object.fromEntries(['mid', 'rail', 'log', 'one', 'cols'].map((id) => [id, $(id)?.scrollTop]));
   const field = root.contains(document.activeElement) && document.activeElement.id ? document.activeElement : null;
   const cursor = field && 'selectionStart' in field && field.tagName === 'TEXTAREA' ? [field.id, field.selectionStart, field.selectionEnd] : field ? [field.id] : null;
-  const grip = (g, label) => `<div class="of-grip is-${g}" data-grip="${g}" role="separator" aria-orientation="vertical" aria-label="${label}" tabindex="0"></div>`;
-  const view = { first: firstView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
-  root.innerHTML = `${topBar()}${P.offline ? '<p class="of-offline" role="status">You’re offline. You can go on working; what you save goes to Daniel later.</p>' : ''}${view ? view() : `<div id="of-cols" class="of-cols${size.nl ? ' no-left' : ''}${size.nr ? ' no-right' : ''}">${railView()}${grip('l', 'Width of the steps')}${stepView()}${grip('r', 'Width of the Advisor')}${advisorView()}<i class="of-join" id="of-join"></i>${missionWindow()}</div>`}<div class="of-toast" id="of-toast" role="status" hidden></div>`;
+  // Between two columns: a small round button on the line. A click closes or opens the column beside it, dragging the line
+  // (or the button) makes it wider or narrower.
+  const grip = (g, label) => {
+    const shut = g === 'l' ? size.nl : size.nr;
+    const what = g === 'l' ? 'the steps' : 'Sovran Advisor';
+    return `<div class="of-grip is-${g}" data-grip="${g}" role="separator" aria-orientation="vertical" aria-label="${label}" tabindex="0"></div><button type="button" class="of-toggle is-${g}" data-grip="${g}" data-do="${g === 'l' ? 'left' : 'right'}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} ${what}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="${(g === 'l') === shut ? 'M4.5 2l4 4-4 4' : 'M7.5 2l-4 4 4 4'}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tip" aria-hidden="true">${shut ? 'Show' : 'Hide'} ${what}</span></button>`;
+  };
+  const view = { mission: missionView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
+  root.innerHTML = `${topBar()}${P.offline ? '<p class="of-offline" role="status">You’re offline. You can go on working; what you save goes to Daniel later.</p>' : ''}${view ? view() : `<div id="of-cols" class="of-cols${size.nl ? ' no-left' : ''}${size.nr ? ' no-right' : ''}">${railView()}${grip('l', 'Width of the steps')}${stepView()}${grip('r', 'Width of the Advisor')}${advisorView()}</div>`}<div class="of-toast" id="of-toast" role="status" hidden></div>`;
+  if (shot && $('rail')) setTimeout(() => { shot = 0; }, 1200); // its arrow flew in once
   fit();
   fly();
+  drawFrame();
   if (!top) for (const [id, y] of Object.entries(kept)) if ($(id) && y !== undefined) $(id).scrollTop = y;
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight;
   if ($('log')) $('log').scrollTop = log ? $('log').scrollHeight : top ? 0 : kept.log ?? 0;
@@ -423,7 +523,6 @@ function draw({ top = false, log = false } = {}) {
     again?.focus({ preventScroll: true });
     if (cursor.length > 1) again?.setSelectionRange?.(cursor[1], cursor[2]);
   }
-  place();
 }
 function drawLog(n) {
   if (V.at !== n || !$('log')) return;
@@ -449,42 +548,25 @@ function grow() {
     b.disabled = !busy && !t.value.trim();
   }
 }
-// The columns' widths, never wider than there is room for.
+// The columns' widths, never narrower than their words need nor wider than there is room for.
+function resize(side, px) { size[side] = px / $('cols').clientWidth; fit(); }
 function fit() {
   const cols = $('cols');
   if (!cols) return;
   const w = cols.clientWidth;
-  size.l = Math.max(180, Math.min(size.l, 400));
-  if (!size.nr) size.r = Math.max(260, Math.min(size.r, w - (size.nl ? 0 : size.l) - 330));
-  cols.style.setProperty('--of-l', `${size.l}px`);
-  cols.style.setProperty('--of-r', `${size.r}px`);
-  place();
+  wide.l = Math.round(Math.max(220, Math.min(size.l * w, 480)));
+  wide.r = Math.round(Math.max(270, Math.min(size.r * w, w - (size.nl ? 0 : wide.l) - 330)));
+  cols.style.setProperty('--of-l', `${wide.l}px`);
+  cols.style.setProperty('--of-r', `${wide.r}px`);
 }
-// The chosen step on the left runs into the middle: a piece in the same colour bridges the gap between the two columns.
-function place() {
-  const box = $('cols');
-  const join = $('join');
-  if (!box || !join) return;
-  const row = box.querySelector('.of-step[aria-current="step"], .of-stage[data-here]');
-  const b = box.getBoundingClientRect();
-  const m = $('mid').getBoundingClientRect();
-  const r = row?.getBoundingClientRect();
-  const c = $('rail').getBoundingClientRect();
-  const [x0, y0] = [b.left + box.clientLeft - box.scrollLeft, b.top + box.clientTop - box.scrollTop];
-  const top = r ? Math.max(r.top, c.top + 3, m.top + 10) : 0;
-  const bottom = r ? Math.min(r.bottom, c.bottom - 3, m.bottom - 10) : 0;
-  const ok = Boolean(r?.height) && bottom - top > 8 && m.left >= r.right - 1;
-  join.hidden = !ok;
-  if (ok) {
-    Object.assign(join.style, { left: `${r.right - x0 - 1}px`, top: `${top - y0}px`, width: `${m.left - r.right + 3}px`, height: `${bottom - top}px` });
-    join.dataset.stage = $('mid').dataset.stage;
-    box.querySelector('.of-grip.is-l')?.classList.toggle('is-low', Math.abs((top + bottom) / 2 - (b.top + b.height / 2)) < 50);
-  }
-  const k = box.querySelector('.of-mission-open[aria-expanded="true"]')?.getBoundingClientRect();
-  if ($('window') && k) {
-    const narrow = innerWidth <= 720;
-    Object.assign($('window').style, { left: `${narrow ? 8 : c.right - x0 - 26}px`, top: `${(narrow ? k.bottom + 4 : k.top - 14) - y0}px` });
-  }
+// Under the pointer (a mouse only) it opens, and closes a moment after the pointer has left the count and the fold.
+function overPeek(event) {
+  if (event.pointerType !== 'mouse' || peek.pinned) return;
+  const near = event.target.closest?.('.of-name, .of-fold-out') && root.querySelector('.of-peek');
+  if (near && !peek.left) return;
+  if (near) { if (!peek.on || peek.timer) showPeek(true); peek.timer = 0; return; }
+  peek.left = true;
+  if (peek.on && !peek.timer) peek.timer = setTimeout(() => { peek.timer = 0; showPeek(false); }, 260);
 }
 
 // ---- What a step needs when it opens ----
@@ -498,7 +580,7 @@ async function readCharts(n, { again = false, anew = false } = {}) {
   if ((again || anew) && $('charts')) $('charts').innerHTML = chartsView(n);
   try { await change(`steps/${n}/reading`, { again: anew }); } catch (err) { reading.problem[n] = { message: err.message, status: err.status }; }
   reading.busy.delete(n);
-  if (V.view === 'step' && V.at === n && $('charts')) { $('charts').innerHTML = chartsView(n); place(); }
+  if (V.view === 'step' && V.at === n && $('charts')) { $('charts').innerHTML = chartsView(n); }
 }
 async function loadTalk(n) {
   if (talks[n]?.busy) return;
@@ -563,7 +645,7 @@ async function save(body) {
   const first = !choice(n);
   let result;
   try { result = await change(`steps/${n}/choice`, body); } catch (err) { V.note = { n, html: e(err.message) }; draw(); return; }
-  if (result.finished) { V.note = null; navigate(`${HOME}/${result.finished === P.stages.length ? 'finished' : `stage-${result.finished}`}`); return; }
+  if (result.finished) { V.note = null; shot = result.finished; navigate(`${HOME}/${result.finished === P.stages.length ? 'finished' : `stage-${result.finished}`}`); return; }
   const hit = result.marked;
   const one = hit.length === 1;
   V.note = { n, html: body.left_out ? 'Left out. You can come back to it any time.'
@@ -571,6 +653,7 @@ async function save(body) {
       : `${sent()} ${first && word(n).saved ? e(word(n).saved) : 'Your Advisor will remember this choice in the later steps.'}` };
   draw();
   root.querySelector('.of-note')?.scrollIntoView({ block: 'nearest' });
+  if (!peek.pinned) showPeek(true, { ms: 2600 }); // the arrow is seen flying on
 }
 function goNext() {
   const n = all().find((m) => m > V.at);
@@ -586,9 +669,14 @@ const keepShort = async (words) => { const stage = V.view === 'finished' ? P.sta
 const toChoice = () => { $('choice').closest('.of-box').scrollIntoView({ block: 'start' }); $('choice').focus({ preventScroll: true }); };
 
 const DO = {
+  peek() { const on = !peek.pinned; showPeek(on, { pin: true }); peek.left = on; },
   left() { size.nl = !size.nl; keepSize(); draw(); },
   right() { size.nr = !size.nr; keepSize(); draw(); },
-  async accept() { await about({ accepted: true }); navigate(`${HOME}/step-${all()[0]}`); },
+  async accept() {
+    P.me.missions = [...list(P.me.missions), V.mission];
+    await about({ accepted: V.mission });
+    navigate(V.mission ? `${HOME}/step-${V.at}` : HOME);
+  },
   async told() { await about({ told: true }); draw(); readCharts(V.at); },
   more() { V.more[V.at] = !V.more[V.at]; draw(); if (!V.more[V.at]) $('mid').scrollTop = 0; },
   deeper() { V.deeper[V.at] = !V.deeper[V.at]; draw(); },
@@ -619,7 +707,6 @@ const DO = {
   },
   send: ask,
   stop() { request('POST', `/api/offering/steps/${V.at}/stop`, {}).catch(() => {}); },
-  shutmission() { const was = V.mission; V.mission = null; draw(); root.querySelector(`[data-mission="${was}"]`)?.focus({ preventScroll: true }); },
   print() { window.print(); },
   async copy() {
     const words = `${title()}\n\n${all().filter(choice).map((m) => `${nameOf(m)}: ${said(m)}`).join('\n')}`;
@@ -634,18 +721,10 @@ const DO = {
 
 async function onClick(event) {
   const b = event.target.closest('button');
-  if (V.mission !== null && !b && !event.target.closest('.of-window')) { DO.shutmission(); return; }
   if (!b || !root.contains(b)) return;
   const d = b.dataset;
   const focusOn = (selector) => root.querySelector(selector)?.focus({ preventScroll: true });
-  if (d.mission) {
-    const was = V.mission;
-    V.mission = was === Number(d.mission) ? null : Number(d.mission);
-    draw();
-    focusOn(V.mission === null ? `[data-mission="${d.mission}"]` : '.of-x');
-    return;
-  }
-  if (V.mission !== null && d.do !== 'shutmission') V.mission = null;
+  if (dragged && b.matches('.of-toggle')) return;
   if (d.do) {
     await DO[d.do]();
     if (document.activeElement === document.body) focusOn(`[data-do="${d.do}"]`);
@@ -675,7 +754,6 @@ function onInput({ target: t }) {
   if (t.closest('.of-comp')) grow();
 }
 function onKey(event) {
-  if (event.key === 'Escape' && V.mission !== null) { DO.shutmission(); return; }
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.target.closest('.of-comp textarea')) {
     event.preventDefault();
     const b = event.target.closest('.of-comp').querySelector('.of-send');
@@ -685,27 +763,28 @@ function onKey(event) {
   const g = event.target.dataset?.grip;
   if (!g || !/^Arrow(Left|Right)$/.test(event.key)) return;
   event.preventDefault();
-  size[g] += (event.key === 'ArrowRight' ? 1 : -1) * (g === 'l' ? 1 : -1) * 24;
-  fit();
+  resize(g, wide[g] + (event.key === 'ArrowRight' ? 1 : -1) * (g === 'l' ? 1 : -1) * 24);
   keepSize();
 }
+let dragged = false; // the round button was dragged, not clicked
 function onGrip(event) {
-  const g = event.target.closest('.of-grip');
-  if (!g) return;
-  event.preventDefault();
+  const g = event.target.closest('.of-grip, .of-toggle');
+  if (!g || (g.matches('.of-toggle') && size[`n${g.dataset.grip}`])) return;
+  const button = g.matches('.of-toggle');
+  if (!button) event.preventDefault();
   const side = g.dataset.grip;
-  const [x0, w0] = [event.clientX, size[side]];
+  let moved = false;
+  const [x0, w0] = [event.clientX, wide[side]];
   g.setPointerCapture(event.pointerId);
   g.classList.add('is-on');
-  const move = (m) => { size[side] = w0 + (side === 'l' ? 1 : -1) * (m.clientX - x0); fit(); };
-  const up = () => { g.classList.remove('is-on'); g.removeEventListener('pointermove', move); keepSize(); };
+  const move = (m) => { if (!moved && Math.abs(m.clientX - x0) < 4) return; moved = true; resize(side, w0 + (side === 'l' ? 1 : -1) * (m.clientX - x0)); };
+  const up = () => { if (button && moved) { dragged = true; setTimeout(() => { dragged = false; }); } g.classList.remove('is-on'); g.removeEventListener('pointermove', move); keepSize(); };
   g.addEventListener('pointermove', move);
   g.addEventListener('pointerup', up, { once: true });
   g.addEventListener('pointercancel', up, { once: true });
 }
 const here = () => Boolean(root?.isConnected && P);
-document.addEventListener('scroll', () => { if (here()) place(); }, true);
-window.addEventListener('resize', () => { if (here()) { fit(); flights(); } });
+window.addEventListener('resize', () => { if (here()) { fit(); flights(); drawFrame(); } });
 window.addEventListener('pagehide', () => { if (P) flush(); });
 // Something new from Daniel, or a stage he opened: asked for while the window is in front.
 setInterval(async () => {
@@ -731,6 +810,8 @@ export async function showOffering(sub = '') {
     root.addEventListener('input', onInput);
     root.addEventListener('keydown', onKey);
     root.addEventListener('pointerdown', onGrip);
+    root.addEventListener('pointerover', overPeek);
+    root.addEventListener('pointerleave', () => { peek.left = true; if (peek.on && !peek.pinned && !peek.timer) peek.timer = setTimeout(() => { peek.timer = 0; showPeek(false); }, 260); });
     root.addEventListener('change', (event) => { if (event.target.id === 'of-agree' && event.target.checked) save({ text: word(V.at).agree }); });
     screen.replaceChildren(questsRow('destiny'), root);
     P = null;
@@ -743,18 +824,19 @@ export async function showOffering(sub = '') {
       return;
     }
     take(page);
+    V.at = nextStep() ?? V.at;
   }
   const asked = String(sub ?? '');
   const total = all().length;
   const number = Number(asked.match(/-(\d+)$/)?.[1]);
   V.note = null;
   V.history = false;
-  V.mission = null;
   V.edit = false;
   V.listening = false;
   if (new URLSearchParams(location.search).has('messages')) V.openDaniel = true; // from an alert
   if ((asked === 'messages' || V.openDaniel) && root.childElementCount > 1) try { take(await request('GET', '/api/offering')); } catch { /* what is here */ }
-  if (!P.me.accepted) V.view = 'first';
+  const again = asked.match(/^mission(?:-(\d+))?$/); // a mission opened again
+  if (missionDue(0) || (again && (!again[1] || P.stages[number - 1]?.mission))) { V.view = 'mission'; V.mission = missionDue(0) ? 0 : Number(again[1] ?? 0); }
   else if (asked === 'offering' || asked === 'messages') V.view = asked;
   else if (asked === 'finished' && count() === total) V.view = 'finished';
   else if (/^stage-/.test(asked) && P.stages[number - 1] && stepsOf(P.stages[number - 1]).every(choice)) { V.view = 'stage'; V.stage = number; }
@@ -763,13 +845,14 @@ export async function showOffering(sub = '') {
     const want = /^step-/.test(asked) && all().includes(number) ? number : goOn;
     const n = stageOf(want).open ? want : goOn;
     const was = stageOf(V.at);
-    V.view = 'step';
+    V.view = missionDue(stageOf(n).number) ? 'mission' : 'step';
+    V.mission = stageOf(n).number;
     if (stageOf(n) !== was) V.fold[was.number] = false;
     V.at = n;
-    V.fold[stageOf(n).number] = true;
+    V.fold[stageOf(n).number] = innerWidth > 720; // on a phone the step comes first; a tap opens the list
     V.daniel = Boolean(V.openDaniel);
     if (V.openDaniel) size.nr = false;
-    V.openDaniel = false;
+    if (V.view === 'step') V.openDaniel = false;
     if (`${HOME}/step-${n}` !== location.pathname) history.replaceState(null, '', `${HOME}/step-${n}`);
   }
   short.problem = '';

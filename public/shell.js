@@ -1,11 +1,12 @@
 // The frame around every screen: the sidebar (Notes, Journal), the bottom bar with the
 // Light/Dark switch, and moving between screens without reloading.
 
-import { el, icon, api, request } from './ui.js';
+import { el, icon, menuDrawing, api, request } from './ui.js';
 import { openCapture, whenCaptured } from './capture.js';
 import { forgetPageNames } from './editor.js';
 import { moduleOn, onModulesChanged } from './modules.js';
 import { micPill } from './dictation.js';
+import { openAdvisorPanel, advisorPanelLeaves } from './advisor-panel.js';
 
 export const app = document.getElementById('app');
 // Every screen draws into `screen`; the bottom bar sits below it on every screen.
@@ -14,37 +15,38 @@ export const screen = el('div');
 // ---- The sidebar: on a phone, a bar along the bottom ----
 // Capture on top (⌘K), then the sections. The Inbox shows how many captures wait. On a
 // phone, the sections marked `more` (People, My Life, Assistant, Tour, Settings) sit under a More button instead.
+// `drawing` is a section's thin drawing in the menu on a computer.
 
 const sections = [
-  { name: 'Notes', href: '/', icon: 'notes', owns: (path) => path === '/' || path.startsWith('/notes/') || path.startsWith('/boards') || /^\/tags(\/|$)/.test(path) },
-  { name: 'Journal', href: '/journal', icon: 'journal', owns: (path) => path === '/journal' || path.startsWith('/journal/') },
-  { name: 'Tasks', module: 'tasks', href: '/tasks', icon: 'task', owns: (path) => path === '/tasks' },
-  { name: 'Planner', module: 'planner', href: '/planner', icon: 'planner', owns: (path) => /^\/planner(\/|$)/.test(path) },
-  { name: 'Calendar', module: 'calendar', href: '/calendar', icon: 'calendar', owns: (path) => /^\/calendar(\/|$)/.test(path) },
-  { name: 'Timeline', href: '/timeline', icon: 'timeline', more: true, module: 'people-plus', owns: (path) => path === '/timeline' },
-  { name: 'People', href: '/people', icon: 'person', more: true, owns: (path) => /^\/(people|companies)(\/|$)/.test(path) },
-  { name: 'My Life', module: 'life', href: '/life', icon: 'key_element', more: true, owns: (path) => /^\/life(\/|$)/.test(path) },
-  { name: 'Reports', href: '/reports', icon: 'report', more: true, module: 'reports', owns: (path) => /^\/reports(\/|$)/.test(path) },
-  { name: 'Inbox', href: '/inbox', icon: 'inbox_disc', owns: (path) => path === '/inbox' },
-  { name: 'Mail', href: '/mail', icon: 'mail', more: true, module: 'mail', owns: (path) => /^\/mail(\/|$)/.test(path) },
-  { name: 'Sovran Advisor', href: '/assistant', icon: 'assistant', more: true, owns: (path) => /^\/assistant(\/|$)/.test(path) },
+  { name: 'Notes', drawing: 'edit', href: '/', icon: 'notes', owns: (path) => path === '/' || path.startsWith('/notes/') || path.startsWith('/boards') || /^\/tags(\/|$)/.test(path) },
+  { name: 'Journal', drawing: 'report', href: '/journal', icon: 'journal', owns: (path) => path === '/journal' || path.startsWith('/journal/') },
+  { name: 'Tasks', drawing: 'task', module: 'tasks', href: '/tasks', icon: 'task', owns: (path) => path === '/tasks' },
+  { name: 'Planner', drawing: 'clock', module: 'planner', href: '/planner', icon: 'planner', owns: (path) => /^\/planner(\/|$)/.test(path) },
+  { name: 'Calendar', drawing: 'calendar', module: 'calendar', href: '/calendar', icon: 'calendar', owns: (path) => /^\/calendar(\/|$)/.test(path) },
+  { name: 'Timeline', drawing: 'timeline', href: '/timeline', icon: 'timeline', more: true, module: 'people-plus', owns: (path) => path === '/timeline' },
+  { name: 'People', drawing: 'person', href: '/people', icon: 'person', more: true, owns: (path) => /^\/(people|companies)(\/|$)/.test(path) },
+  { name: 'My Life', drawing: 'key_element', module: 'life', href: '/life', icon: 'key_element', more: true, owns: (path) => /^\/life(\/|$)/.test(path) },
+  { name: 'Reports', drawing: 'bars', href: '/reports', icon: 'report', more: true, module: 'reports', owns: (path) => /^\/reports(\/|$)/.test(path) },
+  { name: 'Inbox', drawing: 'inbox', href: '/inbox', icon: 'inbox_disc', owns: (path) => path === '/inbox' },
+  { name: 'Mail', drawing: 'mail', href: '/mail', icon: 'mail', more: true, module: 'mail', owns: (path) => /^\/mail(\/|$)/.test(path) },
+  { name: 'Sovran Advisor', drawing: 'assistant', href: '/assistant', icon: 'assistant', more: true, owns: (path) => /^\/assistant(\/|$)/.test(path) },
   // Quests and Group Circle have their own section under the others, with a thin line above (2026-11-23, the owner's wish).
   // Quests is one line for both Quests (2026-12-25, the owner: "make it all one thing rather than two separate things"): the
   // Sovran Quest (quest.js, public/quest.js; module quest), there while you are in a Quest group, and the Destiny Quest: Your
   // Offering Unfolds (offering.js, public/offering.js; module offering), there once Daniel has opened it for you. A row on
   // top of both pages goes between them (questsRow). Its name here stays Quest: a sidebar you arranged is kept by that name.
-  { name: 'Quest', label: 'Quests', quest: true, href: '/quest', icon: 'quest-expressive', more: true, module: ['quest', 'offering'], owns: (path) => /^\/(quest|destiny-quest)(\/|$)/.test(path) },
+  { name: 'Quest', label: 'Quests', drawing: 'north_star', quest: true, href: '/quest', icon: 'quest-expressive', more: true, module: ['quest', 'offering'], owns: (path) => /^\/(quest|destiny-quest)(\/|$)/.test(path) },
   // Group Circle (group-feed.js, public/group.js; module group, on in a new install): your Quest group's Announcements and Circle.
-  { name: 'Group Circle', quest: true, href: '/group', icon: 'group', more: true, module: 'group', owns: (path) => /^\/group(\/|$)/.test(path) },
+  { name: 'Group Circle', drawing: 'group', quest: true, href: '/group', icon: 'group', more: true, module: 'group', owns: (path) => /^\/group(\/|$)/.test(path) },
   // The course's own page online (course.js), in a new tab; there while the module is on and an address is known.
-  { name: 'Course', module: 'course', external: true, href: '#', icon: 'course', more: true, owns: () => false },
+  { name: 'Course', drawing: 'course', module: 'course', external: true, href: '#', icon: 'course', more: true, owns: () => false },
   // The Tour (tour.js): short films of the app, and of the parts you can switch on (2026-11-16, the owner's wish).
-  { name: 'Tour', href: '/tour', icon: 'play', more: true, owns: (path) => path === '/tour' },
+  { name: 'Tour', drawing: 'play', href: '/tour', icon: 'play', more: true, owns: (path) => path === '/tour' },
   // Help (2026-11-24, the owner's pick): Tell Daniel and what you told him, with his replies and a red number for a new one,
   // then the help pages (public/help.js). There while Tell Daniel or Help pages is on, so it outlasts the Quest.
   // Pinned at the foot between Tour and Settings (the owner's wish, 2026-11-25).
-  { name: 'Help', href: '/help', icon: 'help', more: true, module: ['tell', 'help'], owns: (path) => /^\/help(\/|$)/.test(path) || path === '/told-daniel' },
-  { name: 'Settings', href: '/settings', icon: 'settings', more: true, owns: (path) => path === '/settings' },
+  { name: 'Help', drawing: 'help', href: '/help', icon: 'help', more: true, module: ['tell', 'help'], owns: (path) => /^\/help(\/|$)/.test(path) || path === '/told-daniel' },
+  { name: 'Settings', drawing: 'settings', href: '/settings', icon: 'settings', more: true, owns: (path) => path === '/settings' },
   // The Library (the app's looks) left the sidebar for Settings on 2026-11-24 (the owner's wish); /library still opens it.
 ];
 
@@ -54,9 +56,12 @@ const groupCount = el('span', { class: 'sidebar-count', hidden: true });
 const helpCount = el('span', { class: 'sidebar-count', hidden: true });
 // Quests has a dot and no number: there is something new in one of the two Quests, or in Group Calls (drawDots).
 const newDot = (where) => el('span', { class: 'new-dot', 'data-new': where, role: 'img', 'aria-label': 'Something new', hidden: true });
-const countFor = { Inbox: inboxCount, 'Group Circle': groupCount, Help: helpCount, Quest: newDot('all') };
-const sectionLinks = sections.map((section) => el('a', { class: section.more ? 'sidebar-link in-more' : 'sidebar-link', href: section.href, 'data-section': section.name },
-  icon(section.icon), el('span', {}, section.label ?? section.name), countFor[section.name] ?? null));
+const countFor = { Inbox: inboxCount, Quest: newDot('all'), 'Group Circle': groupCount, Help: helpCount };
+// While the menu is closed, a dot on its arrow says that something is new in a Quest or in Group Circle.
+const menuDot = el('span', { class: 'new-dot', role: 'img', 'aria-label': 'Something new', hidden: true });
+const linkTo = (section) => el('a', { class: section.more ? 'sidebar-link in-more' : 'sidebar-link', href: section.href, 'data-section': section.name },
+  menuDrawing(section.drawing), icon(section.icon), el('span', {}, section.label ?? section.name), countFor[section.name] ?? null);
+const sectionLinks = sections.map(linkTo);
 // More (a phone only): a small menu above the bar with the sections that don't fit.
 const moreMenu = el('div', { class: 'more-menu', role: 'menu', 'aria-label': 'More', hidden: true },
   ...sections.filter((s) => s.more).map((section) => el('a', {
@@ -90,17 +95,19 @@ const destinyHere = () => moduleOn('offering') && offeringOpen;
 const PART_KEY = 'quests.part';
 const questsPart = () => { try { return localStorage.getItem(PART_KEY) ?? 'destiny'; } catch { return 'destiny'; } };
 function drawQuests() {
-  const both = questHere() && destinyHere();
   const href = destinyHere() && (!questHere() || questsPart() === 'destiny') ? '/destiny-quest' : '/quest';
-  for (const link of document.querySelectorAll('.sidebar-link[data-section="Quest"], .more-link[data-section="Quest"]')) link.setAttribute('href', href);
-  for (const row of document.querySelectorAll('.quests-row')) row.hidden = !both;
+  for (const menu of [sidebar, moreMenu]) menu.querySelector('[data-section="Quest"]')?.setAttribute('href', href);
+  for (const row of document.querySelectorAll('.quests-row')) {
+    row.hidden = !questHere(); // with one Quest open, the calls still stand beside it
+    row.querySelector('[data-quest="destiny"]').hidden = !destinyHere();
+  }
 }
-// The row on top of both pages: Sovran Quest, Destiny Quest, Group Calls. Hidden while there is only one Quest, so the
-// Sovran Quest page looks as it always did. on: 'sovran' | 'destiny' | 'calls'
+// The row on top of both Quests and of Group Calls goes between the three (2026-12-26, the owner: "just one navigation item
+// called Quests. It should lead to a section which has both quests inside it"). on: 'sovran' | 'destiny' | 'calls'
 export function questsRow(on) {
-  const link = (id, words, href, picture) => el('a', { class: 'quests-tab', href, 'data-quest': id, 'aria-current': on === id ? 'page' : null },
+  const link = (id, words, href, picture) => el('a', { class: 'quests-tab', href, hidden: id === 'destiny' && !destinyHere(), 'data-quest': id, 'aria-current': on === id ? 'page' : null },
     picture ? icon(picture) : null, el('span', { class: 'quests-words' }, words, newDot(id)));
-  const row = el('nav', { class: 'quests-row', 'aria-label': 'Quests', hidden: !(questHere() && destinyHere()) },
+  const row = el('nav', { class: 'quests-row', 'aria-label': 'Quests', hidden: !questHere() },
     link('sovran', 'Sovran Quest', '/quest', 'quest-expressive'), link('destiny', 'Destiny Quest', '/destiny-quest', 'destiny-badge'), link('calls', 'Group Calls', '/quest/calls'));
   drawDots(row);
   return row;
@@ -113,6 +120,7 @@ function drawDots(within = document) {
   const on = { sovran: questHere() && fresh.sovran, destiny: destinyHere() && fresh.destiny, calls: questHere() && fresh.calls };
   on.all = on.sovran || on.destiny || on.calls;
   for (const dot of within.querySelectorAll('.new-dot[data-new]')) dot.hidden = !on[dot.dataset.new];
+  menuDot.hidden = !(on.all || !groupCount.hidden);
 }
 export function questNewsIs(news) { fresh.sovran = Boolean(news?.weeks?.length); fresh.calls = Boolean(news?.calls?.length); drawDots(); }
 async function refreshQuestNews() {
@@ -162,11 +170,32 @@ const brand = el('div', { class: 'sidebar-brand', role: 'img', 'aria-label': 'So
   el('span', { class: 'sidebar-brand-words', 'aria-hidden': 'true' },
     el('span', { class: 'sidebar-brand-name' }, 'Sovran'), el('span', { class: 'sidebar-brand-sub' }, 'Central')));
 sidebar.replaceChildren(brand, captureButton, ...movable, moreButton, moreMenu, ...pinned);
-// Arrange (2026-11-23, the owner's pick "A"): a quiet button at the very foot, so arranging is easy to find without a right click.
-const arrangeButton = el('button', { type: 'button', class: 'sidebar-arrange', title: 'Put the sidebar in your own order, with lines where you like', onclick: () => arrangeSidebar() },
-  icon('arrange'), el('span', {}, 'Arrange'));
+// Arrange: two small arrows at the right of Settings (2026-12-26, the owner's pick), so arranging is easy to find without a
+// right click; the name shows while you point at them.
+const arrangeButton = el('button', { type: 'button', class: 'sidebar-arrange', 'aria-label': 'Arrange', onclick: () => arrangeSidebar() },
+  icon('arrange'), el('span', { class: 'tip', 'aria-hidden': 'true' }, 'Arrange'));
 sidebar.append(arrangeButton);
 showModuleSections();
+
+// ---- The menu can close (2026-12-26, the owner's wish) ----
+// A small round button on the edge of the page, near the top. Closed, the page takes the whole width and the logo moves
+// into the top row. Remembered in this browser; public/theme.js puts it on the page before anything is drawn.
+const MENU_KEY = 'sidebar.closed';
+const menuArrow = el('span', { class: 'menu-toggle-arrow', 'aria-hidden': 'true' }, icon('chevron'));
+const menuTip = el('span', { class: 'tip' });
+const menuButton = el('button', { type: 'button', class: 'menu-toggle', onclick: () => setMenu(document.documentElement.dataset.menu !== 'closed') }, menuArrow, menuDot, menuTip);
+const menuLogo = el('a', { class: 'menu-logo', href: '/', 'aria-label': 'Sovran Central' }, el('img', { src: '/brand/sovran-central-open-circle.png', alt: '' }));
+function setMenu(closed) {
+  if (closed) document.documentElement.dataset.menu = 'closed'; else delete document.documentElement.dataset.menu;
+  try { if (closed) localStorage.setItem(MENU_KEY, '1'); else localStorage.removeItem(MENU_KEY); } catch { /* not kept: fine */ }
+  const words = closed ? 'Show the menu' : 'Hide the menu';
+  menuButton.setAttribute('aria-label', words);
+  menuButton.setAttribute('aria-expanded', String(!closed));
+  menuTip.textContent = words;
+  window.dispatchEvent(new Event('resize')); // the pages that measure themselves look again
+}
+setMenu(document.documentElement.dataset.menu === 'closed');
+document.body.append(menuButton, menuLogo);
 
 // ---- Your own sidebar (2026-11-23, the owner's wish: "so that they can customize their navigation bar and have it the way
 // they want it") ----
@@ -270,7 +299,7 @@ function drawAddButtons(box) {
   visible.forEach((item, i) => {
     const next = visible[i + 1];
     if (!next || item.classList.contains('sidebar-line') || next.classList.contains('sidebar-line')) return;
-    const name = item.querySelector(':scope > span:not(.icon)')?.textContent ?? item.dataset.section;
+    const name = item.querySelector(':scope > span:not(.icon, .menu-drawing)')?.textContent ?? item.dataset.section;
     box.insertBefore(el('button', { type: 'button', class: 'sidebar-add-line', 'aria-label': `Add a line below ${name}`, title: 'Add a line here',
       onclick: (event) => { box.insertBefore(makeLine(), event.currentTarget); changed(); } }, icon('plus')), after(item));
   });
@@ -281,6 +310,7 @@ let arranging = false;
 // Arrange the sidebar: from Settings, or a right click on the sidebar (a computer only).
 export function arrangeSidebar() {
   if (phone()) return;
+  setMenu(false);
   arranging = true;
   sidebar.classList.add('is-arranging');
   arrangeBar.hidden = false;
@@ -418,6 +448,7 @@ export async function refreshGroupCount() {
     groupCount.hidden = waiting === 0;
     groupCount.setAttribute('aria-label', `${waiting} new`);
   } catch { groupCount.hidden = true; }
+  drawDots();
 }
 setTimeout(refreshGroupCount, 1500);
 setInterval(() => { if (document.visibilityState === 'visible') refreshGroupCount(); }, 120_000);
@@ -483,40 +514,38 @@ function showSection(path) {
   if (inMore) moreButton.setAttribute('aria-current', 'page'); else moreButton.removeAttribute('aria-current');
 }
 
-// ---- The bottom bar: a link on the left (if the screen has one), Light/Dark on the right ----
+// ---- The top row (on a phone, the foot of the page): what belongs to the whole app and not to one page ----
+// Ask your Advisor, with the microphone in it; Recently deleted; Light/Dark (2026-12-26, the owner: "I just like things
+// super clean").
 
 // Light or dark. public/theme.js puts the saved choice on the page before it is drawn;
 // this switch changes it and remembers it in this browser. Light is the default.
 const THEME_KEY = 'notes.theme';
 const currentTheme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
-const footerLink = el('div', { class: 'page-footer-link' });
-
-// Ask your notes (assistant/2): a small box at the bottom of every page that asks the
-// assistant, with the page you are on. The question is handed to the Assistant screen.
+// Ask your Advisor (assistant/2): a small box on every page. The answer opens beside the page you are on
+// (public/advisor-panel.js); on a phone it takes the whole screen.
 let question = null;
 export const takeQuestion = () => { const asked = question; question = null; return asked; };
 // Words for the Sovran Advisor box, not yet sent (the Quest page's starts, 2026-11-23): the chat opens with them written in.
 let draft = null;
 export const takeDraft = () => { const words = draft; draft = null; return words; };
 export function openAssistantWith(words, id = null) { draft = String(words ?? ''); navigate(id ? `/assistant/${id}` : '/assistant'); }
-const askInput = el('input', { class: 'ask-input', 'aria-label': 'Ask your notes', placeholder: 'Ask your notes…', maxlength: 2000 });
+export function askOnItsPage(text) { question = { text, context: { path: location.pathname, title: document.title } }; navigate('/assistant'); }
+const askInput = el('input', { class: 'ask-input', 'aria-label': 'Ask your Advisor', placeholder: 'Ask your Advisor…', maxlength: 2000 });
 const askBox = el('form', {
   class: 'ask-notes',
   onsubmit: (event) => {
     event.preventDefault();
     const text = askInput.value.trim();
     if (!text) return;
-    question = { text, context: { path: location.pathname, title: document.title } };
     askInput.value = '';
-    navigate('/assistant');
+    openAdvisorPanel(text, { path: location.pathname, title: document.title });
   },
-}, icon('assistant'), askInput, el('button', { type: 'submit', class: 'button button-quiet ask-button' }, 'Ask'));
-export const recentlyDeletedLink = () => el('a', { class: 'footer-link', href: '/deleted' }, icon('trash'), 'Recently deleted');
-
-export function setFooterLink(link) {
-  footerLink.replaceChildren(...(link ? [link] : []));
-}
+}, icon('assistant'), askInput, micPill(), el('button', { type: 'submit', class: 'button button-quiet ask-button' }, 'Send'));
+// The box, ready to type in (Notes offers it when a search finds too little).
+export function focusAsk(words = '') { askInput.value = words; askInput.focus(); }
+const deletedLink = el('a', { class: 'footer-trash', href: '/deleted', 'aria-label': 'Recently deleted' }, icon('trash'), el('span', { class: 'tip', 'aria-hidden': 'true' }, 'Recently deleted'));
 
 function themeSwitch() {
   const buttons = {};
@@ -534,7 +563,7 @@ function themeSwitch() {
       type: 'button', class: 'switch-button switch-button-text', onclick: () => choose(name),
     }, name === 'light' ? 'Light' : 'Dark'))));
   show();
-  return el('footer', { class: 'page-footer' }, footerLink, askBox, micPill(), group);
+  return el('footer', { class: 'page-footer' }, askBox, deletedLink, group);
 }
 
 app.append(screen, themeSwitch());
@@ -575,10 +604,10 @@ async function route() {
     leaveScreen = null;
     await leave();
   }
-  setFooterLink(null);
   afterCapture = () => {};
   forgetPageNames(); // a page may have been renamed meanwhile
   showSection(location.pathname);
+  advisorPanelLeaves(location.pathname);
   askBox.hidden = /^\/assistant(\/|$)/.test(location.pathname);
   refreshInboxCount();
   for (const { path, show } of routes) {

@@ -10,8 +10,10 @@ test('the sidebar shows Capture and every section, and marks where you are', asy
     ? ['Notes', 'Journal', 'Tasks', 'Planner', 'Calendar', 'Inbox']
     : ['Notes', 'Journal', 'Tasks', 'Planner', 'Calendar', 'Timeline', 'People', 'My Life', 'Reports', 'Inbox', 'Mail', 'Sovran Advisor', 'Group Circle', 'Tour', 'Help', 'Settings']);
   const inboxIcon = sections(page).getByRole('link', { name: 'Inbox', exact: true }).locator('[data-icon="inbox_disc"] svg.kind-disc');
-  await expect(inboxIcon).toBeVisible();
-  if (!isMobile) await expect(sections(page).getByRole('link', { name: 'Group Circle' }).locator('[data-icon="group"]')).toBeVisible();
+  // On a computer each name has a thin drawing, never a disc (2026-12-26, the owner's choice); the phone's bar keeps its icons.
+  await expect(sections(page).locator('a > .menu-drawing:visible')).toHaveCount(isMobile ? 0 : 16);
+  if (isMobile) await expect(inboxIcon).toBeVisible();
+  else await expect(sections(page).locator('a > .icon:visible')).toHaveCount(0);
   await expect(sections(page).getByRole('button', { name: 'More' })).toHaveCount(isMobile ? 1 : 0);
   await expect(sections(page).getByRole('button', { name: /Capture/ })).toBeVisible();
   await expect(sections(page).getByRole('link', { name: 'Notes' })).toHaveAttribute('aria-current', 'page');
@@ -25,7 +27,7 @@ test('the sidebar shows Capture and every section, and marks where you are', asy
   await expect(sections(page).getByRole('link', { name: 'Notes' })).not.toHaveAttribute('aria-current', 'page');
 
   await sections(page).getByRole('link', { name: 'Notes' }).click();
-  await expect(page.locator('.note-card')).toHaveCount(1);
+  await expect(page.locator('.notes-title')).toHaveCount(1);
 });
 
 test('on a phone it is a bar along the bottom; on a computer, a column on the left', async ({ page, app, isMobile }) => {
@@ -55,7 +57,7 @@ test('the bottom of the screen is not hidden behind the phone bar', async ({ pag
   test.skip(!isMobile, 'only a phone has the bar along the bottom');
   for (let i = 0; i < 12; i++) await app.createNote({ title: `Note ${i}` });
   await page.goto(app.url);
-  await expect(page.locator('.note-card')).toHaveCount(12);
+  await expect(page.locator('.notes-title')).toHaveCount(12);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const theme = await page.getByRole('group', { name: 'Theme' }).boundingBox();
   const bar = await sections(page).boundingBox();
@@ -85,7 +87,7 @@ test('Tour, Help and Settings sit at the foot of the column, and the others can 
   const assistant = await sections(page).getByRole('link', { name: 'Sovran Advisor' }).boundingBox();
   // Settings is the very last, Tour and Help just above it, and a gap of free space lies between them and the rest.
   await expect(sections(page).getByRole('link', { name: 'Library' })).toHaveCount(0); // in Settings now (2026-11-24)
-  expect(Math.abs(sidebarBox.y + sidebarBox.height - (settings.y + settings.height))).toBeLessThanOrEqual(80); // only the small Arrange under it
+  expect(Math.abs(sidebarBox.y + sidebarBox.height - (settings.y + settings.height))).toBeLessThanOrEqual(80); // the foot of the column
   expect(tour.y).toBeLessThan(settings.y);
   expect(tour.y - (assistant.y + assistant.height)).toBeGreaterThan(40);
   // They can't be dragged.
@@ -94,7 +96,7 @@ test('Tour, Help and Settings sit at the foot of the column, and the others can 
   await expect(sections(page).getByRole('link', { name: 'Help' })).not.toHaveAttribute('draggable', 'true');
 
   // Drag Tasks below Calendar.
-  await sections(page).getByRole('link', { name: 'Tasks' }).dragTo(sections(page).getByRole('link', { name: 'Calendar' }), { targetPosition: { x: 20, y: 30 } });
+  await sections(page).getByRole('link', { name: 'Tasks' }).dragTo(sections(page).getByRole('link', { name: 'Calendar' }), { targetPosition: { x: 20, y: 22 } });
   await expect.poll(names).toEqual(['Notes', 'Journal', 'Planner', 'Calendar', 'Tasks', 'Timeline', 'People', 'My Life', 'Reports', 'Inbox', 'Mail', 'Sovran Advisor', 'Group Circle', 'Tour', 'Help', 'Settings']);
   // The order is kept.
   await page.reload();
@@ -145,7 +147,7 @@ test('you arrange the sidebar: lines added, moved and taken away, Group Circle m
   await page.reload();
   expect(await column()).toEqual(arranged);
 
-  // Alt+Down moves a line too. (Arrange, at the foot under Settings, opens it as a right click does; it hides while arranging.)
+  // Alt+Down moves a line too. (Arrange, beside Settings, opens it as a right click does; it hides while arranging.)
   await sidebar.getByRole('button', { name: 'Arrange', exact: true }).click();
   await expect(sidebar.getByRole('button', { name: 'Arrange', exact: true })).toBeHidden();
   await sidebar.getByRole('button', { name: 'Take this line away' }).focus();

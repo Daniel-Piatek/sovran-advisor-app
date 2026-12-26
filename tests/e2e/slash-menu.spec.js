@@ -151,6 +151,6 @@ test('leaving the note closes the menu', async ({ page, app }) => {
   await expect(menu(page)).toBeVisible();
   await page.getByLabel('Title').click();
   await expect(menu(page)).toBeHidden();
-  await page.getByRole('link', { name: 'Back to Notes' }).click();
+  await page.locator('.notes-back:visible').click();
   await expect(page.getByRole('listbox')).toHaveCount(0);
 });

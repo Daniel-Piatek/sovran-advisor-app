@@ -6,7 +6,7 @@
 // Renaming, joining and grouping tags is in Settings › Tags.
 
 import { el, icon, request, api } from './ui.js';
-import { app, screen, setFooterLink, refreshSidebar } from './shell.js';
+import { app, screen, refreshSidebar } from './shell.js';
 import { notesTabs } from './notes-screens.js';
 import { tagChip, tagFilter, taggedRow, loadTags, forgetTags, tagMark, tagPicture } from './tags.js';
 
@@ -14,6 +14,8 @@ import { tagChip, tagFilter, taggedRow, loadTags, forgetTags, tagMark, tagPictur
 const SCREENS = { note: '/', entry: '/journal', person: '/people', company: '/companies', task: '/tasks', capture: '/inbox' };
 const fits = (name, typed) => typed.toLowerCase().split(/\s+/).filter(Boolean).every((word) => name.toLowerCase().includes(word));
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+const settingsLink = () => el('p', { class: 'tags-settings' }, el('a', { class: 'footer-link', href: '/settings' }, 'Rename and group tags in Settings'));
 
 export async function showTags(id) {
   if (id) return showTag(id);
@@ -25,8 +27,8 @@ export async function showTags(id) {
     el('header', { class: 'top-bar' }, el('h1', { class: 'top-bar-title' }, 'Notes'), el('label', { class: 'search' }, icon('search'), search)),
     notesTabs('tags'),
     content,
+    settingsLink(),
   );
-  setFooterLink(el('a', { class: 'footer-link', href: '/settings' }, 'Rename and group tags in Settings'));
 
   let data;
   try { data = await loadTags({ fresh: true }); } catch {
@@ -70,8 +72,8 @@ async function showTag(id) {
     narrow.element,
     status,
     content,
+    settingsLink(),
   );
-  setFooterLink(el('a', { class: 'footer-link', href: '/settings' }, 'Rename and group tags in Settings'));
 
   async function load() {
     let page;

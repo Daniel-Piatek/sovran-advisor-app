@@ -11,9 +11,10 @@ import { prepareDatabase, openDatabase, SCHEMA_VERSION } from '../../db.js';
 import { seed } from '../../scripts/seed.js';
 import {
   createNote, getNote, listNotes, listDeletedNotes, searchNotes, searchQuery, updateNote, deleteNote, restoreNote,
-  checkNoteInput, PREVIEW_LENGTH,
+  checkNoteInput, PREVIEW_LENGTH, notesOverview, pinNote, FOUND,
 } from '../../notes.js';
 import { startServer, hostsFile } from '../../server.js';
+import { ensureTag, addItemTag } from '../../tags.js';
 
 function emptyDb() {
   return prepareDatabase(new DatabaseSync(':memory:'));
@@ -152,7 +153,7 @@ test('an older database moves to the new shape, keeps every note, and is copied 
   assert.deepEqual({ ...note }, {
     id: '11111111-1111-1111-1111-111111111111', title: 'Harbour walk', body: 'Coffee by the pier', origin: 'typed',
     created_at: '2026-10-24T10:00:00.000Z', updated_at: '2026-10-24T11:00:00.000Z', deleted_at: null,
-    capture_id: null, home_id: null, home: null,
+    capture_id: null, home_id: null, home: null, pinned: false,
   });
   assert.equal(searchNotes(db, 'pier')[0].title, 'Harbour walk', 'old notes can be searched');
   assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'notes_by_updated' AND tbl_name = 'notes'").get(), 'index kept');
@@ -209,6 +210,49 @@ test('deleting only marks a note: it leaves the list and search, and comes back 
   assert.deepEqual(back, { ...note, deleted_at: null }, 'everything in it, edited time unchanged');
   assert.deepEqual(searchNotes(db, 'pier').map((n) => n.id), [note.id]);
   assert.deepEqual(listDeletedNotes(db), []);
+});
+
+test('a pinned note stands in the Pinned row, the last pinned first, and keeps its edited time', async () => {
+  const db = emptyDb();
+  const a = createNote(db, { title: 'Pricing' });
+  const b = createNote(db, { title: 'Garden' });
+  createNote(db, { title: 'Groceries' });
+  assert.equal(getNote(db, a.id).pinned, false);
+  pinNote(db, a.id, true);
+  await tick();
+  const pinned = pinNote(db, b.id, true);
+  assert.equal(pinned.pinned, true);
+  assert.equal(pinned.updated_at, b.updated_at);
+  assert.deepEqual(notesOverview(db).pinned.map((n) => n.title), ['Garden', 'Pricing']);
+  assert.deepEqual(listNotes(db, { only: 'pinned' }).map((n) => n.title), ['Garden', 'Pricing']);
+  pinNote(db, b.id, false);
+  deleteNote(db, a.id);
+  assert.deepEqual(notesOverview(db).pinned, [], 'a note that is deleted or no longer pinned leaves the row');
+  assert.match(checkNoteInput({ pinned: 'yes' }), /true or false/);
+});
+
+test('the Notes page opens with a box for each tag: how many notes, and the newest three', async () => {
+  const db = emptyDb();
+  const family = ensureTag(db, 'Family');
+  const work = ensureTag(db, 'Work');
+  for (const title of ['One', 'Two', 'Three', 'Four']) {
+    addItemTag(db, 'note', createNote(db, { title }).id, { tag_id: family.id });
+    await tick();
+  }
+  const both = createNote(db, { title: 'Both', body: 'Dinner at the harbour' });
+  addItemTag(db, 'note', both.id, { tag_id: family.id });
+  addItemTag(db, 'note', both.id, { tag_id: work.id });
+  createNote(db, { title: 'Loose', body: 'By the harbour' });
+  const all = notesOverview(db);
+  assert.equal(all.total, 6);
+  assert.deepEqual(all.tags.map((t) => [t.name, t.count, t.newest.map((n) => n.title)]), [['Family', 5, ['Both', 'Four', 'Three']], ['Work', 1, ['Both']]]);
+  assert.deepEqual([all.untagged.count, all.untagged.newest.map((n) => n.title)], [1, ['Loose']]);
+  assert.deepEqual(listNotes(db, { tags: [family.id, work.id] }).map((n) => n.title), ['Both']);
+  assert.deepEqual(listNotes(db, { only: 'none' }).map((n) => n.title), ['Loose']);
+  const [hit] = searchNotes(db, 'harb', { tags: [work.id] });
+  assert.equal(hit.found, `Dinner at the ${FOUND[0]}harbour${FOUND[1]}`, 'the words that were found, marked');
+  const untagged = notesOverview(db, { tagged: false });
+  assert.deepEqual([untagged.tags, untagged.untagged.count], [[], 6], 'with Tags switched off: one box with every note');
 });
 
 test('search stays fast with thousands of notes', () => {

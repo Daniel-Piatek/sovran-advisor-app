@@ -3,7 +3,7 @@
 // that sit inside a note (they stay where they are). Deleting a board only marks it, with Undo.
 
 import { el, icon, request, timeAgo, undoBar } from './ui.js';
-import { app, screen, navigate, setFooterLink, recentlyDeletedLink } from './shell.js';
+import { app, screen, navigate } from './shell.js';
 import { notesTabs } from './notes-screens.js';
 
 export async function showBoards() {
@@ -31,7 +31,6 @@ export async function showBoards() {
     undoPlace,
     content,
   );
-  setFooterLink(recentlyDeletedLink());
 
   async function load() {
     let lists;

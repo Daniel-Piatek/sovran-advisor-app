@@ -74,7 +74,7 @@ export function showLibrary() {
 export function libraryContent() {
   live.length = 0;
   const content = [
-    el('p', { class: 'empty' }, 'How everything in the app looks, in one place: public/tokens.css. Change a token there and every screen follows. Switch Light / Dark at the bottom to see both sets.'),
+    el('p', { class: 'empty' }, 'How everything in the app looks, in one place: public/tokens.css. Change a token there and every screen follows. Switch Light / Dark to see both sets.'),
 
     el('h2', { class: 'lib-group' }, 'Tokens'),
     part('Surfaces', 'The page, and what is raised from it.', el('div', { class: 'lib-row' }, swatch('--color-bg'), swatch('--color-surface'))),

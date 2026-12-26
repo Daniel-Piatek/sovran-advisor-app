@@ -219,7 +219,7 @@ test('every open task has Today, Other day and Someday; the one it is at is chos
   await page.goto(`${app.url}/tasks?view=someday`);
   const look = await chosen(row('put off')).evaluate((b) => { const c = getComputedStyle(b); return [c.fontWeight, c.backgroundColor, c.boxShadow]; });
   expect(Number(look[0])).toBeGreaterThanOrEqual(600);
-  expect(look[1]).not.toBe(await page.locator('.button-primary').evaluate((b) => getComputedStyle(b).backgroundColor));
+  expect(look[1]).not.toBe(await page.locator('#app .button-primary').evaluate((b) => getComputedStyle(b).backgroundColor));
   expect(look[2]).toBe('none');
 });
 

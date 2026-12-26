@@ -84,9 +84,9 @@ test.describe('the new Quest on the computer', () => {
     await page.goto(`${app.url}/quest`);
     await page.getByRole('link', { name: /Anchoring/ }).click();
     await expect(page).toHaveURL(/\/quest\/week-1\/lesson\/f2$/);
-    await expect(page.locator('.qd-eyebrow')).toHaveText('LESSON 2 OF 2');
+    await expect(page.locator('.qd-eyebrow')).toHaveText('WEEK 1 · LESSON 2 OF 2');
     await expect(page.locator('.qd-ch-name')).toHaveText(['Finding your anchor', 'Coming back to it']);
-    await expect(page.locator('.qd-crumbs')).toContainText('Sovran Quest · Week 1 · Lessons');
+    await expect(page.getByRole('link', { name: 'Back to Week 1' })).toBeVisible();
     await expect(page.locator('body')).not.toContainText(/\bnull\b/); // a lesson with no words of its own once wrote "null" under it
     await expect(page.locator('.qd-lesson')).toHaveClass(/qd-light/);
     // Where a lesson was left is kept on this computer.
@@ -145,17 +145,17 @@ test.describe('the new Quest on the computer', () => {
     await expect(card.getByRole('link', { name: 'Call' })).toHaveCount(0);
   });
 
-  test('this week: the homework is on light grey, each card light with dark words, with no second heading under its tab (26 Dec 2026)', async ({ page }) => {
+  test('this week: the homework stands in one white box with dark words, with no second heading under its tab (26 Dec 2026)', async ({ page }) => {
     await page.goto(`${app.url}/quest/week-1/homework`);
     const colour = (locator, name) => locator.evaluate((node, n) => getComputedStyle(node)[n], name);
     await expect(page.locator('.qd-panel')).toHaveClass(/qd-light/);
-    expect(await colour(page.locator('.qd-card').first(), 'backgroundColor')).toBe('rgb(251, 251, 251)');
+    await expect(page.locator('.qd-homework, .qd-panel').first()).toHaveCSS('background-color', 'rgb(251, 251, 251)');
     expect(await colour(page.locator('.qd-card .qd-rich').first(), 'color')).toBe('rgb(48, 45, 45)');
     await expect(page.locator('.qd-due')).toContainText('Any time before');
     await expect(page.locator('.qd-panel')).not.toContainText('TO DO');
     await page.getByRole('tab', { name: /Every day/ }).click();
     await expect(page.locator('.qd-panel')).toHaveClass(/qd-light/);
-    expect(await colour(page.getByRole('tab', { name: /Every day/ }), 'backgroundColor')).toBe(await colour(page.locator('.qd-panel'), 'backgroundColor')); // the chosen tab and its page are one grey
+    await expect(page.getByRole('tab', { name: /Every day/ })).toHaveCSS('outline', '2px solid rgb(48, 45, 45)'); // the chosen tab has the charcoal frame
   });
 
   test('this week: Done is kept', async ({ page }) => {

@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS notes (
   capture_id TEXT, -- the capture it was made from, if any (captures)
   home_id TEXT REFERENCES life_items (id), -- its one home in My Life, if it has one (pkm/4)
   source_key TEXT,  -- where an imported note came from (Writing 9), e.g. obsidian:Workshop/Venues.md: a second import finds it by this and adds nothing
-  imported_at TEXT  -- when it was imported; a note changed after this is the owner's own words and an import leaves it alone
+  imported_at TEXT, -- when it was imported; a note changed after this is the owner's own words and an import leaves it alone
+  pinned_at TEXT    -- when it was pinned: it stands in the Pinned row of the Notes page (2026-12-26)
 );
 
 CREATE INDEX IF NOT EXISTS notes_by_updated ON notes (updated_at);
