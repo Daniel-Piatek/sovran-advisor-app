@@ -138,7 +138,7 @@ function topBar() {
   const to = (view, path, words, kind = '') => `<button type="button" class="of-btn${kind}" data-go="${V.view === view ? `/step-${V.at}` : path}">${V.view === view ? back : words}</button>`;
   return `<header class="of-panel of-top">
 <div class="of-top-left">${step ? toggle('l', size.nl, 'the steps') : ''}<img src="/brand/destiny-badge.png" alt=""><h1>Destiny<br>Quest</h1></div>
-<div class="of-top-mid${step ? ' has-arrow' : ''}">${step ? '<svg class="of-fly" data-fly="low" role="img"></svg>' : ''}<p class="of-name"><span>Your <i>Targeted</i> Offering</span>${V.view === 'first' ? '' : `<small>${decidedLine()}${looks ? ` · ${looks} to look at again` : ''}</small>`}</p></div>
+<div class="of-top-mid${step ? ' has-arrow' : ''}">${step ? '<svg class="of-fly" data-fly="low" role="img"></svg>' : ''}<p class="of-name"><span>Your Targeted Offering</span>${V.view === 'first' ? '' : `<small>${decidedLine()}${looks ? ` · ${looks} to look at again` : ''}</small>`}</p></div>
 <div class="of-top-right">${V.view === 'first' ? '' : `<div class="of-top-two">${V.view === 'messages' ? to('messages', '/messages') : ''}${to('offering', '/offering', 'My offering', ' of-mine')}</div>${step ? toggle('r', size.nr, 'the Advisor') : ''}`}</div></header>`;
 }
 
