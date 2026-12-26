@@ -46,6 +46,9 @@ test.describe('readings that were renewed', () => {
   });
 });
 
+// On a phone the step comes first and its stage's list of steps is folded; a tap on the stage opens it.
+const openSteps = async (page) => { const stage = page.locator('.of-stage[data-here] button'); if (await stage.count()) await stage.click(); };
+
 test('from the mission to the first choice, with the Advisor’s words, and on to a finished stage', async ({ page, app }) => {
   await page.goto(`${app.url}/destiny-quest`);
   // The mission of the whole Quest comes first, then the first stage's own; that one stays on the left, and opens again.
@@ -57,6 +60,7 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await page.reload();
   await page.getByRole('button', { name: 'I accept' }).click();
   await expect(title(page)).toContainText('What is enough');
+  await openSteps(page);
   await page.getByRole('button', { name: 'Your mission By January 17' }).click();
   await expect(page).toHaveURL(/\/mission-1$/);
   await page.getByRole('button', { name: 'See the mission for the whole Destiny Quest' }).click();
@@ -133,9 +137,11 @@ test('what is typed is kept without saving, on this computer only', async ({ pag
   await page.goto(`${app.url}/destiny-quest/step-1`);
   await page.locator('#of-notes').fill('Only for me');
   await page.locator('#of-choice').fill('Half a choice');
+  await openSteps(page);
   await page.locator('[data-go="/step-3"]').click(); // away at once, before it would save by itself
   await expect(title(page)).toContainText('Who it’s for');
   await page.reload();
+  await openSteps(page);
   await page.locator('[data-go="/step-1"]').click();
   await expect(page.locator('#of-notes')).toHaveValue('Only for me');
   await expect(page.locator('#of-choice')).toHaveValue('Half a choice');
@@ -154,6 +160,7 @@ test('a changed choice marks the later steps it touches, and every version is ke
   await page.getByRole('button', { name: 'Earlier versions (1)' }).click();
   await expect(page.locator('.of-history')).toContainText('First words');
   await expect(page.locator('.of-name')).toContainText('1 to look at again');
+  await openSteps(page);
   await page.locator('[data-go="/step-3"]').click();
   await expect(page.locator('.of-warn')).toContainText('It was: First words');
   await page.getByRole('button', { name: 'Yes, it still fits' }).click();
