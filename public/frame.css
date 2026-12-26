@@ -26,7 +26,7 @@
 @media (hover: none) { .tip { display: none !important; } }
 
 .menu-toggle, .menu-logo { display: none; }
-.sidebar-heading, .menu-drawing { display: none; }
+.menu-drawing { display: none; }
 
 /* ---- A computer ---- */
 @media (min-width: 601px) {
@@ -51,7 +51,6 @@
   .sidebar [data-section="My Life"] { --menu-color: var(--menu-life); }
   .sidebar [data-section="Sovran Advisor"] { --menu-color: var(--kind-assistant); }
   .sidebar [data-section="Quest"] { --menu-color: var(--menu-quest); }
-  .sidebar [data-quest="destiny"] { --menu-color: var(--menu-notes); } /* the Destiny Quest's blue */
   .sidebar .sidebar-link:not([aria-current="page"]):hover { background: var(--x-soft); }
   .sidebar .sidebar-link[aria-current="page"] { font-weight: var(--weight-button); }
   .sidebar .sidebar-link > .icon { display: none; }
@@ -62,11 +61,7 @@
   .sidebar .sidebar-arrange:hover { background: var(--x-soft); color: var(--x-ink); }
   .sidebar .sidebar-arrange .icon svg { width: 15px; height: 15px; }
   .sidebar .sidebar-arrange .tip { top: auto; bottom: calc(100% + 4px); left: auto; right: 0; transform: none; }
-  .sidebar-quests { display: flex; flex: none; flex-direction: column; gap: 0; }
-  .sidebar-quests[hidden] { display: none; }
-  .sidebar-heading { display: block; margin: 0; padding: 4px 10px 8px; font: var(--weight-button) 11px/var(--line-height-short) var(--font-ui); letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-muted); }
-  .sidebar.is-arranging .sidebar-link.is-movable, .sidebar.is-arranging .sidebar-quests.is-movable { padding-left: 14px; }
-  .sidebar.is-arranging .sidebar-quests :is(.sidebar-link, .sidebar-heading) { padding-left: 0; }
+  .sidebar.is-arranging .sidebar-link.is-movable { padding-left: 14px; }
 
   /* The round button on the edge of the page closes and opens the menu. */
   .menu-toggle { position: fixed; z-index: 7; top: 107px; left: var(--sidebar-width); display: grid; place-items: center; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 1px solid var(--x-line); border-radius: 50%; background: var(--x-paper); color: var(--x-ink); cursor: pointer; }
@@ -165,15 +160,22 @@
   #app .top-bar .search { flex: 1 1 170px; min-width: 0; }
 }
 
-/* ---- The two Quests on a phone: a row on top (a computer has them in the menu) ---- */
-@media (min-width: 601px) { .quests-row { display: none; } }
+/* ---- Quests: a row on top goes between the Sovran Quest, the Destiny Quest and Group Calls ---- */
+#app :is(.quests-row, .quests-tab)[hidden] { display: none; }
+@media (min-width: 601px) {
+  #app .quests-row { flex: none; gap: 6px; margin: -6px 0 14px; border: 0; overflow: visible; }
+  .quests-tab { gap: 9px; margin: 0; min-height: 38px; box-sizing: border-box; padding: 5px 14px; border: 0; border-radius: 9px; color: var(--x-ink); font: var(--weight-medium) var(--text-base)/var(--line-height-short) var(--font-ui); }
+  .quests-tab:hover { background: var(--x-paper); }
+  #app .quests-tab[aria-current="page"] { background: var(--x-paper); font-weight: var(--weight-button); }
+  .quests-tab:has(.new-dot:not([hidden])) { padding-right: 28px; }
+  .quests-words > .new-dot { top: calc(50% - 4px); left: calc(100% + 7px); }
+}
 @media (max-width: 600px) {
   .quests-row { gap: var(--space-1); margin-bottom: 10px; border: 0; }
   .quests-tab, .quests-tab[aria-current="page"] { position: relative; margin: 0; padding: 7px 10px; border: 0; border-radius: 10px; font-size: var(--text-sm); }
-  .quests-tab[hidden] { display: none; }
   .quests-tab:has(.new-dot:not([hidden])) { padding-right: 18px; }
 
-  .sidebar .sidebar-brand, .sidebar .sidebar-quests { display: none; }
+  .sidebar .sidebar-brand { display: none; }
   #app.page { background: var(--x-paper); }
   #app:is(.qd-page, .offer-page, .notes-home, .page-journal, .assistant-page) { background: var(--x-ground); }
   #app.notes-home { padding: 10px 10px var(--space-6); }

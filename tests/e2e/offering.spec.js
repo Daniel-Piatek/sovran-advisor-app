@@ -285,22 +285,26 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-// Quests (26 Dec 2026): in the menu, under their own heading, are the two Quests and the calls, each with a red dot where
-// something is new. On a phone they are a row on top of the page, and the bar at the bottom has one Quests.
+// Quests (26 Dec 2026): one line in the menu, and a row on top of its pages with the two Quests and the calls, each with a
+// red dot where something is new.
 test.describe('Quests', () => {
   const CALL = { weekday: 1, day: 'Monday', time: '18:00', tz: 'Europe/Athens', meet_url: 'https://meet.example/x' };
   const week = (number, more) => ({ group: 'SQ01', number, title: `The week ${number}`, call_on: `2026-12-${7 * number - 21}`, call: CALL, films: [], practices: [], homework: [], summary: '', ...more });
-  test('the two Quests and the calls in the menu (on a phone a row on top), and a dot until what is new was opened', async ({ page, app }) => {
+  test('one Quests in the menu, a row with the two Quests and the calls, and a dot until what is new was opened', async ({ page, app }) => {
     const weeks = [week(6, { films: [{ id: 'f1', title: 'One', duration: 60 }], summary: 'We met.' }), week(7, { label: 'INTERMISSION', intermission: true, homework: [{ text: 'Tell your life story', where: 'journal' }], call: { ...CALL, not_before: '2026-12-29' } })];
     useQuest({ weeks: async () => weeks, guide: false, cloud: null });
     await app.begin();
     const phone = page.viewportSize().width < 700;
-    const tab = (name) => page.locator(phone ? '.quests-tab' : '.sidebar-quest').filter({ hasText: name });
+    const tab = (name) => page.locator('.quests-tab').filter({ hasText: name });
+    const line = page.locator('.sidebar-link[data-section="Quest"]');
     const dot = (name) => tab(name).locator('.new-dot');
     await page.goto(`${app.url}/journal`);
-    if (!phone) { await expect(page.locator('.sidebar-quest')).toHaveText(['Sovran Quest', 'Destiny Quest', 'Group Calls']); await expect(dot('Destiny Quest')).toBeVisible(); }
+    await expect(page.locator('.sidebar').getByText(/Sovran Quest|Destiny Quest|Group Calls/)).toHaveCount(0);
+    if (!phone) { await expect(line).toHaveText('Quests'); await expect(line.locator('.new-dot')).toBeVisible(); }
     // The Destiny Quest: a stage has opened, so it has a dot until the page was shown.
-    await page.goto(`${app.url}/destiny-quest`);
+    if (phone) await page.goto(`${app.url}/destiny-quest`); else await line.click(); // Quests opens the Destiny Quest the first time
+    await expect(page.locator('.quests-tab')).toHaveText(['Sovran Quest', 'Destiny Quest', 'Group Calls']);
+    if (!phone) await expect(line).toHaveAttribute('aria-current', 'page');
     await expect(tab('Destiny Quest')).toHaveAttribute('aria-current', 'page');
     await expect(dot('Destiny Quest')).toBeHidden();
     await expect(dot('Sovran Quest')).toBeVisible();
@@ -331,6 +335,6 @@ test.describe('Quests', () => {
     useQuest({ weeks: async () => [week(6, { films: [{ id: 'f1', title: 'One', duration: 60 }] })], guide: false, cloud: null });
     await page.goto(`${app.url}/quest`);
     await expect(page.locator('.quest-title')).toBeVisible();
-    await expect(page.locator('.quests-tab:visible, .sidebar-quest:visible')).toHaveText(['Sovran Quest', 'Group Calls']);
+    await expect(page.locator('.quests-tab:visible')).toHaveText(['Sovran Quest', 'Group Calls']);
   });
 });

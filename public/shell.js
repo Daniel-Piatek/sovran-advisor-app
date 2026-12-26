@@ -35,7 +35,7 @@ const sections = [
   // Sovran Quest (quest.js, public/quest.js; module quest), there while you are in a Quest group, and the Destiny Quest: Your
   // Offering Unfolds (offering.js, public/offering.js; module offering), there once Daniel has opened it for you. A row on
   // top of both pages goes between them (questsRow). Its name here stays Quest: a sidebar you arranged is kept by that name.
-  { name: 'Quest', label: 'Quests', quest: true, href: '/quest', icon: 'quest-expressive', more: true, module: ['quest', 'offering'], owns: (path) => /^\/(quest|destiny-quest)(\/|$)/.test(path) },
+  { name: 'Quest', label: 'Quests', drawing: 'north_star', quest: true, href: '/quest', icon: 'quest-expressive', more: true, module: ['quest', 'offering'], owns: (path) => /^\/(quest|destiny-quest)(\/|$)/.test(path) },
   // Group Circle (group-feed.js, public/group.js; module group, on in a new install): your Quest group's Announcements and Circle.
   { name: 'Group Circle', drawing: 'group', quest: true, href: '/group', icon: 'group', more: true, module: 'group', owns: (path) => /^\/group(\/|$)/.test(path) },
   // The course's own page online (course.js), in a new tab; there while the module is on and an address is known.
@@ -56,18 +56,12 @@ const groupCount = el('span', { class: 'sidebar-count', hidden: true });
 const helpCount = el('span', { class: 'sidebar-count', hidden: true });
 // Quests has a dot and no number: there is something new in one of the two Quests, or in Group Calls (drawDots).
 const newDot = (where) => el('span', { class: 'new-dot', 'data-new': where, role: 'img', 'aria-label': 'Something new', hidden: true });
-const countFor = { Inbox: inboxCount, 'Group Circle': groupCount, Help: helpCount };
+const countFor = { Inbox: inboxCount, Quest: newDot('all'), 'Group Circle': groupCount, Help: helpCount };
 // While the menu is closed, a dot on its arrow says that something is new in a Quest or in Group Circle.
 const menuDot = el('span', { class: 'new-dot', role: 'img', 'aria-label': 'Something new', hidden: true });
 const linkTo = (section) => el('a', { class: section.more ? 'sidebar-link in-more' : 'sidebar-link', href: section.href, 'data-section': section.name },
   menuDrawing(section.drawing), icon(section.icon), el('span', {}, section.label ?? section.name), countFor[section.name] ?? null);
-// Quests is a small heading with its places under it (2026-12-26, the owner's pick): Sovran Quest, Destiny Quest and Group
-// Calls, each with its own dot. The heading and its places move as one piece while you arrange.
-const questPlaces = [['sovran', 'Sovran Quest', '/quest', 'north_star'], ['destiny', 'Destiny Quest', '/destiny-quest', 'target'], ['calls', 'Group Calls', '/quest/calls', 'camera']]
-  .map(([id, words, href, drawing]) => el('a', { class: 'sidebar-link sidebar-quest', href, 'data-quest': id }, menuDrawing(drawing), el('span', {}, words), newDot(id)));
-const sectionLinks = sections.map((section) => (section.name === 'Quest'
-  ? el('nav', { class: 'sidebar-quests in-more', 'aria-label': 'Quests', 'data-section': 'Quest' }, el('p', { class: 'sidebar-heading' }, 'Quests'), ...questPlaces)
-  : linkTo(section)));
+const sectionLinks = sections.map(linkTo);
 // More (a phone only): a small menu above the bar with the sections that don't fit.
 const moreMenu = el('div', { class: 'more-menu', role: 'menu', 'aria-label': 'More', hidden: true },
   ...sections.filter((s) => s.more).map((section) => el('a', {
@@ -81,7 +75,6 @@ function showModuleSections() {
     // module: one module, or a list of which any one being on is enough
     if (module) link.hidden = ![module].flat().some(moduleOn) || (sectionOf(link.dataset.section)?.external && !courseUrl) || (link.dataset.section === 'Quest' && !questHere() && !destinyHere());
   }
-  for (const place of questPlaces) place.hidden = place.dataset.quest === 'destiny' ? !destinyHere() : !questHere();
   drawQuests();
   drawDots();
   if (layoutReady) tidyLines(); // a line between two hidden sections goes too
@@ -102,13 +95,15 @@ const destinyHere = () => moduleOn('offering') && offeringOpen;
 const PART_KEY = 'quests.part';
 const questsPart = () => { try { return localStorage.getItem(PART_KEY) ?? 'destiny'; } catch { return 'destiny'; } };
 function drawQuests() {
-  const both = questHere() && destinyHere();
   const href = destinyHere() && (!questHere() || questsPart() === 'destiny') ? '/destiny-quest' : '/quest';
-  moreMenu.querySelector('[data-section="Quest"]').setAttribute('href', href);
-  for (const row of document.querySelectorAll('.quests-row')) row.hidden = !both;
+  for (const menu of [sidebar, moreMenu]) menu.querySelector('[data-section="Quest"]')?.setAttribute('href', href);
+  for (const row of document.querySelectorAll('.quests-row')) {
+    row.hidden = !questHere(); // with one Quest open, the calls still stand beside it
+    row.querySelector('[data-quest="destiny"]').hidden = !destinyHere();
+  }
 }
-// On a phone, where the menu is a bar at the bottom, the three stand in a row on top of both pages. Hidden on a
-// computer, where the menu has them. on: 'sovran' | 'destiny' | 'calls'
+// The row on top of both Quests and of Group Calls goes between the three (2026-12-26, the owner: "just one navigation item
+// called Quests. It should lead to a section which has both quests inside it"). on: 'sovran' | 'destiny' | 'calls'
 export function questsRow(on) {
   const link = (id, words, href, picture) => el('a', { class: 'quests-tab', href, hidden: id === 'destiny' && !destinyHere(), 'data-quest': id, 'aria-current': on === id ? 'page' : null },
     picture ? icon(picture) : null, el('span', { class: 'quests-words' }, words, newDot(id)));
@@ -509,10 +504,7 @@ setInterval(refreshInboxCount, 60_000); // a snoozed capture comes back by itsel
 function showSection(path) {
   // The section's kind colour, as a thin line on top of its screen (style.css, Kinds).
   document.documentElement.dataset.section = sections.find((section) => section.owns(path))?.icon ?? '';
-  const place = path.startsWith('/quest/calls') ? 'calls' : /^\/quest(\/|$)/.test(path) ? 'sovran' : /^\/destiny-quest(\/|$)/.test(path) ? 'destiny' : '';
-  for (const link of questPlaces) { if (link.dataset.quest === place) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current'); }
   sections.forEach((section, i) => {
-    if (section.name === 'Quest') return;
     if (section.owns(path)) sectionLinks[i].setAttribute('aria-current', 'page');
     else sectionLinks[i].removeAttribute('aria-current');
   });

@@ -311,6 +311,7 @@
   .one-side { column-gap: 20px !important; }
   /* "How Sovran Quest works" and its "?": in the gray under the weeks, at the lower left. */
   .one-side { min-height: calc(100vh - 118px); }
+  .quests-row:not([hidden]) ~ .one-side { min-height: calc(100vh - 166px); }
   .one-side > .board-help { grid-column: 1; grid-row: 3; align-self: end; }
 }
 #app .qd-side .qd-wl[aria-current="page"] .qd-wl-words small { color: inherit; }
