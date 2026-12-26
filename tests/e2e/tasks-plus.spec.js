@@ -490,7 +490,7 @@ test('the Inbox has four views with their counts; s snoozes, d marks done, l let
   await page.keyboard.press('l');
   await expect(page.getByText('Nothing waits.')).toBeVisible();
   await page.goto(`${app.url}/inbox`);
-  await expect(viewTab(page, 'Trash')).toContainText('1');
+  await expect(viewTab(page, 'Trash')).toHaveAttribute('title', 'Trash · 1');
   await expect(viewTab(page, 'Sort')).not.toContainText('1');
 
   await viewTab(page, 'Snoozed').click();
