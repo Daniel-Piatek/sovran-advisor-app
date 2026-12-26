@@ -13,6 +13,7 @@ test('the clock counts the saves; the dialog opens on the last two with the chan
   await page.goto(`${app.url}/notes/${note.id}`);
   await openMore(page);
   await expect(clock(page)).toHaveAccessibleName('Versions: 2');
+  await page.locator('.note-more summary').click(); // closed again: the open list lies over the words
   await tapAtEnd(page.getByLabel('Text'));
   await page.keyboard.type(' Or one.');
   await expect(page.getByRole('status')).toHaveText('Saved');
