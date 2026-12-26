@@ -143,6 +143,8 @@
   html:has(#app:is(.qd-page, .offer-page, .notes-home, .page-journal, .assistant-page)), html:has(#app:is(.qd-page, .offer-page, .notes-home, .page-journal, .assistant-page)) body { background: var(--x-ground); }
   #app :is(.life-list, .life-main) { border: 0; border-radius: 0; }
   #app.planner-page { padding-top: 10px; }
+  #app.mail-app-page .top-bar { gap: 8px; padding: 10px 12px; border: 1px solid var(--x-edge); border-radius: 12px; }
+  #app.mail-app-page .top-bar .mail-import-link { padding-inline: 0; border-color: transparent; font-size: var(--text-xs); }
   #app.welcome-page .top-bar-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: var(--line-height-tight); }
   #app.life-page .top-bar { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); padding: 0; border: 0; border-radius: 0; }
   #app.life-page .top-bar .page-add { margin-left: auto; }
