@@ -107,6 +107,10 @@
   #app.page.offer-page { height: calc(100vh - 78px); min-height: 0; padding: 20px; }
   .of-root { gap: 20px; }
 }
+/* In a narrower window the words keep their distance from the line around them. */
+@media (min-width: 721px) {
+  .of-root .is-open .of-in { max-width: min(760px, calc(100% - 112px)); padding-block: 60px 76px; }
+}
 @media (max-width: 720px) {
   .of-root .is-open .of-in { padding: 34px 30px 92px; }
 }
