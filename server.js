@@ -1953,7 +1953,7 @@ export function startServer({
     //   GET  /api/offering/state                     { open, unread, stage }: for the sidebar (stage: a stage opened that they haven't been in)
     //   GET  /api/offering                           the page: { open, stages, words, choices, steps, me, messages, waiting, offline }
     //   Whatever changes something answers with { page }, or the page itself (me, text): what this computer now has.
-    //   PUT  /api/offering/me                        { money?, answers? (their words, by the id of a step's start question), sources?, accepted?, told?, opened?, mission? }
+    //   PUT  /api/offering/me                        { money?, answers? (their words, by the id of a step's start question), sources?, accepted? (the number of a mission: 0 the whole Quest, 1… a stage), told?, opened?, mission? }
     //   PUT  /api/offering/steps/:n                  { notes?, aside?, draft? }: kept as they type
     //   POST /api/offering/steps/:n/choice           { text, aside } or { left_out: true } → { first, marked, finished }
     //   POST /api/offering/steps/:n/fits             an earlier choice changed and this one still fits

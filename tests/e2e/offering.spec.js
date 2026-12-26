@@ -15,7 +15,7 @@ const test = base.extend({
     page.on('pageerror', (err) => errors.push(err.message));
     app.put = (url, body, method = 'PUT') => fetch(app.url + url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
     app.save = (n, text) => app.put(`/api/offering/steps/${n}/choice`, { text }, 'POST');
-    app.begin = async () => { await (await fetch(`${app.url}/api/offering`)).json(); await app.put('/api/offering/me', { accepted: true, told: true }); }; // past the first screen
+    app.begin = async () => { await (await fetch(`${app.url}/api/offering`)).json(); for (const accepted of [0, 1, 2, 3, 4]) await app.put('/api/offering/me', { accepted, told: true }); }; // past the missions
     app.daniel = (step, body, more = {}) => app.offering.messages.push({ id: `m${app.offering.messages.length + 1}`, student: ME, step, from_daniel: true, body, at: new Date().toISOString(), wants_answer: false, read_at: null, ...more });
     await use(app);
     await app.close();
@@ -48,11 +48,23 @@ test.describe('readings that were renewed', () => {
 
 test('from the mission to the first choice, with the Advisor’s words, and on to a finished stage', async ({ page, app }) => {
   await page.goto(`${app.url}/destiny-quest`);
+  // The mission of the whole Quest comes first, then the first stage's own; that one stays on the left, and opens again.
+  await expect(page.locator('.of-mission')).toContainText('By the spring, to have made one thing of your own.');
+  await page.getByRole('button', { name: 'I accept' }).click();
+  await expect(page.locator('.of-in')).toContainText('Stage 1 of 4: Find it');
   await expect(page.locator('.of-mission')).toContainText('Your mission, should you choose to accept it:');
+  await expect(page.locator('.of-mission')).toContainText('By January 17, to know who it is for.');
+  await page.reload();
   await page.getByRole('button', { name: 'I accept' }).click();
   await expect(title(page)).toContainText('What is enough');
+  await page.getByRole('button', { name: 'Your mission By January 17' }).click();
+  await expect(page).toHaveURL(/\/mission-1$/);
+  await page.getByRole('button', { name: 'See the mission for the whole Destiny Quest' }).click();
+  await expect(page.locator('.of-mission')).toContainText('By the spring');
+  await page.getByRole('button', { name: 'Back to step 1' }).click();
+  await expect(title(page)).toContainText('What is enough');
   // What Daniel can see comes first; the charts wait for it.
-  await expect(page.locator('.of-told')).toContainText('He can’t see your notes');
+  await expect(page.locator('.of-told')).toContainText('What Daniel can’t seeYour own notesYour journal');
   await page.getByRole('button', { name: 'I’ve read this' }).click();
   await expect(page.locator('.of-told')).toHaveCount(0);
   await expect(page.locator('.of-more')).toContainText('More Aligned');

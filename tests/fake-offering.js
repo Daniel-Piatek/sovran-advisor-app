@@ -2,16 +2,17 @@
 // The real steps, guides and reading sheet live in the Sovran cloud only (cloud/offering.sql), never in this repository.
 
 const stages = [
-  { title: 'Find it', count: 3, target: 'January 17', mission: 'Know who it is for.' },
-  { title: 'Shape it', count: 2, target: 'January 31', mission: 'Give it a form.' },
-  { title: 'Build it', count: 2, target: 'February 14', mission: 'Make the first version.' },
-  { title: 'Invite', count: 1, target: 'February 14', mission: 'Ask the first person.' },
+  { title: 'Find it', count: 3, target: 'January 17', mission: 'Your mission, should you choose to accept it: By January 17, to know who it is for.' },
+  { title: 'Shape it', count: 2, target: 'January 31', mission: 'Your mission, should you choose to accept it: By January 31, to have given it a form.' },
+  { title: 'Build it', count: 2, target: 'February 14', mission: 'Your mission, should you choose to accept it: By February 14, to have made the first version.' },
+  { title: 'Invite', count: 1, target: 'February 14', mission: 'Your mission, should you choose to accept it: By February 14, to have asked the first person.' },
 ];
 
 export const madeUpPage = {
   mission: 'Your mission, should you choose to accept it: By the spring, to have made one thing of your own.',
   serve: 'Let what you love become a way of giving.',
   note: 'Daniel can see each choice you save, your chart readings and what you write to him here. He can’t see your notes, your talks with Sovran Advisor or your journal.',
+  sees: { can: ['Each choice you save', 'The messages you write to him here'], cannot: ['Your own notes', 'Your journal'], off: 'If you’d rather he didn’t see your choices, tell him.' },
   stages,
   card: [['Who it’s for', [3]], ['How we do it', [4]]],
   name_step: 5,

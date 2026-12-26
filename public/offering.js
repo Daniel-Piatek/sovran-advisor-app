@@ -19,7 +19,7 @@ import { app, screen, navigate, onLeave, questsRow, refreshOfferingCount } from 
 const HOME = '/destiny-quest';
 const SAVE_MS = 600;
 const LOOK_MS = 120_000; // how often it asks for something new from Daniel, while the window is in front
-const LAYOUT = 'offering.layout'; // the columns' widths, and which are closed, in this browser
+const LAYOUT = 'offering.columns'; // the columns' shares of the row, and which are closed, in this browser
 const markdown = markdownit({ html: false, linkify: true, breaks: true });
 const plainLink = markdown.renderer.rules.link_open ?? ((tokens, i, options, env, self) => self.renderToken(tokens, i, options));
 markdown.renderer.rules.link_open = (tokens, i, options, env, self) => {
@@ -43,12 +43,13 @@ const dots = '<span class="of-dots"><i></i><i></i><i></i></span>';
 // ---- What the page knows ----
 let P = null; // the page as this computer has it (offering.js keptOffering)
 let root = null;
-const V = { view: 'step', at: 1, stage: 0, fold: {}, more: {}, deeper: {}, part: {}, history: false, mission: null, daniel: false, note: null, edit: false, ownMission: false };
+const V = { view: 'step', at: 1, stage: 0, fold: {}, more: {}, deeper: {}, part: {}, history: false, mission: 0, daniel: false, note: null, edit: false, ownMission: false };
 const talks = {}; // step → { messages, words, live, pending, doing, error }
 const boxes = { say: {}, daniel: {} }; // words in the two writing boxes, not sent yet
 const reading = { busy: new Set(), problem: {} };
 const short = { busy: false, problem: '' };
-const size = { l: 326, r: 330, nl: false, nr: false };
+const size = { l: 0.16, r: 0.25, nl: false, nr: false }; // the two outer columns, as shares of the row (D, 26 Dec 2026)
+const wide = { l: 0, r: 0 }; // what they are now, in pixels
 try { Object.assign(size, JSON.parse(localStorage.getItem(LAYOUT) ?? '{}')); } catch { /* as it comes */ }
 const keepSize = () => { try { localStorage.setItem(LAYOUT, JSON.stringify(size)); } catch { /* not kept: fine */ } };
 
@@ -130,8 +131,8 @@ function topBar() {
   const to = (view, path, words) => `<button type="button" class="of-btn" data-go="${V.view === view ? `/step-${V.at}` : path}">${V.view === view ? back : words}</button>`;
   return `<header class="of-panel of-top">
 <div class="of-top-left">${step ? toggle('l', size.nl, 'the steps') : ''}<img src="/brand/destiny-badge.png" alt=""><h1>Destiny<br>Quest</h1></div>
-<div class="of-top-mid${step ? ' has-arrow' : ''}">${step ? '<svg class="of-fly" data-fly="low" role="img"></svg>' : ''}<p class="of-name"><span><i>Y</i>our <i>O</i>ffering <i>U</i>nfolds</span>${V.view === 'first' ? '' : `<small>${count()} of ${all().length} decided${looks ? ` · ${looks} to look at again` : ''}</small>`}</p></div>
-<div class="of-top-right">${V.view === 'first' ? '' : `<div class="of-top-two">${V.view === 'messages' ? to('messages', '/messages') : ''}${to('offering', '/offering', 'My offering')}</div>${step ? toggle('r', size.nr, 'the Advisor') : ''}`}</div></header>`;
+<div class="of-top-mid${step ? ' has-arrow' : ''}">${step ? '<svg class="of-fly" data-fly="low" role="img"></svg>' : ''}<p class="of-name"><span><i>Y</i>our <i>O</i>ffering <i>U</i>nfolds</span>${atStart() ? '' : `<small>${count()} of ${all().length} decided${looks ? ` · ${looks} to look at again` : ''}</small>`}</p></div>
+<div class="of-top-right">${atStart() ? '' : `<div class="of-top-two">${V.view === 'messages' ? to('messages', '/messages') : ''}${to('offering', '/offering', 'My offering')}</div>${step ? toggle('r', size.nr, 'the Advisor') : ''}`}</div></header>`;
 }
 
 const STAGE = ['var(--of-s1)', 'var(--of-s2)', 'var(--of-s3)', 'var(--of-s4)'];
@@ -201,6 +202,12 @@ function fly() {
   wing = requestAnimationFrame(frame);
 }
 
+// Before the first mission is accepted, the top row has no buttons yet.
+const atStart = () => V.view === 'mission' && missionDue(0);
+// A mission is written 'Your mission, should you choose to accept it: By …', and shown in those two parts.
+const missionOf = (words) => { const [head, ...rest] = String(words ?? '').split(': '); return rest.length ? [head, rest.join(': ')] : [head]; };
+const missionDue = (n) => !list(P.me.missions).includes(n) && Boolean(n ? P.stages[n - 1]?.mission : P.page.mission);
+
 // ---- The left: the steps in their stages ----
 function railView() {
   const next = nextStep();
@@ -211,7 +218,7 @@ function railView() {
     const flags = show ? '' : `${ids.some(waits) ? wrote : ''}${ids.some((m) => mine(m).look) ? look : ''}`;
     const head = `<h2 class="of-stage"${!show && stageOf(V.at) === s ? ' data-here' : ''} data-stage="${s.number}"><button type="button" data-fold="${s.number}" aria-expanded="${Boolean(show)}"><span class="of-stage-name"><span>${s.number}.</span> <span>${e(s.title)}${s.target ? `<small>Target: ${e(s.target)}</small>` : ''}</span></span>${flags}${chev}</button></h2>`;
     if (!show) return head;
-    return `${head}<div class="of-group" data-stage="${s.number}">${s.mission ? `<button type="button" class="of-mission-open" data-mission="${s.number}" aria-expanded="${V.mission === s.number}">${flag}Your mission</button>` : ''}${ids.map((m) => {
+    return `${head}<div class="of-group" data-stage="${s.number}">${s.mission ? `<button type="button" class="of-mission-open" data-go="/mission-${s.number}"><b>${flag}Your mission</b><span>${e(missionOf(s.mission).at(-1))}</span></button>` : ''}${ids.map((m) => {
       const l = mine(m).look;
       const d = choice(m);
       const isNext = m === next && !l;
@@ -285,6 +292,14 @@ ${s.pick ? `<div class="of-chips of-pick">${s.pick.map((f) => `<button type="but
 <div class="of-row"><button type="button" class="of-btn of-go" data-do="save">${e(s.save_label ?? 'Save my choice')}</button>${next}</div>${choice(n) ? (has(n) ? '' : '<p class="of-quiet">You left this step out. Save a choice any time to bring it back.</p>') : '<button type="button" class="of-lk of-skip" data-do="skip">Not for me, leave this step out</button>'}${note}</section>`;
 }
 
+// What Daniel can see of this page, and what he can't: two short lists side by side.
+function seesView() {
+  const { can, cannot, off } = P.page.sees ?? {};
+  if (!list(can).length) return `<h3 class="of-hd">What Daniel can see</h3><p>${e(P.page.note)}</p>`;
+  const part = (head, items) => `<div><h3 class="of-hd">${head}</h3><ul>${list(items).map((x) => `<li>${e(x)}</li>`).join('')}</ul></div>`;
+  return `<div class="of-sees">${part('What Daniel can see', can)}${part('What Daniel can’t see', cannot)}</div>${off ? `<p>${e(off)}</p>` : ''}`;
+}
+
 function stepView() {
   const n = V.at;
   const s = word(n);
@@ -295,7 +310,7 @@ function stepView() {
   const asked = list(s.start);
   const first = n === all()[0] && !P.me.told;
   return `<section class="of-mid" id="of-mid" data-stage="${stage.number}" aria-label="Step ${n}">
-${first ? `<div class="of-told"><p><b>What Daniel can see</b></p><p>${e(P.page.note)}</p><button type="button" class="of-btn" data-do="told">I’ve read this</button></div>` : ''}
+${first ? `<div class="of-told">${seesView()}<button type="button" class="of-btn" data-do="told">I’ve read this</button></div>` : ''}
 <h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}
 ${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
@@ -341,11 +356,17 @@ ${composer('say', 'Write to your Advisor', 'send', boxes.say[n])}</div></section
 }
 
 // ---- The whole-page views ----
-// Shown once, before anything else.
-const firstView = () => {
-  const [head, ...rest] = String(P.page.mission ?? '').split(': ');
-  return `<section class="of-panel of-one is-open"><div class="of-in"><img class="of-badge" src="/brand/destiny-badge.png" alt=""><h2 class="of-mission">${rest.length ? `<span>${e(head)}:</span> <span>${e(rest.join(': '))}</span>` : e(head)}</h2>${P.page.serve ? `<p class="of-serve"><img src="/brand/destiny-arrow.png" alt=""><span>${lines(P.page.serve)}</span></p>` : ''}<button type="button" class="of-btn of-go" data-do="accept">I accept</button></div></section>`;
-};
+// The mission of the whole Quest comes before anything else, and a stage's mission before its first step. Each is there again
+// whenever the student wants to see it.
+function missionView() {
+  const s = P.stages[V.mission - 1];
+  const [head, words] = missionOf(s ? s.mission : P.page.mission);
+  const due = missionDue(V.mission);
+  const eyebrow = s ? `<p class="of-hd">Stage ${s.number} of ${P.stages.length}: ${e(s.title)}</p>` : '<img class="of-badge" src="/brand/destiny-badge.png" alt="">';
+  const serve = !s && P.page.serve ? `<p class="of-serve"><img src="/brand/destiny-arrow.png" alt=""><span>${lines(P.page.serve)}</span></p>` : '';
+  const go = due ? '<button type="button" class="of-btn of-go" data-do="accept">I accept</button>' : `<button type="button" class="of-btn" data-go="/step-${V.at}">Back to step ${V.at}</button>`;
+  return `<section class="of-panel of-one is-open"${s ? ` data-stage="${s.number}"` : ''}><div class="of-in">${eyebrow}<h2 class="of-mission">${words ? `<span>${e(head)}:</span> <span>${e(words)}</span>` : e(head)}</h2>${serve}<div class="of-row">${go}${s && !due ? '<button type="button" class="of-lk" data-go="/mission">See the mission for the whole Destiny Quest</button>' : ''}</div></div></section>`;
+}
 
 const title = () => (P.page.name_step && has(P.page.name_step) ? said(P.page.name_step) : 'My offering');
 const tools = '<div class="of-row of-tools"><button type="button" class="of-btn" data-do="print">Print</button><button type="button" class="of-btn" data-do="copy">Copy</button></div>';
@@ -365,7 +386,7 @@ function offeringView() {
   const next = done && P.stages[V.stage];
   const again = done && P.page.mission_again === done.number;
   const pause = !done ? '' : `<div class="of-pause"><h3 class="of-hd" data-stage="${done.number}">Stage ${done.number} is finished</h3><div id="of-shorttext">${shortView(done.number)}</div>
-${next ? `<div class="of-next" data-stage="${next.number}"><h3 class="of-hd">${next.mission ? `Your mission in Stage ${next.number}` : `Stage ${next.number}: ${e(next.title)}`}</h3><p>${next.mission ? e(next.mission) : 'This stage isn’t open yet. You’ll find it here as soon as it is.'}</p></div>${next.open ? `<div class="of-row"><button type="button" class="of-btn of-go" data-go="/step-${next.from}">Go on to Stage ${next.number}</button></div>` : ''}` : ''}
+${next ? `<div class="of-next" data-stage="${next.number}"><h3 class="of-hd">Next is Stage ${next.number}: ${e(next.title)}</h3>${next.open ? '' : '<p>This stage isn’t open yet. You’ll find it here as soon as it is.</p>'}</div>${next.open ? `<div class="of-row"><button type="button" class="of-btn of-go" data-go="/step-${next.from}">${next.mission && missionDue(next.number) ? 'See your next mission' : `Go on to Stage ${next.number}`}</button></div>` : ''}` : ''}
 ${again ? `<div class="of-again"><p class="of-again-words">${e(mission())}</p><p>You’ve finished more than half of the steps. Is this still your mission?</p>${V.ownMission ? `<textarea id="of-mine" rows="2" maxlength="600" aria-label="My mission in my own words">${e(P.me.mission === P.page.mission ? '' : P.me.mission)}</textarea>` : ''}<div class="of-row"><button type="button" class="of-btn" data-do="keepmission" aria-pressed="${P.me.mission === P.page.mission}">${P.me.mission === P.page.mission ? '✓ Kept' : 'Keep it'}</button><button type="button" class="of-btn" data-do="ownmission">Say it in my own words</button></div></div>` : ''}</div>`;
   const sets = P.stages.map((s) => {
     const ids = stepsOf(s);
@@ -397,11 +418,6 @@ const messagesView = () => {
   return `<section class="of-panel of-one" id="of-one"><div class="of-in"><div class="of-head"><h2>Messages with Daniel</h2></div>${ids.map((m) => `<div class="of-conv"><h3>Step ${m}. ${e(nameOf(m))}</h3><div>${thread(m)}</div><button type="button" class="of-lk" data-go="/step-${m}" data-daniel="1">Open this step</button></div>`).join('') || '<p class="of-sec">No messages yet. You can write to Daniel from any step.</p>'}</div></section>`;
 };
 
-const missionWindow = () => {
-  const s = P.stages.find((x) => x.number === V.mission);
-  return s ? `<div class="of-window" id="of-window" role="dialog" aria-label="Your mission in Stage ${s.number}" data-stage="${s.number}"><button type="button" class="of-x" data-do="shutmission" aria-label="Close">×</button><h3 class="of-hd">Your mission in Stage ${s.number}</h3><p>${e(s.mission)}</p></div>` : '';
-};
-
 // ---- Drawing ----
 function draw({ top = false, log = false } = {}) {
   if (!root?.isConnected) return;
@@ -409,8 +425,8 @@ function draw({ top = false, log = false } = {}) {
   const field = root.contains(document.activeElement) && document.activeElement.id ? document.activeElement : null;
   const cursor = field && 'selectionStart' in field && field.tagName === 'TEXTAREA' ? [field.id, field.selectionStart, field.selectionEnd] : field ? [field.id] : null;
   const grip = (g, label) => `<div class="of-grip is-${g}" data-grip="${g}" role="separator" aria-orientation="vertical" aria-label="${label}" tabindex="0"></div>`;
-  const view = { first: firstView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
-  root.innerHTML = `${topBar()}${P.offline ? '<p class="of-offline" role="status">You’re offline. You can go on working; what you save goes to Daniel later.</p>' : ''}${view ? view() : `<div id="of-cols" class="of-cols${size.nl ? ' no-left' : ''}${size.nr ? ' no-right' : ''}">${railView()}${grip('l', 'Width of the steps')}${stepView()}${grip('r', 'Width of the Advisor')}${advisorView()}<i class="of-join" id="of-join"></i>${missionWindow()}</div>`}<div class="of-toast" id="of-toast" role="status" hidden></div>`;
+  const view = { mission: missionView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
+  root.innerHTML = `${topBar()}${P.offline ? '<p class="of-offline" role="status">You’re offline. You can go on working; what you save goes to Daniel later.</p>' : ''}${view ? view() : `<div id="of-cols" class="of-cols${size.nl ? ' no-left' : ''}${size.nr ? ' no-right' : ''}">${railView()}${grip('l', 'Width of the steps')}${stepView()}${grip('r', 'Width of the Advisor')}${advisorView()}<i class="of-join" id="of-join"></i></div>`}<div class="of-toast" id="of-toast" role="status" hidden></div>`;
   fit();
   fly();
   if (!top) for (const [id, y] of Object.entries(kept)) if ($(id) && y !== undefined) $(id).scrollTop = y;
@@ -449,15 +465,16 @@ function grow() {
     b.disabled = !busy && !t.value.trim();
   }
 }
-// The columns' widths, never wider than there is room for.
+// The columns' widths, never narrower than their words need nor wider than there is room for.
+function resize(side, px) { size[side] = px / $('cols').clientWidth; fit(); }
 function fit() {
   const cols = $('cols');
   if (!cols) return;
   const w = cols.clientWidth;
-  size.l = Math.max(180, Math.min(size.l, 400));
-  if (!size.nr) size.r = Math.max(260, Math.min(size.r, w - (size.nl ? 0 : size.l) - 330));
-  cols.style.setProperty('--of-l', `${size.l}px`);
-  cols.style.setProperty('--of-r', `${size.r}px`);
+  wide.l = Math.round(Math.max(220, Math.min(size.l * w, 480)));
+  wide.r = Math.round(Math.max(270, Math.min(size.r * w, w - (size.nl ? 0 : wide.l) - 330)));
+  cols.style.setProperty('--of-l', `${wide.l}px`);
+  cols.style.setProperty('--of-r', `${wide.r}px`);
   place();
 }
 // The chosen step on the left runs into the middle: a piece in the same colour bridges the gap between the two columns.
@@ -479,11 +496,6 @@ function place() {
     Object.assign(join.style, { left: `${r.right - x0 - 1}px`, top: `${top - y0}px`, width: `${m.left - r.right + 3}px`, height: `${bottom - top}px` });
     join.dataset.stage = $('mid').dataset.stage;
     box.querySelector('.of-grip.is-l')?.classList.toggle('is-low', Math.abs((top + bottom) / 2 - (b.top + b.height / 2)) < 50);
-  }
-  const k = box.querySelector('.of-mission-open[aria-expanded="true"]')?.getBoundingClientRect();
-  if ($('window') && k) {
-    const narrow = innerWidth <= 720;
-    Object.assign($('window').style, { left: `${narrow ? 8 : c.right - x0 - 26}px`, top: `${(narrow ? k.bottom + 4 : k.top - 14) - y0}px` });
   }
 }
 
@@ -588,7 +600,11 @@ const toChoice = () => { $('choice').closest('.of-box').scrollIntoView({ block: 
 const DO = {
   left() { size.nl = !size.nl; keepSize(); draw(); },
   right() { size.nr = !size.nr; keepSize(); draw(); },
-  async accept() { await about({ accepted: true }); navigate(`${HOME}/step-${all()[0]}`); },
+  async accept() {
+    P.me.missions = [...list(P.me.missions), V.mission];
+    await about({ accepted: V.mission });
+    navigate(V.mission ? `${HOME}/step-${V.at}` : HOME);
+  },
   async told() { await about({ told: true }); draw(); readCharts(V.at); },
   more() { V.more[V.at] = !V.more[V.at]; draw(); if (!V.more[V.at]) $('mid').scrollTop = 0; },
   deeper() { V.deeper[V.at] = !V.deeper[V.at]; draw(); },
@@ -619,7 +635,6 @@ const DO = {
   },
   send: ask,
   stop() { request('POST', `/api/offering/steps/${V.at}/stop`, {}).catch(() => {}); },
-  shutmission() { const was = V.mission; V.mission = null; draw(); root.querySelector(`[data-mission="${was}"]`)?.focus({ preventScroll: true }); },
   print() { window.print(); },
   async copy() {
     const words = `${title()}\n\n${all().filter(choice).map((m) => `${nameOf(m)}: ${said(m)}`).join('\n')}`;
@@ -634,18 +649,9 @@ const DO = {
 
 async function onClick(event) {
   const b = event.target.closest('button');
-  if (V.mission !== null && !b && !event.target.closest('.of-window')) { DO.shutmission(); return; }
   if (!b || !root.contains(b)) return;
   const d = b.dataset;
   const focusOn = (selector) => root.querySelector(selector)?.focus({ preventScroll: true });
-  if (d.mission) {
-    const was = V.mission;
-    V.mission = was === Number(d.mission) ? null : Number(d.mission);
-    draw();
-    focusOn(V.mission === null ? `[data-mission="${d.mission}"]` : '.of-x');
-    return;
-  }
-  if (V.mission !== null && d.do !== 'shutmission') V.mission = null;
   if (d.do) {
     await DO[d.do]();
     if (document.activeElement === document.body) focusOn(`[data-do="${d.do}"]`);
@@ -675,7 +681,6 @@ function onInput({ target: t }) {
   if (t.closest('.of-comp')) grow();
 }
 function onKey(event) {
-  if (event.key === 'Escape' && V.mission !== null) { DO.shutmission(); return; }
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.target.closest('.of-comp textarea')) {
     event.preventDefault();
     const b = event.target.closest('.of-comp').querySelector('.of-send');
@@ -685,8 +690,7 @@ function onKey(event) {
   const g = event.target.dataset?.grip;
   if (!g || !/^Arrow(Left|Right)$/.test(event.key)) return;
   event.preventDefault();
-  size[g] += (event.key === 'ArrowRight' ? 1 : -1) * (g === 'l' ? 1 : -1) * 24;
-  fit();
+  resize(g, wide[g] + (event.key === 'ArrowRight' ? 1 : -1) * (g === 'l' ? 1 : -1) * 24);
   keepSize();
 }
 function onGrip(event) {
@@ -694,10 +698,10 @@ function onGrip(event) {
   if (!g) return;
   event.preventDefault();
   const side = g.dataset.grip;
-  const [x0, w0] = [event.clientX, size[side]];
+  const [x0, w0] = [event.clientX, wide[side]];
   g.setPointerCapture(event.pointerId);
   g.classList.add('is-on');
-  const move = (m) => { size[side] = w0 + (side === 'l' ? 1 : -1) * (m.clientX - x0); fit(); };
+  const move = (m) => resize(side, w0 + (side === 'l' ? 1 : -1) * (m.clientX - x0));
   const up = () => { g.classList.remove('is-on'); g.removeEventListener('pointermove', move); keepSize(); };
   g.addEventListener('pointermove', move);
   g.addEventListener('pointerup', up, { once: true });
@@ -743,18 +747,19 @@ export async function showOffering(sub = '') {
       return;
     }
     take(page);
+    V.at = nextStep() ?? V.at;
   }
   const asked = String(sub ?? '');
   const total = all().length;
   const number = Number(asked.match(/-(\d+)$/)?.[1]);
   V.note = null;
   V.history = false;
-  V.mission = null;
   V.edit = false;
   V.listening = false;
   if (new URLSearchParams(location.search).has('messages')) V.openDaniel = true; // from an alert
   if ((asked === 'messages' || V.openDaniel) && root.childElementCount > 1) try { take(await request('GET', '/api/offering')); } catch { /* what is here */ }
-  if (!P.me.accepted) V.view = 'first';
+  const again = asked.match(/^mission(?:-(\d+))?$/); // a mission opened again
+  if (missionDue(0) || (again && (!again[1] || P.stages[number - 1]?.mission))) { V.view = 'mission'; V.mission = missionDue(0) ? 0 : Number(again[1] ?? 0); }
   else if (asked === 'offering' || asked === 'messages') V.view = asked;
   else if (asked === 'finished' && count() === total) V.view = 'finished';
   else if (/^stage-/.test(asked) && P.stages[number - 1] && stepsOf(P.stages[number - 1]).every(choice)) { V.view = 'stage'; V.stage = number; }
@@ -763,13 +768,14 @@ export async function showOffering(sub = '') {
     const want = /^step-/.test(asked) && all().includes(number) ? number : goOn;
     const n = stageOf(want).open ? want : goOn;
     const was = stageOf(V.at);
-    V.view = 'step';
+    V.view = missionDue(stageOf(n).number) ? 'mission' : 'step';
+    V.mission = stageOf(n).number;
     if (stageOf(n) !== was) V.fold[was.number] = false;
     V.at = n;
     V.fold[stageOf(n).number] = true;
     V.daniel = Boolean(V.openDaniel);
     if (V.openDaniel) size.nr = false;
-    V.openDaniel = false;
+    if (V.view === 'step') V.openDaniel = false;
     if (`${HOME}/step-${n}` !== location.pathname) history.replaceState(null, '', `${HOME}/step-${n}`);
   }
   short.problem = '';
