@@ -11,6 +11,7 @@
 //   "what did I write about X"   search_notes, read_note, then quotes it with a link
 //   "add a task: X [on DAY]"     add_task
 //   "journal: X"                 append_to_journal
+//   "make the note X: words"     add_note
 //   "who should I reconnect with"  reconnect_list
 //   "log a call with NAME: X"    log_interaction (call, meeting, coffee or message)
 //   "tidy the note X"            search_notes, then propose_note_edit (tidied text)
@@ -154,6 +155,7 @@ const made = /make a file (\S+)/i.exec(prompt);
 const about = /what did I write about (?:the )?(.+?)\??$/im.exec(prompt);
 const task = /add a task:\s*(.+?)(?: on (\d{4}-\d{2}-\d{2}))?\.?$/im.exec(prompt);
 const journal = /^journal:\s*(.+)$/im.exec(prompt);
+const newNote = /^make the note ([^:]+): (.+)$/im.exec(prompt);
 const reconnect = /who should I reconnect with/i.test(prompt);
 const logged = /log an? (call|meeting|coffee|message) with ([^:]+):\s*(.+?)\.?$/im.exec(prompt);
 const tidyNote = /tidy the note (.+?)\.?$/im.exec(prompt);
@@ -188,6 +190,9 @@ if (/plan my week with me/i.test(prompt)) {
   const highlight = day.highlight ? (day.tasks.find((t) => t.text === day.highlight)?.done ? 'done' : 'not_done') : '';
   await tool('propose_close_day', { line: `Did ${done} of ${day.tasks.length}${day.highlight ? `, Highlight ${highlight === 'done' ? 'done' : 'not done'}` : ''}.`, highlight });
   answer = 'I suggested a line for the day: it is saved only when you approve the card.';
+} else if (newNote) {
+  const got = await tool('add_note', { title: newNote[1], body: newNote[2] });
+  answer = got.already_there ? `That note is there already: ${got.already_there.title}` : `The note waits on the card: ${newNote[2]}`;
 } else if (readFile) {
   if (await mayI('Read', { file_path: readFile[1] })) {
     out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'toolu_read', name: 'Read', input: { file_path: readFile[1] } }] } });

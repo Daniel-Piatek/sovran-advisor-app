@@ -87,7 +87,7 @@ export function cardNode(card, changed) {
   const adds = ['add_task', 'add_note', 'append_to_journal', 'close_day', 'log_interaction', 'board_draw', 'calendar_propose'].includes(card.kind);
   const states = {
     done: '', proposed: 'Waiting for you', applied: card.kind === 'mail_send' ? 'Sent, with ten seconds to undo' : step ? 'Allowed' : adds ? 'Approved' : 'Applied',
-    dismissed: step ? 'Not allowed' : adds ? 'Not now' : 'Dismissed', undone: 'Taken back', refused: 'Never allowed',
+    dismissed: step ? 'Not allowed' : adds ? (card.kind === 'add_note' && card.reason) || 'Not now' : 'Dismissed', // a note's reason: a newer version took its place undone: 'Taken back', refused: 'Never allowed',
   };
   // An approval card: Approve / Not now for what it would add, Allow once / No for a step
   // of its own, Apply / Dismiss for a change.
@@ -560,6 +560,11 @@ export async function showAssistant(id) {
     };
     try {
       await streamAnswer(conversation.id, { text, ...(context ? { context } : {}), ...(pages.length ? { pages } : {}) }, answer, (event) => {
+        // A newer version of a note took the place of one that still asked, under an earlier answer: its buttons go at once.
+        if (event?.type === 'card_was') {
+          for (const m of conversation.messages) for (const c of m.cards ?? []) if (c.id === event.card.id) Object.assign(c, event.card);
+          if (!left) { drawThread(); node = thread.lastElementChild; }
+        }
         if (event) onEvent(event, answer); else if (!left) redraw();
       });
     } catch (err) {

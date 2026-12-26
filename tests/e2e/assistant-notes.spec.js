@@ -172,3 +172,32 @@ test('save and share stand apart from a group of journal sources', async ({ page
   await checkOutlines();
   await answer.screenshot({ path: info.outputPath('reply-actions-dark.png') });
 });
+
+test('a corrected note leaves one Approve button: the one before says there is a newer version (26 Dec 2026)', async ({ page, app }) => {
+  await page.goto(`${app.url}/assistant`);
+  const first = await ask(page, 'make the note My Timeline: Left in 1989');
+  await expect(first.getByRole('button', { name: 'Approve' })).toBeVisible();
+  const second = await ask(page, 'make the note My Timeline: Left in 1988');
+  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(1);
+  await expect(page.locator('.action-card').first()).toContainText('There is a newer version below');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.locator('.action-card').last()).toContainText('Approved');
+  const notes = await fetch(`${app.url}/api/notes`).then((r) => r.json());
+  expect(notes.map((n) => n.title)).toEqual(['My Timeline']);
+});
+
+test('a corrected note leaves one Approve button in the answer beside the page too', async ({ page, app }) => {
+  const box = page.getByRole('textbox', { name: 'Ask your Advisor' });
+  const panel = page.locator('.ask-panel');
+  await page.goto(`${app.url}/journal`);
+  await box.fill('make the note My Timeline: Left in 1989');
+  await box.press('Enter');
+  await expect(panel.getByRole('button', { name: 'Approve' })).toBeVisible();
+  await expect(panel.locator('.chat-bubble').last()).toHaveAttribute('data-state', 'done');
+  await panel.getByRole('textbox').fill('make the note My Timeline: Left in 1988');
+  await panel.getByRole('textbox').press('Enter');
+  await expect(panel.locator('.action-card').first()).toContainText('There is a newer version below');
+  await expect(panel.getByRole('button', { name: 'Approve' })).toHaveCount(1);
+});
