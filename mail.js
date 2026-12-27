@@ -263,7 +263,7 @@ export function mailOverview(db, { account = '' } = {}) {
     WHERE i.deleted_at IS NULL ${account ? 'AND i.account_id = ?' : ''} ORDER BY i.created_at DESC, i.rowid DESC LIMIT 20`).all(...args).map(importOf);
   const attached = db.prepare(`SELECT count(*) AS links, count(DISTINCT json_extract(j.value, '$.sha256')) AS files FROM mail_messages m, json_each(m.attachment_files) j
     WHERE m.deleted_at IS NULL ${where}`).get(...args);
-  const accounts = db.prepare(`SELECT a.id, a.email, a.google_account_id, (SELECT count(*) FROM mail_messages m WHERE m.account_id = a.id AND m.deleted_at IS NULL) AS messages
+  const accounts = db.prepare(`SELECT a.id, a.email, a.addresses, a.google_account_id, (SELECT count(*) FROM mail_messages m WHERE m.account_id = a.id AND m.deleted_at IS NULL) AS messages
     FROM mail_accounts a WHERE a.deleted_at IS NULL ORDER BY a.created_at, a.rowid`).all();
   return { messages, threads, labels, imports, accounts, attachments: { links: attached.links, files: attached.files } };
 }

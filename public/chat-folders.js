@@ -4,10 +4,11 @@
 // same way, or with its ••• menu (New chat here, New folder inside, Rename, Move up, Move down, Move to…, Delete
 // folder, Link to…). A folder can be linked to people, companies, notes and My Life items (D, 14 Dec 2026): a small
 // link mark with the count on its row opens them in a pop-up (a single chat too: Link to… above it), and each linked page lists it under Advisor chats (advisorChatsSection). Deleting a folder moves what it held up one level and can be undone. The search box finds a chat by its
-// name in any folder. Which folders are open is kept in this browser.
+// name or by a tag it carries, in any folder; Tags, inside that box, shows only the chats with the tags picked (2026-12-27). Which folders are open is kept in this browser.
 
 import { el, icon, request, undoBar } from './ui.js';
 import { moreMenu } from './group.js';
+import { tagFilter, tagChip, tagsOn } from './tags.js';
 
 export const MAX_DEPTH = 3;
 const OPEN_KEY = 'advisor.folders.open';
@@ -60,10 +61,11 @@ export function chatTree({ getCurrent, changed, problem, undoPlace }) {
   const open = readOpen();
   let query = '';
   let editing = false; // a name is being typed: the tree is not drawn over the box
-  const search = el('input', { type: 'search', class: 'chat-search', placeholder: 'Find a chat', 'aria-label': 'Find a chat' });
+  const search = el('input', { type: 'search', class: 'chat-search', placeholder: tagsOn() ? 'Find a chat or a tag' : 'Find a chat', 'aria-label': 'Find a chat' });
+  const byTag = tagFilter('chat', () => paint());
   search.addEventListener('input', () => { query = search.value.trim().toLowerCase(); paint(); });
   let box = null; // the list's element, given by draw
-  let head = null;
+  let top = null; // the Folders title: a new folder's name box opens under it
 
   const byId = (id) => folders.find((f) => f.id === id) ?? null;
   const sisters = (parentId) => folders.filter((f) => f.parent_id === parentId);
@@ -201,7 +203,8 @@ export function chatTree({ getCurrent, changed, problem, undoPlace }) {
         if (withChat) { await folderApi.moveChat(withChat, made.id); open.add(made.id); keepOpen(open); }
       }),
     }));
-    const after = parentId ? box.querySelector(`.chat-folder[data-id="${parentId}"]`) : head;
+    const after = parentId ? box.querySelector(`.chat-folder[data-id="${parentId}"]`) : top;
+    box.querySelector('.chat-folders-none')?.remove();
     after.after(row);
   }
 
@@ -264,12 +267,15 @@ export function chatTree({ getCurrent, changed, problem, undoPlace }) {
   }
 
   // ---- Drawing ----
+  const hasTags = (c, ids) => ids.every((id) => (c.tags ?? []).some((t) => t.id === id));
+  const fits = (c) => (c.title || 'New chat').toLowerCase().includes(query) || (c.tags ?? []).some((t) => t.name.toLowerCase().includes(query.replace(/^#/, '') || ' '));
   function chatRow(c, depth, withPath = false) {
     const current = getCurrent();
     const row = el('a', {
       class: 'chat-list-item', href: `/assistant/${c.id}`, style: indent(depth), ...(c.id === current?.id ? { 'aria-current': 'page' } : {}),
     }, el('span', { class: 'chat-list-name' }, c.title || 'New chat'),
     ...(withPath && c.chat_folder_id ? [el('span', { class: 'chat-list-path' }, icon('folder'), pathOf(c.chat_folder_id))] : []),
+    ...(withPath && c.tags?.length ? [el('span', { class: 'chat-list-tags' }, ...c.tags.map((t) => tagChip(t, { link: false })))] : []),
     ...(c.links?.length ? [linksButton({ chat: c })] : []));
     dragFrom(row, 'text/x-chat', c.id);
     return row;
@@ -348,25 +354,29 @@ export function chatTree({ getCurrent, changed, problem, undoPlace }) {
   function paint() {
     if (!box || editing) return;
     const nodes = [];
-    if (query) {
-      const found = chats.filter((c) => (c.title || 'New chat').toLowerCase().includes(query));
-      nodes.push(...(found.length ? found.map((c) => chatRow(c, 0, true)) : [el('p', { class: 'plan-empty' }, 'No chat by that name.')]));
-    } else if (!folders.length) {
-      nodes.push(...(chats.length ? chats.map((c) => chatRow(c, 0)) : [el('p', { class: 'plan-empty' }, 'No chats yet.')]));
+    const picked = byTag.picked();
+    if (query || picked.length) {
+      const found = chats.filter((c) => fits(c) && hasTags(c, picked));
+      const none = picked.length ? 'No chat with these tags.' : tagsOn() ? 'No chat with that name or tag.' : 'No chat by that name.';
+      nodes.push(...(found.length ? found.map((c) => chatRow(c, 0, true)) : [el('p', { class: 'plan-empty' }, none)]));
     } else {
-      nodes.push(...branch(null, 0));
+      // Two parts, each under a title in the section's gold (2026-12-27, the owner's wish): Folders, with + New beside the
+      // title, then the chats in none. Before the first folder that second part is simply Chats.
+      top = el('div', { class: 'chat-list-head' }, el('h2', { class: 'chat-list-title' }, 'Folders'), newFolderButton());
       const loose = chats.filter((c) => !c.chat_folder_id);
-      const top = el('h3', { class: 'chat-loose-title' }, 'Not in a folder');
-      dropOn(top, null);
-      nodes.push(top, ...(loose.length ? loose.map((c) => chatRow(c, 0)) : [el('p', { class: 'plan-empty chat-loose-empty' }, 'Drag a chat here to take it out of its folder.')]));
+      const title = el('h2', { class: 'chat-list-title chat-loose-title' }, folders.length ? 'Not in a folder' : 'Chats');
+      if (folders.length) dropOn(title, null);
+      const none = folders.length && chats.length ? 'Drag a chat here to take it out of its folder.' : 'No chats yet.';
+      nodes.push(top, ...(folders.length ? branch(null, 0) : [el('p', { class: 'plan-empty chat-loose-empty chat-folders-none' }, 'No folders yet.')]),
+        title, ...(loose.length ? loose.map((c) => chatRow(c, 0)) : [el('p', { class: 'plan-empty chat-loose-empty' }, none)]));
     }
-    box.replaceChildren(head, el('div', { class: 'chat-search-row' }, search, newFolderButton()), ...nodes);
+    // Tags stands inside the search box, at its right end: one box to find a chat with, by name or by tag.
+    box.replaceChildren(el('div', { class: `chat-search-row${tagsOn() ? ' has-tags' : ''}` }, search, byTag.element), ...nodes);
   }
 
-  // list: the Chats column; headNode: its head (title and buttons); all: every chat (with chat_folder_id).
-  async function draw(list, headNode, all) {
+  // list: the column of chats; all: every chat (with chat_folder_id).
+  async function draw(list, all) {
     box = list;
-    head = headNode;
     chats = all;
     try { folders = await folderApi.list(); } catch { folders = []; }
     // The chat open now shows: the folders above it open.
@@ -376,7 +386,7 @@ export function chatTree({ getCurrent, changed, problem, undoPlace }) {
     paint();
   }
 
-  function newFolderButton() { return el('button', { type: 'button', class: 'button button-quiet', 'aria-label': 'New folder', onclick: () => newFolder(null) }, icon('plus'), 'Folder'); }
+  function newFolderButton() { return el('button', { type: 'button', class: 'button button-quiet', 'aria-label': 'New folder', onclick: () => newFolder(null) }, icon('plus'), 'New'); }
 
   return { draw, moveButton, chatLinkControls, pathOf: (id) => pathOf(id), isEditing: () => editing, hasFolder: (id) => Boolean(byId(id)) };
 }

@@ -154,9 +154,7 @@ test('save and share stand apart from a group of journal sources', async ({ page
     const background = await tokenColor('--color-bg');
     const crimson = await tokenColor('--color-accent');
     await expect(save).toHaveCSS('color', crimson);
-    const inboxIcon = save.locator('svg.kind-disc');
-    await expect(inboxIcon.locator('circle')).toHaveCSS('fill', crimson);
-    await expect(inboxIcon.locator('g').first()).toHaveCSS('stroke', await tokenColor('--kind-people-ink'));
+    await expect(save.locator('.icon')).toHaveCSS('color', crimson);
     const violet = await share.evaluate((button) => getComputedStyle(button).color);
     await expect(save).not.toHaveCSS('color', violet);
     for (const button of [save, share]) {

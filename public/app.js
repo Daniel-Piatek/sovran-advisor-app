@@ -21,6 +21,7 @@
 //   /mail/import        import a Takeout .mbox, fill from Gmail, Live with Gmail  (public/mail.js)
 //   /welcome            the first screen of a new install  (public/welcome.js)
 //   /reports, /reports/:report   your own Sovran reports, every one or one to read  (public/reports.js, module reports)
+//   /quests                  Your Quests: a box for each place                (public/quests.js)
 //   /destiny-quest, /destiny-quest/step-<n>   Your Offering Unfolds: the 33 steps, and My offering, messages  (public/offering.js, module offering)
 //   /group, /group/announcements, /group/circle   Group Circle: your Quest group's space  (public/group.js, module group)
 //   /help, /help/:id    Help: Tell Daniel and his replies, then the help pages (modules tell, help), or one page  (public/help.js)
@@ -52,6 +53,7 @@ import { showTour } from './tour.js';
 import { showReports } from './reports.js';
 import { showGroup } from './group.js';
 import { showQuest } from './quest.js';
+import { showQuests } from './quests.js';
 import { showOffering } from './offering.js';
 import { showToldDaniel } from './told-daniel.js'; // the first address of What you told Daniel, now on Help (2026-11-24)
 import { showHelp } from './help.js'; // the "?" after every title, while Help pages is on
@@ -81,6 +83,7 @@ startRouter([
   { path: /^\/tour$/, show: showTour },
   { path: /^\/reports(?:\/([a-z0-9-]+))?$/, show: showReports },
   { path: /^\/group(?:\/(announcements|circle|flags|people))?$/, show: showGroup }, // flags, people: the guide's (APP Daniel)
+  { path: /^\/quests$/, show: showQuests },
   { path: /^\/quest(?:\/(week-\d+(?:\/(?:transcript|lessons|daily|homework|homework\/\d+\/how|lesson\/[\w.:-]+|how\/[\w.:-]+))?|calls(?:\/week-\d+)?))?$/, show: showQuest },
   { path: /^\/destiny-quest(?:\/(step-\d+|stage-\d+|mission(?:-\d+)?|offering|messages|finished))?$/, show: showOffering },
   { path: /^\/told-daniel$/, show: showToldDaniel },

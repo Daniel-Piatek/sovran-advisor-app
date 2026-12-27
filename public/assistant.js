@@ -19,6 +19,7 @@ import { startGroupDraft } from './group.js';
 import { tellDanielButton } from './tell-daniel.js';
 import { moduleOn } from './modules.js';
 import { chatTree } from './chat-folders.js';
+import { tagRow } from './tags.js';
 import { dueLabel } from './due.js';
 import { firstWordWords } from './spoken.js';
 import { callControls } from './call.js';
@@ -87,7 +88,8 @@ export function cardNode(card, changed) {
   const adds = ['add_task', 'add_note', 'append_to_journal', 'close_day', 'log_interaction', 'board_draw', 'calendar_propose'].includes(card.kind);
   const states = {
     done: '', proposed: 'Waiting for you', applied: card.kind === 'mail_send' ? 'Sent, with ten seconds to undo' : step ? 'Allowed' : adds ? 'Approved' : 'Applied',
-    dismissed: step ? 'Not allowed' : adds ? (card.kind === 'add_note' && card.reason) || 'Not now' : 'Dismissed', // a note's reason: a newer version took its place undone: 'Taken back', refused: 'Never allowed',
+    dismissed: step ? 'Not allowed' : adds ? (card.kind === 'add_note' && card.reason) || 'Not now' : 'Dismissed', // a note's reason: a newer version took its place
+    undone: 'Taken back', refused: 'Never allowed',
   };
   // An approval card: Approve / Not now for what it would add, Allow once / No for a step
   // of its own, Apply / Dismiss for a change.
@@ -179,8 +181,8 @@ function keepButtons(message, body, question = '') {
   const done = (text, href) => result.replaceChildren(text, ...(href ? [' ', el('a', { href }, 'Open')] : []));
   const inbox = el('button', { type: 'button', class: 'button save-chat-to-inbox', title: 'Send this reply (or the part you selected) to the Inbox', onclick: async () => {
     const { text } = keepOf(message, body);
-    try { await request('POST', '/api/captures', { body: text, world: 'inner' }); done('Sent to the Inbox.', '/inbox'); } catch (err) { done(`Couldn't send: ${err.message}`); }
-  } }, icon('inbox_disc'), 'Send to Inbox');
+    try { await request('POST', '/api/captures', { body: text, world: 'inner', chat_id: message.conversation_id }); done('Sent to the Inbox.', '/inbox'); } catch (err) { done(`Couldn't send: ${err.message}`); }
+  } }, icon('inbox'), 'Send to Inbox');
   // Share to Group Circle (2026-11-19, the owner's wish): the reply (or the part you selected), to check before posting.
   const share = moduleOn('group') ? el('button', { type: 'button', class: 'button share-to-group', title: 'Share this reply (or the part you selected) with your group',
     onclick: () => startGroupDraft(keepOf(message, body).text, 'Sovran Advisor') }, icon('group'), 'Share to Group Circle') : null;
@@ -281,13 +283,21 @@ export async function showAssistant(id) {
 
   const list = el('nav', { class: 'chat-list', 'aria-label': 'Your chats' });
   const thread = el('div', { class: 'chat-thread', role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversation' });
-  const input = el('textarea', { class: 'chat-input', 'aria-label': 'Message', rows: 2, placeholder: 'Ask Sovran Advisor', maxlength: 20000 });
+  // The end of the conversation stays in view when the room for it changes (the lines above it are drawn a moment later),
+  // unless you have scrolled up to read.
+  let atEnd = true;
+  thread.addEventListener('scroll', () => { atEnd = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 40; });
+  const roomChanged = new ResizeObserver(() => { if (atEnd) thread.scrollTop = thread.scrollHeight; });
+  roomChanged.observe(thread);
+  onLeave(() => roomChanged.disconnect());
+  const input = el('textarea', { class: 'chat-input', 'aria-label': 'Message', rows: 5, placeholder: 'Ask Sovran Advisor', maxlength: 20000 });
   const pageBox = pageField(input); // [[ finds your own pages (public/chat-pages.js)
   onLeave(() => pageBox.menu.remove());
   const sendButton = el('button', { type: 'button', class: 'button chat-send', onclick: () => send(input.value) }, 'Send');
   const stopButton = el('button', { type: 'button', class: 'button chat-stop', hidden: true, onclick: () => stop() }, 'Stop');
   const problem = el('p', { class: 'capture-problem', role: 'alert' });
-  // Model and effort (module ai-pick, ai-pick.js): two choices above the box to ask in, kept for each chat.
+  // Model and effort (module ai-pick, ai-pick.js): two choices at the top of the chat, beside Wide view (2026-12-27, the owner's
+  // wish: everything a line higher), kept for each chat.
   // Shown while the module is on; the choices are those of the AI that answers now (Claude or ChatGPT).
   const modelBox = el('select', { class: 'chat-pick-select', 'aria-label': 'Model' });
   const effortBox = el('select', { class: 'chat-pick-select', 'aria-label': 'Effort' });
@@ -316,13 +326,17 @@ export async function showAssistant(id) {
   effortBox.addEventListener('change', savePick);
   const undoPlace = el('div', {});
   const where = el('div', { class: 'chat-where', hidden: true }); // the folder the open chat is in, Move to… and Link to… (drawWhere)
+  const tagsPlace = el('div', { class: 'chat-tags', hidden: true }); // the open chat's tags (2026-12-27, the owner's wish; drawTags)
+  let tagsOf = null; // the chat whose tags are drawn there
   // Wide view (2026-11-11, the owner's wish): the conversation in a large window over the page, its size
   // dragged at the corner, closed with the button, Esc or a click beside it. Remembered on this computer.
   const wideButton = el('button', { type: 'button', class: 'button button-quiet chat-wide-toggle', 'aria-pressed': 'false', onclick: () => setWide(!wide) });
   const backdrop = el('div', { class: 'chat-backdrop', hidden: true, onclick: () => setWide(false) });
   let wide = false;
   const title = el('h1', { class: 'top-bar-title' }, 'Sovran Advisor');
+  // What belongs to the open chat, on one line under the top one: where it is kept, Move to…, Link to…, Rename, Delete, its tags.
   const actions = el('span', { class: 'chat-actions' });
+  const ofChat = el('div', { class: 'chat-of', hidden: true }, where, actions, tagsPlace);
   // New chat is the page's one red button, beside the title as on every section's page (2026-11-10, the owner's wish).
   const newChat = el('a', { class: 'button button-primary page-add', href: '/assistant' }, icon('plus'), 'New chat');
   // A voice call with Sovran Advisor (advanced/voice/3-7, public/call.js): a thin front over this chat.
@@ -353,9 +367,8 @@ export async function showAssistant(id) {
     el('div', { class: 'chat-layout' },
       list,
       backdrop,
-      el('section', { class: 'chat-pane', 'aria-label': 'Chat' }, el('div', { class: 'chat-pane-bar' }, where, wideButton), thread,
+      el('section', { class: 'chat-pane', 'aria-label': 'Chat' }, el('div', { class: 'chat-pane-bar' }, pickRow, wideButton), ofChat, thread,
         call.widget,
-        pickRow,
         el('div', { class: 'chat-composer' }, input, el('span', { class: 'chat-buttons' }, call.button, stopButton, sendButton)), problem)),
     undoPlace,
   );
@@ -406,9 +419,9 @@ export async function showAssistant(id) {
     let chats = [];
     try { chats = await assistantApi.list(); } catch { return; }
     if (renaming || tree.isEditing()) return;
-    const head = el('div', { class: 'chat-list-head' }, el('h2', { class: 'chat-list-title' }, 'Chats'), actions);
-    await tree.draw(list, head, chats);
+    await tree.draw(list, chats);
     drawWhere();
+    drawTags();
     showPicked(list);
   }
   // Where the chat open now is kept, above it: "In Clients › 2026" (a new chat from New chat here: the folder it goes into).
@@ -418,9 +431,19 @@ export async function showAssistant(id) {
     const path = folderId ? tree.pathOf(folderId) : '';
     const movable = Boolean(conversation?.messages?.length);
     where.hidden = !path && !movable;
+    ofChat.hidden = where.hidden;
     where.replaceChildren(
       ...(path ? [icon('folder'), el('span', {}, conversation ? 'In ' : 'New chat in '), el('b', {}, path)] : movable ? [el('span', {}, 'Not in a folder')] : []),
       ...(movable ? [tree.moveButton(conversation), ...tree.chatLinkControls(conversation)] : []));
+  }
+
+  // The tags of the open chat, on that line too, with + Tag. What Sovran Advisor saves for you from it carries them (tags.js).
+  function drawTags() {
+    const id = conversation?.messages?.length ? conversation.id : null;
+    if (id === tagsOf) return;
+    tagsOf = id;
+    tagsPlace.hidden = !id;
+    tagsPlace.replaceChildren(...(id ? [tagRow('chat', id, { onChange: () => { void drawList(); } }).element] : []));
   }
 
   function drawThread() {

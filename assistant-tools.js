@@ -26,6 +26,7 @@ import { searchEntries, getEntry, createEntry, deleteEntry, localDay, entriesBet
 import { listPeople, listCompanies, getPerson, getCompany } from './people.js';
 import { getLifeItem, lifeSummary, lifeChains, kindName } from './life.js';
 import { waitingCaptures } from './captures.js';
+import { carryChatTags } from './tags.js';
 import { listTasks, createTask, changeTask, getTask, deleteTask, checkTaskInput } from './tasks.js';
 import { moduleOn } from './modules.js';
 import { findDocs } from './docs.js';
@@ -617,6 +618,7 @@ export function runTool(db, name, args = {}, run = {}) {
       return text({ waiting: card.id, note: 'Not added yet: it waits for the owner’s approval on a card. Say so.' });
     }
     const task = createTask(db, { ...input, origin: 'assistant' });
+    carryChatTags(db, run.conversationId, 'task', task.id);
     const card = addAction(db, run, { kind: 'add_task', state: 'done', target_id: task.id, title: task.text, after: { due: task.due } });
     return text({ added: { id: task.id, text: task.text, due: task.due || 'no date' }, card: card.id });
   }
@@ -707,6 +709,7 @@ export function runTool(db, name, args = {}, run = {}) {
       return text({ waiting: card.id, note: 'Not added yet: it waits for the owner’s approval on a card. Say so.' });
     }
     const task = createTask(db, { ...input, origin: 'assistant' });
+    carryChatTags(db, run.conversationId, 'task', task.id);
     const card = addAction(db, run, { kind: 'add_task', state: 'done', target_id: task.id, title: task.text, after: { due: task.due } });
     return text({ added: { id: task.id, text: task.text, due: task.due || 'no date' }, linked_to: thread.subject, card: card.id });
   }
@@ -728,6 +731,7 @@ export function runTool(db, name, args = {}, run = {}) {
       return text({ waiting: card.id, note: 'Not added yet: it waits for the owner’s approval on a card. Say so.' });
     }
     const note = createNote(db, { ...after, origin: 'assistant' });
+    carryChatTags(db, run.conversationId, 'note', note.id);
     addAction(db, run, { kind: 'add_note', state: 'done', target_id: note.id, title: after.title, after });
     return text({ added: { id: note.id, path: PATHS.note(note.id) } });
   }
@@ -742,6 +746,7 @@ export function runTool(db, name, args = {}, run = {}) {
       return text({ waiting: card.id, note: 'Not written yet: it waits for the owner’s approval on a card. Say so.' });
     }
     const entry = createEntry(db, { ...after, origin: 'assistant' });
+    carryChatTags(db, run.conversationId, 'entry', entry.id);
     addAction(db, run, { kind: 'append_to_journal', state: 'done', target_id: entry.id, title, after: { day: entry.day } });
     return text({ written: { id: entry.id, day: entry.day, path: PATHS.entry(entry.id) } });
   }
@@ -780,6 +785,7 @@ export function applyAction(db, id, { always = false } = {}) {
   if (!card) return null;
   if (card.state !== 'proposed') throw fail(409, 'That card was already decided.');
   const made = (targetId) => db.prepare('UPDATE assistant_actions SET target_id = ? WHERE id = ?').run(targetId, id);
+  const tagged = (kind, item) => { made(item.id); carryChatTags(db, card.conversation_id, kind, item.id); }; // with the tags of its chat
   if (card.kind === 'step') {
     const resolve = waits.get(id);
     if (!resolve) throw fail(409, 'That step is no longer waiting.');
@@ -815,11 +821,11 @@ export function applyAction(db, id, { always = false } = {}) {
     made(row.id);
     return setState(db, id, 'applied');
   }
-  if (card.kind === 'add_task') made(createTask(db, { ...card.after, origin: 'assistant' }).id);
-  else if (card.kind === 'add_note') made(createNote(db, { ...card.after, origin: 'assistant' }).id);
+  if (card.kind === 'add_task') tagged('task', createTask(db, { ...card.after, origin: 'assistant' }));
+  else if (card.kind === 'add_note') tagged('note', createNote(db, { ...card.after, origin: 'assistant' }));
   else if (card.kind === 'board_draw') { drawPlan(db, card.after, card.id); made(card.id); }
   else if (card.kind === 'calendar_propose') made(applyProposal(db, card.after));
-  else if (card.kind === 'append_to_journal') made(createEntry(db, { ...card.after, origin: 'assistant' }).id);
+  else if (card.kind === 'append_to_journal') tagged('entry', createEntry(db, { ...card.after, origin: 'assistant' }));
   else if (card.kind === 'log_interaction') made(logInteraction(db, { ...card.after, origin: 'assistant' }).id);
   else if (card.kind === 'edit_note') {
     const note = getNote(db, card.target_id);

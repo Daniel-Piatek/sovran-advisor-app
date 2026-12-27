@@ -31,7 +31,7 @@ import { findWrapping } from '/vendor/prosemirror-transform/dist/index.js';
 import markdownit from '/vendor/markdown-it/index.mjs';
 import { slashMenu } from './slash-menu.js';
 import { formatBar, openPalette } from './format-bar.js';
-import { COLOURS, markdownSpans } from './markdown-spans.js';
+import { FONTS, SIZES, isColour, isExact, markdownSpans } from './markdown-spans.js';
 import { linkMenu } from './link-menu.js';
 import { api, icon, request } from './ui.js';
 import { askAboutFile, canReadWords, readingLine } from './file-choice.js';
@@ -40,6 +40,8 @@ import { parseDue, dueLabel } from './due.js';
 // The kinds of thing a note's text can hold: Markdown's, plus a file card. A file card
 // is a kept file that isn't a picture (a PDF, a zip…), shown as a card with its name,
 // size and Open. In the Markdown it is a link to the file on a line of its own.
+// One of the twelve colours by its name, or an exact one (tokens.css, .fc-own and .hl-own: lighter on the dark theme, so it can be read).
+const inColour = (kind, name) => (isExact(name) ? { class: `${kind}-own`, style: `--own: #${name}` } : { class: `${kind}-${name}` });
 const isFileHref = (href) => /^\/files\/[0-9a-f]{64}$/.test(href ?? '');
 
 // A link to another page of the app (pkm/1): a note, a journal entry or a journal day.
@@ -150,13 +152,23 @@ export const schema = new Schema({
     .addBefore('code', 'strike', { parseDOM: [{ tag: 's' }, { tag: 'del' }, { tag: 'strike' }], toDOM: () => ['s', 0] })
     .addBefore('code', 'colour', {
       attrs: { name: {} },
-      parseDOM: [{ tag: 'span[data-colour]', getAttrs: (dom) => (COLOURS.includes(dom.dataset.colour) ? { name: dom.dataset.colour } : false) }],
-      toDOM: (mark) => ['span', { class: `fc-${mark.attrs.name}`, 'data-colour': mark.attrs.name }, 0],
+      parseDOM: [{ tag: 'span[data-colour]', getAttrs: (dom) => (isColour(dom.dataset.colour) ? { name: dom.dataset.colour } : false) }],
+      toDOM: (mark) => ['span', { ...inColour('fc', mark.attrs.name), 'data-colour': mark.attrs.name }, 0],
+    })
+    .addBefore('code', 'font', {
+      attrs: { name: {} },
+      parseDOM: [{ tag: 'span[data-font]', getAttrs: (dom) => (Object.hasOwn(FONTS, dom.dataset.font) ? { name: dom.dataset.font } : false) }],
+      toDOM: (mark) => ['span', { style: `font-family: ${FONTS[mark.attrs.name]}`, 'data-font': mark.attrs.name }, 0],
+    })
+    .addBefore('code', 'size', {
+      attrs: { name: {} },
+      parseDOM: [{ tag: 'span[data-size]', getAttrs: (dom) => (Object.hasOwn(SIZES, dom.dataset.size) ? { name: dom.dataset.size } : false) }],
+      toDOM: (mark) => ['span', { style: `font-size: ${SIZES[mark.attrs.name]}`, 'data-size': mark.attrs.name }, 0],
     })
     .addBefore('code', 'highlight', {
       attrs: { name: {} },
-      parseDOM: [{ tag: 'mark[data-highlight]', getAttrs: (dom) => (COLOURS.includes(dom.dataset.highlight) ? { name: dom.dataset.highlight } : false) }],
-      toDOM: (mark) => ['mark', { class: `hl-${mark.attrs.name}`, 'data-highlight': mark.attrs.name }, 0],
+      parseDOM: [{ tag: 'mark[data-highlight]', getAttrs: (dom) => (isColour(dom.dataset.highlight) ? { name: dom.dataset.highlight } : false) }],
+      toDOM: (mark) => ['mark', { ...inColour('hl', mark.attrs.name), 'data-highlight': mark.attrs.name }, 0],
     }),
 });
 
@@ -173,6 +185,8 @@ const parser = new MarkdownParser(schema, markdownReader(), {
   underline: { mark: 'underline' },
   colour: { mark: 'colour', getAttrs: colourAttrs },
   highlight: { mark: 'highlight', getAttrs: colourAttrs },
+  font: { mark: 'font', getAttrs: colourAttrs },
+  size: { mark: 'size', getAttrs: colourAttrs },
 });
 
 // The signs around words for the new marks: ~~strike~~, and [words]{.class} for the rest.
@@ -183,6 +197,8 @@ const markSigns = {
   underline: span(() => 'underline'),
   colour: span((mark) => `c-${mark.attrs.name}`),
   highlight: span((mark) => `hl-${mark.attrs.name}`),
+  font: span((mark) => `f-${mark.attrs.name}`),
+  size: span((mark) => `s-${mark.attrs.name}`),
 };
 
 const serializer = new MarkdownSerializer({
@@ -940,9 +956,9 @@ function fileCardView(node) {
 // plain text and the slash menu has no Todo list. With `compact: true` (a box in a form, such as a piece of homework):
 // how words look, and lists, but no headings, pictures, files or links to the app's pages. Returns the view.
 export function createEditor(place, markdown, {
-  onChange, onSubmit, onFileProblem, fillPage = null, label = 'Text', placeholderText = 'Start writing', className = 'note-body', tasks = true, outline = null, comments = null, boards = null, compact = false,
+  onChange, onSubmit, onFileProblem, fillPage = null, label = 'Text', placeholderText = 'Start writing', className = 'note-body', tasks = true, outline = null, comments = null, boards = null, compact = false, transformPastedHTML = null,
 } = {}) {
-  if (compact) return compactEditor(place, markdown, { onChange, label, placeholderText, className });
+  if (compact) return compactEditor(place, markdown, { onChange, label, placeholderText, className, transformPastedHTML });
   const rules = inputRules({ rules: [...baseRules, ...(tasks ? [taskRule, dueRule] : [])] });
   const submit = onSubmit && keymap({
     Enter: () => { onSubmit(); return true; },
@@ -997,7 +1013,7 @@ function plainBlocks(fragment) {
   });
   return out;
 }
-function compactEditor(place, markdown, { onChange, label, placeholderText, className }) {
+function compactEditor(place, markdown, { onChange, label, placeholderText, className, transformPastedHTML }) {
   const view = new EditorView(place, {
     state: EditorState.create({
       doc: schema.nodes.doc.create(null, plainBlocks(fromMarkdown(markdown).content)),
@@ -1006,6 +1022,7 @@ function compactEditor(place, markdown, { onChange, label, placeholderText, clas
     attributes: {
       class: `${className} is-compact`, role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, 'data-placeholder': placeholderText,
     },
+    ...(transformPastedHTML ? { transformPastedHTML } : {}), // what comes from outside, tidied first (public/paste-words.js, the mail window)
     transformPasted: (slice) => (fits(slice.content) ? slice : new Slice(Fragment.fromArray(plainBlocks(slice.content)), 0, 0)),
     handleDrop: (_view, event) => hasFiles(event),
     handlePaste: (_view, event) => [...(event.clipboardData?.files ?? [])].length > 0,
@@ -1016,6 +1033,19 @@ function compactEditor(place, markdown, { onChange, label, placeholderText, clas
   });
   return view;
 }
+
+// The buttons beside an editor (the foot of the mail window): how words look, and the two kinds of list. A press on the list you
+// are in takes the line out of it; on the other kind, the list changes kind.
+const listAround = (state) => { const { $from } = state.selection; for (let d = $from.depth; d > 0; d--) { const node = $from.node(d); if (node.type === schema.nodes.bullet_list || node.type === schema.nodes.ordered_list) return { node, pos: $from.before(d) }; } return null; };
+const toggleList = (type) => (state, dispatch) => {
+  const around = listAround(state);
+  if (!around) return wrapInList(type)(state, dispatch);
+  if (around.node.type === type) return liftListItem(schema.nodes.list_item)(state, dispatch);
+  dispatch?.(state.tr.setNodeMarkup(around.pos, type));
+  return true;
+};
+const WORD_COMMANDS = { bold: toggleMark(schema.marks.strong), italic: toggleMark(schema.marks.em), underline: toggleMark(schema.marks.underline), bullets: toggleList(schema.nodes.bullet_list), numbers: toggleList(schema.nodes.ordered_list) };
+export function dressWords(view, id) { WORD_COMMANDS[id](view.state, view.dispatch, view); view.focus(); }
 
 // Markdown shown, not edited (the Quest page's homework and the call's summary): the same look as in the editor, as
 // plain HTML elements. Links open in a new tab.

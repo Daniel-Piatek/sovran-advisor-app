@@ -4,6 +4,7 @@
 // from `dayOrder` (public/day-order.js), so a task right after lunch in the order is the first
 // block after lunch in the hours. Nothing is stored for them: they read the Planner's own day.
 
+import { scaleOf } from './page-size.js';
 import { el, icon } from './ui.js';
 import { dayOrder } from './day-order.js';
 import { eventLine, eventFill, gMark } from './calendar.js';
@@ -148,7 +149,7 @@ export function hourGrid(columns, { hourPx = gridHourPx(), label = (c) => c.day,
         // task's place there (its day, and a time inside the gap that is where the pointer was), never its estimate.
         const gapAt = (e) => {
           const box = day.getBoundingClientRect();
-          const minutes = Math.min(c.to - 15, Math.max(c.from, from + Math.round((((e.clientY - box.top) / hourPx) * 60) / 15) * 15));
+          const minutes = Math.min(c.to - 15, Math.max(c.from, from + Math.round((((e.clientY - box.top) / scaleOf(day) / hourPx) * 60) / 15) * 15));
           const gap = c.order.gaps.find((g) => minutes >= g.from && minutes < g.to) ?? c.order.gaps.find((g) => g.from >= minutes) ?? c.order.gaps[c.order.gaps.length - 1];
           return gap ? { gap, minutes: Math.min(gap.to - 5, Math.max(gap.from, minutes)) } : null;
         };

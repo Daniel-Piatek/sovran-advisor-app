@@ -112,7 +112,7 @@ test('send later waits for tomorrow at 08:00, and checks the words and the addre
   const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
   assert.deepEqual([at.getDate(), at.getHours(), at.getMinutes()], [tomorrow.getDate(), 8, 0]);
   assert.deepEqual((await ctx.json('POST', '/api/mail/sends/run', {})).body.sent, []);
-  for (const [bad, why] of [[{ to: '' }, /Who is it to/], [{ to: 'nobody' }, /not one/], [{ body: '  ' }, /Write something/], [{ when: 'someday' }, /when is/]]) {
+  for (const [bad, why] of [[{ to: '' }, /Who is it to/], [{ to: 'nobody' }, /“nobody” is not an address/], [{ body: '  ' }, /Write something/], [{ when: 'someday' }, /when is/]]) {
     const res = await ctx.json('POST', '/api/mail/sends', { account_id: ctx.accountId, to: 'lena@nordlicht.example', subject: 's', body: 'b', ...bad });
     assert.equal(res.status, 400);
     assert.match(res.body.error, why);
@@ -223,4 +223,31 @@ test('Reply on one mail answers that mail: its sender, Re:, its words quoted und
   assert.equal(all.replying_to.all, true);
   assert.equal((await ctx.json('GET', `/api/mail/threads/${ctx.lenaThread}/reply?message=00000000-0000-0000-0000-000000000000`)).status, 404);
   assert.equal(ctx.gmail.outgoing.length, 0);
+});
+
+test('a mail leaves from the address and name Gmail has: the usual one, the one chosen, or the one an email came to', async (t) => {
+  const ctx = await setup(t);
+  ctx.gmail.sendAs = [
+    { sendAsEmail: EMAIL, displayName: '', isPrimary: true, isDefault: false },
+    { sendAsEmail: 'Hello@MyQuest.example', displayName: 'Dana, "D" Quest', isDefault: true, verificationStatus: 'accepted' },
+    { sendAsEmail: 'zoë@myquest.example', displayName: 'Zoë', verificationStatus: 'accepted' },
+    { sendAsEmail: 'waiting@myquest.example', displayName: '', verificationStatus: 'pending' }];
+  await ctx.json('GET', '/api/mail/addresses');
+  const [account] = (await ctx.json('GET', '/api/mail')).body.accounts;
+  assert.deepEqual(account.addresses.map((a) => [a.email, a.main]), [['hello@myquest.example', true], [EMAIL, false], ['zoë@myquest.example', false]]);
+  const send = (more) => ctx.json('POST', '/api/mail/sends', { account_id: ctx.accountId, to: 'lena@nordlicht.example', subject: 's', body: 'b', delay_seconds: 0, ...more });
+  assert.equal((await send({ from: 'waiting@myquest.example' })).status, 400);
+  assert.equal((await send({ hide: true, to: 'a@b.example, c@d.example' })).body.from, 'hello@myquest.example');
+  await send({ from: EMAIL });
+  await send({ from: 'zoë@myquest.example' });
+  assert.equal((await ctx.json('GET', `/api/mail/threads/${ctx.lenaThread}/reply`)).body.from, EMAIL, 'Lena wrote to that one');
+  await send({ thread_id: ctx.lenaThread });
+  await ctx.json('POST', '/api/mail/sends/run', {});
+  const heads = ctx.gmail.outgoing.map((m) => /^From: (.*)\r$/m.exec(m.raw)[1]);
+  assert.deepEqual(heads, ['"Dana, \\"D\\" Quest" <hello@myquest.example>', EMAIL, `=?UTF-8?B?${Buffer.from('Zoë').toString('base64')}?= <zoë@myquest.example>`, EMAIL]);
+  assert.match(ctx.gmail.outgoing[0].raw, /^To: hello@myquest\.example\r$/m, 'hidden from each other: it is to the address it leaves from');
+  // Known from then on, also when Gmail does not answer.
+  ctx.gmail.offline = true;
+  await ctx.json('GET', '/api/mail/addresses');
+  assert.equal((await ctx.json('GET', '/api/mail')).body.accounts[0].addresses.length, 3);
 });

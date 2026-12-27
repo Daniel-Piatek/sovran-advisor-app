@@ -98,7 +98,7 @@ export function googleSection() {
       el('div', { class: 'google-actions' },
         el('button', { type: 'button', class: 'button', onclick: () => act(() => connect()) }, icon('plus'), 'Add a Google account'),
         el('button', { type: 'button', class: 'button button-quiet', onclick: () => act(async () => { draw(await request('DELETE', '/api/google/client')); }) }, 'Remove client')),
-      el('p', { class: 'empty' }, 'Your mail comes in under ', el('a', { href: '/mail/import' }, 'Mail › Import and sync'), ': bring your Takeout history in there.'),
+      el('p', { class: 'empty' }, 'Your mail comes in under ', el('a', { href: '/mail/import' }, 'Settings › Mail › Import and sync'), ': bring your Takeout history in there.'),
       everyUse(s.log));
   }
 

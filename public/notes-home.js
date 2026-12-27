@@ -251,7 +251,9 @@ export async function showNotes(drawNote, id = null) {
   if (id && !list) {
     // Opened from somewhere else: its first tag's notes beside it.
     const tags = tagsOn() ? await request('GET', `/api/item-tags?kind=note&id=${id}`).catch(() => []) : [];
-    list = tags.length ? tagList(tags[0].id) : onlyList(tagsOn() ? 'none' : 'all');
+    // With no tag on any note yet, the list is all notes, as on the Notes page.
+    const used = tagsOn() && !tags.length ? (await loadTags().catch(() => null))?.tags.some((t) => t.counts?.note) : false;
+    list = tags.length ? tagList(tags[0].id) : onlyList(used ? 'none' : 'all');
   }
   const named = list.q ? await tagNamed(list.q).catch(() => null) : null; // "#garden", typed or pasted at once
   if (named) {

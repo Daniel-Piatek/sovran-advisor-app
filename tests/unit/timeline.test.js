@@ -50,7 +50,7 @@ test('every kind is in one stream, newest first, read from the tables that keep 
   assert.equal(lunch.at, '2026-11-08T12:30:00.000');
   assert.equal(cap.at, '2026-11-08T11:40:00.000');
   assert.deepEqual([task.href, noteRow.href, entryRow.href, cap.href], ['/tasks', `/notes/${note.id}`, `/journal/entries/${entry.id}`, '/inbox']);
-  assert.deepEqual([lunch.where, cap.where, task.where, noteRow.where, entryRow.where], ['Event', 'Capture', 'Task done', 'Note', 'Journal']);
+  assert.deepEqual([lunch.where, cap.where, task.where, noteRow.where, entryRow.where], ['Event', 'Inbox', 'Task done', 'Note', 'Journal']);
 });
 
 test('a task done in a note opens that note; deleted things and open tasks are not on the line', () => {

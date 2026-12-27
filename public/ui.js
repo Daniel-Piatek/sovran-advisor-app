@@ -162,8 +162,8 @@ const icons = {
   settings: svg('<circle cx="8" cy="8" r="2.25"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>'),
   moon: svg('<path d="M13.5 10A6 6 0 1 1 6 2.5a4.75 4.75 0 0 0 7.5 7.5z"/>'),
   trash: svg('<path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4"/>'),
-  notes: svg('<rect x="4" y="1.5" width="10" height="11" rx="1.5"/><path d="M2 4.5v9a1 1 0 0 0 1 1h8"/>'),
-  journal: svg('<rect x="2" y="2.5" width="12" height="11.5" rx="1.5"/><path d="M2 6h12M5.5 1v3M10.5 1v3"/>'),
+  notes: svg('<path d="M2.5 13.5l.7-3L11 2.7a1.4 1.4 0 0 1 2 0l.3.3a1.4 1.4 0 0 1 0 2L5.5 12.8zM9.5 4.2l2.3 2.3"/>'),
+  journal: svg('<path d="M2 3.2c1.9-.6 4.1-.4 6 .9 1.9-1.3 4.1-1.5 6-.9v10c-1.9-.6-4.1-.4-6 .9-1.9-1.3-4.1-1.5-6-.9z"/><path d="M8 4.1v10"/>'),
   left: svg('<path d="M10 3L5 8l5 5"/>'),
   right: svg('<path d="M6 3l5 5-5 5"/>'),
   world_inner: svg('<circle cx="8" cy="8" r="5.5"/>'),
@@ -195,9 +195,15 @@ const icons = {
   chevron: svg('<path d="M5 3l6 5-6 5"/>'),
   folder: svg('<path d="M1.5 4.5v8a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1H7.8L6.3 3.5H2.5a1 1 0 0 0-1 1z"/>'), // a chat folder (2026-12-13)
   close: svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
-  planner: svg('<rect x="2" y="2.5" width="12" height="11.5" rx="1.5"/><path d="M2 6h12M5 9h3M5 11.5h6"/>'),
+  eye: svg('<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>'),
+  shrink: svg('<path d="M13.5 2.5L9.5 6.5M9.5 3v3.5H13M2.5 13.5l4-4M3 9.5h3.5V13"/>'),
+  grow: svg('<path d="M9.5 6.5l4-4M10 2.5h3.5V6M6.5 9.5l-4 4M2.5 10v3.5H6"/>'),
+  bullets: svg('<path d="M6 4h8M6 8h8M6 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01"/>'),
+  numbers: svg('<path d="M7 4h7M7 8h7M7 12h7M2 3l1.2-.8V6M2 10.2c.3-.9 2-.9 2 .2 0 .9-2 1.6-2 2.6h2.2"/>'),
+  planner: svg('<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>'),
   speedy: svg('<path d="M9 1.5L3.5 9h4l-1 5.5L12.5 7h-4z"/>'),
   mail: svg('<rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="M2 4.5l6 4.5 6-4.5"/>'),
+  video: svg('<rect x="1.5" y="4" width="9" height="8" rx="1.8"/><path d="M10.5 7.2l4-2.2v6l-4-2.2z"/>'), // Group Calls (2026-12-27)
   mic: svg('<rect x="6" y="1.5" width="4" height="8" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5M5.5 14.5h5"/>'),
   log: svg('<path d="M3 4.5h10M3 8h10M3 11.5h6"/>'),
   // A telephone handset: a voice call with Sovran Advisor (advanced/voice/3).
@@ -207,13 +213,12 @@ const icons = {
   course: svg('<path d="M1.5 6L8 3l6.5 3L8 9z"/><path d="M4.5 7.4v3.4c1 .9 2.2 1.4 3.5 1.4s2.5-.5 3.5-1.4V7.4M14.5 6v3.5"/>'),
   // The menu's own drawings (menuDrawing below; 2026-12-26): the North Star for Quests, bars for Reports.
   north_star: svg('<path d="M8.00 1.20L9.41 6.59L14.80 8.00L9.41 9.41L8.00 14.80L6.59 9.41L1.20 8.00L6.59 6.59z"/><path d="M3.6 3.6l1.5 1.5M12.4 3.6l-1.5 1.5M3.6 12.4l1.5-1.5M12.4 12.4l-1.5-1.5"/>'),
-  bars: svg('<path d="M2.5 13.8h11M4.5 11V8.2M8 11V3.8M11.5 11V6.2"/>'),
   arrange: svg('<path d="M5 2v12M2.5 4.5L5 2l2.5 2.5M11 14V2M8.5 11.5L11 14l2.5-2.5"/>'),
   more: svg('<circle cx="3.5" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="12.5" cy="8" r="1"/>'),
   bell: svg('<path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1.2 1.5H2.8zM6.5 14.5h3"/>'),
   repeat: svg('<path d="M2.5 7V6a2.5 2.5 0 0 1 2.5-2.5h8M11 1.5l2 2-2 2M13.5 9v1a2.5 2.5 0 0 1-2.5 2.5H3M5 14.5l-2-2 2-2"/>'),
   archive: svg('<rect x="1.5" y="2.5" width="13" height="3" rx="1"/><path d="M2.5 5.5v8h11v-8M6.5 8.5h3"/>'),
-  report: svg('<path d="M2 3.2c1.9-.6 4.1-.4 6 .9 1.9-1.3 4.1-1.5 6-.9v10c-1.9-.6-4.1-.4-6 .9-1.9-1.3-4.1-1.5-6-.9z"/><path d="M8 4.1v10"/>'),
+  report: svg('<path d="M2.5 13.8h11M4.5 11V8.2M8 11V3.8M11.5 11V6.2"/>'),
   image: svg('<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><circle cx="5.5" cy="6.5" r="1.2"/><path d="M1.5 12l4-3.5 3 2.5 2.5-2 3.5 3"/>'), // tag pictures (2026-11-22)
   calendar: svg('<rect x="2" y="2.5" width="12" height="11.5" rx="1.5"/><path d="M2 6h12M5.5 1v3M10.5 1v3M5 9h1M8 9h1M11 9h1M5 11.5h1M8 11.5h1"/>'),
 };
@@ -236,30 +241,13 @@ export function giveCursorBack(place = document) {
   input.setSelectionRange(input.value.length, input.value.length);
 }
 
-// A kind's icon (2026-11-09, the owner's wish): a bold white (or charcoal) drawing on a disc of the kind's colour,
-// like the brand's white-on-colour Quest icons. The disc fills the icon's square; the drawing sits well inside it.
-// The colours come from style.css (--kind, --kind-ink, set by data-icon), never from here.
+// A kind's icon is the thin drawing of the menu (icons, above; its color: style.css, Kinds), the same everywhere (2026-12-27,
+// the owner's wish). Only Tell Daniel's stands on a disc.
 const disc = (inner) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" class="kind-disc"><circle cx="12" cy="12" r="12" style="fill: var(--kind)"/><g fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="stroke: var(--kind-ink)">${inner}</g></svg>`;
 const discs = {
-  inbox_disc: disc(`<g transform="translate(4 3.6)">${inboxDrawing}</g>`),
-  notes: disc('<path d="M8.5 6.5h5l2.5 2.5v8.5h-7.5z"/><path d="M13.5 6.5V9H16"/>'),
-  journal: disc('<path d="M12 8.6c-1.4-1.1-3.2-1.5-5-1.3v8.8c1.8-.2 3.6.2 5 1.3 1.4-1.1 3.2-1.5 5-1.3V7.3c-1.8-.2-3.6.2-5 1.3z"/><path d="M12 8.6v8.8"/>'),
-  task: disc('<path d="M7.6 12.4l3 3 5.8-6.4"/>'),
-  planner: disc('<circle cx="12" cy="12" r="5.3"/><path d="M12 9.2V12l2 1.4"/>'),
-  calendar: disc('<rect x="7" y="7.8" width="10" height="9" rx="1.6"/><path d="M7 11h10M9.6 6.3v2.6M14.4 6.3v2.6"/>'),
-  group: disc('<circle cx="12" cy="8" r="1.9"/><circle cx="8.1" cy="13.6" r="1.7"/><circle cx="15.9" cy="13.6" r="1.7"/><path d="M9.6 17.2c.7-.6 1.5-.9 2.4-.9s1.7.3 2.4.9"/>'),
-  person: disc('<circle cx="12" cy="9.6" r="2.6"/><path d="M7.4 17.2c.7-2.5 2.4-3.7 4.6-3.7s3.9 1.2 4.6 3.7"/>'),
-  timeline: disc('<path d="M9 7v10"/><path d="M12 8.5h4M12 12h3M12 15.5h4"/>'),
-  key_element: disc('<path d="M6.8 10.2L12 7l5.2 3.2M7.2 17h9.6M9 11.6v3.8M12 11.6v3.8M15 11.6v3.8"/>'),
-  goal: disc('<circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.6"/>'),
-  project: disc('<path d="M9 17.5V6.8M9 7.2h7l-1.6 2.4L16 12H9"/>'),
-  topic: disc('<path d="M10.6 7l-1.2 10M14.6 7l-1.2 10M7.6 10h9M7.2 14h9"/>'),
-  habit: disc('<path d="M16.6 12a4.6 4.6 0 1 1-1.4-3.3M16.8 6.8v2.5h-2.5"/>'),
   // Tell Daniel (D, 14 Dec 2026): a head in profile, mouth open, with two lines of speech coming out in front, like the
   // "speaking head" emoji, drawn solid, in the app's own disc. Grey (style.css), so it is there without calling for attention.
   speak: disc('<path style="fill: var(--kind-ink); stroke: none" d="M7.6 19.6v-3.3C6 15.1 5.2 13.3 5.2 11.3 5.2 8 7.7 5.5 10.9 5.5c2.8 0 4.7 1.8 5 4.2l1.2 2-1.1.3.6.7-.9.4.6.6-.4.4v.8c0 .7-.6 1.2-1.3 1.2h-1.5v3.5z"/><path d="M18.3 9.7l1.8-1M18.6 12.3h2.1M18.3 14.9l1.8 1" stroke-width="1.6"/>'),
-  // A small robot's face (2026-11-10, the owner's wish): its antenna, a rounded head, two eyes and a mouth.
-  assistant: disc('<path d="M12 5.6v2"/><rect x="7" y="7.6" width="10" height="8.6" rx="2.2"/><path d="M10 11.2v.6M14 11.2v.6M10.2 14h3.6"/>'),
 };
 
 // The Sovran Quest's own icons, the small-display versions the owner had made, only resized.
@@ -272,7 +260,7 @@ export function icon(name) {
   return span;
 }
 
-// The thin drawing before a page's name in the menu on a computer: always lines, never on a disc (public/frame.css colours it).
+// The thin drawing before a page's name in the menu (public/frame.css colours it).
 export const menuDrawing = (name) => { const span = el('span', { class: 'menu-drawing', 'aria-hidden': 'true' }); span.innerHTML = icons[name]; return span; };
 
 // ---- Words and dates ----
@@ -408,7 +396,7 @@ export function undoBar(text, undo) {
   return bar;
 }
 
-// A title that says more than about one line is long: it is set in the interface font, a short one in Gloock (2026-12-26,
+// A title that says more than about one line is long: it is set in the interface font, a short one in Gloock Sovran (2026-12-26,
 // the owner's choice).
 export const isLongTitle = (words) => words.trim().length > 80;
 

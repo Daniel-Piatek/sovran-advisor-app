@@ -904,7 +904,8 @@ CREATE TABLE IF NOT EXISTS mail_accounts (
   live INTEGER NOT NULL DEFAULT 0 CHECK (live IN (0, 1)),  -- Live with Gmail (Mail 4): the sync job runs for this account only when switched on
   history_id TEXT,                                          -- Gmail's history id: where the last sync stopped
   synced_at TEXT,                                           -- when a sync last worked
-  sync_error TEXT NOT NULL DEFAULT ''                       -- why the last one did not, in words
+  sync_error TEXT NOT NULL DEFAULT '',                       -- why the last one did not, in words
+  addresses TEXT NOT NULL DEFAULT ''   -- (schema 88) JSON: the addresses and names Gmail lets it send as, [{ email, name, main }]
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS mail_accounts_by_email ON mail_accounts (lower(email));
@@ -1056,6 +1057,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS mail_senders_by_email ON mail_senders (lower(e
 --               undone (taken back) or failed (never retried by itself: a mail that may have gone is not sent twice)
 --   claimed_at  set, atomically, by the one job that sends it, before Gmail is called
 --   remind_days / remind_at / reminded   "Remind me if no answer in N days": a task when the day comes and nobody has written back
+--   body_md / body_html   (schema 87) the words as you wrote them (Markdown), and as they leave (mail-words.js); '' for a mail of plain words
+--   bcc_addrs   (schema 87) who gets it without the others seeing them. "Nobody sees the others" puts everyone here, and you in To
 CREATE TABLE IF NOT EXISTS mail_sends (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL,
@@ -1064,10 +1067,14 @@ CREATE TABLE IF NOT EXISTS mail_sends (
   origin TEXT NOT NULL DEFAULT 'typed' CHECK (origin IN ('typed', 'captured', 'imported', 'assistant')),
   account_id TEXT NOT NULL REFERENCES mail_accounts (id),
   thread_id TEXT REFERENCES mail_threads (id),
+  from_addr TEXT NOT NULL DEFAULT '',  -- (schema 88) which of the account's addresses it leaves from; '' for the usual one
   to_addrs TEXT NOT NULL DEFAULT '[]',
   cc_addrs TEXT NOT NULL DEFAULT '[]',
+  bcc_addrs TEXT NOT NULL DEFAULT '[]',
   subject TEXT NOT NULL DEFAULT '',
   body_text TEXT NOT NULL DEFAULT '',
+  body_md TEXT NOT NULL DEFAULT '',
+  body_html TEXT NOT NULL DEFAULT '',
   send_at TEXT NOT NULL,
   state TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'sending', 'sent', 'undone', 'failed')),
   claimed_at TEXT,
@@ -1089,6 +1096,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS mail_sends_by_pixel ON mail_sends (pixel_token
 -- Mail drafts (schema 69, 2026-11-11): a mail being written and not sent yet, kept here as you type (in this database only, never in
 -- Gmail's Drafts). It is in Mail's Drafts until you send it (then deleted_at, the mail is in mail_sends) or discard it (deleted_at;
 -- Undo clears it). thread_id: the conversation a reply belongs to; NULL for a new mail.
+-- Schema 87: body_md, the words as you wrote them ('' in a draft of plain words, from before or from the assistant); bcc_addrs;
+-- hide, "Nobody sees the others". To, Cc and Bcc can name a group of mail_groups as group:<id>.
 CREATE TABLE IF NOT EXISTS mail_drafts (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL,
@@ -1097,14 +1106,30 @@ CREATE TABLE IF NOT EXISTS mail_drafts (
   origin TEXT NOT NULL DEFAULT 'typed' CHECK (origin IN ('typed', 'captured', 'imported', 'assistant')),
   account_id TEXT NOT NULL REFERENCES mail_accounts (id),
   thread_id TEXT REFERENCES mail_threads (id),
+  from_addr TEXT NOT NULL DEFAULT '',  -- (schema 88) which of the account's addresses it leaves from; '' for the usual one
   to_addrs TEXT NOT NULL DEFAULT '',
   cc_addrs TEXT NOT NULL DEFAULT '',
+  bcc_addrs TEXT NOT NULL DEFAULT '',
   subject TEXT NOT NULL DEFAULT '',
   body_text TEXT NOT NULL DEFAULT '',
+  body_md TEXT NOT NULL DEFAULT '',
+  hide INTEGER NOT NULL DEFAULT 0,
   remind_days INTEGER NOT NULL DEFAULT 0,
   confirm INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS mail_drafts_by_thread ON mail_drafts (thread_id, updated_at);
+
+-- Mail groups (schema 87, mail-groups.js): several people you write to under one name, such as a class. Only in this database.
+--   people  JSON: [{ "name": "", "email": "" }, …]
+CREATE TABLE IF NOT EXISTS mail_groups (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  origin TEXT NOT NULL DEFAULT 'typed' CHECK (origin IN ('typed', 'captured', 'imported', 'assistant')),
+  name TEXT NOT NULL,
+  people TEXT NOT NULL DEFAULT '[]'
+);
 
 -- Read confirmations (Mail 9, mail-confirm.js): every fetch of the one-pixel picture of a mail you sent. Only what is counted is an open ("Opened"
 -- is all it can know, never "Read"); a scanner, a privacy proxy or a fetch within thirty seconds of sending is listed and not counted.
@@ -1495,7 +1520,7 @@ CREATE TABLE IF NOT EXISTS item_tags (
   deleted_at TEXT,
   origin TEXT NOT NULL DEFAULT 'typed' CHECK (origin IN ('typed', 'captured', 'imported', 'assistant')),
   tag_id TEXT NOT NULL REFERENCES tags (id),
-  item_kind TEXT NOT NULL CHECK (item_kind IN ('note', 'entry', 'person', 'company', 'task', 'capture')),
+  item_kind TEXT NOT NULL CHECK (item_kind IN ('note', 'entry', 'person', 'company', 'task', 'capture', 'chat')), -- chat: a Sovran Advisor chat (schema 89)
   item_id TEXT NOT NULL,
   from_text INTEGER NOT NULL DEFAULT 0 CHECK (from_text IN (0, 1)),
   moved_from TEXT

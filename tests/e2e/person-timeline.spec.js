@@ -31,7 +31,7 @@ test('a Timeline tab on a person: only their rows, in the same look, and every o
   await expect(page.getByRole('heading', { name: 'Notes', level: 2 })).toBeHidden();
   await expect(rows(page).locator('.timeline-text')).toHaveText(['Send Lena Fischer the intake form', 'Coffee with Lena Fischer.', 'Onboarding call']);
   await expect(rows(page).locator('.timeline-where')).toHaveText(['Task done', 'Journal', 'Note']);
-  await expect(page.getByRole('group', { name: 'Kinds' }).getByRole('button')).toHaveText(['Notes', 'Journal', 'Tasks', 'Logged']); // an event or a capture has no link to follow
+  await expect(page.getByRole('group', { name: 'Kinds' }).getByRole('button')).toHaveText(['Notes', 'Journal', 'Tasks', 'Calls & meetings']); // an event or a capture has no link to follow
   await expect(page).toHaveURL(/\?tab=timeline$/);
   await expect(page.getByRole('separator', { name: 'Now' })).toHaveCount(0); // events are not here, so nothing is ahead
 

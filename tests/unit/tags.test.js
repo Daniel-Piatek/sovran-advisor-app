@@ -2,23 +2,28 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { prepareDatabase } from '../../db.js';
+import { openDatabase, prepareDatabase } from '../../db.js';
+import { createConversation, renameConversation } from '../../assistant.js';
 import { createNote, updateNote, deleteNote } from '../../notes.js';
 import { createEntry } from '../../entries.js';
 import { createPerson } from '../../people.js';
 import { createCapture, sortCapture } from '../../captures.js';
 import { insertTask } from '../../tasks.js';
-import { setModule } from '../../modules.js';
+import { setModule, moduleOn } from '../../modules.js';
 import { importObsidian, importDayOne } from '../../import-notes.js';
 import { readAnswer } from '../../suggestions.js';
 import {
-  textTags, frontMatterTags, ensureTag, listTags, updateTag, deleteTag, restoreTag, joinTags, tagsOf, addItemTag, removeItemTag,
+  textTags, frontMatterTags, ensureTag, listTags, updateTag, deleteTag, restoreTag, joinTags, tagsOf, addItemTag, removeItemTag, addFirstTags, questTag, carryChatTags,
   itemsWithTags, tagOverview, createGroup, deleteGroup, restoreGroup, getTag, nameKey,
 } from '../../tags.js';
 
-// Tags is off in a new install (starter: false); these tests switch it on, as the student does in Settings › Modules.
+// Tags is on in a new install since 2026-12-27; these tests say so for themselves.
 const emptyDb = () => { const db = prepareDatabase(new DatabaseSync(':memory:')); setModule(db, 'tags', true); return db; };
+const giveKey = (db) => db.prepare("INSERT INTO settings (id, created_at, updated_at, key, value) VALUES ('key', '2026-12-27', '2026-12-27', 'library.key', '\"a-key\"')").run();
 const names = (tags) => tags.map((t) => t.name);
 
 test('#words in a text are tags; headings, code, addresses and plain numbers are not', () => {
@@ -158,8 +163,10 @@ test('your assistant only suggests tags: three at most, spelled as your own, and
   assert.equal(readAnswer(db, '{"kind": "note", "tags": ["retreat"]}').tags, '[]');
 });
 
-test('Tags is off in a new install: #words put on no tag until it is switched on', () => {
+test('Tags is on in a new install (2026-12-27); switched off, #words put on no tag until it is on again', () => {
   const db = prepareDatabase(new DatabaseSync(':memory:'));
+  assert.equal(moduleOn(db, 'tags'), true);
+  setModule(db, 'tags', false);
   const before = createNote(db, { title: 'Off', body: '#retreat' });
   assert.deepEqual(tagsOf(db, 'note', before.id), []);
   setModule(db, 'tags', true);
@@ -192,6 +199,8 @@ test('a tag keeps a few words and a picture: a kept image, a Sovran picture, or 
   assert.throws(() => updateTag(db, tag.id, { picture: 'sovran:dragon' }), (err) => err.status === 400);
   assert.throws(() => updateTag(db, tag.id, { picture: 'https://example.com/a.png' }), (err) => err.status === 400);
   updateTag(db, tag.id, { picture: 'sovran:medusa' });
+  assert.equal(listTags(db).tags.find((t) => t.id === tag.id).picture_url, null, 'without a Sovran key it cannot be had, so nothing is asked for');
+  giveKey(db);
   assert.equal(listTags(db).tags.find((t) => t.id === tag.id).picture_url, '/api/tag-pictures/medusa');
   updateTag(db, tag.id, { picture: '' });
   assert.equal(listTags(db).tags.find((t) => t.id === tag.id).picture_url, null);
@@ -216,7 +225,8 @@ test('the Sovran starter tags come in with one tap, and leave your own words, pi
   assert.equal(hero.group_id, groups[1].id);
   assert.match(hero.description, /STOP/);
   assert.equal(hero.picture, 'sovran:hero');
-  assert.equal(tags.find((t) => t.name === 'Gremlin').picture_url, '/api/tag-pictures/gremlin');
+  giveKey(db);
+  assert.equal(listTags(db).tags.find((t) => t.name === 'Gremlin').picture_url, '/api/tag-pictures/gremlin');
   assert.equal(addStarterTags(db).added, 0);
   assert.equal(listTags(db).tags.length, 18);
 });
@@ -244,4 +254,71 @@ test('a Sovran picture is fetched once with the key, kept, and refused when it i
   assert.equal(await sovranPicture(db, dir, 'hero', { url: 'https://cloud.test/tag-pictures', fetcher: notPicture }), null);
   assert.equal(await sovranPicture(db, dir, 'hero', { url: 'https://cloud.test/tag-pictures', fetcher: async () => ({ ok: false }) }), null);
   assert.equal(await sovranPicture(db, dir, 'hero', { url: 'https://cloud.test/tag-pictures', fetcher: async () => { throw new Error('offline'); } }), null);
+});
+
+// ---- The first three tags, and tags on chats with Sovran Advisor (2026-12-27) ----
+
+function aChat(db, title = 'A chat') {
+  const { id } = createConversation(db, fs.mkdtempSync(path.join(os.tmpdir(), 'tag-chat-')));
+  renameConversation(db, id, title);
+  return id;
+}
+
+test('Sovran Quest, Destiny Quest and Offer One are made once: one you have is kept, one you remove stays away', () => {
+  const db = emptyDb();
+  const mine = ensureTag(db, 'offer one');
+  const chat = aChat(db);
+  assert.equal(addFirstTags(db, [{ name: 'Destiny Quest', kind: 'chat', id: chat }]), true);
+  const { tags, groups } = listTags(db);
+  assert.deepEqual(names(tags).sort(), ['Destiny Quest', 'Sovran Quest', 'offer one']);
+  assert.equal(tags.find((t) => t.name === 'offer one').id, mine.id);
+  assert.deepEqual(groups.map((g) => g.name), ['Quests']);
+  assert.deepEqual(names(tagsOf(db, 'chat', chat)), ['Destiny Quest'], 'what was begun before has its tag');
+  deleteTag(db, tags.find((t) => t.name === 'Destiny Quest').id);
+  assert.equal(addFirstTags(db), false);
+  questTag(db, 'Destiny Quest', 'chat', chat);
+  assert.deepEqual(names(listTags(db).tags).sort(), ['Sovran Quest', 'offer one']);
+  assert.deepEqual(tagsOf(db, 'chat', chat), []);
+});
+
+test('Tags switched off: the first tags wait until it is on', () => {
+  const db = emptyDb();
+  setModule(db, 'tags', false);
+  assert.equal(addFirstTags(db), false);
+  setModule(db, 'tags', true);
+  assert.equal(addFirstTags(db), true);
+});
+
+test('a chat carries tags, is found by them, and gives them to what is saved from it', () => {
+  const db = emptyDb();
+  const chat = aChat(db, 'My offering');
+  addItemTag(db, 'chat', chat, { name: 'Offer One' });
+  const tag = ensureTag(db, 'Offer One');
+  assert.deepEqual(itemsWithTags(db, [tag.id], 'chat').map((c) => [c.title, c.path]), [['My offering', `/assistant/${chat}`]]);
+  assert.deepEqual(tagOverview(db, tag.id).kinds.map((k) => [k.label, k.count]), [['Advisor chats', 1]]);
+  const note = createNote(db, { title: 'From the chat' });
+  carryChatTags(db, chat, 'note', note.id);
+  carryChatTags(db, chat, 'note', note.id);
+  assert.deepEqual(names(tagsOf(db, 'note', note.id)), ['Offer One']);
+  carryChatTags(db, undefined, 'note', note.id);
+  assert.equal(listTags(db).tags[0].count, 2);
+});
+
+test('schema 89: the tags put on before stay, and a chat can carry one then', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tag-old-'));
+  let db = openDatabase(dir);
+  const note = createNote(db, { title: 'Before', body: '#retreat' });
+  // The table as it was before.
+  const sql = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'item_tags'").get().sql.replace(", 'chat'", '').replace('CREATE TABLE item_tags', 'CREATE TABLE item_tags_old');
+  db.exec(sql);
+  db.exec('INSERT INTO item_tags_old SELECT * FROM item_tags; DROP TABLE item_tags; ALTER TABLE item_tags_old RENAME TO item_tags; PRAGMA user_version = 88;');
+  db.close();
+  db = openDatabase(dir);
+  assert.deepEqual(names(tagsOf(db, 'note', note.id)), ['retreat']);
+  const chat = aChat(db);
+  addItemTag(db, 'chat', chat, { name: 'retreat' });
+  assert.equal(listTags(db).tags[0].count, 2);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'index' AND name LIKE 'item_tags%'").get().n, 3);
+  db.close();
+  fs.rmSync(dir, { recursive: true, force: true });
 });

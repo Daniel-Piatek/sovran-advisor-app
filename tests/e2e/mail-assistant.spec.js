@@ -64,7 +64,7 @@ test('t on the invoice opens the task pop-up with the subject, the sender and th
   const chip = page.locator('.mail-chip').first();
   await expect(chip).toHaveText(/Mail/);
   await chip.click();
-  await expect(page).toHaveURL(/\/mail\?(split=\w+&)?thread=/);
+  await expect(page).toHaveURL(/\/mail\?.*thread=/);
   await expect(page.locator('.mail-reader-subject')).toHaveText('Invoice 2026-114');
 });
 
@@ -107,6 +107,7 @@ test('a task cannot be linked to a conversation that is not there', async ({ app
 test('Cmd K lists Make a task of it with its key, and the ? panel has the row', async ({ page, app }) => {
   await setUp(app);
   await page.goto(`${app.url}/mail?split=important`);
+  await expect(page.getByRole('list', { name: 'Conversations' }).getByRole('listitem').first()).toBeVisible(); // the page is there, and its keys
   await page.keyboard.press('ControlOrMeta+k');
   await expect(page.getByRole('option', { name: /Make a task of it/ })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -158,9 +159,10 @@ test('Edit opens the draft in the composer, to change and send; Dismiss leaves n
   const draftId = new URL(await card.getByRole('link', { name: 'Edit' }).getAttribute('href'), app.url).searchParams.get('draft');
   await card.getByRole('link', { name: 'Edit' }).click();
   const form = page.getByRole('form', { name: 'Write a mail' });
-  await expect(form.getByLabel('Your answer')).toHaveValue('Thursday works for me');
-  await expect(form.getByLabel('To')).toHaveValue('lena@nordlicht.example');
-  await form.getByLabel('Your answer').fill('Thursday works for me, see you at 10');
+  const answer = form.getByRole('textbox', { name: 'Your answer' });
+  await expect(answer).toHaveText('Thursday works for me');
+  await expect(form.locator('.l-chip')).toHaveAttribute('data-to', 'lena@nordlicht.example');
+  await answer.fill('Thursday works for me, see you at 10');
   await form.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.mail-sending')).toHaveText('Sent.', { timeout: 25_000 });
   expect(app.gmail.outgoing.length).toBe(1);

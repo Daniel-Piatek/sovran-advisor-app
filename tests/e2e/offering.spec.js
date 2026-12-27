@@ -54,7 +54,7 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   // The mission of the whole Quest comes first, then the first stage's own; that one stays on the left, and opens again.
   await expect(page.locator('.of-mission')).toContainText('By the spring, to have made one thing of your own.');
   await page.getByRole('button', { name: 'I accept' }).click();
-  await expect(page.locator('.of-in')).toContainText('Stage 1 of 4: Find it');
+  await expect(page.locator('.of-in')).toContainText('Find it');
   await expect(page.locator('.of-mission')).toContainText('Your mission, should you choose to accept it:');
   await expect(page.locator('.of-mission')).toContainText('By January 17, to know who it is for.');
   await page.reload();
@@ -102,7 +102,7 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await expect(page.locator('.of-note')).toContainText('Saved, and sent to Daniel.');
   expect(app.offering.saved.map((x) => x.text)).toEqual(['Enough for the rent.']);
   await expect(page.locator('.of-name')).toContainText('1 of 8 decided');
-  await expect(page.locator('.of-name small b')).toHaveText('Stage 1');
+  await expect(page.locator('.of-name small b')).toHaveText('Find it');
   // The archer waits folded away; it opens by itself for a moment after a choice, and with its button (26 Dec 2026).
   const fold = page.locator('.of-fold-out');
   await expect(fold).toBeVisible();
@@ -174,11 +174,11 @@ test('a step can be left out, and the next stage says when it isn’t open', asy
   await app.save(2, 'I will');
   await page.goto(`${app.url}/destiny-quest/step-3`);
   await page.getByRole('button', { name: 'Next step' }).click();
-  await expect(page.locator('.of-note')).toContainText('Stage 2 isn’t open yet.');
+  await expect(page.locator('.of-note')).toContainText('“Shape it” isn’t open yet.');
   await page.getByRole('button', { name: 'Not for me, leave this step out' }).click();
   await expect(page).toHaveURL(/stage-1$/);
   await expect(page.locator('.of-pause')).toContainText('This stage isn’t open yet.');
-  await expect(page.getByRole('button', { name: 'Go on to Stage 2' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Go on to “Shape it”' })).toHaveCount(0);
 });
 
 test('messages with Daniel: an alert, the thread on the step, and all of them together', async ({ page, app }) => {
@@ -285,56 +285,88 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-// Quests (26 Dec 2026): one line in the menu, and a row on top of its pages with the two Quests and the calls, each with a
-// red dot where something is new.
+// Quests (27 Dec 2026): one line in the menu opens Your Quests, a box for each place; from inside one, small icons go to the
+// others. A red dot shows where something is new.
 test.describe('Quests', () => {
   const CALL = { weekday: 1, day: 'Monday', time: '18:00', tz: 'Europe/Athens', meet_url: 'https://meet.example/x' };
   const week = (number, more) => ({ group: 'SQ01', number, title: `The week ${number}`, call_on: `2026-12-${7 * number - 21}`, call: CALL, films: [], practices: [], homework: [], summary: '', ...more });
-  test('one Quests in the menu, a row with the two Quests and the calls, and a dot until what is new was opened', async ({ page, app }) => {
+  test('one Quests in the menu opens a page with a box for each place, and small icons go from one to the others', async ({ page, app }) => {
     const weeks = [week(6, { films: [{ id: 'f1', title: 'One', duration: 60 }], summary: 'We met.' }), week(7, { label: 'INTERMISSION', intermission: true, homework: [{ text: 'Tell your life story', where: 'journal' }], call: { ...CALL, not_before: '2026-12-29' } })];
     useQuest({ weeks: async () => weeks, guide: false, cloud: null });
     await app.begin();
     const phone = page.viewportSize().width < 700;
-    const tab = (name) => page.locator('.quests-tab').filter({ hasText: name });
     const line = page.locator('.sidebar-link[data-section="Quest"]');
-    const dot = (name) => tab(name).locator('.new-dot');
+    const box = (id) => page.locator(`.quests-box[data-quest="${id}"]`);
+    const place = (id) => page.locator(`.quests-icon[data-quest="${id}"]`);
+    const dot = (id) => place(id).locator('.new-dot');
     await page.goto(`${app.url}/journal`);
     await expect(page.locator('.sidebar').getByText(/Sovran Quest|Destiny Quest|Group Calls/)).toHaveCount(0);
+    await expect(page.locator('.quests-switch')).toBeHidden();
     if (!phone) { await expect(line).toHaveText('Quests'); await expect(line.locator('.new-dot')).toBeVisible(); }
-    // The Destiny Quest: a stage has opened, so it has a dot until the page was shown.
-    if (phone) await page.goto(`${app.url}/destiny-quest`); else await line.click(); // Quests opens the Destiny Quest the first time
-    await expect(page.locator('.quests-tab')).toHaveText(['Sovran Quest', 'Destiny Quest', 'Group Calls']);
+    // Your Quests: the four places, each with where they are and what is next.
+    if (phone) await page.goto(`${app.url}/quests`); else await line.click();
+    await expect(page).toHaveURL(/\/quests$/);
+    await expect(page.locator('.quests-box h2')).toHaveText(['Sovran Quest', 'Destiny Quest', 'Group Calls', 'Group Circle']);
+    await expect(box('sovran')).toContainText('INTERMISSION');
+    await expect(box('destiny')).toContainText('0 of 8 steps decided');
+    await expect(box('destiny')).toContainText('Start with step 1');
+    await expect(box('calls')).toContainText('Next call');
+    await expect(box('destiny').locator('.new-dot')).toBeVisible(); // a stage has opened
     if (!phone) await expect(line).toHaveAttribute('aria-current', 'page');
-    await expect(tab('Destiny Quest')).toHaveAttribute('aria-current', 'page');
-    await expect(dot('Destiny Quest')).toBeHidden();
-    await expect(dot('Sovran Quest')).toBeVisible();
-    await expect(dot('Group Calls')).toBeHidden();
+    await expect(page.locator('.quests-switch')).toBeHidden();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
+    // Inside one, the icons of all four, and its dot is gone once the page was shown.
+    await box('destiny').click();
+    await expect(page.locator('.quests-icon')).toHaveCount(4);
+    await expect(place('destiny')).toHaveAttribute('aria-current', 'page');
+    await expect(dot('destiny')).toBeHidden();
+    await expect(dot('sovran')).toBeVisible();
+    await expect(dot('calls')).toBeHidden();
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    // With the mouse on them a bar says their names; a click goes there and shuts it.
+    if (!phone) {
+      await expect(page.locator('.quests-bar')).toBeHidden();
+      await place('sovran').hover();
+      await expect(page.locator('.quests-name b')).toHaveText(['Sovran Quest', 'Destiny Quest', 'Group Calls', 'Group Circle']);
+      await expect(page.locator('.quests-bar')).toBeVisible();
+      await expect(page.locator('.quests-name[data-quest="destiny"]')).toContainText('0 of 8 decided');
+    }
     // The Sovran Quest opens on the intermission: what there is to do, before the first call after it.
-    await tab('Sovran Quest').click();
+    await place('sovran').click();
+    await expect(page.locator('.quests-bar')).toBeHidden();
     await expect(page.locator('.qd-tab')).toHaveText([/^To Do/]);
     await expect(page.locator('.qd-panel')).toContainText('Any time before the call on Monday 4 January');
     await expect(page.locator('.qd-side')).toContainText('INTERMISSION · NOW');
-    await expect(dot('Sovran Quest')).toBeHidden();
+    await expect(dot('sovran')).toBeHidden();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     // A replay and Daniel's words arrive.
     weeks[0].replay_url = 'https://replay.example/6';
     app.daniel(1, 'I like this.');
     await page.reload();
-    await expect(dot('Group Calls')).toBeVisible();
-    await expect(dot('Destiny Quest')).toBeVisible();
-    await expect(dot('Sovran Quest')).toBeHidden();
-    await tab('Group Calls').click();
+    await expect(dot('calls')).toBeVisible();
+    await expect(dot('destiny')).toBeVisible();
+    await expect(dot('sovran')).toBeHidden();
+    await place('calls').click();
+    await expect(place('calls')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.qd-nextq')).toContainText('NEXT CALL · WEEK 7');
     await page.locator('.qd-call').first().click();
-    await expect(dot('Group Calls')).toBeHidden();
+    await expect(dot('calls')).toBeHidden();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
+    // Group Circle has the way back too.
+    await place('circle').click();
+    await expect(place('circle')).toHaveAttribute('aria-current', 'page');
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await page.locator('.quests-back').click();
+    await expect(page.locator('.quests-box')).toHaveCount(4);
   });
-  test('with only the Sovran Quest open the Destiny Quest is not named, and the calls stay beside it', async ({ page, app }) => {
+  test('with only the Sovran Quest open the Destiny Quest is not named, and the others stay beside it', async ({ page, app }) => {
     app.offering.open[ME] = 0;
     useQuest({ weeks: async () => [week(6, { films: [{ id: 'f1', title: 'One', duration: 60 }] })], guide: false, cloud: null });
     await page.goto(`${app.url}/quest`);
     await expect(page.locator('.quest-title')).toBeVisible();
-    await expect(page.locator('.quests-tab:visible')).toHaveText(['Sovran Quest', 'Group Calls']);
+    await expect(page.locator('.quests-icon')).toHaveCount(3);
+    await expect(page.locator('.quests-icon[data-quest="destiny"]')).toHaveCount(0);
+    await page.goto(`${app.url}/quests`);
+    await expect(page.locator('.quests-box h2')).toHaveText(['Sovran Quest', 'Group Calls', 'Group Circle']);
   });
 });

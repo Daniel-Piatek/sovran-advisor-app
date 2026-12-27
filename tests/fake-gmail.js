@@ -67,6 +67,7 @@ export async function startFakeGmail({ messages = [], pageSize = 7, email = 'dem
       return json(200, { history: fake.history.filter((h) => Number(h.id) > from), historyId: String(fake.historyId) });
     }
     if (path === '/labels') return json(200, { labels: labelRows().map(({ id, name, type }) => ({ id, name, type })) });
+    if (path === '/settings/sendAs') return json(200, { sendAs: fake.sendAs ?? [{ sendAsEmail: fake.email, displayName: '', isPrimary: true, isDefault: true }] });
     const label = path.match(/^\/labels\/(.+)$/);
     if (label) {
       const found = labelRows().find((l) => l.id === decodeURIComponent(label[1]));

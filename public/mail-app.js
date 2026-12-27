@@ -2,12 +2,16 @@
 // sorted into six splits by rules you can read: Important, Calendar, Money, Newsletters, Other and Done. Open one and the line
 // above it says which rule put it there. Importing and syncing are on /mail/import.
 
+import { scaleOf } from './page-size.js';
 import { el, icon, request, shortDate, clockTime, undoBar, api, addDays } from './ui.js';
-import { face } from './people.js';
 import { app, screen, onLeave } from './shell.js';
 import { moduleOn } from './modules.js';
 import { mailRow, openedChip, outboxMailRow, outboxRow } from './mail.js';
-import { framePolicy, suspiciousLinks, remoteImages, cleanForFrame } from './mail-safety.js';
+import { suspiciousLinks, remoteImages } from './mail-safety.js';
+import { sealedFrame } from './sealed-frame.js';
+import { messageHead, yours } from './mail-head.js';
+import { composer, whenWords } from './mail-window.js';
+import { apartFromQuote } from './paste-words.js';
 import { openTaskModal } from './task-modal.js';
 import { todayDay } from './due.js';
 
@@ -18,88 +22,6 @@ const VIEWS = [['inbox', 'Inbox'], ['drafts', 'Drafts'], ['sent', 'Sent'], ['out
 const FILTERS = [['important', 'Important'], ['calendar', 'Calendar'], ['money', 'Money'], ['news', 'Newsletters'], ['other', 'Other']];
 const SPLITS = [...VIEWS, ...FILTERS];
 const INBOX_SPLITS = new Set(['inbox', 'important', 'calendar', 'money', 'news', 'other', 'done']);
-// The Sealed frame (Mail 7): a mail's own html shown with no permissions at all. Its scripts never run (no script permission, and a
-// content policy that allows none); nothing is fetched from the network unless `images` says the sender's images may load; a
-// link opens only after you press it, in a new tab, never inside the frame. The one thing the frame allows is that this page reads
-// its height and handles its links: with no script permission nothing in it can run, with that allowed or not.
-export function sealedFrame(html, { images = false, onLink = (href) => window.open(href, '_blank', 'noopener,noreferrer') } = {}) {
-  const frame = el('iframe', { class: 'sealed-frame', title: 'The mail', sandbox: 'allow-same-origin', referrerpolicy: 'no-referrer', loading: 'eager' });
-  frame.srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${framePolicy(images)}"><base target="_blank"><style>body{font:14px/1.5 sans-serif;margin:0;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>${cleanForFrame(html, { images })}`;
-  frame.addEventListener('load', () => {
-    const doc = frame.contentDocument;
-    if (!doc) return;
-    frame.style.height = `${Math.min(4000, Math.max(80, doc.documentElement.scrollHeight + 4))}px`;
-    doc.addEventListener('click', (event) => {
-      const a = event.target.closest?.('a[href]');
-      if (!a) return;
-      event.preventDefault();
-      if (/^https?:\/\//i.test(a.href)) onLink(a.href);
-    });
-  });
-  return frame;
-}
-
-// The Mail composer: to, subject, the words, Send (the screen's one accent), Send later, and "remind me if no answer". `draft` fills it.
-// A new mail (no conversation) also has Cc, and From when there is more than one account (`accounts`); `suggest` is a list of
-// addresses from People, offered as you type To and Cc.
-// onChange: called on every change (drafts save as you type); onDiscard: then the composer has Close (keeps the draft in Drafts) and Discard.
-export function composer(draft = {}, { onSend = () => {}, onLater = () => {}, onCancel = () => {}, canSend = true, onAllow = () => {}, accent = true, accounts = null, suggest = [], label = 'Your answer', onChange = null, onDiscard = null, replyingTo = null } = {}) {
-  const listId = suggest.length ? `mail-addresses-${Math.random().toString(36).slice(2, 8)}` : null;
-  const addressBox = (name, value) => el('input', { class: 'detail-input', 'aria-label': name, value, autocomplete: 'off', spellcheck: 'false', ...(listId ? { list: listId } : {}) });
-  const to = addressBox('To', (draft.to ?? []).join(', '));
-  const hasCc = draft.cc !== undefined;
-  const cc = hasCc ? addressBox('Cc', (draft.cc ?? []).join(', ')) : null;
-  const from = accounts && accounts.length > 1 ? el('select', { class: 'detail-input', 'aria-label': 'From' },
-    ...accounts.map((a) => el('option', { value: a.id, selected: a.id === draft.account_id }, a.email))) : null;
-  const subject = el('input', { class: 'detail-input', 'aria-label': 'Subject', value: draft.subject ?? '', autocomplete: 'off' });
-  const body = el('textarea', { class: 'detail-input mail-compose-body', 'aria-label': label, rows: 7, placeholder: label });
-  body.value = draft.body ?? '';
-  const remind = el('input', { type: 'checkbox', id: 'mail-remind-days' });
-  remind.checked = Boolean(draft.remind_days);
-  // A read confirmation: off unless you switch it on, remembered per person; it needs a public address for the picture.
-  const confirm = el('input', { type: 'checkbox', id: 'mail-confirm', disabled: draft.pixel_ready === false });
-  confirm.checked = Boolean(draft.confirm) && draft.pixel_ready !== false;
-  const values = () => ({ to: to.value, ...(cc ? { cc: cc.value } : {}), ...(from ? { account_id: from.value } : draft.account_id ? { account_id: draft.account_id } : {}), subject: subject.value, body: body.value, remind_days: remind.checked ? 3 : 0, confirm: confirm.checked });
-  const problem = el('p', { class: 'capture-problem', role: 'alert' });
-  const allow = el('p', { class: 'mail-allow', role: 'status' }, 'Sending needs your OK for “Send mail as you”. Google is asked for that one permission only, now. ',
-    el('button', { type: 'button', class: 'button', onclick: () => onAllow(values()) }, 'Allow sending'));
-  const sendButton = el('button', { type: 'submit', class: `button${accent ? ' button-primary' : ''}`, 'aria-label': 'Send' }, keyHint('⌘↵', 'Send'));
-  const laterButton = el('button', { type: 'button', class: 'button', onclick: () => onLater(values(), problem) }, 'Send later · tomorrow 08:00');
-  const allowed = (ok) => { allow.hidden = ok; sendButton.disabled = !ok; laterButton.disabled = !ok; };
-  if (from) from.addEventListener('change', () => allowed(Boolean(accounts.find((a) => a.id === from.value)?.can_send)));
-  const startWords = body.value;
-  const form = el('form', { class: 'mail-composer', 'aria-label': 'Write a mail', onsubmit: (event) => { event.preventDefault(); if (!sendButton.disabled) onSend(values(), problem); } },
-    ...(replyingTo ? [el('p', { class: 'mail-replying-to', role: 'status' }, icon('back'), ' ', replyingTo.all ? 'Replying to all on the mail from ' : 'Replying to ',
-      el('strong', {}, replyingTo.name), replyingTo.sent_at ? ` · ${shortDate(replyingTo.sent_at)} ${clockTime(replyingTo.sent_at)}` : '')] : []),
-    ...(from ? [el('label', { class: 'detail-label' }, 'From'), from] : []),
-    el('label', { class: 'detail-label' }, 'To'), to, ...(cc ? [el('label', { class: 'detail-label' }, 'Cc'), cc] : []),
-    el('label', { class: 'detail-label' }, 'Subject'), subject, body,
-    ...(listId ? [el('datalist', { id: listId }, ...suggest.map((s) => el('option', { value: s.email }, s.name)))] : []),
-    el('label', { class: 'mail-remind-check' }, remind, ' Remind me if no answer in 3 days'),
-    el('label', { class: 'mail-remind-check' }, confirm, ' Read confirmation'),
-    el('p', { class: 'capture-hint' }, draft.pixel_ready === false ? 'A read confirmation needs a public address for its picture: set it under Import and sync. It only ever says “Opened”, never “Read”.' : 'Off unless you switch it on for this mail, and remembered for this person. It only ever says “Opened”, never “Read”.'),
-    allow,
-    el('div', { class: 'mail-compose-actions' }, sendButton, laterButton,
-      ...(onDiscard
-        ? [el('button', { type: 'button', class: 'button button-quiet', title: 'Close: the draft waits in Drafts (Esc)', onclick: onCancel }, 'Close'),
-          el('button', { type: 'button', class: 'button button-quiet', onclick: onDiscard }, 'Discard')]
-        : [el('button', { type: 'button', class: 'button button-quiet', onclick: onCancel }, hasCc ? 'Discard' : 'Cancel')])),
-    ...(onDiscard ? [el('p', { class: 'capture-hint mail-draft-status', role: 'status' }, '')] : []), problem);
-  allowed(canSend);
-  if (onChange) { form.addEventListener('input', () => onChange(values())); form.addEventListener('change', () => onChange(values())); }
-  form.saved = (words) => form.querySelector('.mail-draft-status')?.replaceChildren(words);
-  form.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onCancel(); } else if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); form.requestSubmit(); }
-  });
-  form.values = values;
-  form.focusBody = () => { body.focus(); body.setSelectionRange?.(0, 0); body.scrollTop = 0; }; // a quoted mail waits below: you write above it
-  form.focusTo = () => to.focus();
-  form.isEmpty = () => !to.value.trim() && !subject.value.trim() && !body.value.trim();
-  form.hasWords = () => Boolean(body.value.trim());
-  form.changed = () => body.value !== startWords; // you wrote something (more than the quote it started with)
-  return form;
-}
-
 // An invitation in a mail (Mail 12): what the meeting is, and three keys. Once answered it says what happened, in words.
 const longDay = (start) => { const [y, m, d] = start.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); };
 export function inviteWhen(card) { return card.all_day ? `${longDay(card.start)}, all day` : `${longDay(card.start)}, ${card.start.slice(11)} to ${card.end.slice(11)}`; }
@@ -124,17 +46,6 @@ export function inviteCard(card, { onAnswer = () => {}, onUndo = () => {} } = {}
         type: 'button', class: 'button', 'aria-pressed': String(a?.said === label), 'data-answer': id, onclick: () => onAnswer(id),
       }, keyHint(key, label))))]),
     ...(status ? [el('p', { class: 'invite-status', role: 'status' }, status, ...(undoable ? [' ', el('button', { type: 'button', class: 'button button-quiet', onclick: onUndo }, 'Undo')] : []))] : []));
-}
-
-// Who is in a conversation (Mail 10): the person behind each address and their company, or the one key that adds a stranger to People.
-export function peopleCards(cards, { onAdd = null } = {}) {
-  const node = (c) => el('div', { class: 'mail-person', 'data-email': c.email },
-    c.person
-      ? el('a', { class: 'mail-person-card', href: `/people/${c.person.id}` }, face('person', c.person.name), el('span', { class: 'mail-person-text' }, el('strong', {}, c.person.name), el('span', {}, c.person.role || c.email)))
-      : el('span', { class: 'mail-person-card is-unknown' }, face('person', c.name || c.email), el('span', { class: 'mail-person-text' }, el('strong', {}, c.name || c.email), el('span', {}, `Not in People yet · ${c.email}`)),
-        ...(onAdd ? [el('button', { type: 'button', class: 'button button-quiet', 'aria-label': `Add ${c.name || c.email} to People`, onclick: () => onAdd(c) }, keyHint('⇧P', 'Add'))] : [])),
-    c.company ? el('a', { class: 'mail-company-card', href: `/companies/${c.company.id}` }, face('company', c.company.name), el('span', {}, c.company.name)) : null);
-  return el('div', { class: 'mail-people', role: 'list', 'aria-label': 'People in this conversation' }, ...cards.map((c) => el('div', { role: 'listitem' }, node(c))));
 }
 
 // The Key hint: a key beside the action it does. The palette and the panel teach the keys with it.
@@ -197,7 +108,7 @@ function savedListWidth() {
   try { const n = Number(localStorage.getItem(LIST_WIDTH.key)); return n > 0 ? n : LIST_WIDTH.initial; } catch { return LIST_WIDTH.initial; }
 }
 function listDivider(layout) {
-  const room = () => layout.getBoundingClientRect().width || Infinity;
+  const room = () => layout.offsetWidth || Infinity;
   const divider = el('div', { class: 'mail-divider', role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-label': 'Width of the list', 'aria-valuemin': String(LIST_WIDTH.min), 'aria-valuemax': String(LIST_WIDTH.max), title: 'Drag to change the width of the list · double-click to reset' });
   const set = (px, keep = false) => {
     const w = clampListWidth(px, room());
@@ -212,10 +123,11 @@ function listDivider(layout) {
     event.preventDefault();
     const x0 = event.clientX;
     const w0 = now();
+    const large = scaleOf(layout); // the size of the page (page-size.js)
     divider.setPointerCapture(event.pointerId);
     divider.classList.add('is-dragging');
-    const moveTo = (e) => set(w0 + e.clientX - x0);
-    const end = (e) => { set(w0 + e.clientX - x0, true); divider.classList.remove('is-dragging'); divider.removeEventListener('pointermove', moveTo); divider.removeEventListener('pointerup', end); divider.removeEventListener('pointercancel', end); };
+    const moveTo = (e) => set(w0 + (e.clientX - x0) / large);
+    const end = (e) => { set(w0 + (e.clientX - x0) / large, true); divider.classList.remove('is-dragging'); divider.removeEventListener('pointermove', moveTo); divider.removeEventListener('pointerup', end); divider.removeEventListener('pointercancel', end); };
     divider.addEventListener('pointermove', moveTo);
     divider.addEventListener('pointerup', end);
     divider.addEventListener('pointercancel', end);
@@ -268,8 +180,18 @@ export async function showMailApp() {
     return ms;
   };
 
+  const newButton = el('button', { type: 'button', class: 'button button-primary page-add', title: 'New email (c)', onclick: () => composeNew() }, icon('plus'), 'New email');
   const switchBar = el('div', { class: 'mail-accounts', role: 'group', 'aria-label': 'Account' });
-  const tabs = el('div', { class: 'mail-tabs' });
+  // The tabs (Inbox, Drafts … and the splits) stay out of sight (2026-12-27, the owner: "I prefer not to see it"). The small line beside the
+  // title says which one you are in; its arrow opens and closes them, and that is remembered in this browser.
+  const tabs = el('div', { class: 'mail-tabs', id: 'mail-tabs' });
+  let tabsOpen = false;
+  try { tabsOpen = localStorage.getItem('mail.tabs') === 'open'; } catch { /* closed */ }
+  const tabsButton = el('button', { type: 'button', class: 'mail-tool mail-tabs-button', 'aria-controls': 'mail-tabs', onclick: () => {
+    tabsOpen = !tabsOpen;
+    try { localStorage.setItem('mail.tabs', tabsOpen ? 'open' : 'closed'); } catch { /* for this visit only */ }
+    drawTabs();
+  } });
   const list = el('div', { class: 'mail-threads', role: 'list', 'aria-label': 'Conversations' });
   const reader = el('section', { class: 'mail-reader', 'aria-label': 'Conversation' });
   const composePlace = el('div', { class: 'mail-compose-place' }); // outside the reader, which is drawn again when a conversation loads
@@ -278,13 +200,17 @@ export async function showMailApp() {
   const readerCol = el('div', { class: 'mail-reader-col' }, reader, composePlace);
   layout.append(el('div', { class: 'mail-list-panel' }, switchBar, tabs, list), divider, readerCol);
   screen.replaceChildren(
-    el('header', { class: 'top-bar' }, el('h1', { class: 'top-bar-title' }, 'Mail'),
-      el('button', { type: 'button', class: 'button button-primary page-add', title: 'New email (c)', onclick: () => composeNew() }, icon('plus'), 'New email'),
-      el('a', { class: 'button button-quiet mail-import-link', href: '/mail/import' }, icon('mail'), 'Import and sync')),
+    el('header', { class: 'top-bar' }, el('div', { class: 'mail-title' }, el('h1', { class: 'top-bar-title' }, 'Mail'), tabsButton), newButton),
     remindPlace, layout, undoPlace);
   divider.place();
 
-  const drawTabs = () => tabs.replaceChildren(splitTabs({ counts, failed, current: split, onPick: (id) => { split = id; openId = ''; refresh(); } }));
+  function drawTabs() {
+    tabs.hidden = !tabsOpen;
+    tabs.replaceChildren(splitTabs({ counts, failed, current: split, onPick: (id) => { split = id; openId = ''; refresh(); } }));
+    tabsButton.setAttribute('aria-expanded', String(tabsOpen));
+    tabsButton.title = tabsOpen ? 'Hide Inbox, Drafts, Sent and the others' : 'Show Inbox, Drafts, Sent and the others';
+    tabsButton.replaceChildren(el('span', {}, SPLITS.find(([id]) => id === split)[1], failed && !tabsOpen ? el('strong', {}, ` · ${failed} did not go`) : null), icon('chevron'));
+  }
   const keep = () => history.replaceState(null, '', `/mail?${new URLSearchParams({ split, ...(accountId ? { account: accountId } : {}), ...(openId ? { thread: openId } : {}) })}`);
 
   function drawSwitch() {
@@ -319,20 +245,25 @@ export async function showMailApp() {
     const total = SPLITS.filter(([id]) => INBOX_SPLITS.has(id)).reduce((a, [id]) => a + (counts[id] ?? 0), 0);
     shown = data.threads;
     list.replaceChildren(...(data.threads.length
-      ? data.threads.map((t) => mailRow(t, { current: t.id === openId, onOpen: (thread) => select(thread) }))
+      ? data.threads.map((t) => mailRow(t, { current: t.id === openId, letter: accounts.length > 1 && !accountId, onOpen: (thread) => select(thread) }))
       : [el('p', { class: 'empty' }, total ? `Nothing in ${SPLITS.find(([id]) => id === split)[1]}.` : el('span', {}, 'No mail yet. ', el('a', { href: '/mail/import' }, 'Import your Gmail history'), '.'))]));
     layout.classList.toggle('is-open', Boolean(openId));
-    if (openId) open(openId); else if (newMail) layout.classList.add('is-open'); else reader.replaceChildren(el('p', { class: 'empty' }, 'Open a conversation to read it. The line above it says why it is where it is.'));
+    if (openId) open(openId); else reader.replaceChildren(el('p', { class: 'empty' }, 'Open a conversation to read it.'));
   }
 
   // Drafts: every mail being written, kept as you type (in this database only). The latest list comes with every refresh.
   let drafts = [];
-  const draftBase = (d) => ({ draft_id: d.id, account_id: d.account_id, thread_id: d.thread_id, to: d.to, ...(d.thread_id && !String(d.cc ?? '').trim() ? {} : { cc: d.cc }), subject: d.subject, body: d.body, remind_days: d.remind_days, confirm: d.confirm });
+  const draftBase = (d) => ({ draft_id: d.id, account_id: d.account_id, from: d.from, thread_id: d.thread_id, to: d.to, cc: d.cc, bcc: d.bcc, hide: d.hide, subject: d.subject, body: d.body, body_md: d.body_md, remind_days: d.remind_days, confirm: d.confirm });
   async function continueDraft(d) {
     if (composerNode) { await composerNode.settle?.(); closeComposer(); }
     if (d.thread_id) { openId = d.thread_id; keep(); await open(openId); await compose(draftBase(d)); } else await composeNew({ ...draftBase(d), fresh: true });
   }
-  const firstWords = (t) => { const w = String(t ?? '').replace(/\s+/g, ' ').trim(); return w.length > 90 ? `${w.slice(0, 90)}…` : w; };
+  // Who a draft is to, in a few words: a group by its name, more than three people as a number.
+  const draftTo = (d) => {
+    const all = [d.to, d.cc, d.bcc].flatMap((v) => String(v ?? '').split(/[,;\s]+/).filter(Boolean)).map((a) => (/^group:/i.test(a) ? book.groups.find((g) => g.id === a.slice(6))?.name ?? 'a group' : a));
+    return !all.length ? 'No one yet' : `To ${all.length > 3 ? `${all.length} people` : all.join(', ')}`;
+  };
+  const firstWords = (t) => { const w = apartFromQuote(t).words.replace(/\s+/g, ' ').trim(); return w.length > 90 ? `${w.slice(0, 90)}…` : w; };
   // The counts again (after a draft is made, closed or discarded), without drawing the list again.
   async function countsAgain() {
     if (split === 'outbox' || split === 'drafts') { refresh(); return; }
@@ -351,9 +282,9 @@ export async function showMailApp() {
     await refresh();
   };
   function drawOutbox(outbox) {
-    layout.classList.toggle('is-open', Boolean(openId) || newMail);
+    layout.classList.toggle('is-open', Boolean(openId));
     const isDrafts = split === 'drafts';
-    if (!openId && !newMail) reader.replaceChildren(el('p', { class: 'empty' }, isDrafts
+    if (!openId) reader.replaceChildren(el('p', { class: 'empty' }, isDrafts
       ? 'A mail you are writing is saved here as you type, in this app only. Continue writing, send it, or discard it.'
       : 'Mail waits here until it has gone: ten seconds to undo, or until the time you chose. A mail that did not go stays here until you send it again or let it go.'));
     if (isDrafts && !outbox.drafts.length) { list.replaceChildren(el('p', { class: 'empty' }, 'No drafts. A mail you start writing is kept here as you type.')); return; }
@@ -361,7 +292,7 @@ export async function showMailApp() {
     const button = (label, onclick, cls = 'button button-quiet') => el('button', { type: 'button', class: cls, onclick }, label);
     const draftRow = (d) => {
       const row = el('div', { class: 'outbox-row is-mail is-draft', role: 'listitem', 'data-state': 'draft', 'data-draft': d.id },
-        el('span', { class: 'outbox-what' }, el('span', { class: 'outbox-draft-mark' }, icon('edit'), ' Draft'), ` · ${d.to ? `To ${d.to}` : 'No one yet'}${d.thread_id ? ' · a reply' : ''}`),
+        el('span', { class: 'outbox-what' }, el('span', { class: 'outbox-draft-mark' }, icon('edit'), ' Draft'), ` · ${draftTo(d)}${d.thread_id ? ' · a reply' : ''}`),
         el('span', { class: 'outbox-subject' }, d.subject || '(no subject)'),
         el('span', { class: 'outbox-state' }, firstWords(d.body) || 'No words yet', ` · ${shortDate(d.updated_at)} ${clockTime(d.updated_at)}`),
         el('span', { class: 'outbox-actions' },
@@ -383,12 +314,14 @@ export async function showMailApp() {
             try {
               await request('POST', `/api/mail/sends/${x.id}/undo`, {});
               // The words come back in the composer, as with the Undo bar.
-              const back = { account_id: x.account_id, to: x.to, subject: x.subject, body: x.body, remind_days: x.remind_days, confirm: x.confirm };
+              // Hidden from each other, everyone was in Bcc and the mail was to you: they go back to the To line.
+              const hide = x.bcc.length > 0 && !x.cc.length && x.to.length === 1 && accounts.some((a) => a.id === x.account_id && a.email.toLowerCase() === x.to[0]);
+              const back = { account_id: x.account_id, thread_id: x.thread_id, to: hide ? x.bcc : x.to, cc: x.cc, bcc: hide ? [] : x.bcc, hide, subject: x.subject, body: x.body, body_md: x.body_md, quote: apartFromQuote(x.body).quote, remind_days: x.remind_days, confirm: Boolean(x.confirm) };
               // Taken back: it is a draft again.
-              const again = (await request('POST', '/api/mail/unsent', { ...back, ...(x.thread_id ? { thread_id: x.thread_id } : { cc: x.cc }), confirm: Boolean(x.confirm) }).catch(() => ({}))).draft;
+              const again = (await request('POST', '/api/mail/unsent', back).catch(() => ({}))).draft;
               if (again) back.draft_id = again.id;
               await refresh();
-              if (x.thread_id) { openId = x.thread_id; keep(); await open(openId); compose(back); } else composeNew({ ...back, cc: x.cc, fresh: true });
+              if (x.thread_id) { openId = x.thread_id; keep(); await open(openId); compose(back); } else composeNew({ ...back, fresh: true });
             } catch (err) { row.append(el('p', { class: 'capture-problem', role: 'alert' }, err.message)); refresh(); }
           })] : []);
       return row;
@@ -436,7 +369,7 @@ export async function showMailApp() {
 
   // Select a conversation: the row, and the reader at once (its subject and first line from the list), the text after.
   function select(thread) {
-    if (newMail && !leaveNew()) return;
+    if (composerNode && !newMail && thread.id !== openId) { composerNode.settle(); closeComposer(); countsAgain(); } // an answer stays with its conversation, in Drafts
     openId = thread.id;
     keep();
     layout.classList.add('is-open');
@@ -500,74 +433,61 @@ export async function showMailApp() {
   let newMail = false; // the composer holds a new mail, with no conversation
   const draftKey = (id) => `mail-draft:${id || 'new'}`;
   let composing = false;
-  let suggestions = null; // the addresses in People, for To and Cc
-  async function addressSuggestions() {
-    if (suggestions) return suggestions;
-    try {
-      const people = await request('GET', '/api/people');
-      suggestions = people.flatMap((p) => String(p.emails ?? '').split(/[,;\s]+/).filter((e) => e.includes('@')).map((email) => ({ email, name: p.name })));
-    } catch { suggestions = []; }
-    return suggestions;
-  }
-  // A new mail closes only when it is empty, or you say so: its words are never lost by opening a conversation.
-  function leaveNew() {
-    if (composerNode && !composerNode.isEmpty()) { composerNode.focusTo(); return false; }
-    closeComposer();
-    return true;
-  }
+  // The people and groups offered in To, Cc and Bcc. One list, shared: a group made in the composer is there at once.
+  const book = { people: [], groups: [], asked: null };
+  const readBook = () => (book.asked ??= Promise.all([
+    request('GET', '/api/people').then((people) => { book.people = people.flatMap((p) => String(p.emails ?? '').split(/[,;\s]+/).filter((e) => e.includes('@')).map((email) => ({ email, name: p.name }))); }).catch(() => {}),
+    request('GET', '/api/mail/groups').then((groups) => { book.groups = groups; }).catch(() => {}),
+  ]));
+  const addressesRead = request('GET', '/api/mail/addresses').catch(() => {});
+  const lastFrom = () => { try { return JSON.parse(localStorage.getItem('mail.from') ?? 'null'); } catch { return null; } }; // a new email starts from the address the last one left from
   // The mail being answered has a crimson edge, so it is plain which one of the conversation the answer is to.
   function markReplying(messageId) {
     reader.querySelectorAll('.mail-message').forEach((a) => a.classList.toggle('is-replying', Boolean(messageId) && a.dataset.message === messageId));
   }
   function closeComposer() {
-    composerNode?.remove();
+    composerNode?.shut();
     composerNode = null;
+    newMail = false;
     markReplying('');
-    if (newMail) {
-      newMail = false;
-      if (!openId) { layout.classList.remove('is-open'); reader.replaceChildren(el('p', { class: 'empty' }, 'Open a conversation to read it. The line above it says why it is where it is.')); }
-    }
+    newButton.classList.add('button-primary');
   }
-  // New email (c, the New email button, Cmd K): the composer with no conversation behind it: To, Cc, Subject, the words.
+  // New email (c, the New email button, Cmd K): the composer in a window of its own, over whatever is open (public/mail-window.js).
   async function composeNew(draft = null) {
     if (composing) return;
-    if (composerNode) {
-      if (newMail || composerNode.hasWords()) { composerNode.focusTo(); return; }
-      closeComposer();
-    }
-    if (openId) { openId = ''; openThreadData = null; keep(); list.querySelectorAll('.mail-row-open').forEach((row) => row.setAttribute('aria-current', 'false')); }
+    if (composerNode && newMail) { composerNode.setMode('large'); return; }
+    if (composerNode) { await composerNode.settle(); closeComposer(); countsAgain(); } // an answer being written waits in Drafts
     newMail = true;
-    layout.classList.add('is-open');
-    reader.replaceChildren(
-      el('a', { class: 'back-link mail-back', href: `/mail?split=${split}`, onclick: (event) => { event.preventDefault(); if (leaveNew()) refresh(); } }, icon('back'), 'Mail'),
-      el('h2', { class: 'mail-reader-subject' }, 'New email'));
     await compose(draft ?? { fresh: true });
+    if (!composerNode) newMail = false;
   }
 
   // pick: { message, all }: the Reply / Reply all on one mail of the conversation; its words come quoted, and the composer says whose.
   async function compose(draft = null, pick = null) {
-    const fresh = Boolean(draft?.fresh) || (newMail && !openId);
+    const fresh = Boolean(draft?.fresh);
     const id = fresh ? '' : openId;
+    if (composerNode && newMail && !fresh) { composerNode.say('One email at a time: send this one, or close it. It’s kept in Drafts.'); composerNode.setMode('large'); return; }
     if (pick && composerNode && !fresh) {
-      if (composerNode.changed?.()) { composerNode.querySelector('.capture-problem')?.replaceChildren('You are writing an answer already: send it, or Close it first (it waits in Drafts).'); composerNode.focusBody(); return; }
+      if (composerNode.changed?.()) { composerNode.say('You are writing an answer already: send it, or close it first. It’s kept in Drafts.'); composerNode.focusBody(); return; }
       if (composing) return;
       closeComposer();
     }
     if ((!id && !fresh) || composerNode || composing) return;
     composing = true;
     let mailAccounts;
+    await Promise.race([addressesRead, new Promise((done) => { setTimeout(done, 1500); })]); // the addresses you send from, unless Gmail is slow
     try { mailAccounts = (await request('GET', '/api/mail')).accounts; } catch { composing = false; return; }
     let base;
     if (fresh) {
       if (!mailAccounts.length) {
         composing = false;
-        reader.append(el('p', { class: 'empty' }, 'There is no mail account yet. ', el('a', { href: '/mail/import' }, 'Import your Gmail history or sign in with Google'), ' first.'));
+        undoPlace.replaceChildren(el('p', { class: 'undo-bar' }, 'There is no mail account yet. ', el('a', { href: '/mail/import' }, 'Import your Gmail history or sign in with Google'), ' first.'));
         return;
       }
-      const chosen = mailAccounts.find((a) => a.id === (draft?.account_id || accountId)) ?? mailAccounts.find((a) => a.can_send) ?? mailAccounts[0];
+      const last = lastFrom();
+      const chosen = mailAccounts.find((a) => a.id === (draft?.account_id || accountId || last?.account_id)) ?? mailAccounts.find((a) => a.can_send) ?? mailAccounts[0];
       const pixel = await request('GET', '/api/mail/confirmations').catch(() => ({ base: '' }));
-      base = { account_id: chosen.id, to: [], cc: [], subject: '', body: '', pixel_ready: Boolean(pixel.base), ...(draft ?? {}) };
-      delete base.fresh;
+      base = { account_id: chosen.id, from: last?.account_id === chosen.id ? last.from : '', subject: '', body: '', pixel_ready: Boolean(pixel.base), ...(draft ?? {}) };
     } else {
       // r on a conversation that has a draft continues it.
       const kept = draft ? null : drafts.find((d) => d.thread_id === id) ?? (await request('GET', '/api/mail/unsent').catch(() => [])).find((d) => d.thread_id === id);
@@ -577,40 +497,40 @@ export async function showMailApp() {
     }
     let saved = null;
     try { saved = JSON.parse(sessionStorage.getItem(draftKey(id)) ?? 'null'); sessionStorage.removeItem(draftKey(id)); } catch { /* none */ }
-    const words = (v) => (Array.isArray(v) ? v : String(v ?? '').split(/[,\s]+/).filter(Boolean));
-    const withCc = fresh || base.cc !== undefined;
-    const start = { ...base, ...(saved ?? {}), to: words(saved ? saved.to : base.to), ...(withCc ? { cc: words(saved ? saved.cc : base.cc) } : {}) };
+    const start = { ...base, ...(saved ?? {}) };
+    await readBook();
     const accountOf = (values) => values.account_id || start.account_id;
     const mailAccount = mailAccounts.find((a) => a.id === start.account_id);
     // The draft: saved as you type (a short pause after the last key), one save at a time, so nothing typed is lost on a reload.
     let draftId = base.draft_id ?? null;
     let saveTimer = null;
     let saving = Promise.resolve();
+    const whole = (values) => ({ ...values, account_id: accountOf(values), ...(fresh ? {} : { thread_id: id }) });
     const saveNow = (values) => {
       clearTimeout(saveTimer);
       saving = saving.then(async () => {
         const was = draftId;
         try {
-          const res = await request('POST', '/api/mail/unsent', { id: draftId, account_id: accountOf(values), ...(fresh ? {} : { thread_id: id }), to: values.to, cc: values.cc ?? '', subject: values.subject, body: values.body, remind_days: values.remind_days, confirm: values.confirm });
+          const res = await request('POST', '/api/mail/unsent', { id: draftId, ...whole(values) });
           draftId = res.draft?.id ?? null;
           drafts = [...drafts.filter((d) => d.id !== was && d.id !== draftId), ...(res.draft ? [res.draft] : [])];
           if (!was && draftId) countsAgain(); // a new draft: the Outbox tab shows
-          node?.saved(res.draft ? `Draft saved ${clockTime(res.draft.updated_at)} · it waits in Drafts` : '');
-        } catch { node?.saved('The draft could not be saved. Is the app still running?'); }
+          node?.saved(res.draft ? 'Saved' : '');
+        } catch { node?.saved('Not saved. Is the app still running?', true); }
       });
       return saving;
     };
     const settle = async () => { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; await saveNow(node.values()); } await saving; };
     const put = async (values, when) => {
       await settle();
-      return request('POST', '/api/mail/sends', { account_id: accountOf(values), cc: values.cc ?? '', ...(fresh ? {} : { thread_id: id }), to: values.to, subject: values.subject, body: values.body, remind_days: values.remind_days, confirm: values.confirm, ...(base.card_id ? { card_id: base.card_id } : {}), ...(draftId ? { draft_id: draftId } : {}), when });
+      return request('POST', '/api/mail/sends', { ...whole(values), ...(base.card_id ? { card_id: base.card_id } : {}), ...(draftId ? { draft_id: draftId } : {}), when });
     };
     let node = null;
     composerNode = node = composer(start, {
       canSend: Boolean(mailAccount?.can_send),
-      accent: false, // New email in the top bar is the screen's one accent
-      accounts: fresh ? mailAccounts : null,
-      suggest: fresh ? await addressSuggestions() : [],
+      fresh,
+      book,
+      accounts: fresh ? mailAccounts : mailAccounts.filter((a) => a.id === start.account_id),
       label: fresh ? 'Your mail' : 'Your answer',
       replyingTo: fresh ? null : base.replying_to ?? null,
       onChange: () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; saveNow(node.values()); }, 600); },
@@ -629,19 +549,20 @@ export async function showMailApp() {
       onAllow: async (values) => {
         try {
           const google = mailAccounts.find((a) => a.id === accountOf(values))?.google_account_id;
-          if (!google) { composerNode?.querySelector('.capture-problem')?.replaceChildren('This address is not signed in with Google: sign in under Settings › Google first.'); return; }
+          if (!google) { node.say('This address is not signed in with Google: sign in under Settings › Google first.'); return; }
           sessionStorage.setItem(draftKey(id), JSON.stringify(values));
           const back = fresh ? `/mail?${new URLSearchParams({ split, ...(accountId ? { account: accountId } : {}), new: '1' })}` : `/mail?${new URLSearchParams({ split, ...(accountId ? { account: accountId } : {}), thread: id })}`;
           const asked = await request('PATCH', `/api/google/accounts/${google}`, { permission: 'mail.send', on: true, return_to: back });
-          if (asked.url) location.assign(asked.url); else { composerNode?.remove(); composerNode = null; compose(fresh ? { fresh: true } : null); }
+          if (asked.url) location.assign(asked.url); else { closeComposer(); if (fresh) composeNew(); else compose(); }
         } catch { /* the page says nothing more */ }
       },
-      onSend: async (values, problem) => { await launch(await put(values, 'now').catch((err) => { problem.textContent = err.message; return null; }), values, true); },
-      onLater: async (values, problem) => { await launch(await put(values, 'tomorrow').catch((err) => { problem.textContent = err.message; return null; }), values, false); },
+      onSend: async (values, say) => { await launch(await put(values, 'now').catch((err) => { say(err.message); return null; }), values, true); },
+      onLater: async (values, say, when) => { await launch(await put(values, when).catch((err) => { say(err.message); return null; }), values, false); },
     });
     async function launch(row, values, soon_) {
       if (!row) return;
       drafts = drafts.filter((d) => d.id !== draftId);
+      if (fresh) try { localStorage.setItem('mail.from', JSON.stringify({ account_id: row.account_id, from: row.from })); } catch { /* a private window */ }
       if (composerNode === node) closeComposer();
       const bar = el('div', { class: 'undo-bar mail-sending', role: 'status' });
       const word = el('span', {});
@@ -650,9 +571,10 @@ export async function showMailApp() {
         try {
           await request('POST', `/api/mail/sends/${row.id}/undo`, {});
           bar.remove();
-          const back = { ...base, ...values, to: words(values.to), ...(fresh ? { cc: words(values.cc) } : {}) };
+          const back = { ...base, ...values, body: '' };
           // Taken back: it is a draft again, in Drafts, and in the composer.
-          const again = (await request('POST', '/api/mail/unsent', { account_id: accountOf(values), ...(fresh ? {} : { thread_id: id }), to: values.to, cc: values.cc ?? '', subject: values.subject, body: values.body, remind_days: values.remind_days, confirm: values.confirm }).catch(() => ({}))).draft;
+          const again = (await request('POST', '/api/mail/unsent', whole(values)).catch(() => ({}))).draft;
+          delete back.draft_id;
           if (again) { drafts = [...drafts, again]; back.draft_id = again.id; }
           if (fresh) composeNew({ ...back, fresh: true }); else compose(back);
           countsAgain();
@@ -662,9 +584,10 @@ export async function showMailApp() {
       undoPlace.replaceChildren(bar);
       const at = new Date(row.send_at);
       const left = () => Math.max(0, Math.ceil((at - Date.now()) / 1000));
+      const many = row.to.length + row.cc.length + row.bcc.length - (values.hide ? 1 : 0); // hidden from each other, it is also to you
       const draw = async () => {
-        if (soon_ && left() > 0) { word.textContent = `Sending in ${left()} s`; return; }
-        if (!soon_) { word.textContent = `Waits for tomorrow at ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`; return; }
+        if (soon_ && left() > 0) { word.textContent = `Sending ${many > 1 ? `to ${many} people ` : ''}in ${left()} s`; return; }
+        if (!soon_) { word.textContent = `It goes ${whenWords(at)}. Until then it’s in the Outbox.`; return; }
         undo.remove();
         const mine = (await request('GET', '/api/mail/sends?limit=5').catch(() => [])).find((x) => x.id === row.id);
         word.textContent = mine?.state === 'sent' ? 'Sent.' : mine?.state === 'failed' ? `It did not go: ${mine.problem}` : mine?.problem ? mine.problem : 'Sending…';
@@ -679,12 +602,12 @@ export async function showMailApp() {
     }
     node.settle = settle;
     composing = false;
-    composePlace.replaceChildren(composerNode);
-    placeCompose();
+    newButton.classList.remove('button-primary'); // Send is the screen's one accent now
+    if (fresh) node.setMode('large'); else { composePlace.replaceChildren(node); placeCompose(); }
     composerNode.replyingId = fresh ? '' : base.replying_to?.id ?? '';
     markReplying(composerNode.replyingId);
-    if (fresh && !start.to.length) composerNode.focusTo(); else composerNode.focusBody();
-    composerNode.scrollIntoView?.({ block: 'nearest' });
+    if (fresh && !String(start.to ?? '').length) composerNode.focusTo(); else composerNode.focusBody();
+    if (!fresh) composerNode.scrollIntoView?.({ block: 'nearest' });
   }
 
   // Remind me (h): a small menu, later today, tomorrow, next week. It makes a task with a reminder, so the notice comes at the time.
@@ -751,7 +674,7 @@ export async function showMailApp() {
   // Reply (r, the Reply at the top): the newest mail in the conversation someone else wrote (else the newest), quoted.
   function replyLatest(all = false) {
     const t = openThreadData?.id === openId ? openThreadData : null;
-    const me = new Set(accounts.map((a) => a.email.toLowerCase()));
+    const me = mine();
     const m = t ? ([...t.messages].reverse().find((x) => !me.has(String(x.from.email).toLowerCase())) ?? t.messages.at(-1)) : null;
     if (!m) { compose(); return; }
     compose(null, { message: m.id, all });
@@ -788,7 +711,7 @@ export async function showMailApp() {
   }
   function run(id) {
     closeDialog();
-    if (id === 'next') move(1); else if (id === 'previous') move(-1); else if (id === 'done') done(); else if (id === 'delete') trash(); else if (id === 'remind') remind(); else if (id === 'times') timesPanel(); else if (id === 'reply') replyLatest(); else if (id === 'new') composeNew(); else if (id === 'task') makeTask(); else if (id === 'yes' || id === 'maybe' || id === 'no') answerInvite(id); else if (id === 'addsender') { const c = openThreadData?.people?.find((x) => !x.person); if (c) addToPeople(c, openThreadData); }
+    if (id === 'next') move(1); else if (id === 'previous') move(-1); else if (id === 'done') done(); else if (id === 'delete') trash(); else if (id === 'remind') remind(); else if (id === 'times') timesPanel(); else if (id === 'reply') replyLatest(); else if (id === 'new') composeNew(); else if (id === 'task') makeTask(); else if (id === 'yes' || id === 'maybe' || id === 'no') answerInvite(id); else if (id === 'addsender') { const [c] = strangers(openThreadData); if (c) addToPeople(c, openThreadData); }
   }
   function openPalette() {
     closeDialog();
@@ -831,7 +754,8 @@ export async function showMailApp() {
 
   const onKey = (event) => {
     if (event.altKey || event.metaKey || event.ctrlKey) return;
-    if (event.target.closest?.('input, textarea, select, [contenteditable="true"], dialog')) return;
+    if (event.target.closest?.('input, textarea, select, [contenteditable="true"], dialog, .mail-window')) return;
+    if (document.querySelector('.mail-window.is-large')) return; // the letter is over Mail: a key never acts on the mail behind it
     if (document.querySelector('dialog[open]')) return; // a pop-up is open: its keys are its own, never Done or Delete on the mail behind it
     if (remindMenu) {
       const n = Number(event.key);
@@ -839,47 +763,58 @@ export async function showMailApp() {
       return;
     }
     const key = event.key;
-    if (key === 'j' || key === 'ArrowDown') { event.preventDefault(); move(1); } else if (key === 'k' || key === 'ArrowUp') { event.preventDefault(); move(-1); } else if (key === 'e') { event.preventDefault(); done(); } else if (key === '#' || key === 'd') { event.preventDefault(); trash(); } else if (key === 'h') { event.preventDefault(); remind(); } else if (key === 'r') { event.preventDefault(); replyLatest(); } else if (key === 'c') { event.preventDefault(); composeNew(); } else if (key === 't') { event.preventDefault(); makeTask(); } else if (key === 'y' || key === 'Y' || key === 'n') { event.preventDefault(); answerInvite(key === 'y' ? 'yes' : key === 'Y' ? 'maybe' : 'no'); } else if (key === 'P') { event.preventDefault(); const c = openThreadData?.id === openId ? openThreadData.people?.find((x) => !x.person) : null; if (c) addToPeople(c, openThreadData); } else if (key === '?') { event.preventDefault(); timesPanel(); }
+    if (key === 'j' || key === 'ArrowDown') { event.preventDefault(); move(1); } else if (key === 'k' || key === 'ArrowUp') { event.preventDefault(); move(-1); } else if (key === 'e') { event.preventDefault(); done(); } else if (key === '#' || key === 'd') { event.preventDefault(); trash(); } else if (key === 'h') { event.preventDefault(); remind(); } else if (key === 'r') { event.preventDefault(); replyLatest(); } else if (key === 'c') { event.preventDefault(); composeNew(); } else if (key === 't') { event.preventDefault(); makeTask(); } else if (key === 'y' || key === 'Y' || key === 'n') { event.preventDefault(); answerInvite(key === 'y' ? 'yes' : key === 'Y' ? 'maybe' : 'no'); } else if (key === 'P') { event.preventDefault(); const [c] = openThreadData?.id === openId ? strangers(openThreadData) : []; if (c) addToPeople(c, openThreadData); } else if (key === '?') { event.preventDefault(); timesPanel(); }
   };
   const onPalette = (event) => {
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') { event.preventDefault(); event.stopImmediatePropagation(); openPalette(); }
   };
   document.addEventListener('keydown', onKey);
   window.addEventListener('keydown', onPalette, true); // before the app's own Cmd K (quick capture), which stays the app's everywhere else
+  onLeave(() => { composerNode?.settle(); composerNode?.shut(); composerNode = null; });
   onLeave(() => { document.removeEventListener('keydown', onKey); window.removeEventListener('keydown', onPalette, true); closeDialog(); });
 
-  // A mail's body: its own html in the sealed frame (images held back until you ask, per sender), else its text.
+  // A mail's body: its own html in the sealed frame, else its text. Its images are held back until you ask, per sender: the button for
+  // that stands in the line above the mail.
   function mailBody(m) {
-    if (!m.html) return [el('div', { class: 'mail-text' }, m.text || '(no text)')];
+    if (!m.html) return { body: el('div', { class: 'mail-text' }, m.text || '(no text)'), tools: [] };
     const images = remoteImages(m.html);
     const place = el('div', { class: 'mail-body' });
-    const sender = m.from.email;
-    const draw = (load) => {
-      place.replaceChildren(
-        sealedFrame(m.html, { images: load }),
-        ...(images.count ? [el('p', { class: 'mail-images-bar', role: 'status' }, icon('link'), load
-          ? ` Images from ${sender} load, and that is remembered for this sender. `
-          : ` ${images.count === 1 ? 'An image was' : `${images.count} images were`} held back: nothing was fetched from ${images.hosts.join(', ') || 'the sender'}. `,
-        el('button', { type: 'button', class: 'button button-quiet', onclick: async () => {
-          try { await request('PUT', '/api/mail/senders', { email: sender, load_images: !load }); } catch { return; }
-          m.images_ok = !load;
-          draw(!load);
-        } }, load ? 'Stop loading images' : 'Load images from this sender'))] : []),
-        ...(suspiciousLinks(m.html).length ? [el('ul', { class: 'mail-link-marks', 'aria-label': 'Links that go somewhere else' },
-          ...suspiciousLinks(m.html).map((l) => el('li', {}, icon('link'), ` “${l.text}” says ${l.shown} but goes to ${l.goesTo}.`)))] : []));
+    const words = el('span', {});
+    const button = el('button', { type: 'button', class: 'mail-tool mail-images', onclick: async () => {
+      try { await request('PUT', '/api/mail/senders', { email: m.from.email, load_images: !m.images_ok }); } catch { return; }
+      m.images_ok = !m.images_ok;
+      draw();
+    } }, icon('image'), words);
+    const links = suspiciousLinks(m.html);
+    const draw = () => {
+      const on = Boolean(m.images_ok);
+      words.textContent = on ? '' : 'Show images';
+      button.title = on ? `Images from ${m.from.email} load, and that is remembered for this sender. Press to stop.`
+        : `${images.count === 1 ? 'An image was' : `${images.count} images were`} held back: nothing was fetched from ${images.hosts.join(', ') || 'the sender'}. Press to load the images of this sender, now and from now on.`;
+      button.setAttribute('aria-label', on ? 'Stop loading images from this sender' : 'Show images from this sender');
+      place.replaceChildren(sealedFrame(m.html, { images: on, fill: true }), ...(links.length ? [el('ul', { class: 'mail-link-marks', 'aria-label': 'Links that go somewhere else' },
+        ...links.map((l) => el('li', {}, icon('link'), ` “${l.text}” says ${l.shown} but goes to ${l.goesTo}.`)))] : []));
     };
-    draw(Boolean(m.images_ok));
-    return [place];
+    draw();
+    return { body: place, tools: images.count ? [button] : [] };
   }
 
-  // Reply and Reply all on each mail: the answer is to that mail, and says so. Reply all only when more than one other person is on it.
-  function replyButtons(m) {
-    const me = new Set(accounts.map((a) => a.email.toLowerCase()));
+  // Reply and Reply all on each mail (only: the one mail of its conversation, whose Reply is at the top): the answer is to that mail, and says so. Reply all only when more than one other person is on it.
+  function replyButtons(m, only = false) {
+    const me = mine();
     const others = new Set([m.from, ...m.to, ...m.cc].map((a) => String(a?.email ?? '').toLowerCase()).filter((e) => e && !me.has(e)));
     const who = m.from.name || m.from.email;
     return el('span', { class: 'mail-message-actions' },
-      el('button', { type: 'button', class: 'button button-quiet mail-reply', 'aria-label': `Reply to ${who}`, title: `Reply to this mail from ${who}`, onclick: () => compose(null, { message: m.id }) }, icon('back'), ' Reply'),
-      ...(others.size > 1 ? [el('button', { type: 'button', class: 'button button-quiet mail-reply-all', 'aria-label': `Reply all, to this mail from ${who}`, title: 'Reply to everyone on this mail', onclick: () => compose(null, { message: m.id, all: true }) }, 'Reply all')] : []));
+      only ? null : el('button', { type: 'button', class: 'mail-tool mail-reply', 'aria-label': `Reply to ${who}`, title: `Reply to this mail from ${who}`, onclick: () => compose(null, { message: m.id }) }, icon('back'), ' Reply'),
+      ...(others.size > 1 ? [el('button', { type: 'button', class: 'mail-tool mail-reply-all', 'aria-label': `Reply all, to this mail from ${who}`, title: 'Reply to everyone on this mail', onclick: () => compose(null, { message: m.id, all: true }) }, 'Reply all')] : []));
+  }
+
+  // Every address that is you, and the strangers of a conversation (the one who wrote first): the ones Shift P adds.
+  const mine = () => new Set(accounts.flatMap((a) => [a.email, ...(a.addresses ?? []).map((x) => x.email)]).map((e) => e.toLowerCase()));
+  function strangers(thread) {
+    const me = mine();
+    const you = new Set([...me, ...(thread?.messages ?? []).flatMap((m) => [...yours(m, me)])]);
+    return (thread?.people ?? []).filter((c) => !c.person && !you.has(c.email));
   }
 
   // The order of a conversation (2026-11-12, the owner's wish): newest first by default, the newest mail at the top and older ones
@@ -893,7 +828,7 @@ export async function showMailApp() {
     else if (newestFirst && reader.contains(composePlace)) { /* in place, above the mails */ } else if (composePlace.parentNode !== readerCol || composePlace.previousSibling !== reader) reader.after(composePlace);
   }
   function orderButton() {
-    return el('button', { type: 'button', class: `button button-quiet mail-order${newestFirst ? '' : ' is-oldest'}`, title: 'Change the order of the mails in a conversation', 'aria-label': newestFirst ? 'Newest first: show oldest first' : 'Oldest first: show newest first',
+    return el('button', { type: 'button', class: `mail-tool mail-order${newestFirst ? '' : ' is-oldest'}`, title: 'Change the order of the mails in a conversation', 'aria-label': newestFirst ? 'Newest first: show oldest first' : 'Oldest first: show newest first',
       onclick: async () => {
         newestFirst = !newestFirst;
         try { localStorage.setItem(ORDER_KEY, newestFirst ? 'newest' : 'oldest'); } catch { /* this time only */ }
@@ -901,45 +836,44 @@ export async function showMailApp() {
       } }, icon('down'), newestFirst ? ' Newest first' : ' Oldest first');
   }
 
-  // One conversation, as plain text (a mail's own html is never shown here), with the rule that put it in its split.
+  // One conversation, as plain text (a mail's own html is never shown here).
   async function open(id) {
     let thread;
     try { thread = await request('GET', `/api/mail/threads/${id}`); } catch { reader.replaceChildren(el('p', { class: 'empty' }, 'That conversation is not here any more.')); return; }
     layout.classList.add('is-open');
     openThreadData = thread;
+    const single = thread.messages.length === 1;
+    const me = mine();
+    reader.classList.toggle('is-single', single);
     reader.replaceChildren(
       el('a', { class: 'back-link mail-back', href: `/mail?split=${split}`, onclick: (event) => { event.preventDefault(); openId = ''; refresh(); } }, icon('back'), 'Mail'),
-      el('p', { class: 'mail-rule', role: 'status' }, icon('task'), ` ${thread.rule.why}`),
       el('div', { class: 'mail-reader-head' },
-        el('h2', { class: 'mail-reader-subject' }, thread.subject || '(no subject)'),
-        orderButton(),
-        el('button', { type: 'button', class: 'button button-quiet mail-reply-top', title: 'Reply to the newest mail (r)', onclick: () => replyLatest() }, icon('back'), ' Reply'),
-        el('button', { type: 'button', class: 'button button-quiet mail-task', title: 'Make a task of it (t)', onclick: () => makeTask() }, icon('task'), ' Task'),
-        el('button', { type: 'button', class: 'button button-quiet mail-delete', 'aria-label': 'Delete', title: 'Delete (# or d): to Gmail’s Trash', onclick: () => trash() }, icon('trash'))),
+        el('h2', { class: 'mail-reader-subject', title: `${thread.subject}\n${thread.rule.why}`.trim() }, thread.subject || '(no subject)'), // pointed at: also why it stands in its split
+        ...(single ? [replyButtons(thread.messages[0], true)] : [orderButton()]),
+        el('button', { type: 'button', class: 'mail-tool mail-reply-top', title: 'Reply to the newest mail (r)', onclick: () => replyLatest() }, icon('back'), ' Reply'),
+        el('button', { type: 'button', class: 'mail-tool mail-task', title: 'Make a task of it (t)', onclick: () => makeTask() }, icon('task'), ' Task'),
+        el('button', { type: 'button', class: 'mail-tool mail-delete', 'aria-label': 'Delete', title: 'Delete (# or d): to Gmail’s Trash', onclick: () => trash() }, icon('trash'))),
       invitePlace,
       ...drafts.filter((d) => d.thread_id === thread.id).slice(0, 1).map((d) => el('p', { class: 'mail-draft-line', role: 'status' },
         el('span', { class: 'outbox-draft-mark' }, icon('edit'), ' Draft'), ` ${firstWords(d.body) || 'No words yet'} `,
         el('button', { type: 'button', class: 'button button-quiet', onclick: () => continueDraft(d) }, keyHint('r', 'Continue writing')))),
       ...(thread.tasks?.length ? [el('ul', { class: 'mail-tasks', 'aria-label': 'Tasks from this conversation' }, ...thread.tasks.map((t) => el('li', { class: t.done ? 'is-done' : '' }, icon('task'), ` Task: `, el('a', { href: '/tasks' }, t.text), t.due ? ` · due ${t.due}` : '', t.done ? ' · done' : '')))] : []),
-      ...(thread.people?.length ? [peopleCards(thread.people, { onAdd: (c) => addToPeople(c, thread) })] : []),
       ...(thread.confirmations?.length ? [el('div', { class: 'confirm-rows', role: 'list', 'aria-label': 'Read confirmations' }, ...thread.confirmations.map(openedChip))] : []),
       ...(newestFirst ? [el('div', { class: 'mail-compose-anchor' })] : []),
-      ...(newestFirst ? [...thread.messages].reverse() : thread.messages).map((m) => el('article', { class: 'mail-message', 'data-message': m.id },
-        el('header', { class: 'mail-message-head' },
-          el('strong', {}, m.from.name || m.from.email), el('span', { class: 'mail-message-when' }, m.sent_at ? `${shortDate(m.sent_at)} ${clockTime(m.sent_at)}` : ''),
-          replyButtons(m),
-          el('span', { class: 'mail-message-to' }, `To ${m.to.map(address).join(', ') || '—'}${m.cc.length ? ` · Cc ${m.cc.map(address).join(', ')}` : ''}`)),
-        ...mailBody(m),
+      ...(newestFirst ? [...thread.messages].reverse() : thread.messages).map((m) => { const { body, tools } = mailBody(m); return el('article', { class: 'mail-message', 'data-message': m.id },
+        messageHead(m, { people: thread.people, me, onAdd: (c) => addToPeople(c, thread), tools: [...tools, ...(single ? [] : [replyButtons(m)])] }),
+        body,
         ...(m.attachments.length ? [el('p', { class: 'mail-attachments' }, icon('link'), ' ', ...m.attachments.flatMap((name, i) => {
           const file = m.attachment_files.find((f) => f.name === name);
           return [i ? ', ' : '', file ? el('a', { href: `/files/${file.sha256}`, download: file.name }, name) : name];
-        }))] : []))));
+        }))] : [])); }));
     drawInvites(thread);
     placeCompose();
     if (composerNode) markReplying(composerNode.replyingId ?? '');
   }
 
   try { accounts = (await request('GET', '/api/mail')).accounts; } catch { accounts = []; }
+  readBook().then(() => { if (split === 'drafts') refresh(); }); // the names of groups, for the drafts that go to one
   await refresh();
   if (params.get('draft')) {
     // Edit on a draft card from Sovran Advisor: its conversation opens and the draft is in the composer, to change and send.

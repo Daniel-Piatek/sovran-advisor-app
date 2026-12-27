@@ -3,10 +3,11 @@
 // all of them in Your highlights at the top. The report itself is never changed: the marks are rows kept in this app
 // (report-marks.js on the server). A mark finds its place again by its words, with a little of the text before and after, so it
 // survives a newer version of the report; one whose words are gone is listed as no longer found, never lost.
-// Ask about this (2026-11-17, the owner's wish): select words, press the robot's Ask about this, and ask Sovran Advisor about
+// Ask about this (2026-11-17, the owner's wish): select words, press Ask about this, and ask Sovran Advisor about
 // them. The answer streams in beside the words, and the questions and answers stay there (in the margin, gold-edged), kept as
 // that highlight's own chat: also in the Assistant's list of chats, and read by the assistant with the report.
 
+import { scaleOf } from './page-size.js';
 import markdownit from '/vendor/markdown-it/index.mjs';
 import { el, icon, request, undoBar } from './ui.js';
 import { moduleOn } from './modules.js';
@@ -141,7 +142,8 @@ export async function markReport({ report, sections, list, undoPlace }) {
       if (!notes.length) continue;
       if (getComputedStyle(notes[0]).position !== 'absolute') { for (const n of notes) n.style.top = ''; continue; }
       const top = s.margin.getBoundingClientRect().top;
-      const placed = notes.map((n) => ({ n, at: (s.element.querySelector(`mark[data-mark="${n.dataset.mark}"]`)?.getBoundingClientRect().top ?? top) - top }))
+      const large = scaleOf(s.margin);
+      const placed = notes.map((n) => ({ n, at: ((s.element.querySelector(`mark[data-mark="${n.dataset.mark}"]`)?.getBoundingClientRect().top ?? top) - top) / large }))
         .sort((a, b) => a.at - b.at);
       let next = 0;
       for (const p of placed) {

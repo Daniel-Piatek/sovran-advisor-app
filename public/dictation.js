@@ -35,6 +35,7 @@ let level = 0;
 let handsFree = false;
 let lastField = null;
 let run = null; // the dictation under way
+let tell = null; // Say it, in Mail: it shows the words itself, so the pill stays away (listen, below)
 let doneTimer = null;
 
 // ---- The pill ----
@@ -48,7 +49,8 @@ export const micPill = () => idleButton;
 function draw() {
   const on = moduleOn('voice');
   idleButton.hidden = !on || state !== 'idle';
-  live.hidden = !on || state === 'idle';
+  live.hidden = !on || state === 'idle' || Boolean(tell);
+  if (tell && state === 'listening') tell('listening', words, level);
   // A phone or tablet has no key to hold: the pill itself is the way in (tap, speak, tap Done).
   const touch = window.matchMedia?.('(pointer: coarse)').matches && !window.matchMedia('(pointer: fine)').matches;
   idleButton.replaceChildren(icon('mic'), el('span', {}, touch ? 'Tap to dictate' : `Hold ${KEY_WORDS[holdKey]} to dictate`));
@@ -63,6 +65,11 @@ function setState(next, text = '') {
   state = next;
   words = text;
   if (next !== 'listening') level = 0;
+  if (tell && next !== 'listening') {
+    const whom = tell;
+    if (next !== 'writing') { tell = null; state = 'idle'; words = ''; }
+    whom(next, text);
+  }
   draw();
 }
 
@@ -355,6 +362,12 @@ export async function finish() {
 }
 
 async function deliver(mine, heard) {
+  if (tell) {
+    const { text, fixed } = applyFixes(heard, mine.fixes ?? []);
+    if (heard) request('POST', '/api/dictations', { text, went_to: 'Say it · Mail', outcome: 'inserted', fixed }).catch(() => {});
+    setState(heard ? 'done' : 'problem', heard ? text : 'Nothing was heard.');
+    return;
+  }
   if (!heard) { setState('done', 'Heard nothing.'); rest(); return; }
   const { text, fixed } = applyFixes(heard, mine.fixes ?? []);
   const count = text.split(/\s+/).length;
@@ -379,6 +392,16 @@ async function deliver(mine, heard) {
 
 let holdTimer = null;
 let holding = false; // the key is down and a dictation was started by it
+
+// Listens until finish() (or cancel()) and tells the page instead of writing into a field:
+// ('listening', the words so far, how loud) · ('writing') · ('done', the words) · ('problem', why) · ('idle') when it was cancelled.
+export function listen(whom) {
+  cancel();
+  if (state === 'writing') { whom('problem', 'The last dictation is still being written. Try again in a moment.'); return; }
+  tell = whom;
+  state = 'idle';
+  begin({ field: null, hands: true });
+}
 
 function toggleHandsFree() {
   if (state === 'listening' && handsFree) { finish(); return; }

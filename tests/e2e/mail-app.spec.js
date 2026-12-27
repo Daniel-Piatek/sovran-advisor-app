@@ -4,6 +4,9 @@ import { test, expect } from './fixtures.js';
 import { makeMailbox } from '../../scripts/demo-mail.js';
 const setMail = (app, on) => fetch(`${app.url}/api/modules`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'mail', on }) });
 
+// The tabs are folded away for a new owner; these tests press them, so they start open.
+test.beforeEach(({ page }) => page.addInitScript(() => { if (!localStorage.getItem('mail.tabs')) localStorage.setItem('mail.tabs', 'open'); }));
+
 const post = (app, url, body) => fetch(app.url + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
 const upload = (app, account, filler) => fetch(`${app.url}/api/mail/import?${new URLSearchParams({ account })}`, {
   method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': `${account}.mbox` }, body: Buffer.from(makeMailbox({ filler }).text),
@@ -96,7 +99,7 @@ test('open the invoice: the line above it names its rule; the text is plain, and
   await seed(app);
   await page.goto(`${app.url}/mail?split=money`);
   await rows(page).first().click();
-  await expect(page.locator('.mail-rule')).toHaveText('Money: the subject says invoice, receipt or payment.');
+  await expect(page.locator('.mail-reader-subject')).toHaveAttribute('title', /\nMoney: the subject says invoice, receipt or payment\.$/);
   await expect(page.locator('.mail-reader-subject')).toHaveText('Invoice 2026-114');
   await expect(page.locator('.mail-message .mail-text')).toContainText('Your invoice 2026-114 for 120.00 EUR is attached');
   const link = page.locator('.mail-attachments a');
@@ -106,7 +109,7 @@ test('open the invoice: the line above it names its rule; the text is plain, and
 
   await page.goto(`${app.url}/mail?split=important`); // (on a phone the list is behind the open conversation)
   await rows(page).filter({ hasText: 'Onboarding call' }).click();
-  await expect(page.locator('.mail-rule')).toContainText('Important: from Lena Fischer, who is in your People, and it is not a bulk mail.');
+  await expect(page.locator('.mail-reader-subject')).toHaveAttribute('title', /\nImportant: from Lena Fischer, who is in your People, and it is not a bulk mail\.$/);
   await expect(page.locator('.mail-message')).toHaveCount(3);
 });
 
@@ -120,7 +123,7 @@ test('an account switch: all together, or one at a time, each row with its accou
   await expect(tab(page, 'Important')).toContainText('4');
   await accounts.getByRole('button', { name: /private@example.com/ }).click();
   await expect(rows(page)).toHaveCount(2);
-  await expect(rows(page).locator('.mail-letter')).toHaveText(['P', 'P']);
+  await expect(rows(page).locator('.mail-letter')).toHaveCount(0); // one account: its letter says nothing
   await expect(page).toHaveURL(/account=/);
   await expect(tab(page, 'Important')).toContainText('2');
   await accounts.getByRole('button', { name: 'All accounts' }).click();
@@ -276,7 +279,7 @@ test('Cmd K in Mail lists every Mail command with its key; elsewhere it is still
 test('the keys do nothing while typing in a field', async ({ page, app }) => {
   await seed(app);
   await page.goto(`${app.url}/mail?split=important`);
-  await expect(rows(page).first()).toBeVisible(); // the mail's keys work once its list is drawn
+  await expect(rows(page)).toHaveCount(2); // the page is there, and its keys
   await page.keyboard.press('ControlOrMeta+k');
   await page.getByLabel('Type a command').fill('jjeh?');
   await expect(page.getByLabel('Type a command')).toHaveValue('jjeh?');
@@ -320,11 +323,11 @@ const openDigest = async (page, app) => {
   await page.goto(`${app.url}/mail?split=news`);
   await rows(page).filter({ hasText: 'This week' }).click();
   await expect(page.locator('.sealed-frame')).toBeVisible();
-  await expect(page.locator('.mail-rule')).toContainText('Newsletters');
+  await expect(page.locator('.mail-reader-subject')).toHaveAttribute('title', /\nNewsletters: /);
 };
 const frameDoc = (page) => page.frameLocator('.sealed-frame');
 
-test('the digest opens in a sealed frame: no script permission, images held back, nothing fetched, and the bar says so', async ({ page, app }) => {
+test('the digest opens in a sealed frame: no script permission, images held back, nothing fetched, and the button says so', async ({ page, app }) => {
   await seed(app);
   let fetched = 0;
   await page.route('https://images.newsletter.example/**', (route) => { fetched++; route.fulfill({ status: 200, contentType: 'image/png', body: PNG }); });
@@ -333,30 +336,31 @@ test('the digest opens in a sealed frame: no script permission, images held back
   expect(sandbox).not.toContain('allow-scripts');
   expect(sandbox).not.toContain('allow-top-navigation');
   await expect(frameDoc(page).locator('h1')).toHaveText('Five ideas');
-  await expect(page.locator('.mail-images-bar')).toContainText('2 images were held back: nothing was fetched from images.newsletter.example.');
+  const images = page.getByRole('button', { name: 'Show images from this sender' });
+  await expect(images).toHaveAttribute('title', /2 images were held back: nothing was fetched from images\.newsletter\.example\./);
   await page.waitForTimeout(500);
   expect(fetched).toBe(0);
-  await expect(page.locator('.mail-images-bar').getByRole('button')).toHaveText('Load images from this sender');
+  await expect(images).toHaveText('Show images');
   // the link that says one address and goes to another is marked under the mail
   await expect(page.locator('.mail-link-marks li')).toHaveText(/“Read it on deepwork.news” says deepwork.news but goes to click.mailer-track.io./);
 });
 
-test('Load images from this sender: they load, it is remembered for that sender only', async ({ page, app }) => {
+test('Show images: they load, it is remembered for that sender only', async ({ page, app }) => {
   await seed(app);
   let fetched = 0;
   await page.route('https://images.newsletter.example/**', (route) => { fetched++; route.fulfill({ status: 200, contentType: 'image/png', body: PNG }); });
   await openDigest(page, app);
-  await page.getByRole('button', { name: 'Load images from this sender' }).click();
-  await expect(page.locator('.mail-images-bar')).toContainText('Images from digest@newsletter.example load, and that is remembered for this sender.');
+  await page.getByRole('button', { name: 'Show images from this sender' }).click();
+  await expect(page.getByRole('button', { name: 'Stop loading images from this sender' })).toHaveAttribute('title', /digest@newsletter\.example/);
   await expect.poll(() => fetched).toBeGreaterThanOrEqual(2);
   expect(await (await fetch(`${app.url}/api/mail/senders`)).json()).toEqual([{ email: 'digest@newsletter.example', load_images: true }]);
 
   fetched = 0;
   await openDigest(page, app); // another visit: remembered
-  await expect(page.locator('.mail-images-bar')).toContainText('load, and that is remembered');
+  await expect(page.getByRole('button', { name: 'Stop loading images from this sender' })).toBeVisible();
   await expect.poll(() => fetched).toBeGreaterThanOrEqual(2);
   await page.getByRole('button', { name: 'Stop loading images' }).click();
-  await expect(page.locator('.mail-images-bar')).toContainText('held back');
+  await expect(page.getByRole('button', { name: 'Show images from this sender' })).toHaveAttribute('title', /held back/);
   expect(await (await fetch(`${app.url}/api/mail/senders`)).json()).toEqual([{ email: 'digest@newsletter.example', load_images: false }]);
 });
 
@@ -398,21 +402,10 @@ test('the Library shows the Sealed frame', async ({ page, app }) => {
 });
 
 // ---- Mail 8: write, undo, send later (Google and Gmail are stood in for; nothing real is sent) ----
-import { FAKE_CLIENT_ID, FAKE_CLIENT_SECRET } from '../fake-google.js';
+import { writer, composerOf, chipsOf } from './mail-helpers.js';
 
-async function writer(app, { send = false } = {}) {
-  const follow = async (connected) => { const toGoogle = await fetch(connected.url, { redirect: 'manual' }); await fetch(toGoogle.headers.get('location'), { redirect: 'manual' }); };
-  const j = (url, method, body) => fetch(app.url + url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
-  await j('/api/google/client', 'PUT', { client_id: FAKE_CLIENT_ID, client_secret: FAKE_CLIENT_SECRET });
-  await follow(await j('/api/google/connect', 'POST', {}));
-  const [account] = (await fetch(`${app.url}/api/google`).then((r) => r.json())).accounts;
-  await follow(await j(`/api/google/accounts/${account.id}`, 'PATCH', { permission: 'mail.read', on: true }));
-  if (send) await follow(await j(`/api/google/accounts/${account.id}`, 'PATCH', { permission: 'mail.send', on: true }));
-  await post(app, '/api/people', { name: 'Lena Fischer', emails: 'lena@nordlicht.example' });
-  const text = makeMailbox({ filler: 0 }).text.replaceAll('demo@example.com', 'work@mypractice.com');
-  expect((await fetch(`${app.url}/api/mail/import?${new URLSearchParams({ account: 'work@mypractice.com' })}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': 'w.mbox' }, body: Buffer.from(text) })).status).toBe(200);
-}
-const composerOf = (page) => page.getByRole('form', { name: 'Write a mail' });
+const words = (page, label = 'Your answer') => composerOf(page).getByRole('textbox', { name: label });
+const goesTo = (page, ...who) => expect.poll(() => chipsOf(composerOf(page)).evaluateAll((all) => all.map((c) => c.dataset.to))).toEqual(who);
 const openLena = async (page, app) => {
   await page.goto(`${app.url}/mail?split=important`);
   await rows(page).filter({ hasText: 'Onboarding call' }).click();
@@ -428,16 +421,16 @@ test('r opens the composer under the conversation, to and subject set; Send wait
   await page.keyboard.press('r');
   const form = composerOf(page);
   await expect(form).toBeVisible();
-  await expect(form.getByLabel('To')).toHaveValue('lena@nordlicht.example');
+  await goesTo(page, 'lena@nordlicht.example');
   await expect(form.getByLabel('Subject')).toHaveValue('Re: Onboarding call on Thursday?');
-  await expect(form.getByLabel('Your answer')).toBeFocused();
+  await expect(words(page)).toBeFocused();
   await page.keyboard.type('See you at 10.');
   await form.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(composerOf(page)).toHaveCount(0);
   await expect(page.locator('.mail-sending')).toContainText(/Sending in \d+ s/);
   expect(app.gmail.outgoing.length).toBe(0);
   await page.locator('.mail-sending').getByRole('button', { name: 'Undo' }).click();
-  await expect(composerOf(page).getByLabel('Your answer')).toHaveValue(/^See you at 10\./); // the words are back (the quote under them)
+  await expect(words(page)).toHaveText('See you at 10.'); // the words are back
   expect((await fetch(`${app.url}/api/mail/sends`).then((r) => r.json()))[0].state).toBe('undone');
   expect(app.gmail.outgoing.length).toBe(0);
   await page.keyboard.press('Escape');
@@ -449,7 +442,7 @@ test('the ten seconds pass and it goes, in the conversation’s own thread, once
   await writer(app, { send: true });
   await openLena(page, app);
   await page.keyboard.press('r');
-  await expect(composerOf(page).getByLabel('Your answer')).toBeFocused();
+  await expect(words(page)).toBeFocused();
   await page.keyboard.type('Ready when you are.');
   await composerOf(page).getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.mail-sending')).toHaveText('Sent.', { timeout: 25_000 });
@@ -464,11 +457,12 @@ test('Send later waits for tomorrow at 08:00, with Undo; "Remind me if no answer
   await writer(app, { send: true });
   await openLena(page, app);
   await page.keyboard.press('r');
-  await expect(composerOf(page).getByLabel('Your answer')).toBeFocused();
+  await expect(words(page)).toBeFocused();
   await page.keyboard.type('Tomorrow, then.');
-  await composerOf(page).getByLabel('Remind me if no answer in 3 days').check();
-  await composerOf(page).getByRole('button', { name: /Send later/ }).click();
-  await expect(page.locator('.mail-sending')).toHaveText(/Waits for tomorrow at 08:00/);
+  await composerOf(page).getByRole('button', { name: /^Remind me/ }).click();
+  await composerOf(page).getByRole('button', { name: 'Send later' }).click();
+  await page.getByRole('menuitem', { name: /Tomorrow morning/ }).click();
+  await expect(page.locator('.mail-sending')).toContainText('It goes tomorrow at 08:00.');
   const [row] = await fetch(`${app.url}/api/mail/sends`).then((r) => r.json());
   expect([row.state, row.remind_days]).toEqual(['waiting', 3]);
   expect(app.gmail.outgoing.length).toBe(0);
@@ -480,14 +474,16 @@ test('the first send asks Google for the one permission, then the words are back
   await writer(app, { send: false });
   await openLena(page, app);
   await page.keyboard.press('r');
-  await expect(composerOf(page).getByLabel('Your answer')).toBeFocused();
+  await expect(words(page)).toBeFocused();
   await page.keyboard.type('A first answer.');
   const form = composerOf(page);
   await expect(form.locator('.mail-allow')).toContainText('Sending needs your OK for “Send mail as you”');
   await expect(form.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   await form.getByRole('button', { name: 'Allow sending' }).click();
   await expect(page).toHaveURL(/\/mail\?/); // Google answered at once (the stand-in) and sent the browser back
-  await expect(composerOf(page).getByLabel('Your answer')).toHaveValue(/^A first answer\.\n\nOn .+ wrote:/); // the quote of her mail stays under it
+  await expect(words(page)).toHaveText('A first answer.');
+  await composerOf(page).getByRole('button', { name: 'Show the email you’re answering' }).click(); // the quote of her mail stays under it
+  await expect(composerOf(page).locator('.l-quoted')).toContainText(/^On .+ wrote:/)
   await expect(composerOf(page).getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
   const [account] = (await fetch(`${app.url}/api/google`).then((r) => r.json())).accounts;
   expect(account.permissions.find((p) => p.id === 'mail.send').on).toBe(true);
@@ -502,23 +498,27 @@ test('New email (the button, c or Cmd K) writes a mail with no conversation: To 
   await expect(button).toHaveClass(/button-primary/); // the screen's one accent
   await button.click();
   const form = composerOf(page);
-  await expect(form.getByLabel('To')).toBeFocused();
-  await expect(form.getByRole('button', { name: 'Send', exact: true })).not.toHaveClass(/button-primary/);
-  await expect(form.locator('datalist option[value="lena@nordlicht.example"]')).toHaveCount(1); // suggested from People
-  await form.getByLabel('To').fill('lena@nordlicht.example');
-  await form.getByLabel('Cc').fill('jonas@hafenkante.example');
+  await expect(form.getByLabel('To', { exact: true })).toBeFocused();
+  await expect(form.getByRole('button', { name: 'Send', exact: true })).toHaveClass(/button-primary/); // now Send is
+  await expect(page.locator('.page-add')).not.toHaveClass(/button-primary/);
+  await page.keyboard.type('len'); // suggested from People
+  await expect(form.getByRole('option')).toHaveText(/Lena Fischer/);
+  await page.keyboard.press('Enter');
+  await goesTo(page, 'lena@nordlicht.example');
+  await form.getByRole('button', { name: 'Cc · Bcc' }).click();
+  await form.getByLabel('Cc', { exact: true }).fill('jonas@hafenkante.example');
   await form.getByLabel('Subject').fill('A new idea');
-  await form.getByLabel('Your mail').click();
+  await words(page, 'Your mail').click();
   await page.keyboard.type('Just kidding, every key here is mine: j k e d c r t.'); // Mail's keys never fire while typing
-  await expect(form.getByLabel('Your mail')).toHaveValue('Just kidding, every key here is mine: j k e d c r t.');
+  await expect(words(page, 'Your mail')).toHaveText('Just kidding, every key here is mine: j k e d c r t.');
   await expect(page.locator('.undo-bar')).toHaveCount(0); // nothing was made Done or Deleted
   await form.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(composerOf(page)).toHaveCount(0);
-  await expect(page.locator('.mail-sending')).toContainText(/Sending in \d+ s/);
+  await expect(page.locator('.mail-sending')).toContainText(/Sending to 2 people in \d+ s/);
   expect(app.gmail.outgoing.length).toBe(0);
   await page.locator('.mail-sending').getByRole('button', { name: 'Undo' }).click();
   await expect(composerOf(page).getByLabel('Subject')).toHaveValue('A new idea'); // the words are back, still a new mail
-  await expect(composerOf(page).getByLabel('Cc')).toHaveValue('jonas@hafenkante.example');
+  await expect(chipsOf(composerOf(page), 'Cc')).toHaveAttribute('data-to', 'jonas@hafenkante.example');
   await composerOf(page).getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.mail-sending')).toHaveText('Sent.', { timeout: 25_000 });
   expect(app.gmail.outgoing.length).toBe(1);
@@ -529,14 +529,14 @@ test('New email (the button, c or Cmd K) writes a mail with no conversation: To 
   // c and Cmd K open it too, and Discard (or Escape) closes an empty one
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('c');
-  await expect(composerOf(page).getByLabel('To')).toBeFocused();
+  await expect(composerOf(page).getByLabel('To', { exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(composerOf(page)).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+k');
   await page.getByRole('textbox', { name: 'Type a command' }).fill('new email');
   await page.keyboard.press('Enter');
   await expect(composerOf(page)).toBeVisible();
-  await composerOf(page).getByRole('button', { name: 'Discard' }).click();
+  await composerOf(page).getByRole('button', { name: 'Throw this email away' }).click();
   await expect(composerOf(page)).toHaveCount(0);
 });
 
@@ -547,7 +547,7 @@ test('New email without “Send mail as you” says so plainly and asks Google; 
   const form = composerOf(page);
   await expect(form.locator('.mail-allow')).toContainText('Sending needs your OK for “Send mail as you”');
   await expect(form.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
-  await form.getByLabel('To').fill('lena@nordlicht.example');
+  await form.getByLabel('To', { exact: true }).fill('lena@nordlicht.example');
   await form.getByLabel('Subject').fill('Hello');
   await form.getByRole('button', { name: 'Allow sending' }).click();
   await expect(page).toHaveURL(/\/mail\?/);
@@ -555,13 +555,17 @@ test('New email without “Send mail as you” says so plainly and asks Google; 
   await expect(composerOf(page).getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
 });
 
-test('a new mail with words is not lost by opening a conversation', async ({ page, app }) => {
+test('a new mail with words is not lost by opening a conversation', async ({ page, app, isMobile }) => {
   await seed(app);
   await page.goto(`${app.url}/mail?split=important`);
   await expect(rows(page).first()).toBeVisible(); // the mail's keys work once its list is drawn
   await page.keyboard.press('c');
   await composerOf(page).getByLabel('Subject').fill('Keep me');
-  if (await rows(page).first().isVisible()) await rows(page).first().click(); // (on a phone the list is behind the new mail)
+  if (!isMobile) { // in the corner, Mail is there to read meanwhile (a phone has no corner)
+    await composerOf(page).getByRole('button', { name: 'Put it in the corner' }).click();
+    await rows(page).first().click();
+    await expect(page.locator('.mail-message').first()).toBeVisible();
+  }
   await expect(composerOf(page).getByLabel('Subject')).toHaveValue('Keep me');
 });
 
@@ -598,34 +602,34 @@ test('the divider between the list and the conversation: drag it or use the arro
   await expect(rows(page)).toHaveCount(2); // a drag never opens or moves a conversation
 });
 
-test('the top bar: Mail, New email level with the conversation’s panel, Import and sync on the right', async ({ page, app, isMobile }) => {
+test('the top bar: Mail, and New email level with the conversation’s panel; Import and sync is in Settings', async ({ page, app, isMobile }) => {
   test.skip(isMobile, 'a large-screen layout');
   await seed(app);
   await page.goto(`${app.url}/mail`);
   const add = await page.getByRole('button', { name: 'New email' }).boundingBox();
   const reader = await page.locator('.mail-reader-col').boundingBox();
   expect(Math.abs(add.x - reader.x)).toBeLessThanOrEqual(2);
-  const bar = await page.locator('.top-bar').boundingBox();
-  const link = await page.getByRole('link', { name: 'Import and sync' }).boundingBox();
-  expect(Math.abs(bar.x + bar.width - (link.x + link.width))).toBeLessThan(32);
+  await expect(page.getByRole('link', { name: 'Import and sync' })).toHaveCount(0);
+  await page.goto(`${app.url}/settings`);
+  await page.getByRole('link', { name: 'Import and sync' }).click();
+  await expect(page).toHaveURL(/\/mail\/import$/);
 });
 
 test('the Library shows the Mail composer', async ({ page, app }) => {
   await page.goto(`${app.url}/library`);
   await expect(page.getByRole('heading', { name: 'Mail composer', level: 2 })).toBeVisible();
-  await expect(page.locator('.lib-composer').getByLabel('To')).toHaveValue('lena@nordlicht.example');
+  await expect(page.locator('.lib-composer .l-chip')).toHaveText(/lena@nordlicht\.example/);
 });
 
 // ---- Mail 9: read confirmations: Opened, never Read ----
 
-test('the switch is off, and without a public address it is disabled and says why; with one it is there, off', async ({ page, app }) => {
+test('without a public address there is no Read confirmation; with one it is there, off', async ({ page, app }) => {
   await writer(app, { send: true });
   await openLena(page, app);
   await page.keyboard.press('r');
   const form = composerOf(page);
-  await expect(form.getByLabel('Read confirmation')).toBeDisabled();
-  await expect(form.getByLabel('Read confirmation')).not.toBeChecked();
-  await expect(form).toContainText('needs a public address for its picture');
+  await expect(words(page)).toBeFocused();
+  await expect(form.getByRole('button', { name: 'Read confirmation' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   await page.goto(`${app.url}/mail/import`);
@@ -641,8 +645,7 @@ test('the switch is off, and without a public address it is disabled and says wh
 
   await openLena(page, app);
   await page.keyboard.press('r');
-  await expect(composerOf(page).getByLabel('Read confirmation')).toBeEnabled();
-  await expect(composerOf(page).getByLabel('Read confirmation')).not.toBeChecked();
+  await expect(composerOf(page).getByRole('button', { name: 'Read confirmation' })).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('switched on for one mail: it carries the picture; an open shows “Opened · today …”, a scanner is listed and not counted; it is remembered for her', async ({ page, app }) => {
@@ -651,9 +654,9 @@ test('switched on for one mail: it carries the picture; an open shows “Opened 
   await fetch(`${app.url}/api/mail/pixel-base`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ base: app.url }) });
   await openLena(page, app);
   await page.keyboard.press('r');
-  await expect(composerOf(page).getByLabel('Your answer')).toBeFocused();
+  await expect(words(page)).toBeFocused();
   await page.keyboard.type('Ready when you are.');
-  await composerOf(page).getByLabel('Read confirmation').check();
+  await composerOf(page).getByRole('button', { name: 'Read confirmation' }).click();
   await composerOf(page).getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.mail-sending')).toHaveText('Sent.', { timeout: 25_000 });
   const raw = app.gmail.outgoing[0].raw;
@@ -677,7 +680,7 @@ test('switched on for one mail: it carries the picture; an open shows “Opened 
   // remembered for her: the next composer has it on
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('r');
-  await expect(composerOf(page).getByLabel('Read confirmation')).toBeChecked();
+  await expect(composerOf(page).getByRole('button', { name: 'Read confirmation' })).toHaveAttribute('aria-pressed', 'true');
   expect((await fetch(`${app.url}/api/mail/confirmations`).then((r) => r.json())).people).toEqual([{ email: 'lena@nordlicht.example', confirm: true }]);
 });
 
@@ -695,13 +698,14 @@ test('beside an invoice from a stranger: not in People yet; Shift P adds them, m
   expect((await upload(app, 'demo@example.com', 0)).status).toBe(200); // the made-up owner is this account
   await page.goto(`${app.url}/mail?split=money`);
   await rows(page).first().click();
-  const card = page.locator('.mail-person[data-email="billing@printshop.example"]');
-  await expect(card).toContainText('Not in People yet · billing@printshop.example');
+  const card = page.locator('.mail-person[data-email="billing@printshop.example"]').first();
+  await expect(card).toContainText('billing@printshop.example');
+  await expect(card.locator('.mail-add')).toBeVisible(); // a plus, for somebody who is not in People yet
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Shift+P');
   await expect(page.locator('.undo-bar')).toContainText('Billing is in People, from a mail.');
   await expect(card.getByRole('link', { name: /Billing/ })).toBeVisible();
-  await expect(card).not.toContainText('Not in People yet');
+  await expect(card.locator('.mail-add')).toHaveCount(0);
   const people = await fetch(`${app.url}/api/people`).then((r) => r.json());
   const billing = people.find((p) => p.name === 'Billing');
   const full = await fetch(`${app.url}/api/people/${billing.id}`).then((r) => r.json());
@@ -717,20 +721,20 @@ test('Lena’s mail shows who she is and her company; a company’s own domain f
   expect((await upload(app, 'demo@example.com', 0)).status).toBe(200);
   await page.goto(`${app.url}/mail?split=important`);
   await rows(page).filter({ hasText: 'Onboarding call' }).click();
-  const card = page.locator('.mail-person[data-email="lena@nordlicht.example"]');
+  const card = page.locator('.mail-person[data-email="lena@nordlicht.example"]').first();
   await expect(card.getByRole('link', { name: /Lena Fischer/ })).toContainText('Designer');
   await expect(card.getByRole('link', { name: 'Nordlicht Studio' })).toBeVisible();
   // Jonas is not a person, but the company whose domain it is has a card beside the brief
   const brief = await fetch(`${app.url}/api/mail/threads?q=brief`).then((r) => r.json());
   await page.goto(`${app.url}/mail?thread=${brief[0].id}`);
-  await expect(page.locator('.mail-person[data-email="jonas@hafenkante.example"]').getByRole('link', { name: 'Hafenkante' })).toBeVisible();
+  await expect(page.locator('.mail-person[data-email="jonas@hafenkante.example"]').first().getByRole('link', { name: 'Hafenkante' })).toBeVisible();
 
   await page.goto(`${app.url}/people/${lena.id}`);
   const section = page.getByRole('region', { name: 'Mail with Lena Fischer' });
   await expect(section.locator('.mail-subject')).toHaveText(['Onboarding call on Thursday?']);
   await expect(section.locator('.last-touch-chip')).toHaveText(/^Last in touch: .+/);
   await section.getByRole('link').first().click();
-  await expect(page).toHaveURL(/\/mail\?(split=\w+&)?thread=/);
+  await expect(page).toHaveURL(/\/mail\?.*thread=/);
   await expect(page.locator('.mail-reader-subject')).toHaveText('Onboarding call on Thursday?');
   await expect(page.locator('.mail-message')).toHaveCount(3);
 });
@@ -759,7 +763,7 @@ test('Sent lists every conversation you wrote in, the latest you sent first; it 
   await expect(tab(page, 'Sent')).toContainText('2');
   await rows(page).first().click();
   await expect(page.locator('.mail-message')).toHaveCount(3);
-  await expect(page.locator('.mail-rule')).toContainText('Important'); // where its Inbox mail is
+  await expect(page.locator('.mail-reader-subject')).toHaveAttribute('title', /\nImportant: /); // where its Inbox mail is
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('e');
   await expect(page.locator('.undo-bar')).toContainText('Done takes a conversation out of the Inbox');
@@ -773,9 +777,9 @@ test('a mail on its way is in the Outbox with Undo; when it has gone the Outbox 
   await page.goto(`${app.url}/mail`);
   await page.getByRole('button', { name: 'New email' }).click();
   const form = composerOf(page);
-  await form.getByLabel('To').fill('lena@nordlicht.example');
+  await form.getByLabel('To', { exact: true }).fill('lena@nordlicht.example');
   await form.getByLabel('Subject').fill('Hello from here');
-  await form.getByLabel('Your mail').fill('Short one.');
+  await words(page, 'Your mail').fill('Short one.');
   await form.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(tab(page, 'Outbox')).toContainText('1');
   await tab(page, 'Outbox').click();
@@ -810,9 +814,10 @@ test('Send later waits in the Outbox with its time; Send now sends it; a mail th
   await writer(app, { send: true });
   await openLena(page, app);
   await page.keyboard.press('r');
-  await expect(composerOf(page).getByLabel('Your answer')).toBeFocused();
+  await expect(words(page)).toBeFocused();
   await page.keyboard.type('Tomorrow is fine.');
-  await composerOf(page).getByRole('button', { name: /Send later/ }).click();
+  await composerOf(page).getByRole('button', { name: 'Send later' }).click();
+  await page.getByRole('menuitem', { name: /Tomorrow morning/ }).click();
   await backToList(page, isMobile);
   await tab(page, 'Outbox').click();
   await expect(outboxRows(page).locator('.outbox-state')).toHaveText(/Waits until .* 08:00/);
@@ -843,14 +848,14 @@ test('a mail being written is a draft in Drafts as you type: it survives a reloa
   await writer(app, { send: true });
   await page.goto(`${app.url}/mail`);
   await page.getByRole('button', { name: 'New email' }).click();
-  await expect(composerOf(page).getByLabel('To')).toBeFocused();
+  await expect(composerOf(page).getByLabel('To', { exact: true })).toBeFocused();
   expect((await fetch(`${app.url}/api/mail/unsent`).then((r) => r.json())).length).toBe(0); // an empty composer keeps nothing
   await page.keyboard.type('lena@nordlicht.example');
   await composerOf(page).getByLabel('Subject').click();
   await page.keyboard.type('Plans for spring');
-  await composerOf(page).getByLabel('Your mail').click();
+  await words(page, 'Your mail').click();
   await page.keyboard.type('First thoughts on the garden.');
-  await expect(composerOf(page).locator('.mail-draft-status')).toContainText('Draft saved');
+  await expect(composerOf(page).locator('.mail-draft-status')).toHaveText('Saved');
   await page.reload();
   await expect(tab(page, 'Drafts')).toContainText('1');
   await expect(tab(page, 'Outbox')).toHaveCount(0); // nothing on its way
@@ -861,12 +866,12 @@ test('a mail being written is a draft in Drafts as you type: it survives a reloa
   await expect(draftRows(page)).toContainText('Plans for spring');
   await expect(draftRows(page)).toContainText('First thoughts on the garden.');
   await draftRows(page).getByRole('button', { name: 'Continue writing' }).click();
-  await expect(composerOf(page).getByLabel('Your mail')).toHaveValue('First thoughts on the garden.');
-  await expect(composerOf(page).getByLabel('To')).toHaveValue('lena@nordlicht.example');
-  await composerOf(page).getByLabel('Your mail').click();
+  await expect(words(page, 'Your mail')).toHaveText('First thoughts on the garden.');
+  await goesTo(page, 'lena@nordlicht.example');
+  await words(page, 'Your mail').click();
   await page.keyboard.press('End');
   await page.keyboard.type(' More.');
-  await composerOf(page).getByRole('button', { name: 'Close' }).click();
+  await composerOf(page).getByRole('button', { name: /^Close/ }).click();
   await expect(composerOf(page)).toHaveCount(0);
   await backToList(page, isMobile);
   await expect(draftRows(page)).toContainText('First thoughts on the garden. More.');
@@ -882,16 +887,16 @@ test('a reply’s draft stays with its conversation: closed, it shows there; r c
   await writer(app, { send: true });
   await openLena(page, app);
   await page.keyboard.press('r');
-  await expect(composerOf(page).getByLabel('Your answer')).toBeFocused();
+  await expect(words(page)).toBeFocused();
   await page.keyboard.type('Half an answer');
-  await expect(composerOf(page).locator('.mail-draft-status')).toContainText('Draft saved');
+  await expect(composerOf(page).locator('.mail-draft-status')).toHaveText('Saved');
   await page.keyboard.press('Escape');
   await expect(composerOf(page)).toHaveCount(0);
   await openLena(page, app);
   await expect(page.locator('.mail-draft-line')).toContainText('Half an answer');
   expect((await fetch(`${app.url}/api/mail/inbox?split=drafts`).then((r) => r.json())).counts.drafts).toBe(1);
   await page.keyboard.press('r');
-  await expect(composerOf(page).getByLabel('Your answer')).toHaveValue(/^Half an answer\n\nOn .+ wrote:/);
+  await expect(words(page)).toHaveText('Half an answer');
   await expect(composerOf(page).getByLabel('Subject')).toHaveValue('Re: Onboarding call on Thursday?');
   await composerOf(page).getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.mail-sending')).toHaveText('Sent.', { timeout: 25_000 });
@@ -908,18 +913,20 @@ test('each mail in a conversation has Reply: the answer is to that mail, says wh
   await first.getByRole('button', { name: /^Reply to / }).click();
   const form = composerOf(page);
   await expect(form).toBeVisible();
-  await expect(form.locator('.mail-replying-to')).toContainText(/Replying to .*Lena/);
-  await expect(form.getByLabel('To')).toHaveValue('lena@nordlicht.example');
+  await expect(form.locator('.mail-replying-to')).toContainText(/To the email from .*Lena/);
+  await goesTo(page, 'lena@nordlicht.example');
   await expect(form.getByLabel('Subject')).toHaveValue(/^Re: /);
-  await expect(form.getByLabel('Your answer')).toHaveValue(/^\n\nOn .+ wrote:\n> /);
-  await expect(form.getByLabel('Your answer')).toBeFocused();
+  await form.getByRole('button', { name: 'Show the email you’re answering' }).click();
+  await expect(form.locator('.l-quoted')).toContainText(/^On .+ wrote:\n> /);
+  await words(page).click();
+  await expect(words(page)).toBeFocused();
   await expect(first).toHaveClass(/is-replying/);
   await expect(page.locator('.mail-message.is-replying')).toHaveCount(1);
   await page.screenshot({ path: test.info().outputPath('reply-on-a-mail.png'), fullPage: true });
   // Once you have written, another Reply does not throw your words away.
   await page.keyboard.type('Thank you.');
   await page.locator('.mail-reply-top').click();
-  await expect(form.getByLabel('Your answer')).toHaveValue(/^Thank you\./);
+  await expect(words(page)).toHaveText('Thank you.');
   await expect(form.locator('.capture-problem')).toContainText('You are writing an answer already');
   await page.keyboard.press('Escape');
   await expect(composerOf(page)).toHaveCount(0);

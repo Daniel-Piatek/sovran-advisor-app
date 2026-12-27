@@ -101,7 +101,7 @@ const screens = [
     const { threads } = await (await fetch(`${app.url}/api/mail/inbox?split=important`)).json();
     return `/mail?split=important&thread=${threads[0].id}`;
   } },
-  { name: 'a new email in Mail', ready: '.mail-composer', open: async (app) => { await mailbox(app); return '/mail?new=1'; } },
+  { name: 'a new email in Mail', ready: '.mail-window', open: async (app) => { await mailbox(app); return '/mail?new=1'; } },
   { name: 'the Library', ready: '.lib-swatch', open: async () => '/library' },
   { name: 'a conversation', ready: '.chat-bubble[data-state="done"]', open: async (app) => {
     const res = await fetch(`${app.url}/api/conversations`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });

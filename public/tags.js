@@ -143,7 +143,7 @@ function openMenu(place, anchor, { choose, skip = new Set(), allowNew = false, p
 
 // ---- The row of tags on an item ----
 
-// kind: note, entry, person, company, task or capture. Answers { element, refresh, close, put, tags }; refresh reads the
+// kind: note, entry, person, company, task, capture or chat. Answers { element, refresh, close, put, tags }; refresh reads the
 // item's tags again (after its words were saved: a #word may have put one on); put({ name }) puts one on (a tag your
 // assistant suggested, tapped); tags() is what it carries now. onChange is told after each change. Nothing shows while
 // Tags is off.

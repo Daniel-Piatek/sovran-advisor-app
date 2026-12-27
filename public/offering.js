@@ -14,7 +14,7 @@
 
 import markdownit from '/vendor/markdown-it/index.mjs';
 import { request } from './ui.js';
-import { app, screen, navigate, onLeave, questsRow, refreshOfferingCount } from './shell.js';
+import { app, screen, navigate, onLeave, refreshOfferingCount } from './shell.js';
 
 const HOME = '/destiny-quest';
 const SAVE_MS = 600;
@@ -127,7 +127,7 @@ function decidedLine() {
   const total = all().length;
   if (n >= total) return `All ${total} decided`;
   const i = partsDone(n).findIndex((x) => x < 1);
-  return `<b style="color:${STAGE[i]}">Stage ${P.stages[i].number}</b> · ${n} of ${total} decided`;
+  return `<b style="color:${STAGE[i]}">${e(P.stages[i].title)}</b> · ${n} of ${total} decided`;
 }
 function topBar() {
   const step = V.view === 'step';
@@ -154,6 +154,14 @@ function showPeek(on, { pin = false, ms = 0 } = {}) {
   if (button) { button.setAttribute('aria-expanded', String(on)); button.setAttribute('aria-label', `${on ? 'Hide' : 'Show'} the way to your target`); }
   if (on) { flights(); if (ms) peek.timer = setTimeout(() => showPeek(false), ms); }
 }
+// The four stages go by their name and a picture, and only the steps have numbers, so there is one row of numbers on the page
+// (the owner, 2026-12-27: "an image for each of the four stages"): a light bulb, a pot, building blocks, a paper plane. 48 wide.
+const STAGE_PICTURE = [
+  '<path class="of-tint" d="M24 6a13 13 0 0 0-7.6 23.6c1.6 1.2 2.4 2.6 2.4 4.4h10.4c0-1.8.8-3.2 2.4-4.4A13 13 0 0 0 24 6z"/><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M24 6a13 13 0 0 0-7.6 23.6c1.6 1.2 2.4 2.6 2.4 4.4h10.4c0-1.8.8-3.2 2.4-4.4A13 13 0 0 0 24 6z"/><path d="M19.5 38.5h9M21.5 43h5"/><path d="M20 21l4 4 4-4M24 25v9"/></g>',
+  '<path class="of-tint" d="M18 7h12l-1.5 6c5 2.6 8 7 8 12.500C36.5 32 32 36 30 37H18c-2-1-6.5-5-6.5-11.5 0-5.5 3-9.9 8-12.500z"/><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M17 7h14M19.5 7v6c-5 2.6-8 7-8 12.500C11.5 32 16 36 18 37h12c2-1 6.5-5 6.5-11.5 0-5.5-3-9.9-8-12.500V7"/><path d="M12 22.500c3 2.5 5 2.5 8 0s5-2.5 8 0 5 2.5 8 0"/><path d="M8 42h32"/></g>',
+  '<path class="of-tint" d="M7 29h16v12H7zM25 29h16v12H25zM16 15h16v12H16z"/><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M7 29h16v12H7zM25 29h16v12H25zM16 15h16v12H16z"/><path d="M24 4v5M21 7l3 3 3-3"/></g>',
+  '<path class="of-tint" d="M42 7L5 21l12 6 4 14 6-9 9 6z"/><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M42 7L5 21l12 6 4 14 6-9 9 6z"/><path d="M42 7L17 27M42 7L27 32"/></g>',
+];
 const STAGE = ['var(--of-s1)', 'var(--of-s2)', 'var(--of-s3)', 'var(--of-s4)'];
 const RING = ['var(--of-ring-1)', 'var(--of-ring-2)', 'var(--of-ring-3)', 'var(--of-ring-4)'];
 const UNLIT = ['var(--of-off-0)', 'var(--of-off-1)', 'var(--of-off-2)', 'var(--of-off-3)', 'var(--of-off-4)'];
@@ -202,7 +210,7 @@ function drawFlight(node, n, at) {
     if (!ends.includes(k)) o += `<circle cx="${x}" cy="${f(y)}" r="${on ? rd + 0.3 : rd}" fill="${on ? STAGE[i] : 'var(--color-bg)'}" stroke="${STAGE[i]}" stroke-opacity="${on ? 1 : 0.6}" stroke-width="1.3"/>`;
     else o += `<circle cx="${x}" cy="${f(y)}" r="${f(rg)}" fill="${on ? STAGE[i] : 'var(--color-bg)'}" stroke="${STAGE[i]}" stroke-width="${narrow ? 1.6 : 2.2}"/>${on && !narrow ? `<path d="M${f(X(k / total) - rg * 0.46)} ${f(y)}l${f(rg * 0.34)} ${f(rg * 0.36)}l${f(rg * 0.58)} ${f(-rg * 0.68)}" fill="none" stroke="var(--color-bg)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}`;
   }
-  o += `<g transform="translate(0 ${top}) scale(${s})" fill="none" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round"><circle cx="55" cy="66" r="9.5" fill="${ink}" stroke="none"/><path d="M52 88L50.5 126" stroke-width="11"/><path d="M50 128L36 172M51 128L68 172" stroke-width="6"/><path d="M52 88L100 88" stroke-width="5"/><path d="M50 88L28 92L${pull ? 66 : 48} ${pull ? 88 : 84}" stroke-width="5"/><path d="M92 38Q124 88 92 138" stroke="${fly}" stroke-width="5.5"/><path d="M92 38L${pull ? 66 : 92} 88L92 138" stroke="var(--color-text)" stroke-width="1.6"/></g>`;
+  o += `<g transform="translate(0 ${top}) scale(${s})" fill="none" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round"><circle cx="55" cy="66" r="9.5" fill="${ink}" stroke="none"/><path d="M52 88L50.5 126" stroke-width="11"/><path d="M50 128L36 172M51 128L68 172" stroke-width="6"/><path d="M52 88L100 88" stroke-width="5"/><path d="M50 88L28 92L${pull ? 66 : 48} ${pull ? 88 : 84}" stroke-width="5"/><path d="M92 38Q124 88 92 138" stroke="var(--of-bow)" stroke-width="5.5"/><path d="M92 38L${pull ? 66 : 92} 88L92 138" stroke="var(--color-text)" stroke-width="1.6"/></g>`;
   if (n === total && at > 0.999) o += `<image href="/brand/destiny-badge.png" x="${f(tx - r - 5)}" y="${f(y - r - 5)}" width="${2 * r + 10}" height="${2 * r + 10}"/>`;
   else {
     const ring = (i, at2, r2) => `<circle cx="${f(tx)}" cy="${f(y)}" r="${f(r2)}" ${done[i] ? `fill="${RING[i]}" stroke="var(--color-bg)" stroke-width="1.6"` : `fill="${UNLIT[at2]}" stroke="${RING[i]}" stroke-opacity=".6" stroke-width="1.4"`}/>`;
@@ -210,7 +218,7 @@ function drawFlight(node, n, at) {
     o += ring(0, 1, r) + ring(1, 2, r * 0.7) + `<circle cx="${f(tx)}" cy="${f(y)}" r="${f(yr + 1.4)}" fill="var(--color-bg)"/>` + yinYang(Number(f(tx)), Number(f(y)), yr, done[2] ? RING[2] : UNLIT[3], done[3] ? RING[3] : UNLIT[4]);
     if (!done[2] || !done[3]) o += `<circle cx="${f(tx)}" cy="${f(y)}" r="${f(yr)}" fill="none" stroke="${RING[2]}" stroke-opacity=".5" stroke-width="1.2"/>`;
     const k = low ? (narrow ? 0.68 : 0.95) : narrow ? 0.75 : 1.5;
-    o += `<g transform="translate(${f(pull ? x0 - 2 : X(at))},${f(y)}) scale(${k})"><path d="M-52 0H-9" stroke="${fly}" stroke-width="3.6" stroke-linecap="round"/><path d="M0 0L-17 -7.5L-12.5 0L-17 7.5Z" fill="${fly}"/><path d="M-38 0L-46 -7.5H-58L-51 0L-58 7.5H-46Z" fill="${fly}" opacity=".8"/></g>`;
+    o += `<g transform="translate(${f(pull ? x0 - 2 : X(at))},${f(y)}) scale(${k})"><path d="M-52 0H-9" stroke="${fly}" stroke-width="3.6" stroke-linecap="round"/><path d="M0 0L-17 -7.5L-12.5 0L-17 7.5Z" fill="${fly}"/><path d="M-38 0L-46 -7.5H-58L-51 0L-58 7.5H-46Z" fill="${fly}"/></g>`;
   }
   node.innerHTML = o;
 }
@@ -218,7 +226,7 @@ let air = -1; // where the arrow is now, 0 to 1
 let wing = 0;
 const flights = () => { for (const node of root.querySelectorAll('[data-fly]')) drawFlight(node, count(), Math.max(0, air)); };
 // On My offering: the arrow larger, and the four stages under it.
-const bigFlight = () => { const done = partsDone(count()); return `<div class="of-flight"><svg data-fly="big" role="img"></svg><div class="of-stages">${P.stages.map((s, i) => `<div data-stage="${s.number}" style="--of-part:${Math.round(done[i] * 100)}%"><i></i><b>${s.number}. ${e(s.title)}</b>${done[i] >= 1 ? 'Finished' : `${Math.round(done[i] * s.count)} of ${s.count} steps`}</div>`).join('')}</div></div>`; };
+const bigFlight = () => { const done = partsDone(count()); return `<div class="of-flight"><svg data-fly="big" role="img"></svg><div class="of-stages">${P.stages.map((s, i) => `<div data-stage="${s.number}" style="--of-part:${Math.round(done[i] * 100)}%"><i></i><b>${e(s.title)}</b>${done[i] >= 1 ? 'Finished' : `${Math.round(done[i] * s.count)} of ${s.count} steps`}</div>`).join('')}</div></div>`; };
 function fly() {
   const end = count() / all().length;
   cancelAnimationFrame(wing);
@@ -245,17 +253,17 @@ const missionDue = (n) => !list(P.me.missions).includes(n) && Boolean(n ? P.stag
 const shortMonth = (words) => String(words).replace(/\b(January|February|March|April|June|July|August|September|October|November|December)\b/g, (m) => m.slice(0, 3));
 // The day the last choice of a finished stage was first made.
 const lastDay = (ids) => new Date(Math.max(...ids.map((m) => Date.parse(P.choices[m]?.at(-1)?.at ?? 0)))).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-// Each stage is a target (the owner, 26 Dec 2026: "so they really see their progress"): the ring around its number fills with
+// Each stage is a target (the owner, 26 Dec 2026: "so they really see their progress"): the ring around its picture fills with
 // every choice, and once all are saved the whole target stands there, with an arrow in it.
 let shot = 0; // the stage just finished: its arrow flies in once
 function stageTarget(number, n, of) {
-  const whole = 2 * Math.PI * 17;
-  const words = `<span class="of-vh">Stage ${number}${n === of ? ', finished' : ''}.</span>`;
+  const whole = 2 * Math.PI * 18.2;
+  const words = n === of ? '<span class="of-vh">Finished.</span>' : '';
   const at = (r, fill) => `<circle cx="20" cy="20" r="${r}" fill="${fill}"/>`;
   if (n === of) {
     return `<span class="of-target${shot === number ? ' is-shot' : ''}">${words}<svg viewBox="0 0 40 40" aria-hidden="true">${at(19, 'var(--of-sc)')}${at(13.5, 'var(--x-paper)')}${at(9, 'var(--of-sc)')}${at(4, 'var(--x-paper)')}<g class="of-shaft"><path d="M-3 43L15 25" stroke="var(--x-paper)" stroke-width="7" stroke-linecap="round"/><path d="M20 20L10.5 23l6.5 6.5z" fill="var(--x-paper)" stroke="var(--x-paper)" stroke-width="4" stroke-linejoin="round"/><path d="M-3 43L15 25" stroke="var(--x-ink)" stroke-width="2.4" stroke-linecap="round"/><path d="M4.5 35.5h-6.5M4.5 35.5v6.5M.8 39.2h-6.5M.8 39.2v6.5" fill="none" stroke="var(--x-ink)" stroke-width="2" stroke-linecap="round"/><path d="M20.5 19.5L10.8 23l6.2 6.2z" fill="var(--x-ink)"/></g></svg></span>`;
   }
-  return `<span class="of-target">${words}<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="color-mix(in srgb, var(--of-sc) 26%, var(--x-paper))" stroke-width="4"/>${n ? `<circle cx="20" cy="20" r="17" fill="none" stroke="var(--of-sc)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(whole * n / of).toFixed(1)} ${whole.toFixed(1)}" transform="rotate(-90 20 20)"/>` : ''}<text x="20" y="25" text-anchor="middle" fill="var(--of-sc)">${number}</text></svg></span>`;
+  return `<span class="of-target">${words}<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.2" fill="none" stroke="color-mix(in srgb, var(--of-sc) 26%, var(--x-paper))" stroke-width="3.2"/>${n ? `<circle cx="20" cy="20" r="18.2" fill="none" stroke="var(--of-sc)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="${(whole * n / of).toFixed(1)} ${whole.toFixed(1)}" transform="rotate(-90 20 20)"/>` : ''}<g class="of-stage-picture" transform="translate(7 7) scale(.542)">${STAGE_PICTURE[number - 1] ?? ''}</g></svg></span>`;
 }
 function railView() {
   const next = nextStep();
@@ -414,7 +422,7 @@ function missionView() {
   const s = P.stages[V.mission - 1];
   const [head, words] = missionOf(s ? s.mission : P.page.mission);
   const due = missionDue(V.mission);
-  const eyebrow = s ? `<p class="of-hd">Stage ${s.number} of ${P.stages.length}: ${e(s.title)}</p>` : '<img class="of-badge" src="/brand/destiny-badge.png" alt="">';
+  const eyebrow = s ? `<p class="of-hd">${e(s.title)}</p>` : '<img class="of-badge" src="/brand/destiny-badge.png" alt="">';
   const serve = !s && P.page.serve ? `<p class="of-serve"><img src="/brand/destiny-arrow.png" alt=""><span>${lines(P.page.serve)}</span></p>` : '';
   const go = due ? '<button type="button" class="of-btn of-go" data-do="accept">I accept</button>' : `<button type="button" class="of-btn" data-go="/step-${V.at}">Back to step ${V.at}</button>`;
   return `<section class="of-panel of-one is-open" id="of-one"${s ? ` data-stage="${s.number}"` : ''}><svg class="of-frame" id="of-frame" aria-hidden="true"></svg><div class="of-in">${eyebrow}<h2 class="of-mission">${words ? `<span>${e(head)}:</span> <span>${e(words)}</span>` : e(head)}</h2>${serve}<div class="of-row">${go}${s && !due ? '<button type="button" class="of-lk" data-go="/mission">See the mission for the whole Destiny Quest</button>' : ''}</div></div></section>`;
@@ -461,14 +469,14 @@ function offeringView() {
   const done = V.view === 'stage' ? P.stages[V.stage - 1] : null;
   const next = done && P.stages[V.stage];
   const again = done && P.page.mission_again === done.number;
-  const pause = !done ? '' : `<div class="of-pause"><h3 class="of-hd" data-stage="${done.number}">Stage ${done.number} is finished</h3><div id="of-shorttext">${shortView(done.number)}</div>
-${next ? `<div class="of-next" data-stage="${next.number}"><h3 class="of-hd">Next is Stage ${next.number}: ${e(next.title)}</h3>${next.open ? '' : '<p>This stage isn’t open yet. You’ll find it here as soon as it is.</p>'}</div>${next.open ? `<div class="of-row"><button type="button" class="of-btn of-go" data-go="/step-${next.from}">${next.mission && missionDue(next.number) ? 'See your next mission' : `Go on to Stage ${next.number}`}</button></div>` : ''}` : ''}
+  const pause = !done ? '' : `<div class="of-pause"><h3 class="of-hd" data-stage="${done.number}">“${e(done.title)}” is finished</h3><div id="of-shorttext">${shortView(done.number)}</div>
+${next ? `<div class="of-next" data-stage="${next.number}"><h3 class="of-hd">Next is “${e(next.title)}”</h3>${next.open ? '' : '<p>This stage isn’t open yet. You’ll find it here as soon as it is.</p>'}</div>${next.open ? `<div class="of-row"><button type="button" class="of-btn of-go" data-go="/step-${next.from}">${next.mission && missionDue(next.number) ? 'See your next mission' : `Go on to “${e(next.title)}”`}</button></div>` : ''}` : ''}
 ${again ? `<div class="of-again"><p class="of-again-words">${e(missionOf(mission()).at(-1))}</p><p>You’ve finished more than half of the steps. Is this still your mission?</p>${V.ownMission ? `<textarea id="of-mine" rows="2" maxlength="600" aria-label="My mission in my own words">${e(P.me.mission === P.page.mission ? '' : P.me.mission)}</textarea>` : ''}<div class="of-row"><button type="button" class="of-btn" data-do="keepmission" aria-pressed="${P.me.mission === P.page.mission}">${P.me.mission === P.page.mission ? '✓ Kept' : 'Keep it'}</button><button type="button" class="of-btn" data-do="ownmission">Say it in my own words</button></div></div>` : ''}</div>`;
   const sets = P.stages.map((s) => {
     const ids = stepsOf(s);
     const yes = ids.filter(choice);
     const no = ids.filter((m) => !choice(m));
-    return `<details class="of-set" data-stage="${s.number}"${yes.length && !done ? ' open' : ''}><summary><span>${s.number}. ${e(s.title)}</span>${chev}</summary>${yes.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}${mine(m).look ? '<i>Look again</i>' : ''}</b><span>${lines(said(m))}</span></button>`).join('')}${no.length ? `<p class="of-tocome"><b>Still to come:</b> ${no.map((m) => e(nameOf(m))).join(' · ')}</p>` : ''}</details>`;
+    return `<details class="of-set" data-stage="${s.number}"${yes.length && !done ? ' open' : ''}><summary><span>${e(s.title)}</span>${chev}</summary>${yes.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}${mine(m).look ? '<i>Look again</i>' : ''}</b><span>${lines(said(m))}</span></button>`).join('')}${no.length ? `<p class="of-tocome"><b>Still to come:</b> ${no.map((m) => e(nameOf(m))).join(' · ')}</p>` : ''}</details>`;
   }).join('');
   const aside = all().filter((m) => mine(m).aside?.trim());
   return `<section class="of-panel of-one" id="of-one"><div class="of-in"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div>${bigFlight()}${pause}${offerCard()}<h3 class="of-sub">All my choices</h3>${sets}${aside.length ? `<details class="of-set is-plain"><summary><span>What I set aside</span>${chev}</summary>${aside.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}</b><span>${lines(mine(m).aside)}</span></button>`).join('')}</details>` : ''}</div></section>`;
@@ -660,7 +668,7 @@ function goNext() {
   if (!n) return;
   const s = stageOf(n);
   if (s.open) { navigate(`${HOME}/step-${n}`); return; }
-  V.note = { n: V.at, html: s.here ? `Stage ${s.number} opens when you’ve saved a choice for every step in Stage ${s.number - 1}, or left the step out.` : `Stage ${s.number} isn’t open yet. You’ll find it here as soon as it is.` };
+  V.note = { n: V.at, html: s.here ? `“${e(s.title)}” opens when you’ve saved a choice for every step in “${e(P.stages[s.number - 2].title)}”, or left the step out.` : `“${e(s.title)}” isn’t open yet. You’ll find it here as soon as it is.` };
   draw();
   root.querySelector('.of-note')?.scrollIntoView({ block: 'nearest' });
 }
@@ -813,7 +821,7 @@ export async function showOffering(sub = '') {
     root.addEventListener('pointerover', overPeek);
     root.addEventListener('pointerleave', () => { peek.left = true; if (peek.on && !peek.pinned && !peek.timer) peek.timer = setTimeout(() => { peek.timer = 0; showPeek(false); }, 260); });
     root.addEventListener('change', (event) => { if (event.target.id === 'of-agree' && event.target.checked) save({ text: word(V.at).agree }); });
-    screen.replaceChildren(questsRow('destiny'), root);
+    screen.replaceChildren(root);
     P = null;
     let page = null;
     let problem = '';

@@ -7,3 +7,8 @@ try {
 try {
   if (localStorage.getItem('sidebar.closed') === '1') document.documentElement.dataset.menu = 'closed';
 } catch { /* the menu starts open */ }
+// Its size (public/page-size.js), also from the start, so nothing jumps.
+try {
+  const size = localStorage.getItem('sidebar.size');
+  if (['0.8', '0.9', '1.15', '1.3'].includes(size)) document.documentElement.style.setProperty('--menu-size', size);
+} catch { /* its normal size */ }

@@ -109,7 +109,7 @@ test('the first screen (the owner\'s sketch, 30 Nov 2026): Sovran Quest with Gro
     expect(Math.abs(reports[3] - ask[3])).toBeLessThanOrEqual(1); // the same height, less the line between them
     // The Quest's box has a Violet stripe down its left side; its name is in Gloock.
     await expect(page.locator('.home-quest')).toHaveCSS('border-left-color', 'rgb(115, 59, 196)');
-    await expect(page.locator('.home-quest-name')).toHaveCSS('font-family', /Gloock/);
+    await expect(page.locator('.home-quest-name')).toHaveCSS('font-family', /Gloock Sovran/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await context.close(); }

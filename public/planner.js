@@ -38,6 +38,7 @@
 // a block) shows as cards above the board: Apply or Dismiss, then Undo. Nothing moves
 // until you apply it.
 
+import { scaleOf } from './page-size.js';
 import { api, el, icon, request, today, addDays, dateOf, isDay, undoBar, giveCursorBack, weekStart } from './ui.js';
 import { app, screen, onLeave } from './shell.js';
 import { estimateLabel, dueLabel } from './due.js';
@@ -388,7 +389,7 @@ export async function showPlanner(dayParam) {
     // Let go on the hours: at that time (its top where the pointer is).
     dropTarget(section, (task, e) => {
       const box = hours.getBoundingClientRect();
-      const minutes = e && box.height ? band.from + round15(((e.clientY - box.top) / h) * 60) : band.from;
+      const minutes = e && box.height ? band.from + round15(((e.clientY - box.top) / scaleOf(hours) / h) * 60) : band.from;
       planAt(task, Math.min(Math.max(minutes, band.from), Math.max(band.from, band.to - 15)));
     });
     return section;

@@ -4,6 +4,7 @@
 // tokens.css and style.css first, and into this page too.
 // The accent is shown once, as the primary Button: the page's one accent.
 
+import { pageSize } from './page-size.js';
 import { el, icon } from './ui.js';
 import { app, screen } from './shell.js';
 import { mentionChip } from './mentions.js';
@@ -20,7 +21,9 @@ import { clashBox } from './clash.js';
 import { boardCard } from './board.js';
 import { importReport } from './import-notes.js';
 import { strokePath } from './ink.js';
-import { splitTabs, keyHint, sealedFrame, composer, inviteCard } from './mail-app.js';
+import { splitTabs, keyHint, inviteCard } from './mail-app.js';
+import { sealedFrame } from './sealed-frame.js';
+import { composer } from './mail-window.js';
 import { kindMark, repeatChip } from './quick-add.js';
 import { calendarLinkRow, sentencePreview, gMark, answerBar } from './calendar.js';
 import { readEvent } from './event-words.js';
@@ -57,7 +60,7 @@ function checkbox(checked) {
 }
 
 const sizes = [
-  ['Page title', '--text-2xl', 'var(--font-heading)'], ['Heading', '--text-xl', 'var(--font-heading)'],
+  ['Page title', '--text-2xl', 'var(--font-heading)', '--weight-title'], ['Heading', '--text-xl', 'var(--font-heading)', '--weight-section'],
   ['Sub-heading', '--text-lg', 'var(--font-ui)'], ['Text', '--text-base', 'var(--font-body)'],
   ['Small', '--text-sm', 'var(--font-ui)'], ['Label', '--text-xs', 'var(--font-ui)'],
 ];
@@ -92,9 +95,9 @@ export function libraryContent() {
       el('div', { class: 'lib-row' }, ...['--cal-1', '--cal-2', '--cal-3', '--cal-4', '--cal-5', '--cal-6'].map((t) => swatch(t))),
       el('div', { class: 'lib-row' }, ...['--cal-1-fill', '--cal-2-fill', '--cal-3-fill', '--cal-4-fill', '--cal-5-fill', '--cal-6-fill'].map((t) => swatch(t))),
       el('div', { class: 'lib-row' }, swatch('--color-warning', null, { text: true }), swatch('--color-warning-surface'))),
-    part('Type scale', 'Gloock for titles, Plus Jakarta Sans for menus, labels and buttons, Inter for reading.',
-      el('div', { class: 'lib-types' }, ...sizes.map(([name, token, family]) => el('div', { class: 'lib-type' },
-        el('span', { class: 'lib-type-sample', style: `font-size: var(${token}); font-family: ${family}` }, name),
+    part('Type scale', 'Gloock Sovran for titles: the page title in full weight, every other title lighter, none smaller than 20 px. Plus Jakarta Sans for menus, labels, buttons and small titles, Inter for reading.',
+      el('div', { class: 'lib-types' }, ...sizes.map(([name, token, family, weight = '--weight-regular']) => el('div', { class: 'lib-type' },
+        el('span', { class: 'lib-type-sample', style: `font-size: var(${token}); font-family: ${family}; font-weight: var(${weight})` }, name),
         el('span', { class: 'lib-name' }, token), valueOf(token))))),
     part('Spacing', 'Steps of 4 px.',
       el('div', { class: 'lib-spaces' }, ...['--space-1', '--space-2', '--space-3', '--space-4', '--space-6', '--space-8', '--space-12'].map((token) => el('div', { class: 'lib-space' },
@@ -175,17 +178,19 @@ export function libraryContent() {
       splitTabs({ counts: { inbox: 7, important: 2, calendar: 1, money: 1, news: 3, done: 40, drafts: 1, sent: 12, outbox: 2 }, failed: 1, current: 'inbox' })),
     part('Key hint', 'A key beside the action it does, so the menu teaches you the keys: the name, and the key in a small box. The Mail commands (Cmd K) and the panel of times (?) are made of these.',
       el('div', { class: 'lib-row' }, demo('With a name', keyHint('e', 'Done')), demo('Alone', keyHint('Cmd K')))),
-    part('Sealed frame', 'A mail’s own html, shown with no permissions at all: no script runs, nothing is fetched from the network unless the sender’s images were allowed (per sender, and remembered), and a link opens only when you press it, in a new tab. A quiet bar under it says what was held back; a link whose words name one address while it goes to another is marked. Every later screen that shows outside html uses this frame.',
+    part('Sealed frame', 'A mail’s own html, shown with no permissions at all: no script runs, nothing is fetched from the network unless the sender’s images were allowed (per sender, and remembered), and a link opens only when you press it, in a new tab. The quiet button Show images above it says what was held back; a link whose words name one address while it goes to another is marked. When you read a mail it fills the width there is, also one built around a fixed width; its pictures and buttons keep their size. Every later screen that shows outside html uses this frame.',
       el('div', { class: 'lib-sealed' }, sealedFrame('<h3>Five ideas</h3><p>A made-up mail, <b>sealed</b>.</p>'))),
-    part('Mail composer', 'The composer that opens under a conversation when you press r: to and subject already set, your words, Send (the screen’s one accent, ⌘↵), Send later (tomorrow 08:00) and “Remind me if no answer in 3 days”. A send waits ten seconds in your outbox with Undo; the first time, Google is asked for the one permission it did not need until now.',
+    part('Size of the page', 'The two A’s in the top row, beside Light and Dark: five sizes for the page you are on. Each section remembers its own; the last line gives every section the same.',
+      el('div', { class: 'lib-size' }, pageSize({ example: true }))),
+    part('Mail composer', 'The window for writing an email: large over Mail for a new one, in its place under a conversation for a reply, or small in the corner. To takes a name, an address, a group or a whole pasted line of addresses; with two or more people nobody sees the others, unless you say so. The words keep their shape when you paste them. Send is the screen’s one accent; the arrow beside it is Send later. Say it opens a box in the Advisor’s gold: you talk, and your Advisor writes the email or changes it. The eye shows the email as they will see it, on a computer and on a phone.',
       el('div', { class: 'lib-composer' }, composer({ to: ['lena@nordlicht.example'], subject: 'Re: Onboarding call on Thursday?' }, { accent: false }))),
     part('Opened chip', 'What a read confirmation can know, and only that: “Opened” with the time when something counted opened the mail, grey “Not opened yet” when nothing is known, and what did not count listed under it with its reason (a mail scanner, a privacy proxy). The word is chosen on purpose: the picture cannot prove anyone read a word, so it never says Read.',
       el('div', { class: 'confirm-rows', role: 'list' },
         openedChip({ to: ['lena@nordlicht.example'], subject: 'Re: Onboarding call on Thursday?', opened_at: new Date().toISOString(), opens: 1, not_counted: [{ kind: 'scanner', why: 'a mail scanner', at: new Date(Date.now() - 1_200_000).toISOString() }] }),
         openedChip({ to: ['jonas@hafenkante.example'], subject: 'Dates', opened_at: null, opens: 0, not_counted: [] }))),
-    part('Mail row', 'One conversation, one line: the envelope shape, who wrote (bold), the subject, the last words in muted text, and on the right the letter of the account it came to, how many messages it holds and its last day. An unread one has its subject in bold. Kept in your own database; the list of the Mail app is made of these.',
+    part('Mail row', 'One conversation, two lines: who wrote and when, then the subject and its last words. The small number after the names is how many messages it holds, from two on. The letter of the account it came to is there only when several are shown together. An unread one is bold. Kept in your own database; the list of the Mail app is made of these.',
       el('div', { class: 'mail-threads', role: 'list' },
-        mailRow({ id: 'x', participants: ['Lena Fischer', 'You'], subject: 'Onboarding call on Thursday?', snippet: 'Perfect, see you Thursday at 10.', message_count: 3, last_at: '2026-11-04T17:00:00.000Z', account_letter: 'W', account_email: 'work@mypractice.com', unread: true }),
+        mailRow({ id: 'x', participants: ['Lena Fischer', 'You'], subject: 'Onboarding call on Thursday?', snippet: 'Perfect, see you Thursday at 10.', message_count: 3, last_at: '2026-11-04T17:00:00.000Z', account_letter: 'W', account_email: 'work@mypractice.com', unread: true }, { letter: true }),
         mailRow({ id: 'y', participants: ['Billing'], subject: 'Invoice 2026-114', snippet: 'Your invoice 2026-114 for 120.00 EUR is attached.', message_count: 1, last_at: '2026-10-28T08:00:00.000Z' }))),
     part('Timeline row', 'One thing that happened: its kind’s shape, its time, one line and where it lives. The whole row opens the thing where it lives. Kinds are told apart by shape and word, never colour.',
       el('div', { class: 'timeline-list' },
@@ -242,7 +247,7 @@ export function libraryContent() {
     part('Kind chip', 'A Tab that switches one kind on and off: pressed is on (bold, on the surface colour). It carries the kind’s shape.',
       el('div', { class: 'tabs' },
         el('button', { type: 'button', class: 'tab', 'aria-pressed': 'true' }, icon('notes'), ' Notes'),
-        el('button', { type: 'button', class: 'tab', 'aria-pressed': 'false' }, icon('inbox'), ' Captures'))),
+        el('button', { type: 'button', class: 'tab', 'aria-pressed': 'false' }, icon('inbox'), ' Inbox'))),
     part('Approval card', 'What Sovran Advisor wants to do, waiting for your yes. Solid when decided; the buttons are plain.',
       el('div', { class: 'lib-chat' },
         el('div', { class: 'action-card', 'data-kind': 'step', 'data-state': 'proposed', role: 'group', 'aria-label': 'An approval card (an example)' },

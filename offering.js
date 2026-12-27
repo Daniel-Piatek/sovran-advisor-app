@@ -22,6 +22,7 @@ import path from 'node:path';
 import { claudeEnv, createConversation, getConversation, isAnswering, renameConversation } from './assistant.js';
 import { codexArgs, codexEnv, lineReader } from './codex.js';
 import { moduleOn } from './modules.js';
+import { questTag } from './tags.js';
 import { libraryKey, LIBRARY_URL } from './sovran-library.js';
 
 export const MAX_TEXT = 4000;
@@ -451,8 +452,11 @@ export function stepChat(db, value, dataDir) {
   const chat = createConversation(db, dataDir);
   renameConversation(db, chat.id, `Your Offering · ${n}. ${wordsOf(step, aboutMe(db)).name}`.slice(0, 80));
   changeStep(db, n, { conversation_id: chat.id });
+  questTag(db, 'Destiny Quest', 'chat', chat.id); // and what it saves for the student gets the tag too (tags.js carryChatTags)
   return chat.id;
 }
+// The steps' chats so far, with their tag: for the first time the tags are made (addFirstTags).
+export const stepChats = (db) => db.prepare("SELECT conversation_id AS id FROM offer_steps WHERE conversation_id != '' AND deleted_at IS NULL").all().map(({ id }) => ({ name: 'Destiny Quest', kind: 'chat', id }));
 export const stepOfChat = (db, conversationId) => db.prepare('SELECT step FROM offer_steps WHERE conversation_id = ? AND deleted_at IS NULL').get(conversationId)?.step ?? null;
 const WORDS = 'id, step, message_id, words, aside, used_at, created_at';
 const wordsRow = (row) => ({ ...row, aside: parse(row.aside) ?? [] });
@@ -539,11 +543,20 @@ export function newMessageAlerts(db) {
   return fresh.map((m) => ({ id: `offering-${m.id}`, kind: 'offering', title: `Daniel wrote to you on step ${m.step}`,
     body: m.body.length > 140 ? `${m.body.slice(0, 139).trimEnd()}…` : m.body, path: `/destiny-quest/step-${m.step}?messages`, action: m.wants_answer ? 'Read and answer' : 'Read' }));
 }
-// For the sidebar: is the page there, how many steps have a message from Daniel not read yet, and has a stage opened that
+// How far they are, for Your Quests: { decided, total, next (the step to go on with, 0: none open), stage_title (its stage) }.
+function howFar(db, kept) {
+  if (!kept.open) return {};
+  const choices = allChoices(db);
+  const steps = kept.steps.map((s) => s.n);
+  const next = steps.find((n) => !choices[n] && stageOpen(db, kept, stageOf(kept, n)?.number));
+  const at = stageOf(kept, next ?? steps.find((n) => !choices[n]) ?? steps.at(-1));
+  return { decided: steps.filter((n) => choices[n]).length, total: steps.length, next: next ?? 0, stage_title: at?.title ?? '' };
+}
+// For the sidebar and Your Quests: is the page there, how many steps have a message from Daniel not read yet, and has a stage opened that
 // they haven't been in (me.opened: the last one the page showed them).
 export async function offeringState(db) {
   if (!offeringOn(db)) return { open: 0, unread: 0, stage: false };
   const kept = await loadPage(db);
   return { open: kept.open, unread: kept.open ? new Set(kept.messages.filter((m) => m.from_daniel && !m.read_at).map((m) => m.step)).size : 0,
-    stage: stagesOf(kept).filter((s) => stageOpen(db, kept, s.number)).length > (aboutMe(db).opened ?? 0) };
+    stage: stagesOf(kept).filter((s) => stageOpen(db, kept, s.number)).length > (aboutMe(db).opened ?? 0), ...howFar(db, kept) };
 }

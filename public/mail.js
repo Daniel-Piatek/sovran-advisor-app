@@ -13,20 +13,28 @@ const plural = (n, one, many) => `${number(n)} ${n === 1 ? one : many}`;
 const megabytes = (bytes) => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : bytes >= 1024 ** 2 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 const KIND_WORDS = { system: 'Gmail', category: 'Gmail category', user: 'Yours' };
 
-// The Mail row: one conversation, one line. Who wrote, the subject, the last words, how many messages and when.
-// (Lesson 5's list is made of these.)
-export function mailRow(thread, { onOpen = null, current = false } = {}) {
+// When a conversation was last written in, as short as it can be: today the time, this year the day.
+export function rowDay(iso, today = new Date()) {
+  const d = new Date(iso);
+  if (d.toDateString() === today.toDateString()) return clockTime(iso);
+  return d.getFullYear() === today.getFullYear() ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : shortDate(iso);
+}
+
+// The Mail row: one conversation, two lines (2026-12-27, the owner: as uncluttered as possible). Who wrote and when; the subject and
+// its last words. A small number after the names is how many messages it holds, only from two on. letter: which account it came to,
+// only where more than one is shown together.
+export function mailRow(thread, { onOpen = null, current = false, letter = false } = {}) {
   const people = thread.participants.length ? thread.participants.join(', ') : '(nobody)';
+  const many = thread.message_count > 1;
   const body = [
-    el('span', { class: 'mail-shape' }, icon('mail')),
-    el('span', { class: 'mail-main' },
+    el('span', { class: 'mail-first' },
       el('span', { class: 'mail-who' }, people),
-      el('span', { class: 'mail-subject' }, thread.subject || '(no subject)'),
+      many ? el('span', { class: 'mail-count', title: plural(thread.message_count, 'message', 'messages') }, number(thread.message_count)) : null,
+      letter && thread.account_letter ? el('span', { class: 'mail-letter', title: thread.account_email, 'aria-label': `Account ${thread.account_email}` }, thread.account_letter) : null,
+      thread.last_at ? el('time', { datetime: thread.last_at, title: shortDate(thread.last_at) }, rowDay(thread.last_at)) : null),
+    el('span', { class: 'mail-second' },
+      el('span', { class: 'mail-subject' }, thread.subject || '(no subject)'), ' ',
       el('span', { class: 'mail-snippet' }, thread.snippet)),
-    el('span', { class: 'mail-meta' },
-      thread.account_letter ? el('span', { class: 'mail-letter', title: thread.account_email, 'aria-label': `Account ${thread.account_email}` }, thread.account_letter) : null,
-      el('span', { class: 'mail-count' }, plural(thread.message_count, 'message', 'messages')),
-      thread.last_at ? el('time', { datetime: thread.last_at }, shortDate(thread.last_at)) : null),
   ];
   return onOpen
     ? el('button', { type: 'button', class: 'mail-row mail-row-open', role: 'listitem', 'data-thread': thread.id, 'data-unread': String(Boolean(thread.unread)), 'aria-current': current ? 'true' : false, onclick: () => onOpen(thread) }, ...body)
@@ -84,8 +92,10 @@ export function sendWords(s, now = Date.now()) {
   return `Waits until ${day} ${clockTime(s.send_at)}`;
 }
 // The Outbox row for a mail: who it is to (bold), the subject, where it is in words, and its buttons (the Outbox row's look, stacked).
+// More than three people are a number. Someone in Bcc: then To is only yourself, or the few who see each other.
+const sentTo = (s) => { const all = [...(s.bcc?.length && s.to.length === 1 ? [] : s.to), ...(s.bcc ?? [])]; return all.length > 3 ? `${all.length} people` : all.join(', ') || '—'; };
 export const outboxMailRow = (s, actions = []) => el('div', { class: 'outbox-row is-mail', role: 'listitem', 'data-state': s.state, 'data-send': s.id },
-  el('span', { class: 'outbox-what' }, `To ${s.to.join(', ') || '—'}`),
+  el('span', { class: 'outbox-what' }, `To ${sentTo(s)}`),
   el('span', { class: 'outbox-subject' }, s.subject || '(no subject)'),
   el('span', { class: 'outbox-state' }, sendWords(s)),
   ...(actions.length ? [el('span', { class: 'outbox-actions' }, ...actions)] : []));

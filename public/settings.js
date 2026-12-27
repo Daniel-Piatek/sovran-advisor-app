@@ -92,6 +92,14 @@ function glossarySection() {
     problem, undoPlace, folded);
 }
 
+// Mail's own page of settings: what is read in from Gmail, and Live (it left the top of Mail on 2026-12-27, the owner's wish).
+function mailSection() {
+  return el('section', { class: 'settings-part', 'aria-label': 'Mail' },
+    el('h2', { class: 'settings-title' }, 'Mail'),
+    el('p', { class: 'empty' }, 'Bring in your mail from before, keep it the same as in Gmail, and see how that is going.'),
+    el('a', { class: 'button', href: '/mail/import' }, 'Import and sync'));
+}
+
 // Sovran Advisor and mail (advanced/mail/11): the limits it is held to, read only. They are in code, not in a prompt, so there is nothing to switch.
 function mailLimitsSection() {
   const list = el('ul', { class: 'allowed-list', 'aria-label': 'Limits' });
@@ -404,7 +412,7 @@ export async function showSettings() {
     if (googlePlace.dataset.state === state) return;
     googlePlace.dataset.state = state;
     googlePlace.replaceChildren(...(moduleOn('mail') || moduleOn('calendar-google') ? [googleSection()] : []),
-      ...(moduleOn('calendar-google') ? [googleCalendarSection()] : []), ...(moduleOn('mail') ? [mailLimitsSection()] : []));
+      ...(moduleOn('calendar-google') ? [googleCalendarSection()] : []), ...(moduleOn('mail') ? [mailSection(), mailLimitsSection()] : []));
   };
   // Import is a part of Writing and thinking: there while it is on.
   const importPlace = el('div', {});
@@ -498,11 +506,11 @@ export async function showSettings() {
     // Sidebar (2026-11-23, the owner's wish): your own order of sections, and lines between them where you want them.
     el('section', { class: 'settings-part', id: 'sidebar-part', 'aria-label': 'Sidebar' },
       el('h2', { class: 'settings-title' }, 'Sidebar'),
-      el('p', { class: 'empty' }, 'Put the sections in your own order, and add or take away the thin lines between them. A right click on the sidebar does the same.'),
+      el('p', { class: 'empty' }, 'Put the sections in your own order, add or take away the thin lines between them, and choose the size of the menu. A right click on the sidebar does the same.'),
       el('p', { class: 'settings-video' }, pageVideo('sidebar', 'your Sidebar', '/settings#sidebar-part')),
       el('div', { class: 'settings-row-buttons' },
         el('button', { type: 'button', class: 'button button-primary', onclick: () => arrangeSidebar() }, 'Arrange the sidebar'),
-        el('button', { type: 'button', class: 'button button-quiet', onclick: () => resetSidebar() }, 'Start over'))),
+        el('button', { type: 'button', class: 'button button-quiet', onclick: () => resetSidebar() }, 'Reset'))),
     el('section', { class: 'settings-part', 'aria-label': 'Modules' },
       el('h2', { class: 'settings-title' }, 'Modules'),
       el('p', { class: 'empty' }, 'Parts of the app you can switch off. A module that is off hides its menus and chips and keeps everything it made.'),

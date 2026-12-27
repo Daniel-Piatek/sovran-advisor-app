@@ -11,6 +11,8 @@ My Life holds what you keep up for good and what you are working towards, so eve
 - Under a Key Element sit its **Goals** (what you want to reach), **Projects** (work with an end) and **Topics** (areas you keep learning about).
 - With **My Life in depth** on: **Habits**, a rhythm you keep, such as "Run 3× a week".
 - Open an item to see its notes and open tasks, and to write in its thinking space.
+- **Overview** shows all your Key Elements side by side, with what is under each.
+- **Archive** on an item’s page puts away what is finished. It waits under **Archived** in the list, and **Bring back** returns it.
 - Give a note or a task its **Home** in My Life, and it shows on that item's page.
 - Press **n** to add a Key Element, and **/** to filter the list by name.
 

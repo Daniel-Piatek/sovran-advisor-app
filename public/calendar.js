@@ -10,6 +10,7 @@
 // Your other calendars (by iCal link, under the week) show beside your own, read-only,
 // each in its colour; their whole-day events sit in a row above the hours.
 
+import { scaleOf } from './page-size.js';
 import {
   el, icon, undoBar, request, dayOf, today, dateOf, addDays, weekStart, weekdayName, dayNumber, isDay, timeAgo, linkedFromSection,
 } from './ui.js';
@@ -305,8 +306,8 @@ export async function showCalendar(dayParam) {
     column.addEventListener('pointerdown', (down) => {
       if (down.target !== column || down.button !== 0 || down.pointerType === 'touch' || drafting) return;
       const snap = (y) => Math.max(0, Math.min(24 * 60, Math.round(((y / hour) * 60) / 15) * 15));
-      const box = column.getBoundingClientRect();
-      const from = snap(down.clientY - box.top);
+      const large = scaleOf(column); // the size of the page (page-size.js)
+      const from = snap((down.clientY - column.getBoundingClientRect().top) / large);
       let to = from;
       let moved = false;
       const draft = el('div', { class: 'cal-draft', 'aria-hidden': 'true' });
@@ -316,7 +317,7 @@ export async function showCalendar(dayParam) {
         draft.style.height = `${Math.max(((b - a) / 60) * hour, 2)}px`;
       };
       const move = (e) => {
-        const y = snap(e.clientY - column.getBoundingClientRect().top);
+        const y = snap((e.clientY - column.getBoundingClientRect().top) / large);
         if (!moved && Math.abs(e.clientY - down.clientY) < 6) return;
         if (!moved) { moved = true; column.append(draft); }
         to = y;
@@ -428,21 +429,22 @@ export async function showCalendar(dayParam) {
       if (down.button !== 0) return;
       const startY = down.clientY;
       const startX = down.clientX;
+      const large = scaleOf(node);
       let moved = false;
       node.setPointerCapture(down.pointerId);
       const onMove = (e) => {
-        const dy = e.clientY - startY;
+        const dy = (e.clientY - startY) / large;
         if (!moved && Math.abs(dy) < 4 && Math.abs(e.clientX - startX) < 4) return;
         moved = true;
         node.classList.add('is-dragging');
-        node.style.transform = `translate(${e.clientX - startX}px, ${Math.round((dy / hour) * 60 / STEP) * STEP / 60 * hour}px)`;
+        node.style.transform = `translate(${(e.clientX - startX) / large}px, ${Math.round((dy / hour) * 60 / STEP) * STEP / 60 * hour}px)`;
       };
       const onUp = (e) => {
         node.removeEventListener('pointermove', onMove);
         node.removeEventListener('pointerup', onUp);
         node.releasePointerCapture(down.pointerId);
         if (!moved) { openDialog(event); return; }
-        const minutes = Math.round((((e.clientY - startY) / hour) * 60) / STEP) * STEP;
+        const minutes = Math.round((((e.clientY - startY) / large / hour) * 60) / STEP) * STEP;
         node.style.visibility = 'hidden';
         const target = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.classList?.contains('cal-column'));
         const dayCount = target ? Math.round((dateOf(target.dataset.day) - dateOf(d)) / 86_400_000) : 0;

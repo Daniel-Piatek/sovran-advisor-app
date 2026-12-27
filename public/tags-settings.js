@@ -28,9 +28,9 @@ export function tagsSection() {
     starter.hidden = state.there >= state.total;
     const missing = state.total - state.there;
     starter.replaceChildren(
-      el('p', {}, state.there ? `${missing} of the Sovran starter tags aren't here yet.` : 'The Sovran starter tags: the 13 characters and the 5 Quests, each with a few words on what it is and its picture.'),
+      el('p', {}, `The Sovran starter tags: the 13 characters and the 5 Quests, each with a few words on what it is and its picture.${state.there ? ` ${missing} of them ${missing === 1 ? "isn't" : "aren't"} here yet.` : ''}`),
       el('button', { type: 'button', class: 'button', onclick: () => act(async () => { await request('POST', '/api/tags/starter', {}); await changed(); }) },
-        state.there ? `Add the other ${missing}` : 'Add the Sovran starter tags'));
+        'Add the Sovran starter tags'));
   }
 
   const changed = async () => { forgetTags(); await refreshSidebar(); await load(); };

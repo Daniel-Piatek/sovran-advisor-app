@@ -18,6 +18,7 @@ import { moduleOn } from './modules.js';
 import { createEntry, localDay } from './entries.js';
 import { createConversation, renameConversation } from './assistant.js';
 import { plainWords } from './links.js';
+import { questTag } from './tags.js';
 
 export const WHERE = ['journal', 'advisor', 'elsewhere'];
 const now = () => new Date().toISOString();
@@ -390,6 +391,7 @@ export async function startWork(db, number, piece, kind, { dataDir } = {}) {
   const time = now();
   db.prepare('INSERT INTO quest_work (id, created_at, updated_at, week_key, piece, kind, item_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(randomUUID(), time, time, weekKey(week.group, week.number), n, kind, item.id);
+  questTag(db, tagOfWeek(week), kind, item.id);
   return kind === 'entry'
     ? { kind, id: item.id, href: `/journal/entries/${item.id}` }
     : { kind, id: item.id, href: `/assistant/${item.id}`, draft };
@@ -542,6 +544,13 @@ function keptWeek(db, key) {
   try { return JSON.parse(db.prepare('SELECT value FROM settings WHERE key = ? AND deleted_at IS NULL').get(CACHE)?.value ?? '[]').find((w) => weekKey(w?.group, w?.number) === key) ?? null; } catch { return null; }
 }
 
+// The tag of what is begun for a piece (2026-12-27, the owner's wish; tags.js): Sovran Quest, or Destiny Quest during the
+// intermission, whose homework prepares it.
+const tagOfWeek = (week) => (week?.intermission || /^intermission$/i.test(week?.label ?? '') ? 'Destiny Quest' : 'Sovran Quest');
+// Everything begun so far, with its tag: for the first time the tags are made (addFirstTags).
+export const questBegun = (db) => db.prepare('SELECT week_key, kind, item_id FROM quest_work WHERE deleted_at IS NULL').all()
+  .map((row) => ({ name: tagOfWeek(keptWeek(db, row.week_key)), kind: row.kind, id: row.item_id }));
+
 // A journal entry written on the phone for a piece ("Start in my Journal" there): named and begun as on this page, the
 // phone's words under the homework, and linked to the piece. quest: { group, number, piece, text }. → the entry, or null.
 export function takePhoneEntry(db, quest, { day, body, written_at } = {}) {
@@ -553,5 +562,6 @@ export function takePhoneEntry(db, quest, { day, body, written_at } = {}) {
   const time = now();
   db.prepare('INSERT INTO quest_work (id, created_at, updated_at, week_key, piece, kind, item_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(randomUUID(), time, time, w.key, w.piece, 'entry', entry.id);
+  questTag(db, tagOfWeek(keptWeek(db, w.key)), 'entry', entry.id);
   return entry;
 }

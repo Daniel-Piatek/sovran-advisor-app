@@ -14,8 +14,8 @@ const KINDS = [
   { key: 'entry', name: 'Journal', icon: 'journal', word: 'Journal' },
   { key: 'task', name: 'Tasks', icon: 'task', word: 'Task done' },
   { key: 'event', name: 'Events', icon: 'calendar', word: 'Event' },
-  { key: 'capture', name: 'Captures', icon: 'inbox', word: 'Capture' },
-  { key: 'interaction', name: 'Logged', icon: 'log', word: 'Logged' },
+  { key: 'capture', name: 'Inbox', icon: 'inbox', word: 'Inbox' },
+  { key: 'interaction', name: 'Calls & meetings', icon: 'person', word: 'Contact' },
 ];
 const PAGE = 60;
 const pad = (n) => String(n).padStart(2, '0');
@@ -85,7 +85,7 @@ export function createTimeline({ about = null, address = false, kinds: offered =
 
   function drawChips() {
     chips.replaceChildren(...shown.map((k) => el('button', {
-      type: 'button', class: 'tab', 'aria-pressed': String(chosen.has(k.key)), title: `${chosen.has(k.key) ? 'Hide' : 'Show'} ${k.name.toLowerCase()}`,
+      type: 'button', class: 'tab', 'aria-pressed': String(chosen.has(k.key)), title: `${chosen.has(k.key) ? 'Hide' : 'Show'} ${k.key === 'capture' ? 'what came into your Inbox' : k.name.toLowerCase()}`,
       onclick: () => { chosen.has(k.key) ? chosen.delete(k.key) : chosen.add(k.key); keepAddress(); drawChips(); load(); },
     }, icon(k.icon), ` ${k.name}`)));
   }

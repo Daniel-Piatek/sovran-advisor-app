@@ -11,7 +11,7 @@ import { notesTabs } from './notes-screens.js';
 import { tagChip, tagFilter, taggedRow, loadTags, forgetTags, tagMark, tagPicture } from './tags.js';
 
 // Where Open all goes: that kind's own screen, with the tags picked.
-const SCREENS = { note: '/', entry: '/journal', person: '/people', company: '/companies', task: '/tasks', capture: '/inbox' };
+const SCREENS = { note: '/', entry: '/journal', person: '/people', company: '/companies', task: '/tasks', capture: '/inbox', chat: '/assistant' };
 const fits = (name, typed) => typed.toLowerCase().split(/\s+/).filter(Boolean).every((word) => name.toLowerCase().includes(word));
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
