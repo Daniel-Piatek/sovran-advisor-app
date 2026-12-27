@@ -16,6 +16,7 @@ import markdownit from '/vendor/markdown-it/index.mjs';
 import { request } from './ui.js';
 import { app, screen, navigate, onLeave, refreshOfferingCount } from './shell.js';
 import { attach, coverPoster, thumbSrc } from './quest-new.js';
+import { cellId, cellsOf, hasTable, splitTable, withTable } from './offering-table.js';
 
 const HOME = '/destiny-quest';
 const SAVE_MS = 600;
@@ -329,6 +330,34 @@ function chartsView(n) {
   }).join('')}<dl>${ends.map(([t, x]) => `<div><dt>${t}</dt><dd>${e(x)}</dd></div>`).join('')}</dl></div>` : ''}`;
 }
 
+// The small table a step may have (offering-table.js): one field for each row and column. What stands in it is shown again
+// in Your choice, and saved with it, so nothing is written twice.
+const grid = (t, cell) => `<div class="of-table" style="--of-columns:${t.columns.length}"><span></span>${t.columns.map((c) => `<b>${e(c)}</b>`).join('')}${t.rows.map((row, r) => `<b>${e(row)}</b>${t.columns.map((_, c) => cell(r, c)).join('')}`).join('')}</div>`;
+function tableView(s) {
+  if (!hasTable(s)) return '';
+  const t = s.table;
+  const field = (r, c) => {
+    const id = cellId(s.n, r, c);
+    const words = e(P.me.answers[id]);
+    return `<span class="of-cell" data-words="${words}"><textarea id="of-${id}" data-cell="${id}" rows="1" maxlength="300" aria-label="${e(t.columns[c])}: ${e(t.rows[r])}">${words}</textarea></span>`;
+  };
+  return `<section class="of-box"><h3 class="of-hd">${e(t.title)}</h3>${t.help ? `<p>${e(t.help)}</p>` : ''}${grid(t, field)}</section>`;
+}
+const gridOf = (s, answers) => { const cells = cellsOf(s, answers); return cells.flat().some(Boolean) ? grid(s.table, (r, c) => `<span>${e(cells[r][c])}</span>`) : ''; };
+// A saved choice in two parts: its words, and its table drawn as one.
+const saidWords = (n) => splitTable(word(n), said(n)).words;
+const saidTable = (n) => gridOf(word(n), splitTable(word(n), said(n)).answers);
+function tableSaid(s) {
+  return gridOf(s, P.me.answers) || `<p class="of-quiet">What you write under “${e(s.table.title)}” will appear here too.</p>`;
+}
+// What was written into the table of an earlier step, shown where a later step goes on from it (the step's `bring`).
+function broughtView(s) {
+  const b = s.bring;
+  const from = b && has(b.step) ? word(b.step) : null;
+  const words = from && splitTable(from, choice(b.step).text).answers?.[cellId(b.step, b.row, b.column)];
+  return words ? `<section class="of-box"><h3 class="of-hd">${e(b.title)}</h3><p>${e(b.words)}</p><blockquote class="of-brought">${e(words)}</blockquote></section>` : '';
+}
+
 const when = (iso) => {
   const d = new Date(iso);
   const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86_400_000);
@@ -372,11 +401,11 @@ function choiceView(n) {
     return `<section class="of-box of-main"><h3 class="of-hd">Your choice</h3><label class="of-tick"><input type="checkbox" id="of-agree"${has(n) ? ' checked disabled' : ''}><span>${e(s.agree)}</span></label><div class="of-row">${next}</div>${note}</section>`;
   }
   const older = list(P.choices[n]).slice(1);
-  const now = m.draft ?? (has(n) ? choice(n).text : '');
+  const now = splitTable(s, m.draft ?? (has(n) ? choice(n).text : '')).words;
   return `<section class="of-box of-main"><h3 class="of-hd">${e(s.label ?? 'Your choice')}</h3><div class="of-line"><label for="of-choice">${e(s.ask)}</label>${older.length ? `<button type="button" class="of-lk" data-do="history" aria-expanded="${V.history}">Earlier versions (${older.length})</button>` : ''}</div>
 ${older.length && V.history ? `<div class="of-history">${older.map((x, k) => `<div><small>Replaced ${e(when(P.choices[n][k].at))}</small><p>${x.left_out ? 'Left out: not for me.' : lines(x.text)}</p>${x.left_out ? '' : `<button type="button" class="of-lk" data-again="${k + 1}">Use this again</button>`}</div>`).join('')}</div>` : ''}
 ${s.pick ? pickView(s, now, has(n)) : ''}
-<textarea id="of-choice" rows="3" maxlength="4000">${e(now)}</textarea><label class="of-label" for="of-aside">What I set aside, and why</label><textarea id="of-aside" rows="2" maxlength="4000">${e(m.aside)}</textarea>
+<textarea id="of-choice" rows="3" maxlength="4000">${e(now)}</textarea>${hasTable(s) ? `<div id="of-said">${tableSaid(s)}</div>` : ''}<label class="of-label" for="of-aside">What I set aside, and why</label><textarea id="of-aside" rows="2" maxlength="4000">${e(m.aside)}</textarea>
 <div class="of-row"><button type="button" class="of-btn of-go" data-do="save">${e(s.save_label ?? 'Save my choice')}</button>${next}</div>${choice(n) ? (has(n) ? '' : '<p class="of-quiet">You left this step out. Save a choice any time to bring it back.</p>') : '<button type="button" class="of-lk of-skip" data-do="skip">Not for me, leave this step out</button>'}${note}</section>`;
 }
 
@@ -424,9 +453,9 @@ function stepView() {
 ${first ? `<div class="of-told">${seesView()}<button type="button" class="of-btn" data-do="told">I’ve read this</button></div>` : ''}
 <h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}
-${filmOf(n) ? '<div id="of-film" class="of-film"></div>' : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
+${filmOf(n) ? '<div id="of-film" class="of-film"></div>' : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}${broughtView(s)}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
 ${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
-${aboutYou(asked.filter((q) => q.id !== 'money'))}
+${aboutYou(asked.filter((q) => q.id !== 'money'))}${tableView(s)}
 </div><div class="of-write"><section class="of-box"><h3 class="of-hd"><label for="of-notes">My own notes</label></h3><textarea id="of-notes" rows="3" maxlength="20000">${e(mine(n).notes)}</textarea></section>
 ${choiceView(n)}</div></div></section>`;
 }
@@ -451,7 +480,7 @@ function logView(n) {
     return `${m.text.trim() ? `<div class="of-msg of-md">${markdown.render(m.text)}</div>` : ''}${of(m.id)}`;
   }).join('');
   const loose = list(talk.words).filter((w) => !shown.has(w.message_id)).map(card).join('');
-  return `<div class="of-msg">${known.length ? `<p>Before we start, these are the choices you’ve already made that matter for this step:</p>${known.map((m) => `<p><b>${m}. ${e(nameOf(m))}:</b> ${lines(said(m))}</p>`).join('')}` : ''}<p>${e(opening)}</p></div>${messages}${loose}${talk.pending ? `<div class="of-msg is-mine">${lines(talk.pending)}</div>` : ''}${talk.live ? `<div class="of-msg of-md">${markdown.render(talk.live)}</div>` : ''}${talk.busy ? `<div class="of-msg of-working" role="status" aria-label="Sovran Advisor is writing">${dots}${talk.doing ? `<span>${e(talk.doing)}</span>` : ''}</div>` : ''}${talk.error ? `<p class="of-problem" role="alert">${e(talk.error)}</p>` : ''}`;
+  return `<div class="of-msg">${known.length ? `<p>Before we start, these are the choices you’ve already made that matter for this step:</p>${known.map((m) => `<p><b>${m}. ${e(nameOf(m))}:</b> ${lines(saidWords(m))}</p>`).join('')}` : ''}<p>${e(opening)}</p></div>${messages}${loose}${talk.pending ? `<div class="of-msg is-mine">${lines(talk.pending)}</div>` : ''}${talk.live ? `<div class="of-msg of-md">${markdown.render(talk.live)}</div>` : ''}${talk.busy ? `<div class="of-msg of-working" role="status" aria-label="Sovran Advisor is writing">${dots}${talk.doing ? `<span>${e(talk.doing)}</span>` : ''}</div>` : ''}${talk.error ? `<p class="of-problem" role="alert">${e(talk.error)}</p>` : ''}`;
 }
 function advisorView() {
   const n = V.at;
@@ -506,7 +535,7 @@ ${[0, 10, 20].map((d) => `<path d="M${ax + (d - 12) * k} ${y - 10 * k}h${9 * k}l
 const title = () => (P.page.name_step && has(P.page.name_step) ? said(P.page.name_step) : 'My offering');
 const tools = '<div class="of-row of-tools"><button type="button" class="of-btn" data-do="print">Print</button><button type="button" class="of-btn" data-do="copy">Copy</button></div>';
 const mission = () => P.me.mission || P.page.mission;
-const offerCard = () => (list(P.page.card).length ? `<div class="of-card">${P.page.card.map(([label, ids]) => `<div><small>${e(label)}</small><p>${ids.filter(has).map((m) => lines(said(m))).join('<br>') || 'Not decided yet'}</p></div>`).join('')}</div>` : '');
+const offerCard = () => (list(P.page.card).length ? `<div class="of-card">${P.page.card.map(([label, ids]) => `<div><small>${e(label)}</small><p>${ids.filter(has).map((m) => lines(saidWords(m))).join('<br>') || 'Not decided yet'}</p></div>`).join('')}</div>` : '');
 
 function shortView(stage) {
   const words = P.me.texts?.[stage];
@@ -527,7 +556,7 @@ ${again ? `<div class="of-again"><p class="of-again-words">${e(missionOf(mission
     const ids = stepsOf(s);
     const yes = ids.filter(choice);
     const no = ids.filter((m) => !choice(m));
-    return `<details class="of-set" data-stage="${s.number}"${yes.length && !done ? ' open' : ''}><summary><span>${e(s.title)}</span>${chev}</summary>${yes.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}${mine(m).look ? '<i>Look again</i>' : ''}</b><span>${lines(said(m))}</span></button>`).join('')}${no.length ? `<p class="of-tocome"><b>Still to come:</b> ${no.map((m) => e(nameOf(m))).join(' · ')}</p>` : ''}</details>`;
+    return `<details class="of-set" data-stage="${s.number}"${yes.length && !done ? ' open' : ''}><summary><span>${e(s.title)}</span>${chev}</summary>${yes.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}${mine(m).look ? '<i>Look again</i>' : ''}</b><span>${lines(saidWords(m))}${saidTable(m)}</span></button>`).join('')}${no.length ? `<p class="of-tocome"><b>Still to come:</b> ${no.map((m) => e(nameOf(m))).join(' · ')}</p>` : ''}</details>`;
   }).join('');
   const aside = all().filter((m) => mine(m).aside?.trim());
   return `<section class="of-panel of-one" id="of-one"><div class="of-in"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div>${bigFlight()}${pause}${offerCard()}<h3 class="of-sub">All my choices</h3>${sets}${aside.length ? `<details class="of-set is-plain"><summary><span>What I set aside</span>${chev}</summary>${aside.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}</b><span>${lines(mine(m).aside)}</span></button>`).join('')}</details>` : ''}</div></section>`;
@@ -729,6 +758,14 @@ const about = async (changes) => { Object.assign(P.me, changes); await flush(); 
 const keepShort = async (words) => { const stage = V.view === 'finished' ? P.stages.at(-1).number : V.stage; try { take(await request('PUT', `/api/offering/stages/${stage}/text`, { text: words })); V.edit = false; } catch (err) { tell(err.message); } draw(); };
 const toChoice = () => { $('choice').closest('.of-box').scrollIntoView({ block: 'start' }); $('choice').focus({ preventScroll: true }); };
 
+// An earlier version again: its words into the box, and its table, if it had one, into the fields.
+function useAgain(text) {
+  const s = word(V.at);
+  const { words, answers } = splitTable(s, text);
+  typed(V.at, 'draft', words);
+  if (answers) s.table.rows.forEach((_, r) => s.table.columns.forEach((__, c) => typedAnswer(cellId(s.n, r, c), answers[cellId(s.n, r, c)] ?? '')));
+}
+
 const DO = {
   peek() { const on = !peek.pinned; showPeek(on, { pin: true }); peek.left = on; },
   left() { size.nl = !size.nl; keepSize(); draw(); },
@@ -757,7 +794,7 @@ const DO = {
   },
   history() { V.history = !V.history; draw(); },
   next: goNext,
-  save() { V.picks = null; save({ text: $('choice').value, aside: $('aside').value }); },
+  save() { V.picks = null; const words = $('choice').value; save({ text: words.trim() && withTable(word(V.at), words, P.me.answers), aside: $('aside').value }); },
   skip() { save({ left_out: true }); },
   async fits() { try { await change(`steps/${V.at}/fits`); V.note = null; draw(); tell('Your choice stays as it is.'); } catch (err) { tell(err.message); } },
   async daniel() { V.daniel = !V.daniel; draw(); if (V.daniel) { await seen(V.at); draw(); } },
@@ -803,7 +840,7 @@ async function onClick(event) {
   else if (d.money) { await about({ money: d.money }); draw(); focusOn(`[data-money="${d.money}"]`); }
   else if (d.tap) { typedAnswer(d.tap, P.me.answers[d.tap] === d.words ? '' : d.words); draw(); focusOn(`[data-tap="${d.tap}"][data-words="${CSS.escape(d.words)}"]`); }
   else if (d.pick) { typed(V.at, 'draft', pickWords(word(V.at), pickNext(word(V.at), $('choice').value, d.pick))); draw(); focusOn(`[data-pick="${CSS.escape(d.pick)}"]`); }
-  else if (d.again) { typed(V.at, 'draft', P.choices[V.at][Number(d.again)].text); draw(); $('choice').focus({ preventScroll: true }); }
+  else if (d.again) { useAgain(P.choices[V.at][Number(d.again)].text); draw(); $('choice').focus({ preventScroll: true }); }
   else if (d.use) { try { await change(`steps/${V.at}/words`, { id: d.use }); draw(); toChoice(); } catch (err) { tell(err.message); } }
 }
 function onInput({ target: t }) {
@@ -811,12 +848,19 @@ function onInput({ target: t }) {
   const key = { 'of-choice': 'draft', 'of-aside': 'aside', 'of-notes': 'notes' }[t.id];
   if (key) typed(V.at, key, value);
   if (t.dataset.about) typedAnswer(t.dataset.about, value);
+  if (t.dataset.cell) { typedAnswer(t.dataset.cell, value); t.parentElement.dataset.words = value; $('said').innerHTML = tableSaid(word(V.at)); }
   if (t.id === 'of-mine') typedMe('mission', value.trim() ? value : null);
   if (t.id === 'of-say') boxes.say[V.at] = value;
   if (t.id === 'of-todan') boxes.daniel[V.at] = value;
   if (t.closest('.of-comp')) grow();
 }
 function onKey(event) {
+  if (event.key === 'Enter' && !event.isComposing && event.target.dataset?.cell) { // a field holds a few words: Enter goes to the next one
+    event.preventDefault();
+    const fields = [...root.querySelectorAll('[data-cell]')];
+    (fields[fields.indexOf(event.target) + 1] ?? event.target).focus();
+    return;
+  }
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.target.closest('.of-comp textarea')) {
     event.preventDefault();
     const b = event.target.closest('.of-comp').querySelector('.of-send');

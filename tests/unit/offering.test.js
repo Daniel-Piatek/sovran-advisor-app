@@ -19,6 +19,7 @@ import * as o from '../../offering.js';
 import { stepBrief, stepContext } from '../../offering-advisor.js';
 import { fakeGroupCloud } from '../fake-group-cloud.js';
 import { madeUpPage, madeUpSteps, madeUpReadings } from '../fake-offering.js';
+import { cellId, splitTable, withTable } from '../../public/offering-table.js';
 
 const KEY = 'sovran_madeupmadeupmadeupmadeup';
 const ME = 'client-aaaaaaaaaaaa';
@@ -308,6 +309,28 @@ test('Use these words: into the box, not saved; ideas not used are added under W
   assert.equal(row.aside, 'Typed by me\nDouble it: too soon');
   assert.equal(o.currentChoice(db, 1), null);
   assert.ok(o.stepTalk(db, 1).words[0].used_at);
+});
+
+test('a step’s table: saved with the choice, taken out again for the box, and filled in by the words the Advisor offers', async () => {
+  const step = madeUpSteps[4];
+  const answers = { [cellId(5, 0, 0)]: 'Good\n morning ', [cellId(5, 1, 1)]: 'La: la' };
+  const saved = 'Two\n\nlines\n\nThen\nSaid: Good morning\n\nLater\nSung: La: la';
+  assert.equal(withTable(step, 'Two\n\nlines ', answers), saved);
+  assert.deepEqual(splitTable(step, saved), { words: 'Two\n\nlines', answers: { [cellId(5, 0, 0)]: 'Good morning', [cellId(5, 1, 1)]: 'La: la' } });
+  assert.deepEqual(splitTable(step, 'Then\nI went home'), { words: 'Then\nI went home', answers: null });
+  assert.equal(withTable(step, 'Words', {}), 'Words', 'an empty table adds nothing');
+  assert.equal(withTable(madeUpSteps[0], 'Words', answers), 'Words', 'a step without one stays as it is');
+
+  const { db, dataDir } = setup({ open: 2 });
+  await o.offeringPage(db);
+  for (const n of [1, 2, 3, 4]) o.saveChoice(db, n, { text: 'x' });
+  o.setAbout(db, { answers: { [cellId(5, 0, 0)]: 'Typed by me', [cellId(5, 0, 1)]: 'Stays' } });
+  const chat = o.stepChat(db, 5, dataDir);
+  assert.match(stepBrief(db, stepContext(db, chat)), /“Then and later”[\s\S]*Then: Said: Typed by me; Sung: \(empty\)/);
+  const run = { conversationId: chat, messageId: null, offer: stepContext(db, chat), words: (row) => { run.row = row; } };
+  runTool(db, 'offer_words', { words: 'The name\n\nThen\nSaid: Hello\nSung:\n\nLater\nSung: Goodbye' }, run);
+  assert.equal(o.useWords(db, 5, run.row.id).draft, 'The name');
+  assert.deepEqual(o.aboutMe(db).answers, { [cellId(5, 0, 0)]: 'Hello', [cellId(5, 0, 1)]: 'Stays', [cellId(5, 1, 1)]: 'Goodbye' });
 });
 
 test('the short text of a finished stage is written once, and stays as the student changes it', async () => {

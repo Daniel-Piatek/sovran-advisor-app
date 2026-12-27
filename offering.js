@@ -24,6 +24,7 @@ import { codexArgs, codexEnv, lineReader } from './codex.js';
 import { moduleOn } from './modules.js';
 import { questTag } from './tags.js';
 import { libraryKey, LIBRARY_URL } from './sovran-library.js';
+import { splitTable } from './public/offering-table.js';
 
 export const MAX_TEXT = 4000;
 export const SOURCES = ['journal', 'own', 'notes', 'chats']; // what the Advisor may look in: the journal is on at first, the rest is the student's to switch on
@@ -470,13 +471,15 @@ export function addWords(db, n, messageId, { words, aside }) {
 // "Use these words": they go into the choice's box, not saved yet; what came up and wasn't used is added under What I set
 // aside. Only lines are added there: nothing the student typed is changed.
 export function useWords(db, value, id) {
-  const { n } = openStep(db, value);
+  const { n, step } = openStep(db, value);
   const row = offeredWords(db, n).find((w) => w.id === id);
   if (!row) throw fail(404, 'Those words are no longer there.');
   const { aside } = getStep(db, n);
   const more = row.aside.filter((idea) => !aside.includes(idea));
   db.prepare('UPDATE offer_words SET used_at = ?, updated_at = ? WHERE id = ?').run(now(), now(), id);
-  return changeStep(db, n, { draft: row.words, aside: [aside.trimEnd(), ...more].filter(Boolean).join('\n').slice(0, MAX_TEXT) });
+  const { words, answers } = splitTable(step, row.words); // what belongs in the step's table goes into its fields
+  if (answers) setAbout(db, { answers: Object.fromEntries(Object.entries(answers).filter(([, said]) => said)) });
+  return changeStep(db, n, { draft: words, aside: [aside.trimEnd(), ...more].filter(Boolean).join('\n').slice(0, MAX_TEXT) });
 }
 export function stepTalk(db, value) {
   const { n } = openStep(db, value);

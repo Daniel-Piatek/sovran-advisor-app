@@ -247,6 +247,39 @@ test.describe('a list to choose from', () => {
   });
 });
 
+test.describe('a small table', () => {
+  test.use({ options: { open: 3 } });
+  test('what is typed in it stands in Your choice, is saved with it, comes back with an earlier version, and goes on to a later step', async ({ page, app }) => {
+    await app.begin();
+    for (const n of [1, 2, 3, 4]) await app.save(n, 'Words');
+    await page.goto(`${app.url}/destiny-quest/step-5`);
+    const field = (name) => page.getByRole('textbox', { name, exact: true });
+    const said = page.locator('#of-said');
+    await expect(said).toHaveText('What you write under “Then and later” will appear here too.');
+    await field('Then: Said').fill('Good morning, and some more words, so that they need a second line');
+    await field('Then: Said').press('Enter');
+    await expect(field('Later: Said')).toBeFocused();
+    await field('Later: Sung').fill('A long song');
+    await expect(said).toContainText('Good morning');
+    expect(await field('Then: Said').evaluate((t) => t.scrollHeight - t.clientHeight)).toBeLessThanOrEqual(1);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await page.locator('#of-choice').fill('The name');
+    await save(page).click();
+    await expect.poll(() => app.offering.saved.at(-1).text).toBe('The name\n\nThen\nSaid: Good morning, and some more words, so that they need a second line\n\nLater\nSung: A long song');
+    await page.goto(`${app.url}/destiny-quest/step-6`);
+    await expect(page.locator('.of-brought')).toHaveText('A long song');
+    await page.goto(`${app.url}/destiny-quest/step-5`);
+    await expect(page.locator('#of-choice')).toHaveValue('The name');
+    await field('Later: Sung').fill('A short one');
+    await page.locator('#of-choice').fill('Another name');
+    await save(page).click();
+    await page.getByRole('button', { name: 'Earlier versions (1)' }).click();
+    await page.getByRole('button', { name: 'Use this again' }).click();
+    await expect(page.locator('#of-choice')).toHaveValue('The name');
+    await expect(field('Later: Sung')).toHaveValue('A long song');
+  });
+});
+
 test('messages with Daniel: an alert, the thread on the step, and all of them together', async ({ page, app }) => {
   await app.begin();
   app.daniel(2, 'What would small look like?', { wants_answer: true });
