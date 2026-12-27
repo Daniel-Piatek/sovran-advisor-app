@@ -43,7 +43,7 @@ const safeUrl = (url) => (/^https:\/\/[^\s]+$/i.test(String(url ?? '')) ? url : 
 const safeColour = (c) => (/^#[0-9a-f]{3,8}$/i.test(String(c ?? '')) || /^var\(--qd-[a-z]+\)$/.test(String(c ?? '')) ? c : ''); // the week's own colour, or one of ours
 const picture = (key) => (/^[a-z-]{1,30}$/.test(String(key ?? '')) ? `/brand/quest/${key}.png` : '');
 const filmSrc = (f) => `https://stream.mux.com/${encodeURIComponent(f.playback_id)}.m3u8?token=${encodeURIComponent(f.token)}`;
-const thumbSrc = (f) => (f?.playback_id && f.thumb ? `https://image.mux.com/${encodeURIComponent(f.playback_id)}/thumbnail.jpg?token=${encodeURIComponent(f.thumb)}` : '');
+export const thumbSrc = (f) => (f?.playback_id && f.thumb ? `https://image.mux.com/${encodeURIComponent(f.playback_id)}/thumbnail.jpg?token=${encodeURIComponent(f.thumb)}` : '');
 // A lesson's own cover picture (2026-11-29, the owner's wish: "each Quest film should show its own cover picture ... Mux's
 // own frame is used only when a film has no cover"): from the cloud's private picture store, through this computer, which
 // keeps it once fetched (server.js /api/quest/covers). Shown over Mux's frame, which stays underneath until it comes.
@@ -52,7 +52,7 @@ const thumbStyle = (f) => {
   const layers = [coverSrc(f), thumbSrc(f)].filter(Boolean).map((u) => `url("${u}")`);
   return layers.length ? `background-image: ${layers.join(', ')}` : null;
 };
-function coverPoster(video, f) {
+export function coverPoster(video, f) {
   const src = coverSrc(f);
   if (!src) return;
   const probe = new Image();
@@ -522,7 +522,8 @@ async function keepFilm(w, f, at, duration) {
   if (!sample) request('PUT', `/api/quest/films/${encodeURIComponent(f.id)}`, { ...next, week: keyOf(w) }).catch(() => { /* kept again at the next moment */ });
 }
 // A signed Mux film: an iPhone plays it as it is, every other browser through hls.js (loaded only then).
-function attach(video, f, { start = 0, progress }) {
+// The Destiny Quest's steps play theirs with it too (public/offering.js).
+export function attach(video, f, { start = 0, progress = () => {} } = {}) {
   let hls = null;
   let last = 0;
   const src = filmSrc(f);

@@ -3,7 +3,7 @@
 
 import { test as base, expect } from '@playwright/test';
 import { offeringApp, ME } from '../offering-app.js';
-import { madeUpReadings } from '../fake-offering.js';
+import { madeUpReadings, madeUpSteps } from '../fake-offering.js';
 import { useQuest } from '../../quest.js';
 
 const test = base.extend({
@@ -179,6 +179,43 @@ test('a step can be left out, and the next stage says when it isn’t open', asy
   await expect(page).toHaveURL(/stage-1$/);
   await expect(page.locator('.of-pause')).toContainText('This stage isn’t open yet.');
   await expect(page.getByRole('button', { name: 'Go on to “Shape it”' })).toHaveCount(0);
+});
+
+// A step's film (2026-12-27, the owner: at the top, with the writing below it). Mux and hls.js are stand-ins.
+test.describe('a film', () => {
+  test.use({ options: { steps: madeUpSteps.map((s) => (s.n === 3 ? { ...s, film: { playback_id: 'pid3', token: 'tok3', thumb: 'thumb3' } } : s)) } });
+  test('a step with a film shows it above the writing, and goes on playing while the page is drawn anew', async ({ page, app }) => {
+    await page.route('https://cdn.jsdelivr.net/npm/hls.js@*/dist/hls.min.js', (route) => route.fulfill({ contentType: 'text/javascript',
+      body: 'window.films = []; window.Hls = class { static isSupported() { return true; } loadSource(s) { window.films.push(s); } attachMedia() {} destroy() { window.films.push("stopped"); } };' }));
+    await page.route('https://image.mux.com/**', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.addInitScript(() => { // a film that plays, without a film
+      const on = new WeakSet();
+      Object.defineProperty(HTMLMediaElement.prototype, 'paused', { get() { return !on.has(this) || !this.isConnected; } });
+      HTMLMediaElement.prototype.play = function play() { on.add(this); window.plays = (window.plays ?? 0) + 1; return Promise.resolve(); };
+      HTMLMediaElement.prototype.pause = function pause() { on.delete(this); };
+    });
+    await app.begin();
+    for (const n of [1, 2]) await app.save(n, 'Words');
+    await page.goto(`${app.url}/destiny-quest/step-3`);
+    const video = page.locator('.of-video');
+    await expect(video).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.films)).toEqual(['https://stream.mux.com/pid3.m3u8?token=tok3']);
+    const [film, words] = [await video.boundingBox(), await page.locator('.of-read').boundingBox()];
+    expect(film.y + film.height).toBeLessThanOrEqual(words.y);
+    expect(Math.abs(film.width / film.height - 16 / 9)).toBeLessThan(0.02);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await video.evaluate((v) => { window.first = v; return v.play(); });
+    await page.getByRole('button', { name: 'Neighbours' }).click(); // the page is drawn anew
+    expect(await video.evaluate((v) => v === window.first && !v.paused)).toBe(true);
+    expect(await page.evaluate(() => window.films.length)).toBe(1);
+    await save(page).click(); // the last choice of its stage: another screen comes, and the film stops
+    await expect(video).toHaveCount(0);
+    expect(await page.evaluate(() => window.films.at(-1))).toBe('stopped');
+    await page.goto(`${app.url}/destiny-quest/step-2`); // a step without a film begins with the writing
+    await expect(title(page)).toContainText('Start simple');
+    await expect(video).toHaveCount(0);
+    await expect(page.locator('.of-film')).toHaveCount(0);
+  });
 });
 
 test.describe('a list to choose from', () => {
