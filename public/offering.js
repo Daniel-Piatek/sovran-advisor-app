@@ -15,6 +15,7 @@
 import markdownit from '/vendor/markdown-it/index.mjs';
 import { request } from './ui.js';
 import { app, screen, navigate, onLeave, refreshOfferingCount } from './shell.js';
+import { attach, coverPoster, thumbSrc } from './quest-new.js';
 
 const HOME = '/destiny-quest';
 const SAVE_MS = 600;
@@ -387,6 +388,29 @@ function seesView() {
   return `<div class="of-sees">${part('What Daniel can see', can)}${part('What Daniel can’t see', cannot)}</div>${off ? `<p>${e(off)}</p>` : ''}`;
 }
 
+// A step's film (2026-12-27, the owner's wish: "the film at the top, with the writing below it"). It comes with the step's
+// words from the cloud (film: { playback_id, token, thumb, cover }, as a Quest lesson's); a step without one, and a page
+// that is offline, begin with the writing. The page is drawn anew often, so the player is kept and put back each time.
+let film = null; // { of: which film, video, player }
+const filmOf = (n) => { const f = word(n).film; return f?.playback_id && f.token && !P.offline ? f : null; };
+function stopFilm() { film?.player.stop(); film = null; }
+function putFilm(playing) {
+  const slot = $('film');
+  const f = slot && filmOf(V.at);
+  if (!f) { stopFilm(); return; }
+  const of = `${V.at} ${f.playback_id}`;
+  if (film?.of !== of) {
+    stopFilm();
+    const video = Object.assign(document.createElement('video'), { className: 'of-video', controls: true, playsInline: true, preload: 'metadata', poster: thumbSrc(f) });
+    video.setAttribute('aria-label', `The film: ${nameOf(V.at)}`);
+    coverPoster(video, f);
+    video.addEventListener('play', () => { if (V.listening) { quiet(); draw(); } });
+    film = { of, video, player: attach(video, f) };
+  }
+  slot.append(film.video);
+  if (playing && film.video.paused) film.video.play().catch(() => {});
+}
+
 function stepView() {
   const n = V.at;
   const s = word(n);
@@ -400,7 +424,7 @@ function stepView() {
 ${first ? `<div class="of-told">${seesView()}<button type="button" class="of-btn" data-do="told">I’ve read this</button></div>` : ''}
 <h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}
-<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
+${filmOf(n) ? '<div id="of-film" class="of-film"></div>' : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
 ${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
 ${aboutYou(asked.filter((q) => q.id !== 'money'))}
 </div><div class="of-write"><section class="of-box"><h3 class="of-hd"><label for="of-notes">My own notes</label></h3><textarea id="of-notes" rows="3" maxlength="20000">${e(mine(n).notes)}</textarea></section>
@@ -543,7 +567,9 @@ function draw({ top = false, log = false } = {}) {
     return `<div class="of-grip is-${g}" data-grip="${g}" role="separator" aria-orientation="vertical" aria-label="${label}" tabindex="0"></div><button type="button" class="of-toggle is-${g}" data-grip="${g}" data-do="${g === 'l' ? 'left' : 'right'}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} ${what}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="${(g === 'l') === shut ? 'M4.5 2l4 4-4 4' : 'M7.5 2l-4 4 4 4'}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tip" aria-hidden="true">${shut ? 'Show' : 'Hide'} ${what}</span></button>`;
   };
   const view = { mission: missionView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
+  const playing = film && !film.video.paused && !film.video.ended;
   root.innerHTML = `${topBar()}${P.offline ? '<p class="of-offline" role="status">You’re offline. You can go on working; what you save goes to Daniel later.</p>' : ''}${view ? view() : `<div id="of-cols" class="of-cols${size.nl ? ' no-left' : ''}${size.nr ? ' no-right' : ''}">${railView()}${grip('l', 'Width of the steps')}${stepView()}${grip('r', 'Width of the Advisor')}${advisorView()}</div>`}<div class="of-toast" id="of-toast" role="status" hidden></div>`;
+  putFilm(playing);
   if (shot && $('rail')) setTimeout(() => { shot = 0; }, 1200); // its arrow flew in once
   fit();
   fly();
@@ -725,6 +751,7 @@ const DO = {
     words.lang = 'en-US';
     words.onend = words.onerror = () => { V.listening = false; draw(); };
     V.listening = true;
+    film?.video.pause();
     speechSynthesis.speak(words);
     draw();
   },
@@ -836,7 +863,7 @@ setInterval(async () => {
 export async function showOffering(sub = '') {
   document.title = 'Destiny Quest';
   app.className = 'page offer-page';
-  onLeave(async () => { quiet(); await flush(); });
+  onLeave(async () => { quiet(); stopFilm(); await flush(); });
   const from = location.pathname;
   if (!here()) {
     root = document.createElement('div');

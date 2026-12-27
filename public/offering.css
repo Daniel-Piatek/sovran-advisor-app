@@ -133,6 +133,8 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-title { display: flex; align-items: center; gap: var(--space-3); padding: 2px 0 4px; }
 .of-root .of-title { font: var(--weight-title) 28px/1.15 var(--font-heading); }
 .of-number { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--of-sc); color: var(--color-bg); font: var(--weight-button) var(--text-base)/1 var(--font-ui); }
+.of-film { margin-top: var(--space-3); }
+.of-video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: var(--qd-deep); }
 .of-box { margin-top: var(--space-3); padding: 0 18px 16px; border: var(--line); border-radius: 12px; background: var(--color-bg); overflow: hidden; }
 .of-box.of-main { border: 1.5px solid var(--of-sc); }
 .of-box > p { margin-bottom: 9px; }
