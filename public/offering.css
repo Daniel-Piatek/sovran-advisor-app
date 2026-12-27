@@ -233,6 +233,17 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-deeper dl { display: grid; gap: 10px; margin: 16px 0 4px; }
 .of-deeper dl div { display: grid; grid-template-columns: 130px 1fr; gap: 14px; line-height: 1.4; }
 .of-deeper dt { font: var(--weight-button) var(--text-sm)/var(--line-height-base) var(--font-ui); color: var(--of-sc); }
+/* A table of three columns or more has no room in a narrow page: each row under its own name, each field under its column's. */
+@container of-mid (max-width: 560px) {
+  .of-table.is-wide { display: block; }
+  .of-table.is-wide > :is(span:first-child, .of-col) { display: none; }
+  .of-root .of-table.is-wide > b:not(.of-col) { display: block; margin: 18px 0 0; }
+  .of-table.is-wide > span[data-column] { margin-top: 8px; }
+  .of-table.is-wide > span[data-column]::before { content: attr(data-column); display: block; color: var(--color-text-muted); font: var(--weight-regular) var(--text-sm)/var(--line-height-short) var(--font-body); }
+  .of-root .of-table.is-wide > .of-cell::after, .of-root .of-table.is-wide > .of-cell textarea { grid-area: 2 / 1; }
+  .of-table.is-wide > span:not(.of-cell) { display: block; }
+  .of-table.is-wide > span:not(.of-cell):empty { display: none; }
+}
 @container of-mid (max-width: 430px) {
   .of-two { grid-template-columns: 1fr; }
   .of-more { padding: 2px 0 14px; }
