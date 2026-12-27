@@ -181,6 +181,35 @@ test('a step can be left out, and the next stage says when it isn’t open', asy
   await expect(page.getByRole('button', { name: 'Go on to “Shape it”' })).toHaveCount(0);
 });
 
+test.describe('a list to choose from', () => {
+  test.use({ options: { open: 2 } });
+  test('names with a few examples: one tap fills the box, and the list folds away once it is saved', async ({ page, app }) => {
+    await app.begin();
+    for (const n of [1, 2, 3]) await app.save(n, 'Words');
+    await page.goto(`${app.url}/destiny-quest/step-4`);
+    const one = page.getByRole('button', { name: 'In a circle' });
+    await expect(one).toContainText('four chairs, a pot of tea');
+    await one.click();
+    await expect(one).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#of-choice')).toHaveValue('Primary: In a circle');
+    await page.getByRole('button', { name: 'One to one' }).click(); // the second click gives the secondary one
+    await expect(page.locator('#of-choice')).toHaveValue('Primary: In a circle\nSecondary: One to one');
+    await page.getByRole('button', { name: 'By letter' }).click(); // another one takes its place
+    await expect(page.locator('#of-choice')).toHaveValue('Primary: In a circle\nSecondary: By letter');
+    await expect(one).toContainText('Primary');
+    await one.click(); // the primary one taken away: the other becomes it
+    await expect(page.locator('#of-choice')).toHaveValue('Primary: By letter');
+    await page.getByRole('button', { name: 'By letter' }).click();
+    await expect(page.locator('#of-choice')).toHaveValue('');
+    await one.click();
+    await save(page).click();
+    await expect(one).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show the list' }).click();
+    await expect(one).toBeVisible();
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+});
+
 test('messages with Daniel: an alert, the thread on the step, and all of them together', async ({ page, app }) => {
   await app.begin();
   app.daniel(2, 'What would small look like?', { wants_answer: true });

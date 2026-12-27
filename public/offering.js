@@ -41,7 +41,7 @@ const dots = '<span class="of-dots"><i></i><i></i><i></i></span>';
 // ---- What the page knows ----
 let P = null; // the page as this computer has it (offering.js keptOffering)
 let root = null;
-const V = { view: 'step', at: 1, stage: 0, fold: {}, more: {}, deeper: {}, part: {}, history: false, mission: 0, daniel: false, note: null, edit: false, ownMission: false };
+const V = { view: 'step', at: 1, stage: 0, fold: {}, more: {}, deeper: {}, part: {}, history: false, picks: null, mission: 0, daniel: false, note: null, edit: false, ownMission: false };
 const talks = {}; // step → { messages, words, live, pending, doing, error }
 const boxes = { say: {}, daniel: {} }; // words in the two writing boxes, not sent yet
 const reading = { busy: new Set(), problem: {} };
@@ -335,6 +335,33 @@ const when = (iso) => {
   return `${day}, ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
 };
 
+// The names to choose from. With a few examples for each (`pick_notes`) they are a list in two columns, which folds away
+// once a choice is saved; without examples they are plain chips. Where a step has `pick_two`, the first click gives
+// the primary name and the second one the secondary name, each on its own line in the box.
+const PICK = ['Primary', 'Secondary'];
+const pickWords = (s, on) => (s.pick_two ? on.map((f, i) => `${PICK[i]}: ${f}`).join('\n') : on[0] ? `${on[0]}.` : '');
+function picked(s, now) {
+  const one = s.pick.find((f) => now === pickWords(s, [f]));
+  if (one || !s.pick_two) return one ? [one] : [];
+  for (const f of s.pick) for (const g of s.pick) if (f !== g && now === pickWords(s, [f, g])) return [f, g];
+  return [];
+}
+// What a click does: the first is the primary name, the next the secondary one, and a click on a chosen one takes it away.
+function pickNext(s, now, f) {
+  const on = picked(s, now);
+  if (!s.pick_two) return [f];
+  return on.includes(f) ? on.filter((x) => x !== f) : [...on.slice(0, 1), f];
+}
+function pickView(s, now, saved) {
+  const notes = s.pick_notes;
+  const on = picked(s, now);
+  const mark = (f) => (s.pick_two && on.includes(f) ? `<i>${PICK[on.indexOf(f)]}</i>` : '');
+  const one = (f) => `<button type="button" data-pick="${e(f)}" aria-pressed="${on.includes(f)}">${notes ? `<b>${e(f)}${mark(f)}</b><span>${e(notes[f] ?? '')}</span>` : e(f)}</button>`;
+  if (!notes) return `<div class="of-chips of-pick">${s.pick.map(one).join('')}</div>`;
+  const open = V.picks ?? !saved;
+  return `${saved ? `<button type="button" class="of-lk" data-do="picks" aria-expanded="${open}">${open ? 'Hide the list' : 'Show the list'}</button>` : ''}${open ? `${s.pick_help ? `<p class="of-quiet">${e(s.pick_help)}</p>` : ''}<div class="of-picks">${s.pick.map(one).join('')}</div>` : ''}`;
+}
+
 function choiceView(n) {
   const s = word(n);
   const m = mine(n);
@@ -347,7 +374,7 @@ function choiceView(n) {
   const now = m.draft ?? (has(n) ? choice(n).text : '');
   return `<section class="of-box of-main"><h3 class="of-hd">${e(s.label ?? 'Your choice')}</h3><div class="of-line"><label for="of-choice">${e(s.ask)}</label>${older.length ? `<button type="button" class="of-lk" data-do="history" aria-expanded="${V.history}">Earlier versions (${older.length})</button>` : ''}</div>
 ${older.length && V.history ? `<div class="of-history">${older.map((x, k) => `<div><small>Replaced ${e(when(P.choices[n][k].at))}</small><p>${x.left_out ? 'Left out: not for me.' : lines(x.text)}</p>${x.left_out ? '' : `<button type="button" class="of-lk" data-again="${k + 1}">Use this again</button>`}</div>`).join('')}</div>` : ''}
-${s.pick ? `<div class="of-chips of-pick">${s.pick.map((f) => `<button type="button" data-pick="${e(f)}" aria-pressed="${now === `${f}.`}">${e(f)}</button>`).join('')}</div>` : ''}
+${s.pick ? pickView(s, now, has(n)) : ''}
 <textarea id="of-choice" rows="3" maxlength="4000">${e(now)}</textarea><label class="of-label" for="of-aside">What I set aside, and why</label><textarea id="of-aside" rows="2" maxlength="4000">${e(m.aside)}</textarea>
 <div class="of-row"><button type="button" class="of-btn of-go" data-do="save">${e(s.save_label ?? 'Save my choice')}</button>${next}</div>${choice(n) ? (has(n) ? '' : '<p class="of-quiet">You left this step out. Save a choice any time to bring it back.</p>') : '<button type="button" class="of-lk of-skip" data-do="skip">Not for me, leave this step out</button>'}${note}</section>`;
 }
@@ -687,6 +714,7 @@ const DO = {
   },
   async told() { await about({ told: true }); draw(); readCharts(V.at); },
   more() { V.more[V.at] = !V.more[V.at]; draw(); if (!V.more[V.at]) $('mid').scrollTop = 0; },
+  picks() { V.picks = !(V.picks ?? !has(V.at)); draw(); },
   deeper() { V.deeper[V.at] = !V.deeper[V.at]; draw(); },
   read() { readCharts(V.at, { again: true }); },
   reread() { readCharts(V.at, { anew: true }); },
@@ -702,7 +730,7 @@ const DO = {
   },
   history() { V.history = !V.history; draw(); },
   next: goNext,
-  save() { save({ text: $('choice').value, aside: $('aside').value }); },
+  save() { V.picks = null; save({ text: $('choice').value, aside: $('aside').value }); },
   skip() { save({ left_out: true }); },
   async fits() { try { await change(`steps/${V.at}/fits`); V.note = null; draw(); tell('Your choice stays as it is.'); } catch (err) { tell(err.message); } },
   async daniel() { V.daniel = !V.daniel; draw(); if (V.daniel) { await seen(V.at); draw(); } },
@@ -747,7 +775,7 @@ async function onClick(event) {
   } else if (d.source) { await about({ sources: { ...P.me.sources, [d.source]: !P.me.sources[d.source] } }); draw(); focusOn(`[data-source="${d.source}"]`); }
   else if (d.money) { await about({ money: d.money }); draw(); focusOn(`[data-money="${d.money}"]`); }
   else if (d.tap) { typedAnswer(d.tap, P.me.answers[d.tap] === d.words ? '' : d.words); draw(); focusOn(`[data-tap="${d.tap}"][data-words="${CSS.escape(d.words)}"]`); }
-  else if (d.pick) { typed(V.at, 'draft', `${d.pick}.`); draw(); focusOn(`[data-pick="${CSS.escape(d.pick)}"]`); }
+  else if (d.pick) { typed(V.at, 'draft', pickWords(word(V.at), pickNext(word(V.at), $('choice').value, d.pick))); draw(); focusOn(`[data-pick="${CSS.escape(d.pick)}"]`); }
   else if (d.again) { typed(V.at, 'draft', P.choices[V.at][Number(d.again)].text); draw(); $('choice').focus({ preventScroll: true }); }
   else if (d.use) { try { await change(`steps/${V.at}/words`, { id: d.use }); draw(); toChoice(); } catch (err) { tell(err.message); } }
 }
@@ -839,6 +867,7 @@ export async function showOffering(sub = '') {
   const number = Number(asked.match(/-(\d+)$/)?.[1]);
   V.note = null;
   V.history = false;
+  V.picks = null;
   V.edit = false;
   V.listening = false;
   if (new URLSearchParams(location.search).has('messages')) V.openDaniel = true; // from an alert

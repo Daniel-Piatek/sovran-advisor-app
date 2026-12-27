@@ -171,6 +171,16 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-root .of-chips button { font: var(--weight-bold) 13px/var(--line-height-short) var(--font-ui); }
 .of-root .of-chips button[aria-pressed="true"] { border-color: var(--color-text); background: var(--color-text); color: var(--color-bg); }
 .of-pick { margin: 4px 0 10px; }
+/* Names with a few examples each: read down the first column, then the second. */
+.of-picks { columns: 2 230px; column-gap: 12px; margin: 4px -10px 12px; }
+.of-picks button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: var(--radius-sm); background: none; text-align: left; break-inside: avoid; }
+.of-picks button:hover { background: var(--color-surface); }
+.of-root .of-picks b { display: block; font: var(--weight-bold) 15px/var(--line-height-short) var(--font-ui); }
+.of-root .of-picks i { float: right; margin-left: 8px; font: var(--weight-bold) 13px/1.6 var(--font-ui); }
+.of-root .of-picks span { display: block; text-wrap: pretty; font-size: 14px; line-height: var(--line-height-short); color: var(--color-text-muted); }
+.of-picks span::first-letter { text-transform: uppercase; }
+.of-root .of-picks button[aria-pressed="true"] { background: var(--color-text); }
+.of-root .of-picks button[aria-pressed="true"] :is(b, i, span) { color: var(--color-bg); }
 .of-tick { display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; border: 1px solid var(--color-border-strong); border-radius: 8px; background: var(--of-raise); cursor: pointer; }
 .of-tick input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--of-dq); }
 .of-busy { display: flex; align-items: center; gap: 10px; min-height: 92px; color: var(--color-text-muted); }
