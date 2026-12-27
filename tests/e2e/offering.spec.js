@@ -192,6 +192,16 @@ test.describe('a list to choose from', () => {
     await one.click();
     await expect(one).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#of-choice')).toHaveValue('In a circle.');
+    await page.getByRole('button', { name: 'One to one' }).click(); // the second one goes within the first
+    await expect(page.locator('#of-choice')).toHaveValue('In a circle, and within it one to one.');
+    await page.getByRole('button', { name: 'By letter' }).click(); // another one takes its place
+    await expect(page.locator('#of-choice')).toHaveValue('In a circle, and within it by letter.');
+    await expect(one).toContainText('Main');
+    await one.click(); // the main one taken away: the other becomes it
+    await expect(page.locator('#of-choice')).toHaveValue('By letter.');
+    await page.getByRole('button', { name: 'By letter' }).click();
+    await expect(page.locator('#of-choice')).toHaveValue('');
+    await one.click();
     await save(page).click();
     await expect(one).toHaveCount(0);
     await page.getByRole('button', { name: 'Show the list' }).click();

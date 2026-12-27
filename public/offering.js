@@ -336,13 +336,30 @@ const when = (iso) => {
 };
 
 // The names to choose from. With a few examples for each (`pick_notes`) they are a list in two columns, which folds away
-// once a choice is saved; without examples they are plain chips.
+// once a choice is saved; without examples they are plain chips. Where a step has `pick_within` (its words between the
+// two, as in "Garden, and within it food."), the first click gives the main name and the second one the name within it.
+const lowerFirst = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+const pickWords = (s, [main, inner]) => (main ? `${main}${inner ? `${s.pick_within}${lowerFirst(inner)}` : ''}.` : '');
+function picked(s, now) {
+  const main = s.pick.find((f) => now === `${f}.`);
+  if (main || !s.pick_within) return main ? [main] : [];
+  for (const f of s.pick) for (const g of s.pick) if (f !== g && now === pickWords(s, [f, g])) return [f, g];
+  return [];
+}
+// What a click does: the first is the main name, the next goes within it, and a click on a chosen one takes it away.
+function pickNext(s, now, f) {
+  const on = picked(s, now);
+  if (!s.pick_within) return [f];
+  return on.includes(f) ? on.filter((x) => x !== f) : [...on.slice(0, 1), f];
+}
 function pickView(s, now, saved) {
   const notes = s.pick_notes;
-  const one = (f) => `<button type="button" data-pick="${e(f)}" aria-pressed="${now === `${f}.`}">${notes ? `<b>${e(f)}</b><span>${e(notes[f] ?? '')}</span>` : e(f)}</button>`;
+  const on = picked(s, now);
+  const mark = (f) => (s.pick_within && on.includes(f) ? `<i>${on[0] === f ? 'Main' : 'Within it'}</i>` : '');
+  const one = (f) => `<button type="button" data-pick="${e(f)}" aria-pressed="${on.includes(f)}">${notes ? `<b>${e(f)}${mark(f)}</b><span>${e(notes[f] ?? '')}</span>` : e(f)}</button>`;
   if (!notes) return `<div class="of-chips of-pick">${s.pick.map(one).join('')}</div>`;
   const open = V.picks ?? !saved;
-  return `${saved ? `<button type="button" class="of-lk" data-do="picks" aria-expanded="${open}">${open ? 'Hide the list' : 'Show the list'}</button>` : ''}${open ? `<div class="of-picks">${s.pick.map(one).join('')}</div>` : ''}`;
+  return `${saved ? `<button type="button" class="of-lk" data-do="picks" aria-expanded="${open}">${open ? 'Hide the list' : 'Show the list'}</button>` : ''}${open ? `${s.pick_help ? `<p class="of-quiet">${e(s.pick_help)}</p>` : ''}<div class="of-picks">${s.pick.map(one).join('')}</div>` : ''}`;
 }
 
 function choiceView(n) {
@@ -758,7 +775,7 @@ async function onClick(event) {
   } else if (d.source) { await about({ sources: { ...P.me.sources, [d.source]: !P.me.sources[d.source] } }); draw(); focusOn(`[data-source="${d.source}"]`); }
   else if (d.money) { await about({ money: d.money }); draw(); focusOn(`[data-money="${d.money}"]`); }
   else if (d.tap) { typedAnswer(d.tap, P.me.answers[d.tap] === d.words ? '' : d.words); draw(); focusOn(`[data-tap="${d.tap}"][data-words="${CSS.escape(d.words)}"]`); }
-  else if (d.pick) { typed(V.at, 'draft', `${d.pick}.`); draw(); focusOn(`[data-pick="${CSS.escape(d.pick)}"]`); }
+  else if (d.pick) { typed(V.at, 'draft', pickWords(word(V.at), pickNext(word(V.at), $('choice').value, d.pick))); draw(); focusOn(`[data-pick="${CSS.escape(d.pick)}"]`); }
   else if (d.again) { typed(V.at, 'draft', P.choices[V.at][Number(d.again)].text); draw(); $('choice').focus({ preventScroll: true }); }
   else if (d.use) { try { await change(`steps/${V.at}/words`, { id: d.use }); draw(); toChoice(); } catch (err) { tell(err.message); } }
 }
