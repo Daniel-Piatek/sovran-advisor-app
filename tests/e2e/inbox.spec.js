@@ -170,7 +170,7 @@ test('clicking another capture in the list opens it', async ({ page, app }) => {
   await waiting(page).nth(1).click();
   await expect(waiting(page).nth(1)).toHaveAttribute('aria-current', 'true');
   await expect(current(page)).toHaveText('First one'); // newest at the top: the second one down is the older
-  await expect(current(page).locator(':scope > :first-child')).toHaveCSS('font-weight', '400');
+  await expect(current(page).locator(':scope > :first-child')).toHaveCSS('font-weight', '300');
   await expect(current(page).locator(':scope > :first-child')).toHaveCSS('font-size', '24px');
   if (onPhone(page)) await page.getByRole('button', { name: 'Back to the list' }).click();
   await expect(waiting(page).nth(1).locator('.inbox-item-line')).toHaveCSS('font-weight', '600');
@@ -501,13 +501,13 @@ test('a short first line is in Gloock, a long one in the interface font, both wi
   await capture(app, 'A short thought\n\nThe rest.');
   await openInbox(page, app);
   await expect(first).toHaveText('A short thought');
-  await expect(first).toHaveCSS('font-family', /Gloock/);
+  await expect(first).toHaveCSS('font-family', /Gloock Sovran/);
   await expect(first).toHaveCSS('border-bottom-width', '1px');
 
   const note = await app.createNote({ title: 'A short title', body: 'Words' });
   await page.goto(`${app.url}/notes/${note.id}`);
   const title = page.getByRole('textbox', { name: 'Title' });
-  await expect(title).toHaveCSS('font-family', /Gloock/);
+  await expect(title).toHaveCSS('font-family', /Gloock Sovran/);
   await expect(title).toHaveCSS('border-bottom-width', '1px');
   await title.fill(long);
   await expect(title).toHaveCSS('font-family', /Plus Jakarta Sans/);

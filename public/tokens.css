@@ -1,5 +1,5 @@
 /* Design tokens: every colour, font, size and spacing of the app, in one place.
-   Brand: Live Sovran (handoff v3, 2026-11-03). Fonts: Gloock for headings, Plus Jakarta Sans
+   Brand: Live Sovran (handoff v3, 2026-11-03). Fonts: Gloock Sovran for titles, Plus Jakarta Sans
    for menus, labels and buttons, Inter for reading. Neutrals and Crimson from its palette.
    The font files and their licences are in public/fonts/ (all SIL Open Font License). The
    brand's Copperplate accent font is not used: its exact font is not licensed to us yet.
@@ -8,7 +8,9 @@
    The light theme is the default. The dark theme applies with <html data-theme="dark">.
    Neither theme uses pure black or pure white. */
 
-@font-face { font-family: "Gloock"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/gloock-400.ttf") format("truetype"); }
+@font-face { font-family: "Gloock"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/gloock-400.ttf") format("truetype"); } /* SOVRAN in the sidebar name only */
+@font-face { font-family: "Gloock Sovran"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/gloock-sovran-400.ttf") format("truetype"); }
+@font-face { font-family: "Gloock Sovran"; font-weight: 300; font-style: normal; font-display: swap; src: url("/fonts/gloock-sovran-300.ttf") format("truetype"); }
 @font-face { font-family: "Josefin Sans"; font-weight: 700; font-style: normal; font-display: swap; src: url("/fonts/josefin-sans-700.ttf") format("truetype"); } /* CENTRAL in the sidebar name (2026-11-28) */
 @font-face { font-family: "Inter"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/inter-400.ttf") format("truetype"); }
 @font-face { font-family: "Inter"; font-weight: 600; font-style: normal; font-display: swap; src: url("/fonts/inter-600.ttf") format("truetype"); }
@@ -182,7 +184,8 @@
   --report-side: #fbfbfb;       /* brand White: the comments column beside the ivory sheet, and each comment */
 
   /* Fonts */
-  --font-heading: "Gloock", Georgia, serif;                       /* headings and page titles, Regular only */
+  --font-heading: "Gloock Sovran", Georgia, serif;                /* titles of 20px and more; its room between letters is built in: no letter-spacing (2026-12-27, the owner's rule) */
+  --font-logo: "Gloock", Georgia, serif;                          /* SOVRAN in the sidebar name, nothing else */
   --font-ui: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; /* menus, labels, buttons */
   --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;           /* reading and writing */
   --font-mail: Arial, Helvetica, sans-serif; /* the words of an email you write, as they arrive (mail-words.js) */
@@ -198,12 +201,13 @@
   --text-xl: 1.5rem;    /* 24px */
   --text-2xl: 2rem;     /* 32px */
 
-  --heading-air: .022em;    /* Gloock's letters stand close by themselves: more space in the titles of captures and notes (2026-12-26, the owner's wish) */
   --line-height-tight: 1.2;
   --line-height-base: 1.44;  /* body text (the owner's rule, 2026-11-16: never 1.5 or more) */
   --line-height-short: 1.36; /* short text in cards, boxes and captions (the same rule) */
 
   --weight-regular: 400;
+  --weight-title: 400;          /* the one main title of a page */
+  --weight-section: 300;        /* every other title: sections, boxes, names in a list */
   --weight-medium: 500;         /* menus */
   --weight-bold: 600;           /* labels, sub-headings, the chosen one */
   --weight-button: 700;         /* buttons */

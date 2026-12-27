@@ -23,7 +23,7 @@
 @keyframes sidebar-brand-glint-again { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .sidebar-brand-mark::after { animation: none !important; } }
 .sidebar-brand-words { display: flex; flex-direction: column; align-items: center; }
-.sidebar-brand-name { font-family: var(--font-heading); font-weight: 400; font-size: 14px; line-height: 1; letter-spacing: 0.04em; margin-right: -0.04em; text-transform: uppercase; color: #302D2D; }
+.sidebar-brand-name { font-family: var(--font-logo); font-weight: 400; font-size: 14px; line-height: 1; letter-spacing: 0.04em; margin-right: -0.04em; text-transform: uppercase; color: #302D2D; }
 .sidebar-brand-sub { font-family: "Josefin Sans", var(--font-ui); font-weight: 700; font-size: 6px; line-height: 1; letter-spacing: 0.83em; margin-right: -0.83em; text-transform: uppercase; margin-top: 4px; color: #C71F42; }
 html[data-theme="dark"] .sidebar-brand-crown { filter: drop-shadow(0 0 0.5px rgba(251, 251, 251, 0.55)) drop-shadow(0 4px 4px rgba(200, 196, 196, 0.42)); }
 html[data-theme="dark"] .sidebar-brand-mark::before { background: radial-gradient(closest-side, rgba(200, 196, 196, 0.55), rgba(200, 196, 196, 0)); }
