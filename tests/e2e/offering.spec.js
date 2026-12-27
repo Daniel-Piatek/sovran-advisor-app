@@ -22,6 +22,7 @@ const test = base.extend({
     expect(errors).toEqual([]);
   },
 });
+const notesTab = (page) => page.locator('.of-tabs').getByRole('button', { name: 'My own notes' });
 const title = (page) => page.locator('.of-title');
 const save = (page) => page.getByRole('button', { name: 'This is my choice' });
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -138,6 +139,7 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
 test('what is typed is kept without saving, on this computer only', async ({ page, app }) => {
   await app.begin();
   await page.goto(`${app.url}/destiny-quest/step-1`);
+  await notesTab(page).click();
   await page.locator('#of-notes').fill('Only for me');
   await page.locator('#of-choice').fill('Half a choice');
   await openSteps(page);
@@ -184,6 +186,35 @@ test('a step can be left out, and the next stage says when it isn’t open', asy
   await expect(page.getByRole('button', { name: 'Go on to “Shape it”' })).toHaveCount(0);
 });
 
+// The right column (2026-12-27, the owner: "you would still see the other two"): one of three is open, and stays from step to step.
+test('the right column: my own notes, Sovran Advisor and the messages, one at a time', async ({ page, app }) => {
+  await app.begin();
+  await app.save(1, 'Words');
+  await page.goto(`${app.url}/destiny-quest/step-1`);
+  const tab = (name) => page.locator('.of-tabs').getByRole('button', { name });
+  await expect(tab('Sovran Advisor')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#of-say').fill('Half a question');
+  await tab('My own notes').click();
+  await expect(tab('My own notes')).toBeFocused();
+  await expect(page.locator('#of-say')).toHaveCount(0);
+  await page.locator('#of-notes').fill('From step one');
+  await openSteps(page);
+  await page.locator('[data-go="/step-2"]').click();
+  await expect(title(page)).toContainText('Start simple');
+  await expect(page.locator('#of-notes')).toHaveValue(''); // the notes of this step
+  await openSteps(page);
+  await page.locator('[data-go="/step-1"]').click();
+  await expect(page.locator('#of-notes')).toHaveValue('From step one');
+  await tab('Messages with Daniel').click();
+  await expect(page.locator('#of-todan')).toBeVisible();
+  await expect(tab('My own notes')).toBeVisible();
+  await tab('Sovran Advisor').click();
+  await expect(page.locator('#of-say')).toHaveValue('Half a question');
+  await page.reload();
+  await expect(tab('Sovran Advisor')).toHaveAttribute('aria-pressed', 'true');
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+});
+
 // Notes while the film plays (2026-12-27, the owner's wish), with the same stand-in film as below.
 const madeUpFilm = async (page) => {
   await page.route('https://cdn.jsdelivr.net/npm/hls.js@*/dist/hls.min.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'window.Hls = class { static isSupported() { return true; } loadSource() {} attachMedia() {} destroy() {} };' }));
@@ -199,48 +230,45 @@ const madeUpFilm = async (page) => {
 };
 test.describe('notes while a film plays', () => {
   test.use({ options: { steps: madeUpSteps.map((s) => (s.n === 3 ? { ...s, film: { playback_id: 'pid3', token: 'tok3', thumb: 'thumb3' } } : s)) } });
-  test('they open with the film, close with it, and are the step’s own notes', async ({ page, app }) => {
+  test('they open with the film, and are the step’s own notes', async ({ page, app }) => {
     await madeUpFilm(page);
     await app.begin();
     for (const n of [1, 2]) await app.save(n, 'Words');
     await page.goto(`${app.url}/destiny-quest/step-3`);
-    const [video, watch, notes, say] = ['.of-video', '#of-watch', '#of-notes', '#of-say'].map((s) => page.locator(s));
-    const wide = page.viewportSize().width > 1080;
+    const wide = page.viewportSize().width > 1080; // beside the film; under it where there is no column there
+    const [video, notes, say] = ['.of-video', wide ? '#of-notes' : '#of-watch', '#of-say'].map((s) => page.locator(s));
     await expect(video).toBeVisible();
-    await expect(watch).toHaveCount(0);
-    await notes.fill('Before.');
+    await expect(notes).toHaveCount(0);
     await video.evaluate((v) => { window.first = v; return v.play(); });
-    await expect(watch).toHaveValue('Before.');
-    await expect(watch).not.toBeFocused();
-    await expect(say).toHaveCount(wide ? 0 : 1);
-    const [film, box] = [await video.boundingBox(), await watch.boundingBox()];
+    await expect(notes).toBeVisible();
+    await expect(notes).not.toBeFocused();
+    const [film, box] = [await video.boundingBox(), await notes.boundingBox()];
     if (wide) expect(box.x).toBeGreaterThanOrEqual(film.x + film.width); else expect(box.y).toBeGreaterThanOrEqual(film.y + film.height);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
-    await watch.focus();
-    await page.keyboard.type(' While it plays.');
-    await expect(notes).toHaveValue('Before. While it plays.');
+    await notes.focus();
+    await page.keyboard.type('While it plays.');
     expect(await video.evaluate((v) => v === window.first && !v.paused)).toBe(true);
-    await video.evaluate((v) => window.finish(v)); // still writing: they stay, until the cursor leaves them
-    await expect(watch).toBeVisible();
+    await video.evaluate((v) => window.finish(v));
+    await expect(notes).toBeVisible();
     await page.locator('#of-choice').click();
-    await expect(watch).toHaveCount(0);
-    await expect(page.locator('#of-choice')).toBeFocused();
-    await expect(say).toHaveCount(1);
-    await expect(notes).toHaveValue('Before. While it plays.');
-    await page.getByRole('button', { name: 'Show me' }).click();
-    await expect(notes).toBeFocused();
-    await expect(notes).toBeInViewport();
+    if (wide) await expect(notes).toHaveValue('While it plays.'); // beside the film they stay
+    else { // under it they close, once the cursor has left them
+      await expect(notes).toHaveCount(0);
+      await expect(page.locator('#of-choice')).toBeFocused();
+      await page.getByRole('button', { name: 'Show me' }).click();
+      await expect(page.locator('#of-notes')).toBeFocused();
+      await expect(page.locator('#of-notes')).toHaveValue('While it plays.');
+      await expect(page.locator('#of-notes')).toBeInViewport();
+    }
+    await page.locator('.of-tabs').getByRole('button', { name: 'Sovran Advisor' }).click();
+    await expect(say).toBeVisible();
     await video.evaluate((v) => v.play());
-    await expect(watch).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Show me' })).toHaveCount(0);
-    await video.evaluate((v) => window.finish(v)); // nobody is writing: they close with the film
-    await expect(watch).toHaveCount(0);
-    await video.evaluate((v) => v.play());
-    await page.getByRole('button', { name: 'Close', exact: true }).click(); // closed by hand, they stay closed
-    await video.evaluate((v) => v.play());
-    await expect(watch).toHaveCount(0);
+    await expect(notes).toBeVisible();
+    if (wide) await page.locator('.of-tabs').getByRole('button', { name: 'Sovran Advisor' }).click(); else await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await video.evaluate((v) => { v.pause(); return v.play(); }); // put away by hand while it plays: they don't come back by themselves
+    await expect(notes).toHaveCount(0);
     await page.getByRole('button', { name: 'Take notes' }).click();
-    await expect(watch).toBeFocused();
+    await expect(notes).toBeFocused();
   });
   test('full screen keeps the notes beside the film', async ({ page, app }) => {
     test.skip(page.viewportSize().width <= 720, 'a phone has the player’s own full screen');
@@ -252,12 +280,19 @@ test.describe('notes while a film plays', () => {
     await page.getByRole('button', { name: 'Full screen' }).click();
     await expect(page.getByRole('button', { name: 'Leave full screen' })).toBeVisible();
     await expect(page.locator('#of-choice')).toBeHidden();
-    await page.locator('#of-watch').focus();
+    const notes = page.locator(page.viewportSize().width > 1080 ? '#of-notes' : '#of-watch');
+    await notes.focus();
     await page.keyboard.type('In the big one');
-    const [film, box] = [await page.locator('.of-video').boundingBox(), await page.locator('#of-watch').boundingBox()];
+    const [film, box] = [await page.locator('.of-video').boundingBox(), await notes.boundingBox()];
     expect(film.width).toBeGreaterThan(page.viewportSize().width * 0.6);
     expect(box.x).toBeGreaterThanOrEqual(film.x + film.width);
     expect(await page.locator('.of-video').evaluate((v) => !v.paused)).toBe(true);
+    if (page.viewportSize().width > 1080) {
+      await page.getByRole('button', { name: 'Hide my notes' }).click();
+      await expect(notes).toBeHidden();
+      await page.getByRole('button', { name: 'Take notes' }).click();
+      await expect(notes).toBeFocused();
+    }
     await page.getByRole('button', { name: 'Leave full screen' }).click();
     await expect(page.locator('#of-choice')).toBeVisible();
     await expect(page.locator('#of-notes')).toHaveValue('In the big one');
@@ -377,6 +412,7 @@ test('making the choice: one button, one question about Daniel, and the choice o
   const said = page.locator('#of-made');
   await save(page).click(); // nothing is written yet
   await expect(page.locator('.of-note')).toContainText('Write your choice first.');
+  await notesTab(page).click();
   await page.locator('#of-notes').fill('A note of mine');
   await page.locator('#of-choice').fill('My words');
   await expect(button('Go to step 2')).toHaveCount(0);
@@ -427,9 +463,6 @@ test('messages with Daniel: an alert, the thread on the step, and all of them to
   await page.locator('.is-daniel .of-send').click();
   await expect(page.locator('.of-dm.is-mine')).toContainText('One afternoon.');
   expect(app.offering.messages.map((m) => [m.from_daniel, Boolean(m.read_at)])).toEqual([[true, true], [false, false]]);
-  await page.getByRole('button', { name: 'Messages with Daniel' }).click(); // closed: the link is gone too
-  await expect(page.getByRole('button', { name: /^All messages/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Messages with Daniel' }).click();
   await page.locator('.of-daniel').getByRole('button', { name: /^All messages/ }).click(); // in the part Messages with Daniel (D, 26 Dec 2026)
   await expect(page.locator('.of-conv')).toHaveCount(1);
   await page.getByRole('button', { name: 'Open this step' }).click();

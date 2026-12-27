@@ -27,7 +27,7 @@ import { libraryKey, LIBRARY_URL } from './sovran-library.js';
 import { splitTable } from './public/offering-table.js';
 
 export const MAX_TEXT = 4000;
-export const SOURCES = ['journal', 'own', 'notes', 'chats']; // what the Advisor may look in: the journal is on at first, the rest is the student's to switch on
+export const SOURCES = ['journal', 'own', 'notes', 'chats']; // what the Advisor may look in: the journal and their notes on the step are on at first, the rest is the student's to switch on
 const READ_FOR_MS = 5 * 60_000;
 const now = () => new Date().toISOString();
 const fail = (status, message, code) => Object.assign(new Error(message), { status, code });
@@ -146,7 +146,7 @@ function changeStep(db, n, changes) {
 }
 export const aboutMe = (db) => {
   const me = readKept(db, ME, {});
-  return { money: '', told: false, mission: null, texts: {}, ...me, missions: list(me.missions), answers: { ...(me.answers ?? {}) }, sources: { journal: true, own: false, notes: false, chats: false, ...(me.sources ?? {}) } };
+  return { money: '', told: false, mission: null, texts: {}, ...me, missions: list(me.missions), answers: { ...(me.answers ?? {}) }, sources: { journal: true, own: true, notes: false, chats: false, ...(me.sources ?? {}) } };
 };
 
 const text = (value, max = MAX_TEXT) => {

@@ -1,7 +1,7 @@
 // Destiny Quest: Your Offering Unfolds (module offering, 2026-12-25, the owner's design: his clickable draft). The 33 steps
 // of a student's own offering, one at a time. On the left the steps in their four stages; in the middle only the work of the
-// step that is open: its teaching, what the charts say, their notes, their choice; on the right the messages with Daniel on
-// this step and the talk with Sovran Advisor. Above every step an arrow flies to its target, one dot a step, and the
+// step that is open: its teaching, what the charts say, their choice; on the right their own notes, the talk with Sovran
+// Advisor and the messages with Daniel on this step, one at a time. Above every step an arrow flies to its target, one dot a step, and the
 // target gains a colour with each stage.
 //
 //   /destiny-quest            the step to go on with       /destiny-quest/step-<n>     one step
@@ -13,7 +13,7 @@
 // something changes; while an answer streams in, only the talk is.
 
 import markdownit from '/vendor/markdown-it/index.mjs';
-import { request } from './ui.js';
+import { menuDrawing, request } from './ui.js';
 import { app, screen, navigate, onLeave, refreshOfferingCount } from './shell.js';
 import { attach, coverPoster, thumbSrc } from './quest-new.js';
 import { cellId, cellsOf, hasTable, splitTable, withTable } from './offering-table.js';
@@ -43,12 +43,12 @@ const dots = '<span class="of-dots"><i></i><i></i><i></i></span>';
 // ---- What the page knows ----
 let P = null; // the page as this computer has it (offering.js keptOffering)
 let root = null;
-const V = { view: 'step', at: 1, stage: 0, fold: {}, more: {}, deeper: {}, part: {}, history: false, picks: null, mission: 0, daniel: false, note: null, edit: false, ownMission: false };
+const V = { view: 'step', at: 1, stage: 0, fold: {}, more: {}, deeper: {}, part: {}, history: false, picks: null, mission: 0, note: null, edit: false, ownMission: false };
 const talks = {}; // step → { messages, words, live, pending, doing, error }
 const boxes = { say: {}, daniel: {} }; // words in the two writing boxes, not sent yet
 const reading = { busy: new Set(), problem: {} };
 const short = { busy: false, problem: '' };
-const size = { l: 0.16, r: 0.25, nl: false, nr: false }; // the two outer columns, as shares of the row (D, 26 Dec 2026)
+const size = { l: 0.16, r: 0.25, nl: false, nr: false, side: 'advisor' }; // the two outer columns, as shares of the row (D, 26 Dec 2026), and which of its three parts the right one shows
 const wide = { l: 0, r: 0 }; // what they are now, in pixels
 try { Object.assign(size, JSON.parse(localStorage.getItem(LAYOUT) ?? '{}')); } catch { /* as it comes */ }
 const keepSize = () => { try { localStorage.setItem(LAYOUT, JSON.stringify(size)); } catch { /* not kept: fine */ } };
@@ -458,29 +458,38 @@ function stopFilm() { film?.player.stop(); film?.video.remove(); film = null; }
 // Where the browser can, the player is moved without stopping, so that the film goes on without a gap.
 const place = (box, video) => (box.moveBefore && video.isConnected ? box.moveBefore(video, box.firstChild) : box.prepend(video));
 
-// Notes while the film plays (the owner, 27 Dec 2026): the step's own notes, opened beside the film in the Advisor's column,
-// or under the film where the columns stand below each other. In full screen the whole page is taken, not the player alone,
-// so the notes can stay beside the film; an iPhone has only the player's own full screen.
-// They open when the film starts and close when it ends; while the student is still writing they wait until the cursor
-// leaves them. Closed by hand, they stay closed for that film (V.unwatched) until Take notes.
+// Notes while the film plays (the owner, 27 Dec 2026): the step's own notes stand in the right column, always there and beside
+// the film; where the columns stand below each other they open under the film instead (V.watch). In full screen the whole
+// page is taken, not the player alone, so the notes can stay beside the film; an iPhone has only the player's own full screen.
+// The film opens them once as it starts (V.began). After that the right column shows what the student chose. Under the film
+// they close when it ends; while the student is still writing they wait until the cursor leaves them.
 const narrow = matchMedia('(max-width: 1080px)');
 const cinema = () => Boolean(root) && document.fullscreenElement === root;
 const canCinema = () => Boolean(document.fullscreenEnabled) && !matchMedia('(max-width: 720px)').matches;
-const watching = () => V.view === 'step' && V.watch === V.at && Boolean(filmOf(V.at));
+const under = () => narrow.matches && V.view === 'step' && V.watch === V.at && Boolean(filmOf(V.at));
+const watching = () => (narrow.matches ? under() : V.view === 'step' && size.side === 'notes' && (cinema() ? !V.bare : !size.nr));
 function filmStarted() {
-  if (V.view !== 'step' || watching() || V.unwatched === V.at) return;
-  V.watch = V.at;
+  if (V.view !== 'step' || V.began === V.at) return;
+  V.began = V.at;
+  if (watching()) return;
+  showNotes();
   draw();
 }
+function showNotes() {
+  V.bare = false;
+  if (narrow.matches) V.watch = V.at;
+  else { size.side = 'notes'; size.nr = false; keepSize(); }
+}
 function filmEnded() {
-  if (!watching() || document.activeElement === $('watch')) return;
+  V.began = 0;
+  if (!under() || document.activeElement === $('watch')) return;
   V.watch = 0;
   draw();
 }
 const watchView = () => `<div class="of-panel of-notebox"><div class="of-line"><h2 class="of-hd"><label for="of-watch">My own notes</label></h2><button type="button" class="of-lk" data-do="unwatch">Close</button></div><p class="of-kept">When you’re done taking notes here, you’ll find them saved further down this page, under “My own notes.”</p><textarea id="of-watch" maxlength="20000">${e(mine(V.at).notes)}</textarea></div>`;
-// Where the notes went, once they've closed: said where the student was just looking, with the way there.
-const keptView = () => (watching() || cinema() || !mine(V.at).notes?.trim() ? '' : '<p class="of-kept">Your notes are saved further down. <button type="button" class="of-lk" data-do="tonotes">Show me</button></p>');
-const filmView = () => `<div id="of-film" class="of-film"><div class="of-row of-filmrow">${watching() ? '' : '<button type="button" class="of-btn" data-do="watch">Take notes</button>'}${canCinema() ? `<button type="button" class="of-btn" data-do="cinema">${cinema() ? 'Leave full screen' : 'Full screen'}</button>` : ''}<span id="of-kept">${keptView()}</span></div>${watching() && narrow.matches ? watchView() : ''}</div>`;
+// Where the notes under the film went, once they've closed: said where the student was just looking, with the way there.
+const keptView = () => (!narrow.matches || under() || cinema() || !mine(V.at).notes?.trim() ? '' : '<p class="of-kept">Your notes are saved further down. <button type="button" class="of-lk" data-do="tonotes">Show me</button></p>');
+const filmView = () => `<div id="of-film" class="of-film"><div class="of-row of-filmrow">${!watching() ? '<button type="button" class="of-btn" data-do="watch">Take notes</button>' : cinema() && !narrow.matches ? '<button type="button" class="of-btn" data-do="unwatch">Hide my notes</button>' : ''}${canCinema() ? `<button type="button" class="of-btn" data-do="cinema">${cinema() ? 'Leave full screen' : 'Full screen'}</button>` : ''}<span id="of-kept">${keptView()}</span></div>${under() ? watchView() : ''}</div>`;
 function putFilm(playing) {
   const slot = $('film');
   const f = slot && filmOf(V.at);
@@ -523,7 +532,7 @@ ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${
   const work = `${filmOf(n) ? filmView() : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}${broughtView(s)}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
 ${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
 ${aboutYou(asked.filter((q) => q.id !== 'money'))}${tableView(s)}
-</div><div class="of-write"><section class="of-box"><h3 class="of-hd"><label for="of-notes">My own notes</label></h3><textarea id="of-notes" rows="3" maxlength="20000">${e(mine(n).notes)}</textarea></section></div></div>`;
+</div></div>`;
   // Two boxes: the work of the step, and My choice under it. When the student comes back to a step they've decided,
   // My choice stands on top, so it is the first thing they see (the owner, 27 Dec 2026).
   return `<section class="of-mid" id="of-mid" data-stage="${stage.number}" aria-label="Step ${n}">
@@ -531,7 +540,7 @@ ${first ? `<div class="of-told">${seesView()}<button type="button" class="of-btn
 ${V.top ? `${choiceView(n, head)}<div class="of-sheet">${filmOf(n) ? `<div class="of-title-row is-end">${watchedTick(n)}</div>` : ''}${work}</div>` : `<div class="of-sheet">${head}${work}</div>${choiceView(n)}`}</section>`;
 }
 
-// ---- The right: messages with Daniel, and Sovran Advisor ----
+// ---- The right: my own notes, Sovran Advisor and the messages with Daniel ----
 const upArrow = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 13.2V3.2M3.6 7.4 8 3l4.4 4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const composer = (id, words, act, value) => `<div class="of-comp${id === 'todan' ? ' is-daniel' : ''}"><textarea id="of-${id}" rows="1" maxlength="4000" aria-label="${words}" placeholder="${words}">${e(value)}</textarea><div class="of-comp-foot"><button type="button" class="of-send" data-do="${act}" aria-label="Send" title="Send">${upArrow}</button></div></div>`;
 const bubble = (m, last) => `<div class="of-dm${m.from_daniel ? '' : ' is-mine'}"><small>${m.from_daniel ? 'Daniel' : 'You'}, ${e(when(m.at))}</small>${lines(m.body)}${m.wants_answer && last && m.from_daniel ? '<em>Daniel would like an answer</em>' : ''}</div>`;
@@ -553,18 +562,31 @@ function logView(n) {
   const loose = list(talk.words).filter((w) => !shown.has(w.message_id)).map(card).join('');
   return `<div class="of-msg">${known.length ? `<p>Before we start, these are the choices you’ve already made that matter for this step:</p>${known.map((m) => `<p><b>${m}. ${e(nameOf(m))}:</b> ${lines(saidWords(m))}</p>`).join('')}` : ''}<p>${e(opening)}</p></div>${messages}${loose}${talk.pending ? `<div class="of-msg is-mine">${lines(talk.pending)}</div>` : ''}${talk.live ? `<div class="of-msg of-md">${markdown.render(talk.live)}</div>` : ''}${talk.busy ? `<div class="of-msg of-working" role="status" aria-label="Sovran Advisor is writing">${dots}${talk.doing ? `<span>${e(talk.doing)}</span>` : ''}</div>` : ''}${talk.error ? `<p class="of-problem" role="alert">${e(talk.error)}</p>` : ''}`;
 }
-function advisorView() {
-  const n = V.at;
-  if (watching() && !narrow.matches) return `<section class="of-side" id="of-side" data-stage="${stageOf(n).number}" aria-label="My own notes">${watchView()}</section>`;
-  const isNew = fresh(n);
+// The three share the column: one is open and has all the room, and the row on top shows the others (the owner, 27 Dec 2026:
+// "Which one you have open, it would fill up most of that column while you would still see the other two"). What is chosen
+// stays from step to step; the notes are those of the step.
+const bubbles = '<span class="menu-drawing"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.2h12v8.300H7.400L4.200 14v-2.500H2z"/></svg></span>';
+const SIDES = { notes: ['My own notes', menuDrawing('notes').outerHTML], advisor: ['Advisor', menuDrawing('assistant').outerHTML], daniel: ['Messages', bubbles] };
+if (!SIDES[size.side]) size.side = 'advisor';
+function sideTabs(n) {
+  return `<div class="of-tabs" role="group" aria-label="What this column shows">${Object.entries(SIDES).map(([k, [name, picture]]) => `<button type="button" class="of-tab" data-side="${k}" aria-pressed="${size.side === k}"${k === 'notes' ? '' : ` aria-label="${k === 'advisor' ? 'Sovran Advisor' : `Messages with Daniel${waits(n) ? ', Daniel wrote to you' : ''}`}"`}>${picture}<span>${name}</span>${k === 'daniel' && waits(n) ? '<i class="of-new"></i>' : ''}</button>`).join('')}</div>`;
+}
+const sideNotes = (n) => `<div class="of-notebox"><textarea id="of-notes" aria-label="My notes on step ${n}" placeholder="My notes on step ${n}" maxlength="20000">${e(mine(n).notes)}</textarea></div>`;
+function sideDaniel(n) {
   const unread = all().filter(waits).length;
-  return `<section class="of-side" id="of-side" data-stage="${stageOf(n).number}" aria-label="Messages and Sovran Advisor">
-<div class="of-panel of-daniel"><button type="button" class="of-fold" data-do="daniel" aria-expanded="${V.daniel}"><span class="of-hd">Messages with Daniel</span>${isNew ? '<b>New</b>' : ''}${chev}</button>
-${V.daniel ? `<div class="of-daniel-open">${threadOf(n).length ? `<div class="of-thread" id="of-thread" tabindex="0" aria-label="Messages with Daniel on this step">${thread(n)}</div>` : ''}<button type="button" class="of-lk of-all${unread ? ' is-new' : ''}" data-go="/messages">All messages${unread ? ` · ${unread} new` : ''}</button>${composer('todan', 'Write to Daniel', 'write', boxes.daniel[n])}</div>` : ''}</div>
-<div class="of-panel of-advisor"><h2 class="of-hd">Sovran Advisor</h2>
-<div class="of-log" id="of-log" tabindex="0" role="log" aria-label="The talk about this step">${logView(n)}</div>
-${V.daniel ? '' : `<p class="of-look">It can also look in:</p><div class="of-chips">${SOURCES.map(([k, t]) => `<button type="button" data-source="${k}" aria-pressed="${P.me.sources[k]}">${P.me.sources[k] ? '✓ ' : ''}${t}</button>`).join('')}</div>`}
-${composer('say', 'Write to your Advisor', 'send', boxes.say[n])}</div></section>`;
+  return `<div class="of-daniel">${threadOf(n).length ? `<div class="of-thread" id="of-thread" tabindex="0" aria-label="Messages with Daniel on this step">${thread(n)}</div>` : `<p class="of-thread of-quiet">Write to Daniel about step ${n} here. The answer will appear here too.</p>`}${P.messages.length ? `<button type="button" class="of-lk of-all${unread ? ' is-new' : ''}" data-go="/messages">All messages${unread ? ` · ${unread} new` : ''}</button>` : ''}${composer('todan', 'Write to Daniel', 'write', boxes.daniel[n])}</div>`;
+}
+const sideAdvisor = (n) => `<div class="of-advisor"><div class="of-log" id="of-log" tabindex="0" role="log" aria-label="The talk about this step">${logView(n)}</div>
+<p class="of-look">It can also look in:</p><div class="of-chips">${SOURCES.map(([k, t]) => `<button type="button" data-source="${k}" aria-pressed="${P.me.sources[k]}">${P.me.sources[k] ? '✓ ' : ''}${t}</button>`).join('')}</div>
+${composer('say', 'Write to your Advisor', 'send', boxes.say[n])}</div>`;
+const sideView = () => `<section class="of-side" id="of-side" data-stage="${stageOf(V.at).number}" aria-label="My own notes, Sovran Advisor and messages"><div class="of-panel of-three">${sideTabs(V.at)}${{ notes: sideNotes, advisor: sideAdvisor, daniel: sideDaniel }[size.side](V.at)}</div></section>`;
+async function openSide(k) {
+  if ($('log')) V.logAt = { n: V.at, y: $('log').scrollTop }; // the talk is found again where it was left
+  size.side = k;
+  size.nr = false;
+  keepSize();
+  draw();
+  if (k === 'daniel') { await seen(V.at); draw(); }
 }
 
 // ---- The whole-page views ----
@@ -663,8 +685,8 @@ function draw({ top = false, log = false } = {}) {
   // Between two columns: a small round button on the line. A click closes or opens the column beside it, dragging the line
   // (or the button) makes it wider or narrower.
   const grip = (g, label) => {
-    const shut = g === 'l' ? size.nl : size.nr && !watching();
-    const what = g === 'l' ? 'the steps' : watching() ? 'my notes' : 'Sovran Advisor';
+    const shut = g === 'l' ? size.nl : size.nr;
+    const what = g === 'l' ? 'the steps' : 'notes, Advisor and messages';
     return `<div class="of-grip is-${g}" data-grip="${g}" role="separator" aria-orientation="vertical" aria-label="${label}" tabindex="0"></div><button type="button" class="of-toggle is-${g}" data-grip="${g}" data-do="${g === 'l' ? 'left' : 'right'}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} ${what}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="${(g === 'l') === shut ? 'M4.5 2l4 4-4 4' : 'M7.5 2l-4 4 4 4'}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tip" aria-hidden="true">${shut ? 'Show' : 'Hide'} ${what}</span></button>`;
   };
   const view = { mission: missionView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
@@ -672,7 +694,7 @@ function draw({ top = false, log = false } = {}) {
   if (film && root.contains(film.video) && root.parentElement.moveBefore) place(root.parentElement, film.video);
   root.classList.toggle('is-cinema', cinema());
   root.classList.toggle('is-watching', watching());
-  root.innerHTML = `${topBar()}${P.offline ? '<p class="of-offline" role="status">You’re offline. You can go on working; what you save goes to Daniel later.</p>' : ''}${view ? view() : `<div id="of-cols" class="of-cols${size.nl ? ' no-left' : ''}${size.nr && !watching() ? ' no-right' : ''}">${railView()}${grip('l', 'Width of the steps')}${stepView()}${grip('r', 'Width of the Advisor')}${advisorView()}</div>`}<div class="of-toast" id="of-toast" role="status" hidden></div>`;
+  root.innerHTML = `${topBar()}${P.offline ? '<p class="of-offline" role="status">You’re offline. You can go on working; what you save goes to Daniel later.</p>' : ''}${view ? view() : `<div id="of-cols" class="of-cols${size.nl ? ' no-left' : ''}${size.nr ? ' no-right' : ''}">${railView()}${grip('l', 'Width of the steps')}${stepView()}${grip('r', 'Width of the right column')}${sideView()}</div>`}<div class="of-toast" id="of-toast" role="status" hidden></div>`;
   putFilm(playing);
   if (shot && $('rail')) setTimeout(() => { shot = 0; }, 1200); // its arrow flew in once
   fit();
@@ -680,7 +702,7 @@ function draw({ top = false, log = false } = {}) {
   drawFrame();
   if (!top) for (const [id, y] of Object.entries(kept)) if ($(id) && y !== undefined) $(id).scrollTop = y;
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight;
-  if ($('log')) $('log').scrollTop = log ? $('log').scrollHeight : top ? 0 : kept.log ?? 0;
+  if ($('log')) $('log').scrollTop = log ? $('log').scrollHeight : top ? 0 : kept.log ?? (V.logAt?.n === V.at ? V.logAt.y : 0);
   grow();
   if (top) document.querySelector('.of-step[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest' });
   $('watch')?.setSelectionRange($('watch').value.length, $('watch').value.length); // writing goes on after the last word
@@ -864,10 +886,22 @@ function afterStage(stage) {
 const DO = {
   peek() { const on = !peek.pinned; showPeek(on, { pin: true }); peek.left = on; },
   left() { size.nl = !size.nl; keepSize(); draw(); },
-  right() { if (watching()) { V.watch = 0; V.unwatched = V.at; } else { size.nr = !size.nr; keepSize(); } draw(); },
-  watch() { V.watch = V.at; V.unwatched = 0; draw(); $('watch').focus({ preventScroll: true }); if (narrow.matches && !cinema()) $('watch').scrollIntoView({ block: 'nearest' }); },
-  tonotes() { $('notes').closest('.of-box').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('notes').focus({ preventScroll: true }); $('notes').setSelectionRange($('notes').value.length, $('notes').value.length); },
-  unwatch() { V.watch = 0; V.unwatched = V.at; draw(); root.querySelector('[data-do="watch"]')?.focus({ preventScroll: true }); },
+  right() { size.nr = !size.nr; keepSize(); draw(); },
+  watch() {
+    showNotes();
+    draw();
+    const box = narrow.matches ? $('watch') : $('notes');
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(box.value.length, box.value.length);
+    if (narrow.matches && !cinema()) box.scrollIntoView({ block: 'nearest' });
+  },
+  async tonotes() {
+    await openSide('notes');
+    $('notes').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    $('notes').focus({ preventScroll: true });
+    $('notes').setSelectionRange($('notes').value.length, $('notes').value.length);
+  },
+  unwatch() { V.watch = 0; V.bare = true; draw(); root.querySelector('[data-do="watch"]')?.focus({ preventScroll: true }); },
   async cinema() { try { await (cinema() ? document.exitFullscreen() : root.requestFullscreen()); } catch { tell('The full screen didn’t open. Please try again.'); } },
   async accept() {
     P.me.missions = [...list(P.me.missions), V.mission];
@@ -900,7 +934,6 @@ const DO = {
   keep() { return share(false); },
   change() { typedAnswer(changeId(V.at), 'yes'); V.top = false; V.note = null; draw(); toChoice(); },
   async fits() { try { await change(`steps/${V.at}/fits`); V.note = null; draw(); tell('Your choice stays as it is.'); } catch (err) { tell(err.message); } },
-  async daniel() { V.daniel = !V.daniel; draw(); if (V.daniel) { await seen(V.at); draw(); } },
   async write() {
     const n = V.at;
     const words = $('todan').value.trim();
@@ -936,12 +969,10 @@ async function onClick(event) {
   else if (d.part) { const k = `${V.at}.${d.part}`; V.part[k] = !V.part[k]; draw(); focusOn(`[data-part="${d.part}"]`); }
   else if (d.ask) {
     boxes.say[V.at] = `My charts say something about this: “${d.ask}” What could that look like in my life?`;
-    size.nr = false;
-    if (watching()) V.unwatched = V.at;
-    V.watch = 0;
-    draw();
+    await openSide('advisor');
     $('say').focus();
-  } else if (d.source) { await about({ sources: { ...P.me.sources, [d.source]: !P.me.sources[d.source] } }); draw(); focusOn(`[data-source="${d.source}"]`); }
+  } else if (d.side) { await openSide(d.side); focusOn(`[data-side="${d.side}"]`); }
+  else if (d.source) { await about({ sources: { ...P.me.sources, [d.source]: !P.me.sources[d.source] } }); draw(); focusOn(`[data-source="${d.source}"]`); }
   else if (d.money) { await about({ money: d.money }); draw(); focusOn(`[data-money="${d.money}"]`); }
   else if (d.tap) { typedAnswer(d.tap, P.me.answers[d.tap] === d.words ? '' : d.words); draw(); focusOn(`[data-tap="${d.tap}"][data-words="${CSS.escape(d.words)}"]`); }
   else if (d.pick) { typed(V.at, 'draft', pickWords(word(V.at), pickNext(word(V.at), $('choice').value, d.pick))); draw(); focusOn(`[data-pick="${CSS.escape(d.pick)}"]`); }
@@ -1074,8 +1105,9 @@ export async function showOffering(sub = '') {
     V.top = has(n) && !changing(n);
     V.finished = null;
     V.fold[stageOf(n).number] = innerWidth > 720; // on a phone the step comes first; a tap opens the list
-    V.daniel = Boolean(V.openDaniel);
-    if (V.openDaniel) { size.nr = false; V.watch = 0; }
+    Object.assign(V, { began: 0, watch: 0, bare: false });
+    if (V.openDaniel) { size.nr = false; size.side = 'daniel'; }
+    V.toDaniel = V.openDaniel;
     if (V.view === 'step') V.openDaniel = false;
     if (`${HOME}/step-${n}` !== location.pathname) history.replaceState(null, '', `${HOME}/step-${n}`);
   }
@@ -1083,10 +1115,10 @@ export async function showOffering(sub = '') {
   draw({ top: true });
   if (V.view === 'step') {
     const n = V.at;
-    if (innerWidth <= 720 && asked) $(V.daniel ? 'side' : 'mid').scrollIntoView();
+    if (innerWidth <= 720 && asked) $(V.toDaniel ? 'side' : 'mid').scrollIntoView();
     loadTalk(n);
     readCharts(n);
-    if (V.daniel) { await seen(n); draw(); }
+    if (size.side === 'daniel' && !size.nr) { await seen(n); draw(); }
   }
   if (V.view === 'messages') { for (const n of all().filter(fresh)) await seen(n); }
   if (['stage', 'finished'].includes(V.view)) shorten();
