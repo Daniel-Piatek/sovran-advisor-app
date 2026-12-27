@@ -52,7 +52,6 @@
 .of-box:has([data-do="listen"]) { columns: 2 21rem; column-gap: 44px; }
 .of-box:has([data-do="listen"]) > :is(.of-line, .of-lk) { column-span: all; }
 .of-box > .of-lk { display: block; }
-.of-box:has(> #of-notes) { display: flex; flex-direction: column; }
 .of-root .of-hd { letter-spacing: .07em; }
 .of-root textarea { border-color: var(--x-field-edge); background: var(--x-field); }
 .of-root .of-btn { border-radius: 8px; }
@@ -72,11 +71,9 @@
 }
 .of-root .of-tocome { color: var(--x-ink-2); }
 .of-work { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
-.of-read,
-.of-write { flex: 1 1 500px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.of-read { flex: 1 1 500px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .of-root .of-mid :is(.of-box,.of-box.of-main) { margin: 0; border-color: var(--x-edge); border-radius: 12px; }
-.of-read>:empty,
-.of-write>:empty { display: none; }
+.of-read>:empty { display: none; }
 [data-theme="dark"] .of-mid :is(.of-box,.of-box.of-main) { border-color: transparent; background: var(--x-paper); }
 .of-root .of-step[aria-current=step] { margin-right: 0 !important; width: 100% !important; border-radius: 9px !important; }
 .of-group { padding-right: 8px; }
@@ -93,10 +90,6 @@
 /* The film is a section of its own: a thin line parts it from the first question, as between all the others. */
 #app .of-mid .of-film { margin-top: 0; padding-bottom: 36px; border-bottom: 1px solid var(--x-line); }
 #app .of-rail .of-step[aria-current] { background: none !important; outline: 2px solid var(--x-sel); outline-offset: -2px; }
-#app .of-mid .of-write>.of-box:first-child { border-top: 1px solid var(--x-line) !important; padding-top: 6px; }
-#app .no-left.no-right .of-mid .of-write>.of-box:first-child { border-top: 0 !important; padding-top: 0; }
-#app .no-left.no-right .of-mid .of-write { border-left: 1px solid var(--x-line); padding-left: 26px; }
-#app .no-left.no-right .of-mid .of-read { padding-right: 14px; }
 #app .of-arrived .of-hd { color: var(--of-dq) !important; }
 #app .of-arrived p { color: var(--x-ink) !important; }
 #app .of-told { margin-bottom: 28px !important; }
@@ -134,17 +127,21 @@
   #app .of-mid > .of-box.of-main { padding: 18px 14px 20px !important; }
   .of-root .of-mid .of-title { font-size: 27px; }
 }
-/* Notes while the film plays: in the Advisor's column, or under the film where there is no column beside it. */
+/* My own notes: in the right column, and under the film where there is no column beside it. */
 .of-film > .of-filmrow { margin-top: 12px; }
 .of-notebox { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 14px; }
 .of-root .of-notebox .of-hd { margin: 0; }
 .of-root .of-notebox .of-lk { padding: 0; }
 .of-notebox > .of-line { margin-bottom: 10px; }
+#app .of-notebox > .of-label { margin: 0 0 8px; }
 .of-root .of-notebox textarea { flex: 1; min-height: 220px; resize: none; }
 .of-film > .of-notebox { margin-top: 12px; padding: 0; border: 0; background: none; }
 #app .of-kept { margin: 0; color: var(--x-ink-2); font: 400 14px/1.36 var(--font-body); }
 #app .of-notebox .of-kept { margin: 0 0 12px; }
 /* Full screen: the page itself, with only the film, its buttons under it, and the notes on the right. */
+/* Only one of the two boxes for notes in full screen, and none while they are hidden. */
+.is-cinema:not(.is-watching) .of-notebox { display: none; }
+@media (max-width: 1080px) { .is-cinema .of-side .of-notebox { display: none; } }
 .of-root.is-cinema { background: var(--of-film-dark); }
 .of-root.is-cinema.is-watching { --of-notes: clamp(280px, 25vw, 420px); }
 .is-cinema * { visibility: hidden; }

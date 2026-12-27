@@ -297,7 +297,7 @@ test('the Advisor is told this step, the choices before it and what was set asid
   o.saveChoice(db, 1, { text: 'Quiet evenings', aside: 'A big hall: too loud' });
   const chat = o.stepChat(db, 3, dataDir);
   const context = stepContext(db, chat);
-  assert.deepEqual(context, { step: 3, sources: { journal: true, own: false, notes: false, chats: false } });
+  assert.deepEqual(context, { step: 3, sources: { journal: true, own: true, notes: false, chats: false } });
   const brief = stepBrief(db, context);
   assert.match(brief, /step 3 of 8, “Who it’s for”/);
   assert.match(brief, /What it gives you.*Quiet evenings/);

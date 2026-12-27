@@ -3,8 +3,8 @@
 // Sovran cloud), what was decided before, what was set aside, and what the page has already shown. So nothing depends on
 // what an AI remembers, and a choice that changed is known in the next answer.
 //
-// It may only read, and only where the student allows it: the journal (on at first), their notes on this step, their other
-// notes and their other chats (each off until they switch it on). It can open the talk of an earlier step when it needs more
+// It may only read, and only where the student allows it: the journal and their notes on this step (on at first), their
+// other notes and their other chats (each off until they switch it on). It can open the talk of an earlier step when it needs more
 // than the choice. When the choice is clear it offers words (offer_words); nothing counts until the student saves them.
 
 import { allChoices, aboutMe, addWords, getStep, keptPage, stagesOf, stepOfChat, wordsOf } from './offering.js';
