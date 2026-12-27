@@ -54,7 +54,7 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   // The mission of the whole Quest comes first, then the first stage's own; that one stays on the left, and opens again.
   await expect(page.locator('.of-mission')).toContainText('By the spring, to have made one thing of your own.');
   await page.getByRole('button', { name: 'I accept' }).click();
-  await expect(page.locator('.of-in')).toContainText('Stage 1 of 4: Find it');
+  await expect(page.locator('.of-in')).toContainText('Find it');
   await expect(page.locator('.of-mission')).toContainText('Your mission, should you choose to accept it:');
   await expect(page.locator('.of-mission')).toContainText('By January 17, to know who it is for.');
   await page.reload();
@@ -102,7 +102,7 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await expect(page.locator('.of-note')).toContainText('Saved, and sent to Daniel.');
   expect(app.offering.saved.map((x) => x.text)).toEqual(['Enough for the rent.']);
   await expect(page.locator('.of-name')).toContainText('1 of 8 decided');
-  await expect(page.locator('.of-name small b')).toHaveText('Stage 1');
+  await expect(page.locator('.of-name small b')).toHaveText('Find it');
   // The archer waits folded away; it opens by itself for a moment after a choice, and with its button (26 Dec 2026).
   const fold = page.locator('.of-fold-out');
   await expect(fold).toBeVisible();
@@ -174,11 +174,11 @@ test('a step can be left out, and the next stage says when it isn’t open', asy
   await app.save(2, 'I will');
   await page.goto(`${app.url}/destiny-quest/step-3`);
   await page.getByRole('button', { name: 'Next step' }).click();
-  await expect(page.locator('.of-note')).toContainText('Stage 2 isn’t open yet.');
+  await expect(page.locator('.of-note')).toContainText('“Shape it” isn’t open yet.');
   await page.getByRole('button', { name: 'Not for me, leave this step out' }).click();
   await expect(page).toHaveURL(/stage-1$/);
   await expect(page.locator('.of-pause')).toContainText('This stage isn’t open yet.');
-  await expect(page.getByRole('button', { name: 'Go on to Stage 2' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Go on to “Shape it”' })).toHaveCount(0);
 });
 
 test('messages with Daniel: an alert, the thread on the step, and all of them together', async ({ page, app }) => {

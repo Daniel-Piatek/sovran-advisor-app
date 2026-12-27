@@ -3,7 +3,7 @@
    One tall white box at the left (the Quest's name, then the weeks); the week's name, how far you are and its tabs in a box
    of their own (.qx-board); under it what the chosen tab holds. */
 .qx-board { grid-column: 1 / -1; display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(260px, 430px); column-gap: var(--space-3); align-items: center; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
-.qx-brand { display: flex; align-items: center; gap: var(--space-3); padding: 0 0 0 18px; color: var(--x-quest); font: var(--weight-section) 27px/1.1 var(--font-heading); }
+.qx-brand { display: flex; align-items: center; gap: var(--space-3); padding: 0 0 0 18px; color: var(--x-quest-name); font: var(--weight-section) 27px/1.1 var(--font-heading); }
 .qx-brand img { width: 68px; height: 68px; }
 .qx-words { padding: 22px 0 22px 14px; min-width: 0; }
 .qx-board.has-tabs .qx-brand { grid-row: 1 / 3; }

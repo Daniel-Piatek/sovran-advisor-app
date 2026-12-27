@@ -41,13 +41,13 @@ html[data-section] .page.offer-page { border-top: 0; }
 
 /* ---- The top row: the badge and the Quest's name; how far you are, with the small arrow that opens the way to your target;
    the buttons ---- */
-.of-top { position: relative; z-index: 6; flex: none; display: grid; grid-template-columns: 250px minmax(0, 1fr) 250px; align-items: center; gap: 0 10px; min-height: 66px; padding: 4px 14px; }
+.of-top { position: relative; z-index: 6; flex: none; display: grid; grid-template-columns: 280px minmax(0, 1fr) 280px; align-items: center; gap: 0 10px; min-height: 66px; padding: 4px 14px; }
 .of-top-left, .of-top-right { display: flex; align-items: center; gap: 10px; }
 .of-top-right { justify-content: flex-end; gap: var(--space-2); }
 .of-top-two { display: flex; align-items: center; gap: 10px; }
 .of-root .of-top-two .of-btn { min-height: 38px; padding: 6px 16px; font-size: var(--text-sm); }
 .of-top-left img { flex: none; width: 46px; height: 46px; }
-.of-top h1 { flex: none; font: var(--weight-title) 25px/1 var(--font-heading); color: var(--of-dq); white-space: nowrap; }
+.of-top h1 { flex: none; font: var(--weight-section) 30px/1.1 var(--font-heading); color: var(--of-dq-name); white-space: nowrap; }
 .of-top-mid { width: 100%; }
 .of-root [data-fly] { display: block; width: 100%; }
 .of-name { display: flex; align-items: center; justify-content: center; gap: 5px; text-align: center; }
@@ -98,9 +98,10 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-stage button { position: relative; display: flex; align-items: flex-start; gap: 6px; width: 100%; padding: 13px 10px 13px 14px; border: 0; background: none; text-align: left; font: var(--weight-button) 13px/var(--line-height-short) var(--font-ui); letter-spacing: .03em; text-transform: uppercase; }
 .of-root .of-stage button { color: var(--of-sc); }
 .of-stage:not(:first-child) { border-top: var(--line); }
-.of-stage-name { flex: 1; display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 0 10px; align-items: center; font-size: 12.5px; letter-spacing: .02em; }
-.of-target, .of-target svg { display: block; width: 38px; height: 38px; overflow: visible; }
-.of-target text { font: var(--weight-button) 14px var(--font-ui); }
+.of-stage-name { flex: 1; display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 0 11px; align-items: center; font-size: 12.5px; letter-spacing: 0; }
+.of-target, .of-target svg { display: block; width: 46px; height: 46px; overflow: visible; }
+.of-stage-picture { color: var(--of-sc); }
+.of-tint { fill: color-mix(in srgb, currentColor 28%, transparent); }
 .of-target.is-shot .of-shaft { animation: of-shot .55s cubic-bezier(.3, 0, .2, 1) .35s both; }
 @keyframes of-shot { from { transform: translate(-60px, 60px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .of-target.is-shot .of-shaft { animation: none; } .of-fold-out { transition: none; } }
@@ -253,7 +254,7 @@ html[data-section] .page.offer-page { border-top: 0; }
 /* ---- The whole-page views: the opening, My offering, a finished stage, the messages, the closing screen ---- */
 .of-one { flex: 1; min-height: 0; }
 .of-in { max-width: 860px; margin: 0 auto; padding: 32px 28px 44px; }
-.of-root .of-head h2 { font: var(--weight-section) 34px/1.15 var(--font-heading); }
+.of-root .of-head h2 { font: var(--weight-title) 34px/1.15 var(--font-heading); }
 .of-root .of-closed { font: var(--weight-title) 34px/1.15 var(--font-heading); } /* the only title on the page */
 .of-root .of-closed { margin-bottom: var(--space-4); color: var(--of-dq); }
 .of-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }

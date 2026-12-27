@@ -29,6 +29,7 @@
   --color-photo-ground: #fbfbfb; /* Group Circle: behind a see-through picture when it is made smaller (the same in both themes) */
   --color-mail-paper: #fbfbfb; --color-mail-ink: #222222; /* See it as they will: an email on white, as a mail program shows it (the same in both themes) */
   --color-scrim: #1c1b1d;       /* what dims the page behind a window (the same in both themes) */
+  --guide-circle: #302d2d; --on-guide-circle: #fbfbfb; /* Group Circle: Daniel's circle and its letter */
   --color-on-avatar: #fbfbfb;   /* Group Circle: the letter on a person's coloured circle (the same in both themes) */
   --color-text: #302d2d;        /* main text: brand Charcoal */
   --color-text-muted: #555151;  /* secondary text, empty states */
@@ -48,7 +49,7 @@
   --x-ink: #302d2d; --x-ink-2: #555151; /* words, quieter words */
   --x-hint: #bdb8b8;           /* Ask your Advisor, before you type (the owner: "your eye could easily just pass by them") */
   --x-sel: #302d2d;            /* the frame around what is chosen */
-  --x-quest: #733bc4; --x-quest-soft: #f2edf9; --x-quest-pale: #cdbce8; /* the Sovran Quest's headings, today's column, a bar's empty part */
+  --x-quest-name: #733bc4; --x-quest: #733bc4; --x-quest-soft: #f2edf9; --x-quest-pale: #cdbce8; /* the Sovran Quest's headings, today's column, a bar's empty part */
   --menu-color: var(--x-ink-2); /* the drawing before a page's name in the menu; frame.css sets it per page */
   /* A kind's color as a line or as words (2026-12-27, the owner's wish: "I would really like the colors of things to match"):
      its drawing in the menu and everywhere else, its page's title, the names of the parts of its page. One value for each kind
@@ -95,14 +96,15 @@
   --of-s1: #167f83; --of-s2: #733bc4; --of-s3: #c71f42; --of-s4: #224cff;
   --of-b1: #167f83; --of-b2: #733bc4; --of-b3: #c71f42; --of-b4: #224cff; --of-on-bar: #fbfbfb;
   --of-w1: #e9f1f1; --of-w2: #f1eef7; --of-w3: #f8f0f2; --of-w4: #eef1fb;
-  --of-dq: #224cff; --of-dq-wash: #e9edff; /* the Destiny Quest's own Cobalt: its name, Daniel's messages */
+  --of-dq: #224cff; --of-dq-name: #224cff; --of-dq-wash: #e9edff; /* the Destiny Quest's own Cobalt: its name, Daniel's messages */
   --of-go: #c71f42; --of-mine: #224cff;    /* the one red button, and My offering, on both themes */
   --of-gap: 14px;                          /* between the Destiny Quest's columns */
   --ask-top: 0; --ask-left: 0; --ask-width: 372px; --ask-height: 60vh; /* where the answer beside the page stands (set in advisor-panel.js) */
   --of-ok: #04752a; --of-look: #f07a21;    /* more aligned, all done; look again (always with a sign and words) */
   --of-raise: #fdfdfd;                     /* a writing box, a card on the page */
   --of-link: #aaa6a6; --of-link-strong: #7b7777; /* a small link that opens or closes something: quiet (the owner, 2026-12-25) */
-  --of-fly: #5b34c9;                       /* the arrow, from the Destiny Quest badge */
+  --of-fly: #6a30dc;                       /* the arrow, the purple of the Destiny Quest badge */
+  --of-bow: #224cff;                       /* the bow: the Destiny Quest's Cobalt (the owner, 2026-12-27) */
   --of-ring-1: #1f5fe0; --of-ring-2: #1c8a35; --of-ring-3: #d9202b; --of-ring-4: #f5cf0c; --of-ring-edge: #1746ad; /* the badge's target */
   --of-off-0: #cfcaca; --of-off-1: #e8eefb; --of-off-2: #e4f1e7; --of-off-3: #f3d9dc; --of-off-4: #fbf3c9; /* a part of the target not reached yet: its own colour, pale (the owner, 26 Dec 2026) */
   --of-sc: var(--of-s1); --of-wash: var(--of-w1); --of-bar: var(--of-b1); /* the stage on the screen (offering.css, data-stage) */
@@ -288,7 +290,7 @@
   --x-sel: #ecebee;
   --line-notes: #9db0ff; --line-journal: #ffe500; --line-tasks: #f5934a; --line-planner: #a9ecbb; --line-time: #55c878; --line-mail: #2fc5c9;
   --line-people: #c6adf2; --line-life: #55c878; --line-timeline: #d4d1d1; --line-assistant: #d9c14b; --line-quest: #c6adf2; --line-goal: #d9c14b;
-  --x-quest: #e4d9fb; --x-quest-soft: #665d7d; --x-quest-pale: #9b98a3;
+  --x-quest-name: #c0a0ff; --x-quest: #e4d9fb; --x-quest-soft: #665d7d; --x-quest-pale: #9b98a3;
   --kind-people: #c6adf2;
   --kind-time: #55c878; --kind-time-ink: #1f1d1d; --kind-planner: #a9ecbb; --kind-planner-ink: #1f1d1d; /* lighter, to read on charcoal */
   --color-bg: #58575d;
@@ -321,12 +323,14 @@
   --qd-eyebrow: #e4d9fb; /* Orange, lighter to read on the dark page */
   --qd-guide-text: #9fd9e6; --qd-pick-text: rgba(183, 155, 232, 0.35);
   --qd-accent: #e4d9fb; /* violet words on a week's panel, lighter to read on the dark page */
-  --of-s1: #a5e8e9; --of-s2: #e4d9fb; --of-s3: #ffc0cb; --of-s4: #cdd6ff;
+  --of-s1: #a5e8e9; --of-s2: #e4d9fb; --of-s3: #ffc0cb; --of-s4: #869eff;
   --of-w1: color-mix(in srgb, #2fc5c9 11%, #403f43); --of-w2: color-mix(in srgb, #8f63d8 14%, #403f43); --of-w3: color-mix(in srgb, #e0556f 11%, #403f43); --of-w4: color-mix(in srgb, #5f7dff 13%, #403f43);
   --of-mine: #3d5cf5; --qd-deep: #403f43;
-  --of-dq: #cdd6ff; --of-dq-wash: #393b52; --of-ok: #a9ecbb; --of-raise: #4d4c51; --of-link-strong: #d4d1d1; --of-fly: #b99cf0;
+  --of-dq: #6582ff; --of-dq-name: #6582ff; /* the clear blue of My offering's button, only as much lighter as words on the dark need (the owner, 2026-12-27) */
+  --of-bow: #5f7dff; --of-dq-wash: #393b52; --of-ok: #a9ecbb; --of-raise: #4d4c51; --of-link-strong: #d4d1d1; --of-fly: #9a62fb; /* the badge's own purple, its lighter side */
   --of-off-0: #58575d; --of-off-1: color-mix(in srgb, #5f7dff 32%, #58575d); --of-off-2: color-mix(in srgb, #3fbf62 30%, #58575d); --of-off-3: color-mix(in srgb, #f0607c 38%, #58575d); --of-off-4: color-mix(in srgb, #e6d25a 40%, #58575d);
   --mail-name: #8fe0e2;
+  --guide-circle: #d9c14b; --on-guide-circle: #302d2d;
   --kind-timeline: #d4d1d1;  --kind-timeline-ink: #1f1d1d; /* Charcoal would vanish on the dark page: a light stone instead */
 }
 

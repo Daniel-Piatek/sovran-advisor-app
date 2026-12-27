@@ -52,12 +52,12 @@ function takeDraft() {
 // ---- Small pieces ----
 const initial = (name) => (String(name ?? '').trim()[0] ?? '?').toUpperCase();
 const colourOf = (name, byGuide) => {
-  if (byGuide) return 'var(--color-text)';
+  if (byGuide) return 'var(--guide-circle)';
   let n = 0;
   for (const ch of String(name ?? '')) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
   return `var(${AVATAR_COLOURS[n % AVATAR_COLOURS.length]})`;
 };
-const avatar = (name, byGuide, small = false) => el('span', { class: small ? 'group-avatar group-avatar-small' : 'group-avatar', style: `background:${colourOf(name, byGuide)}`, 'aria-hidden': 'true' }, initial(name));
+const avatar = (name, byGuide, small = false) => el('span', { class: small ? 'group-avatar group-avatar-small' : 'group-avatar', style: `background:${colourOf(name, byGuide)}${byGuide ? ';color:var(--on-guide-circle)' : ''}`, 'aria-hidden': 'true' }, initial(name));
 const dueWords = (day) => `Due ${new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}`;
 const pictureUrl = (path) => `/api/group/pictures/${path}`;
 const kb = (bytes) => `${Math.max(1, Math.round(bytes / 1000))} KB`;

@@ -96,7 +96,7 @@ export function stepBrief(db, { step: n, sources }) {
   const told = kept.steps.flatMap((s) => list(s.start)).filter((q) => me.answers[q.id]);
   const money = { y: 'They want to be paid for it.', n: 'They don’t want to be paid for it.', u: 'They are not sure yet whether they want to be paid.' }[me.money];
   return ['', '',
-    `# This talk is inside one step of the student’s own offering: step ${n} of ${kept.steps.length}, “${step.name}”${stage ? ` (stage ${stage.number}, ${stage.title})` : ''}`,
+    `# This talk is inside one step of the student’s own offering: step ${n} of ${kept.steps.length}, “${step.name}”${stage ? ` (in the stage “${stage.title}”)` : ''}`,
     'The page “Your Targeted Offering” takes them through the steps one at a time. Beside this talk they see the teaching of the step, what their charts say, their own notes and a box for their choice. Stay with this step. Everything below is told to you afresh with every message; it is the newest there is.',
     '',
     '## How to work in every step', kept.page.shared ?? '',

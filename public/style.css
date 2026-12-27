@@ -4957,8 +4957,8 @@ mark.report-mark.has-ask { text-decoration: underline solid var(--kind-assistant
 .group-avatar-small { width: 1.7rem; height: 1.7rem; font-size: var(--text-xs); }
 .group-by { display: flex; flex-direction: column; line-height: var(--line-height-short); }
 .group-name { font-family: var(--font-ui); font-weight: var(--weight-bold); }
-.group-badge { margin-left: var(--space-2); font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--color-text);
-  background: var(--kind-assistant-wash); border-radius: 999px; padding: 1px var(--space-2); }
+.group-badge { margin-left: var(--space-2); margin-right: var(--space-1); font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--line-assistant);
+  border: var(--border-width) solid currentColor; border-radius: 999px; padding: 0 var(--space-2); }
 .group-when { font-size: var(--text-sm); color: var(--color-text-muted); }
 .group-kind { font-family: var(--font-ui); font-size: var(--text-xs); font-weight: var(--weight-bold); letter-spacing: 0.06em; text-transform: uppercase;
   border-radius: 999px; padding: 2px var(--space-3); border: var(--border-width) solid currentColor; }
