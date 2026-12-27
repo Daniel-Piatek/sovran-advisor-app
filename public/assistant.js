@@ -283,13 +283,21 @@ export async function showAssistant(id) {
 
   const list = el('nav', { class: 'chat-list', 'aria-label': 'Your chats' });
   const thread = el('div', { class: 'chat-thread', role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversation' });
-  const input = el('textarea', { class: 'chat-input', 'aria-label': 'Message', rows: 2, placeholder: 'Ask Sovran Advisor', maxlength: 20000 });
+  // The end of the conversation stays in view when the room for it changes (the lines above it are drawn a moment later),
+  // unless you have scrolled up to read.
+  let atEnd = true;
+  thread.addEventListener('scroll', () => { atEnd = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 40; });
+  const roomChanged = new ResizeObserver(() => { if (atEnd) thread.scrollTop = thread.scrollHeight; });
+  roomChanged.observe(thread);
+  onLeave(() => roomChanged.disconnect());
+  const input = el('textarea', { class: 'chat-input', 'aria-label': 'Message', rows: 5, placeholder: 'Ask Sovran Advisor', maxlength: 20000 });
   const pageBox = pageField(input); // [[ finds your own pages (public/chat-pages.js)
   onLeave(() => pageBox.menu.remove());
   const sendButton = el('button', { type: 'button', class: 'button chat-send', onclick: () => send(input.value) }, 'Send');
   const stopButton = el('button', { type: 'button', class: 'button chat-stop', hidden: true, onclick: () => stop() }, 'Stop');
   const problem = el('p', { class: 'capture-problem', role: 'alert' });
-  // Model and effort (module ai-pick, ai-pick.js): two choices above the box to ask in, kept for each chat.
+  // Model and effort (module ai-pick, ai-pick.js): two choices at the top of the chat, beside Wide view (2026-12-27, the owner's
+  // wish: everything a line higher), kept for each chat.
   // Shown while the module is on; the choices are those of the AI that answers now (Claude or ChatGPT).
   const modelBox = el('select', { class: 'chat-pick-select', 'aria-label': 'Model' });
   const effortBox = el('select', { class: 'chat-pick-select', 'aria-label': 'Effort' });
@@ -326,7 +334,9 @@ export async function showAssistant(id) {
   const backdrop = el('div', { class: 'chat-backdrop', hidden: true, onclick: () => setWide(false) });
   let wide = false;
   const title = el('h1', { class: 'top-bar-title' }, 'Sovran Advisor');
+  // What belongs to the open chat, on one line under the top one: where it is kept, Move to…, Link to…, Rename, Delete, its tags.
   const actions = el('span', { class: 'chat-actions' });
+  const ofChat = el('div', { class: 'chat-of', hidden: true }, where, actions, tagsPlace);
   // New chat is the page's one red button, beside the title as on every section's page (2026-11-10, the owner's wish).
   const newChat = el('a', { class: 'button button-primary page-add', href: '/assistant' }, icon('plus'), 'New chat');
   // A voice call with Sovran Advisor (advanced/voice/3-7, public/call.js): a thin front over this chat.
@@ -357,9 +367,8 @@ export async function showAssistant(id) {
     el('div', { class: 'chat-layout' },
       list,
       backdrop,
-      el('section', { class: 'chat-pane', 'aria-label': 'Chat' }, el('div', { class: 'chat-pane-bar' }, where, wideButton), tagsPlace, thread,
+      el('section', { class: 'chat-pane', 'aria-label': 'Chat' }, el('div', { class: 'chat-pane-bar' }, pickRow, wideButton), ofChat, thread,
         call.widget,
-        pickRow,
         el('div', { class: 'chat-composer' }, input, el('span', { class: 'chat-buttons' }, call.button, stopButton, sendButton)), problem)),
     undoPlace,
   );
@@ -410,8 +419,7 @@ export async function showAssistant(id) {
     let chats = [];
     try { chats = await assistantApi.list(); } catch { return; }
     if (renaming || tree.isEditing()) return;
-    const head = el('div', { class: 'chat-list-head' }, el('h2', { class: 'chat-list-title' }, 'Chats'), actions);
-    await tree.draw(list, head, chats);
+    await tree.draw(list, chats);
     drawWhere();
     drawTags();
     showPicked(list);
@@ -423,12 +431,13 @@ export async function showAssistant(id) {
     const path = folderId ? tree.pathOf(folderId) : '';
     const movable = Boolean(conversation?.messages?.length);
     where.hidden = !path && !movable;
+    ofChat.hidden = where.hidden;
     where.replaceChildren(
       ...(path ? [icon('folder'), el('span', {}, conversation ? 'In ' : 'New chat in '), el('b', {}, path)] : movable ? [el('span', {}, 'Not in a folder')] : []),
       ...(movable ? [tree.moveButton(conversation), ...tree.chatLinkControls(conversation)] : []));
   }
 
-  // The tags of the open chat, under that line, with + Tag. What Sovran Advisor saves for you from it carries them (tags.js).
+  // The tags of the open chat, on that line too, with + Tag. What Sovran Advisor saves for you from it carries them (tags.js).
   function drawTags() {
     const id = conversation?.messages?.length ? conversation.id : null;
     if (id === tagsOf) return;

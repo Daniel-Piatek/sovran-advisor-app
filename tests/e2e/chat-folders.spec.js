@@ -158,3 +158,22 @@ for (const theme of ['light', 'dark']) test(`icons and titles are drawn and colo
     await expect(page.locator('.top-bar-title').first(), address).toHaveCSS('color', color);
   }
 });
+
+// The owner's list of 27 Dec 2026 for this page.
+test('Model and Effort stand on the top line, the box is roomy, and the two parts of the column have titles', async ({ page, app }) => {
+  await page.goto(`${app.url}/assistant`);
+  await expect(chats(page).getByRole('heading', { name: 'Chats' })).toBeVisible(); // before the first folder
+  await newFolder(page, 'Clients');
+  await expect(chats(page).getByRole('heading', { name: 'Folders' })).toBeVisible();
+  await expect(chats(page).getByRole('heading', { name: 'Not in a folder' })).toBeVisible();
+  const box = await page.locator('.chat-composer').boundingBox();
+  expect(box.height).toBeGreaterThan(125);
+  const model = await page.getByRole('combobox', { name: 'Model' }).boundingBox();
+  expect(model.y + model.height).toBeLessThan(box.y);
+  const wide = page.getByRole('button', { name: 'Wide view' });
+  if (await wide.isVisible()) {
+    const at = await wide.boundingBox();
+    expect(Math.abs(at.y + at.height / 2 - (model.y + model.height / 2))).toBeLessThan(4);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

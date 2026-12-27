@@ -7,8 +7,8 @@ A chat with Sovran Advisor, your own AI, inside the app. It can read and write y
 ## How you use it
 
 - **New chat** starts a conversation. Earlier chats are listed beside it.
-- **Folders** keep the chats in order. **+ Folder** under *Find a chat* makes one. A folder can hold chats and other folders, up to three levels deep (for example Clients › 2026 › one client). Click a folder to open or close it.
-- **Move a chat**: drag it onto a folder, or press **Move to…** above the open chat. Drag it onto *Not in a folder* to take it out. A chat is in one folder at a time.
+- **Folders** keep the chats in order. They stand under *Folders*, and **+ New** beside that title makes one. A folder can hold chats and other folders, up to three levels deep (for example Clients › 2026 › one client). Click a folder to open or close it.
+- **Move a chat**: drag it onto a folder, or press **Move to…** above the open chat (**Rename** and **Delete** are there too). Drag it onto *Not in a folder* to take it out. A chat is in one folder at a time.
 - A folder's **•••** menu: **New chat here** (the new chat starts in that folder), **New folder inside**, **Rename**, **Move up** and **Move down** (your own order), **Move to…**, **Link to…** and **Delete folder**. Deleting a folder deletes no chat: what it held moves up one level, and **Undo** puts it back.
 - **Link to…** links a folder to a person, company, note or My Life item. A small link mark with the count sits on the folder's row; it opens a pop-up of the linked pages (click one to open it, × unlinks it, Link to… adds another), and that page gets an **Advisor chats** section with the folder and its chats.
 - **Link to…** above the open chat links that one chat the same way. A folder's link covers every chat in it, the chats in the folders inside it too; a chat's own link covers only that chat, never its folder.
@@ -16,14 +16,14 @@ A chat with Sovran Advisor, your own AI, inside the app. It can read and write y
 - **Send to Inbox** under an answer keeps it, or the part you selected, as an Inbox item.
 - You don’t have to come here to ask: **Ask your Advisor** stands at the top of every page. See [The row at the top of every page](/help/top-row).
 - **Tags**: **+ Tag** above the open chat puts a tag on it. What Sovran Advisor saves for you from that chat gets the same tags. See [Tags](/help/tags).
-- **Find a chat or a tag** finds a chat by its name or by a tag it has, in any folder, and shows which folder it is in. The **Tags** button under it shows only the chats with the tags you pick.
+- **Find a chat or a tag** finds a chat by its name or by a tag it has, in any folder, and shows which folder it is in. **Tags**, inside the same box, shows only the chats with the tags you pick.
 - Type and press **Enter** to send; **Shift+Enter** starts a new line. **Stop** ends an answer early.
 - **Point it to a page**: type **[[** in the box. A list opens that narrows as you type: pages whose name fits first, then notes and journal entries with the words inside them. Pick one (arrows and Enter, or a click) and its name goes in as [[Its name]]; Sovran Advisor reads exactly that page. Don't remember the words? The last line, **Ask Sovran Advisor to find it**, puts [[find: what you typed]] in your question, and it searches by meaning. **Escape** closes the list.
 - Under an answer, **Citations** are the pages it used: click one to open it.
 - When it does something for you, it shows a card. A task you asked for is added at once (with **Undo**). A change you did not ask for in so many words waits for **Apply** or **Dismiss**. When you correct a note that still waits for your **Approve**, the new version takes its place, so there is one button to press.
 - Settings › **What Sovran Advisor may do alone** decides what it does by itself and what waits for your yes.
 - Choose which AI answers (Claude or ChatGPT) in Settings › **Sovran Advisor's AI**.
-- With **Model and effort** on (Settings › Modules; on unless you switch it off), two choices sit above the box to ask in. **Model** picks which model answers. With Claude: Haiku is quick and light, Sonnet balanced, Opus thinks deeply, Fable is the most capable and uses your plan fastest. With ChatGPT: GPT-6 Luna is quick and light, GPT-6.1 Terra balanced, GPT-6.1 Sol for everyday work, GPT-6 Astra the most capable. **Effort** is how long it thinks before answering, from Low to Max. Each chat keeps its own choice, and a new chat starts with the last one you made. **Usual** leaves it to Claude or ChatGPT. Claude and ChatGPT each keep their own choice. A line in the chat shows when the model changed.
+- With **Model and effort** on (Settings › Modules; on unless you switch it off), two choices sit at the top of the chat, beside **Wide view**. **Model** picks which model answers. With Claude: Haiku is quick and light, Sonnet balanced, Opus thinks deeply, Fable is the most capable and uses your plan fastest. With ChatGPT: GPT-6 Luna is quick and light, GPT-6.1 Terra balanced, GPT-6.1 Sol for everyday work, GPT-6 Astra the most capable. **Effort** is how long it thinks before answering, from Low to Max. Each chat keeps its own choice, and a new chat starts with the last one you made. **Usual** leaves it to Claude or ChatGPT. Claude and ChatGPT each keep their own choice. A line in the chat shows when the model changed.
 
 ## How it works
 
