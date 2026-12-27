@@ -449,7 +449,7 @@ function filmEnded() {
   V.watch = 0;
   draw();
 }
-const watchView = () => `<div class="of-panel of-notebox"><div class="of-line"><h2 class="of-hd"><label for="of-watch">My own notes</label></h2><button type="button" class="of-lk" data-do="unwatch">Close</button></div><p class="of-kept">Saved as you type. You’ll find these notes further down in this step.</p><textarea id="of-watch" maxlength="20000">${e(mine(V.at).notes)}</textarea></div>`;
+const watchView = () => `<div class="of-panel of-notebox"><div class="of-line"><h2 class="of-hd"><label for="of-watch">My own notes</label></h2><button type="button" class="of-lk" data-do="unwatch">Close</button></div><p class="of-kept">When you’re done taking notes here, you’ll find them saved further down this page, under “My own notes.”</p><textarea id="of-watch" maxlength="20000">${e(mine(V.at).notes)}</textarea></div>`;
 // Where the notes went, once they've closed: said where the student was just looking, with the way there.
 const keptView = () => (watching() || cinema() || !mine(V.at).notes?.trim() ? '' : '<p class="of-kept">Your notes are saved further down. <button type="button" class="of-lk" data-do="tonotes">Show me</button></p>');
 const filmView = () => `<div id="of-film" class="of-film"><div class="of-row of-filmrow">${watching() ? '' : '<button type="button" class="of-btn" data-do="watch">Take notes</button>'}${canCinema() ? `<button type="button" class="of-btn" data-do="cinema">${cinema() ? 'Leave full screen' : 'Full screen'}</button>` : ''}<span id="of-kept">${keptView()}</span></div>${watching() && narrow.matches ? watchView() : ''}</div>`;
