@@ -336,26 +336,26 @@ const when = (iso) => {
 };
 
 // The names to choose from. With a few examples for each (`pick_notes`) they are a list in two columns, which folds away
-// once a choice is saved; without examples they are plain chips. Where a step has `pick_within` (its words between the
-// two, as in "Garden, and within it food."), the first click gives the main name and the second one the name within it.
-const lowerFirst = (t) => t.charAt(0).toLowerCase() + t.slice(1);
-const pickWords = (s, [main, inner]) => (main ? `${main}${inner ? `${s.pick_within}${lowerFirst(inner)}` : ''}.` : '');
+// once a choice is saved; without examples they are plain chips. Where a step has `pick_two`, the first click gives
+// the primary name and the second one the secondary name, each on its own line in the box.
+const PICK = ['Primary', 'Secondary'];
+const pickWords = (s, on) => (s.pick_two ? on.map((f, i) => `${PICK[i]}: ${f}`).join('\n') : on[0] ? `${on[0]}.` : '');
 function picked(s, now) {
-  const main = s.pick.find((f) => now === `${f}.`);
-  if (main || !s.pick_within) return main ? [main] : [];
+  const one = s.pick.find((f) => now === pickWords(s, [f]));
+  if (one || !s.pick_two) return one ? [one] : [];
   for (const f of s.pick) for (const g of s.pick) if (f !== g && now === pickWords(s, [f, g])) return [f, g];
   return [];
 }
-// What a click does: the first is the main name, the next goes within it, and a click on a chosen one takes it away.
+// What a click does: the first is the primary name, the next the secondary one, and a click on a chosen one takes it away.
 function pickNext(s, now, f) {
   const on = picked(s, now);
-  if (!s.pick_within) return [f];
+  if (!s.pick_two) return [f];
   return on.includes(f) ? on.filter((x) => x !== f) : [...on.slice(0, 1), f];
 }
 function pickView(s, now, saved) {
   const notes = s.pick_notes;
   const on = picked(s, now);
-  const mark = (f) => (s.pick_within && on.includes(f) ? `<i>${on[0] === f ? 'Main' : 'Within it'}</i>` : '');
+  const mark = (f) => (s.pick_two && on.includes(f) ? `<i>${PICK[on.indexOf(f)]}</i>` : '');
   const one = (f) => `<button type="button" data-pick="${e(f)}" aria-pressed="${on.includes(f)}">${notes ? `<b>${e(f)}${mark(f)}</b><span>${e(notes[f] ?? '')}</span>` : e(f)}</button>`;
   if (!notes) return `<div class="of-chips of-pick">${s.pick.map(one).join('')}</div>`;
   const open = V.picks ?? !saved;

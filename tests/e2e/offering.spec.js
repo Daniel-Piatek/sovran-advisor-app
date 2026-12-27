@@ -191,14 +191,14 @@ test.describe('a list to choose from', () => {
     await expect(one).toContainText('four chairs, a pot of tea');
     await one.click();
     await expect(one).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#of-choice')).toHaveValue('In a circle.');
-    await page.getByRole('button', { name: 'One to one' }).click(); // the second one goes within the first
-    await expect(page.locator('#of-choice')).toHaveValue('In a circle, and within it one to one.');
+    await expect(page.locator('#of-choice')).toHaveValue('Primary: In a circle');
+    await page.getByRole('button', { name: 'One to one' }).click(); // the second click gives the secondary one
+    await expect(page.locator('#of-choice')).toHaveValue('Primary: In a circle\nSecondary: One to one');
     await page.getByRole('button', { name: 'By letter' }).click(); // another one takes its place
-    await expect(page.locator('#of-choice')).toHaveValue('In a circle, and within it by letter.');
-    await expect(one).toContainText('Main');
-    await one.click(); // the main one taken away: the other becomes it
-    await expect(page.locator('#of-choice')).toHaveValue('By letter.');
+    await expect(page.locator('#of-choice')).toHaveValue('Primary: In a circle\nSecondary: By letter');
+    await expect(one).toContainText('Primary');
+    await one.click(); // the primary one taken away: the other becomes it
+    await expect(page.locator('#of-choice')).toHaveValue('Primary: By letter');
     await page.getByRole('button', { name: 'By letter' }).click();
     await expect(page.locator('#of-choice')).toHaveValue('');
     await one.click();
