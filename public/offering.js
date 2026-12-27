@@ -16,7 +16,7 @@ import markdownit from '/vendor/markdown-it/index.mjs';
 import { menuDrawing, request } from './ui.js';
 import { app, screen, navigate, onLeave, refreshOfferingCount } from './shell.js';
 import { attach, coverPoster, thumbSrc } from './quest-new.js';
-import { cellId, cellsOf, hasTable, splitTable, withTable } from './offering-table.js';
+import { cellId, cellsOf, hasTable, splitTable, tableNotesId, withTable } from './offering-table.js';
 
 const HOME = '/destiny-quest';
 const SAVE_MS = 600;
@@ -158,7 +158,7 @@ function showPeek(on, { pin = false, ms = 0 } = {}) {
 }
 // The four stages go by their name and a picture, and only the steps have numbers, so there is one row of numbers on the page
 // (the owner, 2026-12-27: "an image for each of the four stages"): a light bulb, a pot, building blocks, a paper plane. 48 wide.
-const STAGE_PICTURE = [
+export const STAGE_PICTURE = [
   '<path class="of-tint" d="M24 6a13 13 0 0 0-7.6 23.6c1.6 1.2 2.4 2.6 2.4 4.4h10.4c0-1.8.8-3.2 2.4-4.4A13 13 0 0 0 24 6z"/><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M24 6a13 13 0 0 0-7.6 23.6c1.6 1.2 2.4 2.6 2.4 4.4h10.4c0-1.8.8-3.2 2.4-4.4A13 13 0 0 0 24 6z"/><path d="M19.5 38.5h9M21.5 43h5"/><path d="M20 21l4 4 4-4M24 25v9"/></g>',
   '<path class="of-tint" d="M18 7h12l-1.5 6c5 2.6 8 7 8 12.500C36.5 32 32 36 30 37H18c-2-1-6.5-5-6.5-11.5 0-5.5 3-9.9 8-12.500z"/><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M17 7h14M19.5 7v6c-5 2.6-8 7-8 12.500C11.5 32 16 36 18 37h12c2-1 6.5-5 6.5-11.5 0-5.5-3-9.9-8-12.500V7"/><path d="M12 22.500c3 2.5 5 2.5 8 0s5-2.5 8 0 5 2.5 8 0"/><path d="M8 42h32"/></g>',
   '<path class="of-tint" d="M7 29h16v12H7zM25 29h16v12H25zM16 15h16v12H16z"/><g stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M7 29h16v12H7zM25 29h16v12H25zM16 15h16v12H16z"/><path d="M24 4v5M21 7l3 3 3-3"/></g>',
@@ -332,18 +332,23 @@ function chartsView(n) {
 
 // The small table a step may have (offering-table.js): one field for each row and column. What stands in it is shown again
 // in My choice, and saved with it, so nothing is written twice.
-const grid = (t, cell) => `<div class="of-table" style="grid-template-columns:auto repeat(${t.columns.length}, minmax(0, 1fr))"><span></span>${t.columns.map((c) => `<b>${e(c)}</b>`).join('')}${t.rows.map((row, r) => `<b>${e(row)}</b>${t.columns.map((_, c) => cell(r, c)).join('')}`).join('')}</div>`;
+const grid = (t, cell) => `<div class="of-table${t.columns.length > 2 ? ' is-wide' : ''}" style="grid-template-columns:auto repeat(${t.columns.length}, minmax(0, 1fr))"><span></span>${t.columns.map((c) => `<b class="of-col">${e(c)}</b>`).join('')}${t.rows.map((row, r) => `<b>${e(row)}</b>${t.columns.map((_, c) => cell(r, c)).join('')}`).join('')}</div>`;
 function tableView(s) {
   if (!hasTable(s)) return '';
   const t = s.table;
   const field = (r, c) => {
     const id = cellId(s.n, r, c);
     const words = e(P.me.answers[id]);
-    return `<span class="of-cell" data-words="${words}"><textarea id="of-${id}" data-cell="${id}" rows="1" maxlength="300" aria-label="${e(t.columns[c])}: ${e(t.rows[r])}">${words}</textarea></span>`;
+    return `<span class="of-cell" data-column="${e(t.columns[c])}" data-words="${words}"><textarea id="of-${id}" data-cell="${id}" rows="1" maxlength="300" aria-label="${e(t.columns[c])}: ${e(t.rows[r])}">${words}</textarea></span>`;
   };
-  return `<section class="of-box"><h3 class="of-hd">${e(t.title)}</h3>${t.help ? `<p>${e(t.help)}</p>` : ''}${grid(t, field)}</section>`;
+  const free = t.notes ? `<label class="of-label" for="of-table-notes">${e(t.notes)}</label><textarea id="of-table-notes" rows="4" maxlength="4000" data-about="${tableNotesId(s.n)}">${e(P.me.answers[tableNotesId(s.n)])}</textarea>` : '';
+  return `<section class="of-box"><h3 class="of-hd">${e(t.title)}</h3>${t.help ? `<p>${e(t.help)}</p>` : ''}${grid(t, field)}${free}</section>`;
 }
-const gridOf = (s, answers) => { const cells = cellsOf(s, answers); return cells.flat().some(Boolean) ? grid(s.table, (r, c) => `<span>${e(cells[r][c])}</span>`) : ''; };
+// The table as text: only the rows that have something in them.
+function gridOf(s, answers) {
+  const kept = cellsOf(s, answers).map((cells, r) => ({ cells, row: s.table.rows[r] })).filter(({ cells }) => cells.some(Boolean));
+  return kept.length ? grid({ columns: s.table.columns, rows: kept.map((k) => k.row) }, (r, c) => `<span data-column="${e(s.table.columns[c])}">${e(kept[r].cells[c])}</span>`) : '';
+}
 // A saved choice in two parts: its words, and its table drawn as one.
 const saidWords = (n) => splitTable(word(n), said(n)).words;
 const saidTable = (n) => gridOf(word(n), splitTable(word(n), said(n)).answers);
@@ -566,7 +571,7 @@ function logView(n) {
 // "Which one you have open, it would fill up most of that column while you would still see the other two"). What is chosen
 // stays from step to step; the notes are those of the step.
 const bubbles = '<span class="menu-drawing"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.2h12v8.300H7.400L4.200 14v-2.500H2z"/></svg></span>';
-const SIDES = { notes: ['My own notes', menuDrawing('notes').outerHTML], advisor: ['Advisor', menuDrawing('assistant').outerHTML], daniel: ['Messages', bubbles] };
+const SIDES = { notes: ['My own notes', menuDrawing('edit').outerHTML], advisor: ['Advisor', menuDrawing('assistant').outerHTML], daniel: ['Messages', bubbles] };
 if (!SIDES[size.side]) size.side = 'advisor';
 function sideTabs(n) {
   return `<div class="of-tabs" role="group" aria-label="What this column shows">${Object.entries(SIDES).map(([k, [name, picture]]) => `<button type="button" class="of-tab" data-side="${k}" aria-pressed="${size.side === k}"${k === 'notes' ? '' : ` aria-label="${k === 'advisor' ? 'Sovran Advisor' : `Messages with Daniel${waits(n) ? ', Daniel wrote to you' : ''}`}"`}>${picture}<span>${name}</span>${k === 'daniel' && waits(n) ? '<i class="of-new"></i>' : ''}</button>`).join('')}</div>`;

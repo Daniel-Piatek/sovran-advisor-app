@@ -383,6 +383,7 @@ test.describe('a small table', () => {
     await field('Then: Said').press('Enter');
     await expect(field('Later: Said')).toBeFocused();
     await field('Later: Sung').fill('A long song');
+    await field('Notes').fill('Only for me');
     await expect(said).toContainText('Good morning');
     expect(await field('Then: Said').evaluate((t) => t.scrollHeight - t.clientHeight)).toBeLessThanOrEqual(1);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
@@ -401,6 +402,24 @@ test.describe('a small table', () => {
     await page.getByRole('button', { name: 'Use this again' }).click();
     await expect(page.locator('#of-choice')).toHaveValue('The name');
     await expect(field('Later: Sung')).toHaveValue('A long song');
+    await expect(field('Notes')).toHaveValue('Only for me');
+  });
+});
+
+test.describe('a table of three columns', () => {
+  const steps = madeUpSteps.map((s) => (s.n === 5 ? { ...s, table: { title: 'Three', columns: ['One', 'Two', 'Three'], rows: ['A', 'B'] } } : s));
+  test.use({ options: { open: 3, steps } });
+  test('stands side by side where there is room, and one under the other where there is not', async ({ page, app }, info) => {
+    await app.begin();
+    for (const n of [1, 2, 3, 4]) await app.save(n, 'Words');
+    await page.goto(`${app.url}/destiny-quest/step-5`);
+    const at = (name) => page.getByRole('textbox', { name, exact: true }).boundingBox();
+    const [one, two] = [await at('One: A'), await at('Two: A')];
+    if (info.project.name === 'phone') { expect(two.y).toBeGreaterThan(one.y + one.height); expect(two.x).toBe(one.x); } else { expect(two.y).toBe(one.y); expect(two.x).toBeGreaterThan(one.x); }
+    await expect(page.locator('.of-work .of-col').first()).toBeVisible({ visible: info.project.name !== 'phone' });
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await page.getByRole('textbox', { name: 'Two: B', exact: true }).fill('Something');
+    await expect(page.locator('#of-said .of-table > b:not(.of-col)')).toHaveText(['B']); // empty rows are left out
   });
 });
 

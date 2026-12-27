@@ -162,7 +162,7 @@ export function setAbout(db, input) {
   const next = { ...me };
   if ('money' in input) { if (!['y', 'n', 'u'].includes(input.money)) throw fail(400, 'Pick one of the three.'); next.money = input.money; }
   if (input.answers && typeof input.answers === 'object') {
-    for (const [id, words] of Object.entries(input.answers)) if (/^[a-z][a-z0-9_-]{0,29}$/.test(id)) next.answers = { ...next.answers, [id]: text(words, 1000) };
+    for (const [id, words] of Object.entries(input.answers)) if (/^[a-z][a-z0-9_-]{0,29}$/.test(id)) next.answers = { ...next.answers, [id]: text(words, 4000) };
   }
   if (input.told === true) next.told = true;
   // The student's own Watched tick under a step's film (D, 27 Dec 2026), by step number. Stays on this computer.

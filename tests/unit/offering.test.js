@@ -19,7 +19,7 @@ import * as o from '../../offering.js';
 import { stepBrief, stepContext } from '../../offering-advisor.js';
 import { fakeGroupCloud } from '../fake-group-cloud.js';
 import { madeUpPage, madeUpSteps, madeUpReadings } from '../fake-offering.js';
-import { cellId, splitTable, withTable } from '../../public/offering-table.js';
+import { cellId, splitTable, tableNotesId, withTable } from '../../public/offering-table.js';
 
 const KEY = 'sovran_madeupmadeupmadeupmadeup';
 const ME = 'client-aaaaaaaaaaaa';
@@ -352,13 +352,13 @@ test('a step’s table: saved with the choice, taken out again for the box, and 
   const { db, dataDir } = setup({ open: 2 });
   await o.offeringPage(db);
   for (const n of [1, 2, 3, 4]) o.saveChoice(db, n, { text: 'x' });
-  o.setAbout(db, { answers: { [cellId(5, 0, 0)]: 'Typed by me', [cellId(5, 0, 1)]: 'Stays' } });
+  o.setAbout(db, { answers: { [cellId(5, 0, 0)]: 'Typed by me', [cellId(5, 0, 1)]: 'Stays', [tableNotesId(5)]: 'Free words' } });
   const chat = o.stepChat(db, 5, dataDir);
-  assert.match(stepBrief(db, stepContext(db, chat)), /“Then and later”[\s\S]*Then: Said: Typed by me; Sung: \(empty\)/);
+  assert.match(stepBrief(db, stepContext(db, chat)), /“Then and later”[\s\S]*Then: Said: Typed by me; Sung: \(empty\)[\s\S]*free notes[^\n]*Free words/);
   const run = { conversationId: chat, messageId: null, offer: stepContext(db, chat), words: (row) => { run.row = row; } };
   runTool(db, 'offer_words', { words: 'The name\n\nThen\nSaid: Hello\nSung:\n\nLater\nSung: Goodbye' }, run);
   assert.equal(o.useWords(db, 5, run.row.id).draft, 'The name');
-  assert.deepEqual(o.aboutMe(db).answers, { [cellId(5, 0, 0)]: 'Hello', [cellId(5, 0, 1)]: 'Stays', [cellId(5, 1, 1)]: 'Goodbye' });
+  assert.deepEqual(o.aboutMe(db).answers, { [cellId(5, 0, 0)]: 'Hello', [cellId(5, 0, 1)]: 'Stays', [cellId(5, 1, 1)]: 'Goodbye', [tableNotesId(5)]: 'Free words' });
 });
 
 test('the short text of a finished stage is written once, and stays as the student changes it', async () => {
