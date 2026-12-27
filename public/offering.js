@@ -571,7 +571,7 @@ if (!SIDES[size.side]) size.side = 'advisor';
 function sideTabs(n) {
   return `<div class="of-tabs" role="group" aria-label="What this column shows">${Object.entries(SIDES).map(([k, [name, picture]]) => `<button type="button" class="of-tab" data-side="${k}" aria-pressed="${size.side === k}"${k === 'notes' ? '' : ` aria-label="${k === 'advisor' ? 'Sovran Advisor' : `Messages with Daniel${waits(n) ? ', Daniel wrote to you' : ''}`}"`}>${picture}<span>${name}</span>${k === 'daniel' && waits(n) ? '<i class="of-new"></i>' : ''}</button>`).join('')}</div>`;
 }
-const sideNotes = (n) => `<div class="of-notebox"><label class="of-label" for="of-notes">My notes on step ${n}</label><textarea id="of-notes" maxlength="20000">${e(mine(n).notes)}</textarea></div>`;
+const sideNotes = (n) => `<div class="of-notebox"><textarea id="of-notes" aria-label="My notes on step ${n}" placeholder="My notes on step ${n}" maxlength="20000">${e(mine(n).notes)}</textarea></div>`;
 function sideDaniel(n) {
   const unread = all().filter(waits).length;
   return `<div class="of-daniel">${threadOf(n).length ? `<div class="of-thread" id="of-thread" tabindex="0" aria-label="Messages with Daniel on this step">${thread(n)}</div>` : `<p class="of-thread of-quiet">Write to Daniel about step ${n} here. The answer will appear here too.</p>`}${P.messages.length ? `<button type="button" class="of-lk of-all${unread ? ' is-new' : ''}" data-go="/messages">All messages${unread ? ` · ${unread} new` : ''}</button>` : ''}${composer('todan', 'Write to Daniel', 'write', boxes.daniel[n])}</div>`;

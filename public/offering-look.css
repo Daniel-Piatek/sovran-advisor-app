@@ -133,7 +133,7 @@
 .of-root .of-notebox .of-hd { margin: 0; }
 .of-root .of-notebox .of-lk { padding: 0; }
 .of-notebox > .of-line { margin-bottom: 10px; }
-#app .of-notebox > .of-label { margin: 0 0 8px; }
+.of-side .of-notebox { padding: 8px; }
 .of-root .of-notebox textarea { flex: 1; min-height: 220px; resize: none; }
 .of-film > .of-notebox { margin-top: 12px; padding: 0; border: 0; background: none; }
 #app .of-kept { margin: 0; color: var(--x-ink-2); font: 400 14px/1.36 var(--font-body); }

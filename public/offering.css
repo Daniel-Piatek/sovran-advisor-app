@@ -243,20 +243,21 @@ html[data-section] .page.offer-page { border-top: 0; }
 /* Right: my own notes, Sovran Advisor and the messages with Daniel. One is open, and the row on top shows all three. */
 .of-side { display: flex; flex-direction: column; min-height: 0; }
 .of-three { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.of-tabs { flex: none; display: flex; gap: 4px; padding: 8px; border-bottom: 1px solid var(--x-line); }
-.of-tab { position: relative; flex: 1 1 auto; display: grid; justify-items: center; gap: 5px; padding: 9px 6px 8px; border: 0; border-radius: 10px; background: none; }
-.of-root .of-tab, .of-root .of-tab span { font: var(--weight-button) 12.5px/var(--line-height-short) var(--font-ui); letter-spacing: 0; white-space: nowrap; color: var(--x-ink); }
+.of-tabs { flex: none; container-type: inline-size; display: flex; gap: 2px; padding: 4px; border-bottom: 1px solid var(--x-line); } /* as low as still looks good (the owner, 27 Dec 2026) */
+.of-tab { position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; padding: 3px 5px; border: 0; border-radius: 9px; background: none; }
+.of-root .of-tab, .of-root .of-tab span { font: var(--weight-button) 12px/var(--line-height-short) var(--font-ui); letter-spacing: 0; white-space: nowrap; color: var(--x-ink); }
 .of-root .of-tab .menu-drawing { color: var(--menu-color); }
 .of-tab:hover { background: var(--x-soft); }
 .of-tab[aria-pressed="true"] { background: none; outline: 2px solid var(--x-sel); outline-offset: -2px; }
-.of-tab .menu-drawing { width: 21px; height: 21px; }
+.of-tab .menu-drawing { width: 14px; height: 14px; }
+@container (max-width: 268px) { .of-tab { gap: 3px; padding-inline: 3px; } }
 .of-tab[data-side="notes"] { --menu-color: var(--line-notes); }
 .of-tab[data-side="advisor"] { --menu-color: var(--line-assistant); }
 .of-tab[data-side="daniel"] { --menu-color: var(--x-ink); }
-.of-new { position: absolute; top: 6px; left: calc(50% + 9px); width: 9px; height: 9px; box-sizing: content-box; border: 2px solid var(--x-paper); border-radius: 50%; background: var(--of-dq); }
+.of-new { position: absolute; top: -1px; right: 1px; width: 8px; height: 8px; box-sizing: content-box; border: 2px solid var(--x-paper); border-radius: 50%; background: var(--of-dq); }
 .of-root .of-all { padding: 2px 0; } /* right above the box you write in, so only while the part is open (D, 26 Dec 2026) */
 .of-root .of-all.is-new { color: var(--of-dq); }
-.of-daniel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); padding: 14px; }
+.of-daniel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); padding: 10px 14px 14px; }
 .of-daniel > .of-lk { align-self: flex-start; }
 .of-thread, .of-conv > div { display: flex; flex-direction: column; gap: var(--space-2); }
 .of-thread { flex: 1; min-height: 0; overflow-y: auto; }
@@ -264,7 +265,7 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-dm.is-mine { align-self: flex-end; border-color: var(--of-dq-wash); border-radius: 10px; background: var(--of-dq-wash); }
 .of-dm small { display: block; margin-bottom: 2px; font: var(--weight-bold) 12.5px/var(--line-height-short) var(--font-ui); color: var(--color-text-muted); }
 .of-dm em { display: block; margin-top: 5px; font: var(--weight-bold) 13px/var(--line-height-short) var(--font-ui); color: var(--of-dq); }
-.of-advisor { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px; }
+.of-advisor { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 10px 14px 14px; }
 .of-log { flex: 1; min-height: 80px; display: flex; flex-direction: column; gap: 9px; padding-bottom: var(--space-3); overflow-y: auto; overscroll-behavior: contain; }
 .of-msg { flex: none; max-width: min(94%, 640px); padding: 9px 12px; border: var(--line); border-radius: 10px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .of-msg p + p { margin-top: 7px; }
