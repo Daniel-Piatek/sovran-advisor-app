@@ -1,7 +1,7 @@
 ---
 title: Sovran Quest
 module: quest
-paths: ^/quest(/(week-\d+(/(transcript|daily|homework|lesson/[\w.:-]+|how/[\w.:-]+))?|calls(/week-\d+)?))?$
+paths: ^/quests$|^/quest(/(week-\d+(/(transcript|daily|homework|lesson/[\w.:-]+|how/[\w.:-]+))?|calls(/week-\d+)?))?$
 ---
 The Sovran Quest page shows your Quest group's weeks, Week 0 first: each week's lessons, the practice for every day, this week's homework, and the weekly group calls with their transcripts and replays. Daniel opens each week for the group.
 
@@ -9,7 +9,9 @@ The Sovran Quest page shows your Quest group's weeks, Week 0 first: each week's 
 
 ## How you use it
 
-- In the sidebar, under **Quests**, are **Sovran Quest** and **Group Calls**, and **Destiny Quest** once it is open for you. They show while you are in a Quest group. On a phone, press **Quests** in the bar at the bottom, and a row at the top of the page goes between them. The weeks are on the left; the newest is **This week** and opens first.
+- Click **Quests** in the sidebar (on a phone: **More**, then **Quests**) and **Your Quests** opens. It has a box for each place you go with your group: **Sovran Quest**, **Destiny Quest** once it is open for you, **Group Calls** and **Group Circle**. Each box says where you are and what is next. Click anywhere in a box to go there.
+- Inside any of them, small pictures at the top take you straight to the others, and **‹ Your Quests** takes you back to the page with all of them. The picture with the frame is where you are now. On a computer, point at the pictures and a bar with the names opens under them.
+- In the Sovran Quest the weeks are on the left; the newest is **This week** and opens first.
 - A small **red dot** means something is new there: a new week, or a film, a practice or homework added to one; a replay, a summary or a transcript of a group call; a message from Daniel or a new stage in the Destiny Quest. It goes once you've opened it.
 - **INTERMISSION** is the time between the two halves of the Quest: a few things to do, and no group call until the date it names.
 - Each week has three tabs:
@@ -25,6 +27,6 @@ The Sovran Quest page shows your Quest group's weeks, Week 0 first: each week's 
 
 Quest is the module `quest` (Settings › Modules), on in a new install. `quest.js` (the same file as APP Daniel's) reads the weeks; `public/quest-new.js` draws the page (`showQuest` in `public/quest.js` opens it). The weeks come from the Quest shelf in the Sovran cloud with your Sovran Library key (`questWeeks` in `group-feed.js`, `cloud/quest.sql`), asked at most once a minute and kept here for when you are offline. The cloud finds your group from your key, and a week reaches you only once it has opened. The group call's day, time and **Join on Google Meet** link come with the week too (`call` in the week, set by Daniel in APP Daniel); the link is never written into the app or this guide, so a new link reaches everyone with the next week. Ticks, where each lesson was left and transcript highlights are kept on this computer in settings rows `quest.ticks`, `quest.films` and `quest.tmarks` (`setTick`, `setFilm`, `setTranscriptMarks`; `PUT /api/quest/ticks`, `/api/quest/films/:id`, `/api/quest/marks/:week`). The rings are shared with go Sovran through the cloud (`cloud/quest-ticks.sql`), and a lesson watched to the end and a homework marked Done go to Daniel's summary of each student as marks only, never what you wrote (`cloud/quest-summary.sql`). Lessons play from Mux with signed links that come with the week (hls.js from jsDelivr where the browser needs it). A lesson's cover picture is Daniel's own, kept in the cloud's private picture store and named in the week (`cover`); this computer fetches it once with your key and keeps it (`GET /api/quest/covers/<group>/<name>.jpg`, `cloud/group-feed.sql` `picture_ok`). A lesson without one shows a frame Mux picks. The character pictures are go Sovran's own files (`phone/brand/quest`), served at `/brand/quest/<name>.png`. On go Sovran the Quest is `phone/quest-new.js`, with the same shelf and the phone's own Group Circle key; `phone/quest.js` holds the helpers it shares.
 
-The row is `questsRow` in `public/shell.js`, which also draws the red dots; what you've opened is kept in the settings row `quest.seen` (`questNews`, `markSeen`; `GET` and `PUT /api/quest/news`), and for the Destiny Quest in `offer.me` (`opened`). A week can carry its own name (`label`, and `intermission` for one between the halves), set by Daniel in APP Daniel; its number stays what links, ticks and homework are kept by, so the week after the intermission is number 8 and is called Week 7.
+**Your Quests** (`/quests`) is `public/quests.js`; the small pictures at the top, their bar and the red dots are `questsSwitch` and `drawDots` in `public/shell.js`, and both take the places from `questPlaces`; what you've opened is kept in the settings row `quest.seen` (`questNews`, `markSeen`; `GET` and `PUT /api/quest/news`), and for the Destiny Quest in `offer.me` (`opened`). A week can carry its own name (`label`, and `intermission` for one between the halves), set by Daniel in APP Daniel; its number stays what links, ticks and homework are kept by, so the week after the intermission is number 8 and is called Week 7.
 
 Until 29 Nov 2026 there was an earlier Quest page, with a plain link to the daily practice on Xperiencify; everyone moved to this one in one go.

@@ -34,9 +34,9 @@ const sections = [
   // Quests and Group Circle have their own section under the others, with a thin line above (2026-11-23, the owner's wish).
   // Quests is one line for both Quests (2026-12-25, the owner: "make it all one thing rather than two separate things"): the
   // Sovran Quest (quest.js, public/quest.js; module quest), there while you are in a Quest group, and the Destiny Quest: Your
-  // Offering Unfolds (offering.js, public/offering.js; module offering), there once Daniel has opened it for you. A row on
-  // top of both pages goes between them (questsRow). Its name here stays Quest: a sidebar you arranged is kept by that name.
-  { name: 'Quest', label: 'Quests', drawing: 'north_star', quest: true, href: '/quest', icon: 'quest-expressive', more: true, module: ['quest', 'offering'], owns: (path) => /^\/(quest|destiny-quest)(\/|$)/.test(path) },
+  // Offering Unfolds (offering.js, public/offering.js; module offering), there once Daniel has opened it for you. It opens Your
+  // Quests (public/quests.js). Its name here stays Quest: a sidebar you arranged is kept by that name.
+  { name: 'Quest', label: 'Quests', drawing: 'north_star', quest: true, href: '/quests', icon: 'quest-expressive', more: true, module: ['quest', 'offering'], owns: (path) => /^\/(quests?|destiny-quest)(\/|$)/.test(path) },
   // Group Circle (group-feed.js, public/group.js; module group, on in a new install): your Quest group's Announcements and Circle.
   { name: 'Group Circle', quest: true, href: '/group', icon: 'group', more: true, module: 'group', owns: (path) => /^\/group(\/|$)/.test(path) },
   // The course's own page online (course.js), in a new tab; there while the module is on and an address is known.
@@ -56,7 +56,7 @@ const inboxCount = el('span', { class: 'sidebar-count', hidden: true });
 const groupCount = el('span', { class: 'sidebar-count', hidden: true });
 const helpCount = el('span', { class: 'sidebar-count', hidden: true });
 // Quests has a dot and no number: there is something new in one of the two Quests, or in Group Calls (drawDots).
-const newDot = (where) => el('span', { class: 'new-dot', 'data-new': where, role: 'img', 'aria-label': 'Something new', hidden: true });
+export const newDot = (where) => el('span', { class: 'new-dot', 'data-new': where, role: 'img', 'aria-label': 'Something new', hidden: true });
 const countFor = { Inbox: inboxCount, Quest: newDot('all'), 'Group Circle': groupCount, Help: helpCount };
 // While the menu is closed, a dot on its arrow says that something is new in a Quest or in Group Circle.
 const menuDot = el('span', { class: 'new-dot', role: 'img', 'aria-label': 'Something new', hidden: true });
@@ -82,43 +82,53 @@ function showModuleSections() {
 }
 let layoutReady = false;
 // The Sovran Quest shows only while you are in a Quest group (refreshGroupCount asks; 2026-11-23): so it is there for SQ01 by itself.
-// Both are remembered in this browser, so the line and the row on top are there at once the next time the app opens.
+// Both are remembered in this browser, so the line and the way between the places are there at once the next time the app opens.
 const HERE_KEY = 'quests.here';
 const wasHere = (() => { try { return JSON.parse(localStorage.getItem(HERE_KEY)) ?? {}; } catch { return {}; } })();
 let inQuestGroup = wasHere.sovran === true;
 let offeringOpen = wasHere.destiny === true; // the Destiny Quest shows once it is open for this student (refreshOfferingCount asks)
-function keepHere() { try { localStorage.setItem(HERE_KEY, JSON.stringify({ sovran: inQuestGroup, destiny: offeringOpen })); } catch { /* asked again the next time */ } showModuleSections(); }
+function keepHere() { try { localStorage.setItem(HERE_KEY, JSON.stringify({ sovran: inQuestGroup, destiny: offeringOpen })); } catch { /* asked again the next time */ } showModuleSections(); window.dispatchEvent(new Event('quests-here')); }
 const questHere = () => moduleOn('quest') && inQuestGroup;
 const destinyHere = () => moduleOn('offering') && offeringOpen;
 
-// ---- Quests: the two Quests under one line ----
-// Quests opens the Quest you were in last; the first time after the Destiny Quest has opened, that one.
-const PART_KEY = 'quests.part';
-const questsPart = () => { try { return localStorage.getItem(PART_KEY) ?? 'destiny'; } catch { return 'destiny'; } };
-function drawQuests() {
-  const href = destinyHere() && (!questHere() || questsPart() === 'destiny') ? '/destiny-quest' : '/quest';
-  for (const menu of [sidebar, moreMenu]) menu.querySelector('[data-section="Quest"]')?.setAttribute('href', href);
-  for (const row of document.querySelectorAll('.quests-row')) {
-    row.hidden = !questHere(); // with one Quest open, the calls still stand beside it
-    row.querySelector('[data-quest="destiny"]').hidden = !destinyHere();
-  }
+// ---- Quests: one line in the menu, and from inside one place a way to the others ----
+// Quests opens Your Quests (public/quests.js): a box for each place below (2026-12-27, the owner's pick: "Okay, this is good").
+const PLACES = [
+  { id: 'sovran', name: 'Sovran Quest', href: '/quest', picture: 'quest-expressive', here: () => questHere() },
+  { id: 'destiny', name: 'Destiny Quest', href: '/destiny-quest', picture: 'destiny-badge', here: () => destinyHere() },
+  { id: 'calls', name: 'Group Calls', href: '/quest/calls', picture: 'video', here: () => questHere() },
+  { id: 'circle', name: 'Group Circle', href: '/group', picture: 'group', here: () => moduleOn('group') && inQuestGroup },
+];
+export const questPlaces = () => PLACES.filter((p) => p.here());
+const placeOf = (path) => (/^\/quest\/calls(\/|$)/.test(path) ? 'calls' : /^\/quest(\/|$)/.test(path) ? 'sovran' : /^\/destiny-quest(\/|$)/.test(path) ? 'destiny' : /^\/group(\/|$)/.test(path) ? 'circle' : null);
+// In the top row, left of Ask your Advisor (on a phone, over the page): the way back to Your Quests and a small icon for each
+// place. With the mouse on them a bar opens with the names and where you are in each (the owner: "you mouse over something.
+// Then there's a little ... horizontal bar that shows up").
+const switchIcons = el('span', { class: 'quests-icons' });
+const switchBar = el('div', { class: 'quests-bar', 'aria-hidden': 'true' });
+const questsSwitch = el('nav', { class: 'quests-switch', 'aria-label': 'Quests', hidden: true,
+  onmouseenter: () => fillBar(), onmouseleave: () => questsSwitch.classList.remove('is-shut'), onclick: (e) => { if (e.target.closest('a')) questsSwitch.classList.add('is-shut'); } },
+el('a', { class: 'quests-back', href: '/quests' }, icon('left'), el('span', {}, 'Your Quests')), switchIcons, switchBar);
+let facts = {}; // what the bar says under each name
+function drawQuests(path = location.pathname) {
+  const on = placeOf(path);
+  const places = questPlaces();
+  questsSwitch.hidden = !on || !places.length;
+  const link = (p, more, ...inside) => el('a', { href: p.href, 'data-quest': p.id, 'aria-current': p.id === on ? 'page' : null, ...more }, ...inside);
+  switchIcons.replaceChildren(...places.map((p) => link(p, { class: 'quests-icon', 'aria-label': p.name }, icon(p.picture), newDot(p.id))));
+  switchBar.replaceChildren(el('div', {}, ...places.map((p) => link(p, { class: 'quests-name', tabindex: -1 }, icon(p.picture), el('span', {}, el('b', {}, p.name), el('small', {}, facts[p.id]?.short ?? ''))))));
+  drawDots(questsSwitch);
 }
-// The row on top of both Quests and of Group Calls goes between the three (2026-12-26, the owner: "just one navigation item
-// called Quests. It should lead to a section which has both quests inside it"). on: 'sovran' | 'destiny' | 'calls'
-export function questsRow(on) {
-  const link = (id, words, href, picture) => el('a', { class: 'quests-tab', href, hidden: id === 'destiny' && !destinyHere(), 'data-quest': id, 'aria-current': on === id ? 'page' : null },
-    picture ? icon(picture) : null, el('span', { class: 'quests-words' }, words, newDot(id)));
-  const row = el('nav', { class: 'quests-row', 'aria-label': 'Quests', hidden: !questHere() },
-    link('sovran', 'Sovran Quest', '/quest', 'quest-expressive'), link('destiny', 'Destiny Quest', '/destiny-quest', 'destiny-badge'), link('calls', 'Group Calls', '/quest/calls'));
-  drawDots(row);
-  return row;
+async function fillBar() {
+  facts = await (await import('./quests.js')).questFacts();
+  for (const small of switchBar.querySelectorAll('small')) small.textContent = facts[small.closest('a').dataset.quest]?.short ?? '';
 }
 // A small red dot where something is new (2026-12-25, the owner: "just to say, Hey, there's something new here"), by each of
 // the three and by Quests on the left. Sovran Quest and Group Calls: quest.js questNews. Destiny Quest: Daniel wrote, or a
 // stage opened. It goes once that was opened.
 const fresh = { sovran: false, destiny: false, calls: false };
-function drawDots(within = document) {
-  const on = { sovran: questHere() && fresh.sovran, destiny: destinyHere() && fresh.destiny, calls: questHere() && fresh.calls };
+export function drawDots(within = document) {
+  const on = { sovran: questHere() && fresh.sovran, destiny: destinyHere() && fresh.destiny, calls: questHere() && fresh.calls, circle: !groupCount.hidden };
   on.all = on.sovran || on.destiny || on.calls;
   for (const dot of within.querySelectorAll('.new-dot[data-new]')) dot.hidden = !on[dot.dataset.new];
   menuDot.hidden = !(on.all || !groupCount.hidden);
@@ -510,8 +520,7 @@ function showSection(path) {
     if (section.owns(path)) sectionLinks[i].setAttribute('aria-current', 'page');
     else sectionLinks[i].removeAttribute('aria-current');
   });
-  const part = path.match(/^\/(quest|destiny-quest)(?:\/|$)/)?.[1];
-  if (part && !path.startsWith('/quest/calls') && questHere() && destinyHere()) { try { localStorage.setItem(PART_KEY, part === 'quest' ? 'sovran' : 'destiny'); } catch { /* Quests then opens the Destiny Quest */ } drawQuests(); }
+  drawQuests(path);
   const inMore = sections.some((section) => section.more && section.owns(path));
   if (inMore) moreButton.setAttribute('aria-current', 'page'); else moreButton.removeAttribute('aria-current');
 }
@@ -575,7 +584,7 @@ function themeSwitch() {
   return el('footer', { class: 'page-footer' }, askBox, deletedLink, size, group);
 }
 
-app.append(screen, themeSwitch());
+app.append(questsSwitch, screen, themeSwitch());
 
 // A file dragged onto a part of the app that doesn't take files is simply ignored: the
 // browser must never open it in place of the app.

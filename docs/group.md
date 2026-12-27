@@ -9,7 +9,7 @@ Group Circle is your Quest group's shared space. Daniel posts homework, reminder
 
 ## How you use it
 
-- Open **Group Circle** in the sidebar. A red number beside it says how many new posts wait. At the top of the page are two tabs, **Announcements** and **Circle**, each with its own count.
+- Open **Group Circle** in the sidebar, or click **Quests** and then the box **Group Circle**. A red number beside it says how many new posts wait. At the top of the page are two tabs, **Announcements** and **Circle**, each with its own count.
 - The first time, pick the name your group will see on what you post. A first name is fine. Daniel can change it for you later.
 - **Announcements** come from Daniel only. Each one is marked **Homework**, **Reminder** or **Announcement**. Homework can have a due date and a **Mark as done** tick: only you and Daniel see your tick. You can like an announcement and ask a question under it.
 - **Circle**: write in the box at the top and press **Post**. The **+** button adds things to a post; for now that's **Add image** (up to four pictures).

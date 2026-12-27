@@ -14,7 +14,7 @@
 
 import markdownit from '/vendor/markdown-it/index.mjs';
 import { request } from './ui.js';
-import { app, screen, navigate, onLeave, questsRow, refreshOfferingCount } from './shell.js';
+import { app, screen, navigate, onLeave, refreshOfferingCount } from './shell.js';
 
 const HOME = '/destiny-quest';
 const SAVE_MS = 600;
@@ -821,7 +821,7 @@ export async function showOffering(sub = '') {
     root.addEventListener('pointerover', overPeek);
     root.addEventListener('pointerleave', () => { peek.left = true; if (peek.on && !peek.pinned && !peek.timer) peek.timer = setTimeout(() => { peek.timer = 0; showPeek(false); }, 260); });
     root.addEventListener('change', (event) => { if (event.target.id === 'of-agree' && event.target.checked) save({ text: word(V.at).agree }); });
-    screen.replaceChildren(questsRow('destiny'), root);
+    screen.replaceChildren(root);
     P = null;
     let page = null;
     let problem = '';

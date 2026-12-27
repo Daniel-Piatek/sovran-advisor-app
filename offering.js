@@ -543,11 +543,20 @@ export function newMessageAlerts(db) {
   return fresh.map((m) => ({ id: `offering-${m.id}`, kind: 'offering', title: `Daniel wrote to you on step ${m.step}`,
     body: m.body.length > 140 ? `${m.body.slice(0, 139).trimEnd()}…` : m.body, path: `/destiny-quest/step-${m.step}?messages`, action: m.wants_answer ? 'Read and answer' : 'Read' }));
 }
-// For the sidebar: is the page there, how many steps have a message from Daniel not read yet, and has a stage opened that
+// How far they are, for Your Quests: { decided, total, next (the step to go on with, 0: none open), stage_title (its stage) }.
+function howFar(db, kept) {
+  if (!kept.open) return {};
+  const choices = allChoices(db);
+  const steps = kept.steps.map((s) => s.n);
+  const next = steps.find((n) => !choices[n] && stageOpen(db, kept, stageOf(kept, n)?.number));
+  const at = stageOf(kept, next ?? steps.find((n) => !choices[n]) ?? steps.at(-1));
+  return { decided: steps.filter((n) => choices[n]).length, total: steps.length, next: next ?? 0, stage_title: at?.title ?? '' };
+}
+// For the sidebar and Your Quests: is the page there, how many steps have a message from Daniel not read yet, and has a stage opened that
 // they haven't been in (me.opened: the last one the page showed them).
 export async function offeringState(db) {
   if (!offeringOn(db)) return { open: 0, unread: 0, stage: false };
   const kept = await loadPage(db);
   return { open: kept.open, unread: kept.open ? new Set(kept.messages.filter((m) => m.from_daniel && !m.read_at).map((m) => m.step)).size : 0,
-    stage: stagesOf(kept).filter((s) => stageOpen(db, kept, s.number)).length > (aboutMe(db).opened ?? 0) };
+    stage: stagesOf(kept).filter((s) => stageOpen(db, kept, s.number)).length > (aboutMe(db).opened ?? 0), ...howFar(db, kept) };
 }

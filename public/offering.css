@@ -5,7 +5,6 @@
 html[data-section] .page.offer-page { border-top: 0; }
 .offer-page > div { width: 100%; }
 .offer-page > div:has(> .of-root) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.offer-page > div > .quests-row { flex: none; margin-bottom: var(--space-3); } /* Sovran Quest · Destiny Quest · Group Calls (shell.js) */
 .offer-page .page-footer { display: none; }
 .of-root { display: flex; flex-direction: column; flex: 1; gap: var(--space-3); min-height: 0; }
 .of-root, .of-root * { min-width: 0; scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }

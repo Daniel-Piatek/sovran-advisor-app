@@ -8,7 +8,7 @@
 #app :is(.tab, .chip):is([aria-selected="true"], [aria-pressed="true"], [aria-current]):not([aria-current="false"]):not(:has(> .icon[data-icon])),
 #app :is(.inbox-item[aria-current="true"], .chat-list-item[aria-current="page"], .group-tab[aria-current="page"]),
 .sidebar .sidebar-link[aria-current="page"],
-.quests-tab[aria-current="page"],
+.quests-switch a[aria-current="page"],
 #app .switch-button[aria-pressed="true"]:not(.page-footer *),
 #app :is(.day-strip-day[aria-pressed="true"], .life-overview[aria-current="page"], .life-row[aria-current="page"], .mail-row-open[aria-current="true"]),
 #app .qx-board .qd-tab[aria-selected="true"],
@@ -110,7 +110,6 @@
 .screen { zoom: var(--page-size); }
 @media (min-width: 601px) {
   #app .one-side { min-height: calc((100vh - 118px) / var(--page-size)); }
-  #app .quests-row:not([hidden]) ~ .one-side { min-height: calc((100vh - 166px) / var(--page-size)); }
 }
 .size { position: relative; flex: none; }
 .size[hidden], .size-box[hidden] { display: none; }
@@ -156,7 +155,7 @@
 #app .tour-card { border-left-width: 1px; border-left-color: var(--color-border); }
 @media (min-width: 601px) {
   /* Most pages are one white box; the ones made of panels have a box for each. */
-  #app.page:not(.qd-page, .offer-page, .page-journal, .planner-page, .assistant-page, .notes-home, .inbox-page, .mail-app-page) > :first-child { max-width: none; min-height: calc((100vh - 118px) / var(--page-size)); margin: 0; padding: 28px 32px; box-sizing: border-box; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
+  #app.page:not(.qd-page, .offer-page, .page-journal, .planner-page, .assistant-page, .notes-home, .inbox-page, .mail-app-page, .quests-page) > .screen { max-width: none; min-height: calc((100vh - 118px) / var(--page-size)); margin: 0; padding: 28px 32px; box-sizing: border-box; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
   #app :is(.journal-main, .journal-aside, .chat-list, .chat-pane) { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
   #app:is(.assistant-page, .mail-app-page) .top-bar, #app.mail-app-page :is(.mail-list-panel, .mail-reader-col), #app.inbox-page .top-bar, #app.inbox-page .top-bar + * > * { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
   #app:is(.assistant-page, .inbox-page) .top-bar { display: flex; align-items: center; gap: 14px; min-height: 0; margin-bottom: 14px; padding: 14px 22px; }
@@ -196,27 +195,92 @@
   #app .top-bar .search { flex: 1 1 170px; min-width: 0; }
 }
 
-/* ---- Quests: a row on top goes between the Sovran Quest, the Destiny Quest and Group Calls ---- */
-#app :is(.quests-row, .quests-tab)[hidden] { display: none; }
+/* ---- Your Quests (public/quests.js): a box for each place ---- */
+.quests-home { max-width: 1080px; margin: 0 auto; }
+.quests-top { margin: 14px 0 22px; }
+#app .quests-top h1 { margin: 0; color: var(--x-ink); font: var(--weight-title) 38px/1.15 var(--font-heading); }
+.quests-top p { margin: 6px 0 0; color: var(--color-text-muted); font: var(--weight-medium) var(--text-base)/var(--line-height-base) var(--font-body); }
+.quests-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.quests-box { position: relative; display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 22px; min-height: 196px; box-sizing: border-box; padding: 24px 26px; border: 1px solid var(--x-edge); border-radius: 14px; background: var(--x-paper); color: var(--x-ink); text-decoration: none; }
+.quests-box:hover { border-color: var(--x-sel); text-decoration: none; }
+.quests-box:focus-visible { outline: 2px solid var(--x-sel); outline-offset: 2px; }
+.quests-box-picture { display: grid; place-items: center; }
+.quests-box-picture .icon-picture { display: block; width: 78px; height: 78px; }
+.quests-box-picture svg { display: block; width: 50px; height: 50px; }
+.quests-box-words > * { display: block; margin: 0; }
+.quests-box h2 { margin-bottom: 7px; font: var(--weight-section) 29px/1.15 var(--font-heading); }
+.quests-box b { margin-bottom: 2px; font: var(--weight-bold) 12.5px/var(--line-height-short) var(--font-ui); letter-spacing: .07em; text-transform: uppercase; }
+.quests-box-line { font: var(--weight-medium) var(--text-base)/var(--line-height-short) var(--font-body); }
+.quests-box-go { margin-top: 10px !important; font: var(--weight-button) 15px/var(--line-height-short) var(--font-ui); }
+.quests-box[data-quest="sovran"] :is(h2, .quests-box-go) { color: var(--x-quest-name); }
+.quests-box[data-quest="destiny"] :is(h2, .quests-box-go) { color: var(--of-dq-name); }
+.quests-box > .new-dot { position: absolute; top: 18px; right: 18px; }
+
+/* ---- From one place to the others: the way back and four small icons in the top row; with the mouse on them, a bar with the
+   names opens under them (shell.js, questsSwitch) ---- */
+.quests-switch { display: flex; align-items: center; box-sizing: border-box; height: 44px; padding: 0 6px 0 2px; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
+.quests-switch[hidden] { display: none; }
+.quests-switch a { color: var(--x-ink); text-decoration: none; }
+.quests-back { display: flex; align-items: center; gap: 6px; padding: 8px 12px 8px 9px; border-radius: 9px; font: var(--weight-button) 14.5px/var(--line-height-short) var(--font-ui); white-space: nowrap; }
+.quests-back svg { display: block; width: 14px; height: 14px; }
+.quests-icons { display: flex; align-items: center; gap: 4px; padding-left: 9px; border-left: 1px solid var(--x-line); }
+.quests-icon { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; }
+.quests-icon .icon-picture { display: block; width: 25px; height: 25px; }
+.quests-icon svg { display: block; width: 20px; height: 20px; }
+.quests-icon > .new-dot { position: absolute; top: 1px; right: 1px; width: 9px; height: 9px; box-sizing: content-box; border: 2px solid var(--x-paper); }
+.quests-switch a:focus-visible { outline: 2px solid var(--x-sel); outline-offset: -1px; }
+.quests-bar { display: none; }
+@media (hover: hover) and (min-width: 601px) {
+  .quests-switch :is(.quests-back, .quests-icon, .quests-name):hover { background: var(--x-soft); }
+  .quests-bar { position: absolute; top: 100%; left: -1px; display: block; visibility: hidden; width: max-content; padding-top: 6px; opacity: 0; transition: opacity .14s ease .12s, visibility 0s linear .26s; }
+  .quests-switch:hover:not(.is-shut) > .quests-bar { visibility: visible; opacity: 1; transition-delay: .12s; }
+  .quests-bar > div { display: flex; gap: 17px; padding: 8px; border: 1px solid var(--color-text-muted); border-radius: 14px; background: var(--x-paper); }
+  .quests-name { position: relative; display: grid; grid-template-columns: 40px auto; align-items: center; gap: 12px; min-width: 168px; padding: 11px 16px 11px 13px; border-radius: 10px; white-space: nowrap; }
+  .quests-name + .quests-name::before { content: ""; position: absolute; left: -9px; top: 8px; bottom: 8px; width: 1px; background: var(--x-line); }
+  .quests-name .icon { display: grid; place-items: center; }
+  .quests-name .icon-picture { display: block; width: 40px; height: 40px; }
+  .quests-name svg { display: block; width: 28px; height: 28px; }
+  .quests-name b { display: block; font: var(--weight-button) 15px/var(--line-height-short) var(--font-ui); }
+  .quests-name small { display: block; min-height: 18px; color: var(--color-text-muted); font: var(--weight-medium) 13px/var(--line-height-short) var(--font-body); }
+}
 @media (min-width: 601px) {
-  #app .quests-row { flex: none; gap: 6px; margin: -6px 0 14px; border: 0; overflow: visible; }
-  .quests-tab { gap: 9px; margin: 0; min-height: 38px; box-sizing: border-box; padding: 5px 14px; border: 0; border-radius: 9px; color: var(--x-ink); font: var(--weight-medium) var(--text-base)/var(--line-height-short) var(--font-ui); }
-  .quests-tab:hover { background: var(--x-paper); }
-  #app .quests-tab[aria-current="page"] { background: var(--x-paper); font-weight: var(--weight-button); }
-  .quests-tab:has(.new-dot:not([hidden])) { padding-right: 28px; }
-  .quests-words > .new-dot { top: calc(50% - 4px); left: calc(100% + 7px); }
+  .quests-switch { position: fixed; z-index: 8; top: calc((var(--top-row-height) - 44px) / 2); left: var(--sidebar-width); }
+  [data-menu="closed"] .quests-switch { left: calc(var(--sidebar-width) + 78px); }
+  #app:has(> .quests-switch:not([hidden])) .page-footer { padding-left: 330px; }
+  [data-menu="closed"] #app:has(> .quests-switch:not([hidden])) .page-footer { padding-left: 408px; }
+}
+@media (min-width: 601px) and (max-width: 1100px) {
+  .quests-back > span:not(.icon) { display: none; }
+  .quests-back { padding: 10px; }
+  #app:has(> .quests-switch:not([hidden])) .page-footer { padding-left: 220px; }
+  [data-menu="closed"] #app:has(> .quests-switch:not([hidden])) .page-footer { padding-left: 298px; }
+  .quests-bar > div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .quests-name::before { display: none; }
+  .quests-box { grid-template-columns: 56px minmax(0, 1fr); gap: 16px; min-height: 170px; padding: 20px; }
+  .quests-box-picture .icon-picture { width: 56px; height: 56px; }
+  .quests-box-picture svg { width: 38px; height: 38px; }
+  .quests-box h2 { font-size: 24px; }
 }
 @media (max-width: 600px) {
-  .quests-row { gap: var(--space-1); margin-bottom: 10px; border: 0; }
-  .quests-tab, .quests-tab[aria-current="page"] { position: relative; margin: 0; padding: 7px 10px; border: 0; border-radius: 10px; font-size: var(--text-sm); }
-  .quests-tab:has(.new-dot:not([hidden])) { padding-right: 18px; }
+  .quests-top { margin: 6px 4px 16px; }
+  #app .quests-top h1 { font-size: 30px; }
+  .quests-boxes { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .quests-box { grid-template-columns: 58px minmax(0, 1fr); gap: 16px; min-height: 0; padding: 16px 18px; border-radius: 12px; }
+  .quests-box-picture .icon-picture { width: 58px; height: 58px; }
+  .quests-box-picture svg { width: 40px; height: 40px; }
+  .quests-box h2 { margin-bottom: 4px; font-size: 24px; }
+  .quests-box-go { margin-top: 6px !important; }
+  #app .quests-switch { width: auto; max-width: none; height: 50px; margin: 0 0 10px; align-self: stretch; }
+  .quests-icons { flex: 1; justify-content: space-around; }
+  .quests-icon { width: 42px; height: 42px; }
+  .quests-icon .icon-picture { width: 29px; height: 29px; }
 
   .sidebar .sidebar-brand { display: none; }
   #app.page { background: var(--x-paper); }
-  #app:is(.qd-page, .offer-page, .notes-home, .page-journal, .assistant-page) { background: var(--x-ground); }
+  #app:is(.qd-page, .offer-page, .quests-page, .notes-home, .page-journal, .assistant-page) { background: var(--x-ground); }
   #app.notes-home { padding: 10px 10px var(--space-6); }
   html, body { background: var(--x-paper); }
-  html:has(#app:is(.qd-page, .offer-page, .notes-home, .page-journal, .assistant-page)), html:has(#app:is(.qd-page, .offer-page, .notes-home, .page-journal, .assistant-page)) body { background: var(--x-ground); }
+  html:has(#app:is(.qd-page, .offer-page, .quests-page, .notes-home, .page-journal, .assistant-page)), html:has(#app:is(.qd-page, .offer-page, .quests-page, .notes-home, .page-journal, .assistant-page)) body { background: var(--x-ground); }
   #app :is(.life-list, .life-main) { border: 0; border-radius: 0; }
   #app.planner-page { padding-top: 10px; }
   #app.mail-app-page .top-bar { gap: 8px; padding: 10px 12px; border: 1px solid var(--x-edge); border-radius: 12px; }

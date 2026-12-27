@@ -17,7 +17,7 @@
 // The highlights are shared with go Sovran on the phone (2026-12-04), through its sealed shelf and notes.
 
 import { el, icon, menuDrawing, request } from './ui.js';
-import { screen, app, navigate, openAssistantWith, onLeave, questNewsIs, questsRow } from './shell.js';
+import { screen, app, navigate, openAssistantWith, onLeave, questNewsIs } from './shell.js';
 import { textIndex, offsetOf, locate, wrap } from './report-marks.js';
 
 const HLS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
@@ -295,7 +295,7 @@ function sideList(on, calls = on === 'calls') {
   });
   return el('nav', { class: 'qd-side', 'aria-label': 'Your weeks' }, brand(), el('p', { class: 'qd-side-h' }, 'YOUR WEEKS'), ...rows);
 }
-const twoColumns = (on, top, main, calls = on === 'calls') => [questsRow(calls ? 'calls' : 'sovran'), preview(), el('div', { class: 'qd-cols one-side' },
+const twoColumns = (on, top, main, calls = on === 'calls') => [preview(), el('div', { class: 'qd-cols one-side' },
   el('div', { class: 'board-help' }, title()), sideList(on, calls), board(top), el('div', { class: 'qd-main' }, ...main.filter(Boolean)))];
 // The chosen week in sight where the weeks stand in a row (a phone); today in sight where the days slide.
 function inSight() {
@@ -500,7 +500,6 @@ function drawLesson(w, id) {
   const nextFilm = list[n];
   drawChapters(-1);
   screen.replaceChildren(
-    questsRow('sovran'),
     preview(),
     board({ withBrand: true, eyebrow: `${WEEK(w)} · LESSON ${n} OF ${list.length}`, name: el('h1', { class: 'qd-title qd-h1' }, f.title), back: [`Back to ${weekName(w)}`, `/quest/week-${w.number}`] }),
     livePill() ?? '',
@@ -570,7 +569,6 @@ function drawHow(w, id, homework = false) {
     line.addEventListener('click', (e) => { const r = line.getBoundingClientRect(); audio.currentTime = ((e.clientX - r.left) / r.width) * (audio.duration || f.duration); });
   } else play.addEventListener('click', () => { note.textContent = 'Sample: your STOP Training audio plays here.'; });
   screen.replaceChildren(
-    questsRow('sovran'),
     preview(),
     board({ withBrand: true, eyebrow: homework ? `${WEEK(w)} · ${toDo(w).toUpperCase()} · HOMEWORK ${p.piece}` : `${WEEK(w)} · EVERY DAY · ${practiceLine(p).toUpperCase()}`,
       name: el('h1', { class: 'qd-title qd-h1 qd-howh' }, picture(p.picture) ? el('img', { src: picture(p.picture), alt: '' }) : null, p.name),
