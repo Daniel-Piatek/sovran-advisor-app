@@ -265,6 +265,9 @@ test('the Advisor is told this step, the choices before it and what was set asid
   o.setAbout(db, { money: 'n', answers: { does: 'I teach' } });
   o.setAbout(db, { answers: { time: 'An hour', 'Not an id': 'x' } });
   assert.deepEqual(o.aboutMe(db).answers, { does: 'I teach', time: 'An hour' });
+  o.setAbout(db, { watched: { 3: true, 4: true, x: true } });
+  o.setAbout(db, { watched: { 4: false, 5: 'yes' } }); // the student's own Watched tick under a step's film
+  assert.deepEqual(o.aboutMe(db).watched, { 3: true, 4: false });
   o.saveChoice(db, 1, { text: 'Quiet evenings', aside: 'A big hall: too loud' });
   const chat = o.stepChat(db, 3, dataDir);
   const context = stepContext(db, chat);

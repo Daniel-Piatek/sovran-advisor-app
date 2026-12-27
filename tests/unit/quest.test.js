@@ -126,6 +126,11 @@ test('the new Quest keeps ticks, lessons and transcript highlights', async () =>
   assert.deepEqual(setFilm(db, 'f2', { at: 10 }), { at: 10, max: 80, done: false }); // the furthest point stays
   assert.equal(setFilm(db, 'f2', { at: 590, done: true }).done, true);
   assert.equal(setFilm(db, 'f2', { at: 0, done: false }).done, true); // watched once stays watched
+  // the student's own Watched tick: theirs to set and take away, kept through later progress, done untouched
+  assert.equal(setFilm(db, 'f2', { mine: false }).mine, false);
+  assert.equal(setFilm(db, 'f2', { at: 20 }).mine, false);
+  assert.equal(setFilm(db, 'f2', { at: 20, mine: 'yes' }).mine, false); // only true or false
+  assert.deepEqual(setFilm(db, 'f3', { mine: true }), { at: 0, max: 0, done: false, mine: true });
   const marks = setTranscriptMarks(db, 'SQ01-1', [{ id: 'm1', quote: 'notice the Tyrant', prefix: 'to ', suffix: '.', comment: 'Mine too' }, { id: '', quote: 'x' }]);
   assert.deepEqual(marks.map((m) => m.id), ['m1']);
   assert.throws(() => setTranscriptMarks(db, 'SQ01-1', 'nope'), /list of highlights/);

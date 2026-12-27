@@ -134,6 +134,14 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-root .of-title { font: var(--weight-title) 28px/1.15 var(--font-heading); }
 .of-number { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--of-sc); color: var(--color-bg); font: var(--weight-button) var(--text-base)/1 var(--font-ui); }
 .of-film { margin-top: var(--space-3); }
+/* The student's own Watched tick for a step's film, at the right of the step's name above the film (D, 27 Dec 2026): a ring that fills with the Destiny Quest's colour. */
+.of-title-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.of-title-row .of-watch { flex: none; }
+.of-watch { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; color: var(--x-ink-2); font: 600 14px/1.36 var(--font-ui); cursor: pointer; }
+.of-ring { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--x-ink-2); display: grid; place-items: center; font-size: 13px; }
+.of-watch:hover .of-ring { border-color: var(--of-dq); }
+.of-watch[aria-pressed="true"] { color: var(--of-dq); }
+.of-watch[aria-pressed="true"] .of-ring { background: var(--of-dq); border-color: var(--of-dq); color: #fbfbfb; }
 .of-video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: var(--qd-deep); }
 .of-box { margin-top: var(--space-3); padding: 0 18px 16px; border: var(--line); border-radius: 12px; background: var(--color-bg); overflow: hidden; }
 .of-box.of-main { border: 1.5px solid var(--of-sc); }
