@@ -54,7 +54,9 @@
   .sidebar .sidebar-brand { background: var(--x-frame); }
   /* Its size, chosen at the top of Arrange (page-size.js): the names, the drawings and Capture. The logo, the lines and Arrange's own box stay. */
   .sidebar > :not(.sidebar-brand, .sidebar-arrange-bar, .sidebar-line) { zoom: var(--menu-size); }
-  .sidebar-arrange-bar .size-row { margin: 4px -6px; }
+  .sidebar-arrange-bar { container-type: inline-size; } /* its heading stays on one line, also in the smallest menu */
+  .sidebar-arrange-title { font-size: min(var(--text-sm), 10cqi); white-space: nowrap; }
+  .sidebar-arrange-bar .size-row { margin: 4px 0; }
   .sidebar-arrange-bar .size-a { height: 32px; font-size: 16px; }
   .sidebar-arrange-bar .size-a-1 { font-size: 11px; } .sidebar-arrange-bar .size-a-2 { font-size: 13px; } .sidebar-arrange-bar .size-a-4 { font-size: 19px; } .sidebar-arrange-bar .size-a-5 { font-size: 22px; }
   .sidebar .sidebar-link { gap: 10px; min-height: 27px; margin: 0; padding: 0 10px; box-sizing: border-box; border: 0; border-radius: 9px; font-size: 15px; font-weight: var(--weight-medium); line-height: var(--line-height-short); color: var(--x-ink); }

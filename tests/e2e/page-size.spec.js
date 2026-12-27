@@ -92,6 +92,27 @@ test('the Library shows the size of the page', async ({ page, app }) => {
   await expect(page.locator('.lib-size .size-box')).toContainText('Size of Mail');
 });
 
+// Looked at with the eye that goes through the owner's lists (2026-12-27): nothing in the small box breaks or sticks out.
+test('the Arrange box: each line stays on one line, and the frame of the chosen size stays between the lines, at every size', async ({ page, app, isMobile }) => {
+  test.skip(isMobile, 'on a phone the menu is the bar along the bottom');
+  await page.goto(app.url);
+  await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+  const box = page.locator('.sidebar-arrange-bar');
+  for (const n of [1, 2, 3, 4, 5]) {
+    await box.locator(`.size-a-${n}`).click();
+    const seen = await box.evaluate((node) => {
+      const title = node.querySelector('.sidebar-arrange-title');
+      const line = title.getBoundingClientRect();
+      const sizes = [...node.querySelectorAll('.size-a')].map((b) => b.getBoundingClientRect());
+      const lines = (el) => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; };
+      return { cut: title.scrollWidth > title.clientWidth, lines: [title, ...node.querySelectorAll('.sidebar-arrange-help span')].map(lines), out: Math.max(line.left - sizes[0].left, sizes.at(-1).right - line.right) };
+    });
+    expect(seen.cut, `size ${n}`).toBe(false);
+    expect(seen.lines).toEqual([1, 1, 1, 1]);
+    expect(seen.out).toBeLessThanOrEqual(0.5);
+  }
+});
+
 test('the menu has its own size, at the top of Arrange: smaller gives the page room, larger keeps every name whole, and it stays', async ({ page, app, isMobile }) => {
   test.skip(isMobile, 'on a phone the menu is a bar at the foot');
   await page.goto(`${app.url}/notes`);
