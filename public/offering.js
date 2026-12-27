@@ -426,7 +426,31 @@ function seesView() {
 // that is offline, begin with the writing. The page is drawn anew often, so the player is kept and put back each time.
 let film = null; // { of: which film, video, player }
 const filmOf = (n) => { const f = word(n).film; return f?.playback_id && f.token && !P.offline ? f : null; };
-function stopFilm() { film?.player.stop(); film = null; }
+function stopFilm() { film?.player.stop(); film?.video.remove(); film = null; }
+// Where the browser can, the player is moved without stopping, so that the film goes on without a gap.
+const place = (box, video) => (box.moveBefore && video.isConnected ? box.moveBefore(video, box.firstChild) : box.prepend(video));
+
+// Notes while the film plays (the owner, 27 Dec 2026): the step's own notes, opened beside the film in the Advisor's column,
+// or under the film where the columns stand below each other. In full screen the whole page is taken, not the player alone,
+// so the notes can stay beside the film; an iPhone has only the player's own full screen.
+// They open when the film starts and close when it ends; while the student is still writing they wait until the cursor
+// leaves them. Closed by hand, they stay closed for that film (V.unwatched) until Take notes.
+const narrow = matchMedia('(max-width: 1080px)');
+const cinema = () => Boolean(root) && document.fullscreenElement === root;
+const canCinema = () => Boolean(document.fullscreenEnabled) && !matchMedia('(max-width: 720px)').matches;
+const watching = () => V.view === 'step' && V.watch === V.at && Boolean(filmOf(V.at));
+function filmStarted() {
+  if (V.view !== 'step' || watching() || V.unwatched === V.at) return;
+  V.watch = V.at;
+  draw();
+}
+function filmEnded() {
+  if (!watching() || document.activeElement === $('watch')) return;
+  V.watch = 0;
+  draw();
+}
+const watchView = () => `<div class="of-panel of-watch"><div class="of-line"><h2 class="of-hd"><label for="of-watch">My own notes</label></h2><button type="button" class="of-lk" data-do="unwatch">Close</button></div><textarea id="of-watch" maxlength="20000">${e(mine(V.at).notes)}</textarea></div>`;
+const filmView = () => `<div id="of-film" class="of-film"><div class="of-row of-filmrow">${watching() ? '' : '<button type="button" class="of-btn" data-do="watch">Take notes</button>'}${canCinema() ? `<button type="button" class="of-btn" data-do="cinema">${cinema() ? 'Leave full screen' : 'Full screen'}</button>` : ''}</div>${watching() && narrow.matches ? watchView() : ''}</div>`;
 function putFilm(playing) {
   const slot = $('film');
   const f = slot && filmOf(V.at);
@@ -437,10 +461,12 @@ function putFilm(playing) {
     const video = Object.assign(document.createElement('video'), { className: 'of-video', controls: true, playsInline: true, preload: 'metadata', poster: thumbSrc(f) });
     video.setAttribute('aria-label', `The film: ${nameOf(V.at)}`);
     coverPoster(video, f);
-    video.addEventListener('play', () => { if (V.listening) { quiet(); draw(); } });
+    video.addEventListener('play', () => { if (V.listening) { quiet(); draw(); } filmStarted(); });
+    video.addEventListener('ended', filmEnded);
     film = { of, video, player: attach(video, f) };
   }
-  slot.append(film.video);
+  film.video.setAttribute('controlslist', canCinema() ? 'nofullscreen' : ''); // one way to full screen: the one with the notes
+  place(slot, film.video);
   if (playing && film.video.paused) film.video.play().catch(() => {});
 }
 
@@ -455,7 +481,7 @@ function stepView() {
   const first = n === all()[0] && !P.me.told;
   const head = `<h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}`;
-  const work = `${filmOf(n) ? '<div id="of-film" class="of-film"></div>' : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}${broughtView(s)}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
+  const work = `${filmOf(n) ? filmView() : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}${broughtView(s)}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
 ${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
 ${aboutYou(asked.filter((q) => q.id !== 'money'))}${tableView(s)}
 </div><div class="of-write"><section class="of-box"><h3 class="of-hd"><label for="of-notes">My own notes</label></h3><textarea id="of-notes" rows="3" maxlength="20000">${e(mine(n).notes)}</textarea></section></div></div>`;
@@ -490,6 +516,7 @@ function logView(n) {
 }
 function advisorView() {
   const n = V.at;
+  if (watching() && !narrow.matches) return `<section class="of-side" id="of-side" data-stage="${stageOf(n).number}" aria-label="My own notes">${watchView()}</section>`;
   const isNew = fresh(n);
   const unread = all().filter(waits).length;
   return `<section class="of-side" id="of-side" data-stage="${stageOf(n).number}" aria-label="Messages and Sovran Advisor">
@@ -591,19 +618,22 @@ const messagesView = () => {
 // ---- Drawing ----
 function draw({ top = false, log = false } = {}) {
   if (!root?.isConnected) return;
-  const kept = Object.fromEntries(['mid', 'rail', 'log', 'one', 'cols'].map((id) => [id, $(id)?.scrollTop]));
+  const kept = Object.fromEntries(['mid', 'rail', 'log', 'one', 'cols', 'watch'].map((id) => [id, $(id)?.scrollTop]));
   const field = root.contains(document.activeElement) && document.activeElement.id ? document.activeElement : null;
   const cursor = field && 'selectionStart' in field && field.tagName === 'TEXTAREA' ? [field.id, field.selectionStart, field.selectionEnd] : field ? [field.id] : null;
   // Between two columns: a small round button on the line. A click closes or opens the column beside it, dragging the line
   // (or the button) makes it wider or narrower.
   const grip = (g, label) => {
-    const shut = g === 'l' ? size.nl : size.nr;
-    const what = g === 'l' ? 'the steps' : 'Sovran Advisor';
+    const shut = g === 'l' ? size.nl : size.nr && !watching();
+    const what = g === 'l' ? 'the steps' : watching() ? 'my notes' : 'Sovran Advisor';
     return `<div class="of-grip is-${g}" data-grip="${g}" role="separator" aria-orientation="vertical" aria-label="${label}" tabindex="0"></div><button type="button" class="of-toggle is-${g}" data-grip="${g}" data-do="${g === 'l' ? 'left' : 'right'}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} ${what}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="${(g === 'l') === shut ? 'M4.5 2l4 4-4 4' : 'M7.5 2l-4 4 4 4'}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tip" aria-hidden="true">${shut ? 'Show' : 'Hide'} ${what}</span></button>`;
   };
   const view = { mission: missionView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
   const playing = film && !film.video.paused && !film.video.ended;
-  root.innerHTML = `${topBar()}${P.offline ? '<p class="of-offline" role="status">You’re offline. You can go on working; what you save goes to Daniel later.</p>' : ''}${view ? view() : `<div id="of-cols" class="of-cols${size.nl ? ' no-left' : ''}${size.nr ? ' no-right' : ''}">${railView()}${grip('l', 'Width of the steps')}${stepView()}${grip('r', 'Width of the Advisor')}${advisorView()}</div>`}<div class="of-toast" id="of-toast" role="status" hidden></div>`;
+  if (film && root.contains(film.video) && root.parentElement.moveBefore) place(root.parentElement, film.video);
+  root.classList.toggle('is-cinema', cinema());
+  root.classList.toggle('is-watching', watching());
+  root.innerHTML = `${topBar()}${P.offline ? '<p class="of-offline" role="status">You’re offline. You can go on working; what you save goes to Daniel later.</p>' : ''}${view ? view() : `<div id="of-cols" class="of-cols${size.nl ? ' no-left' : ''}${size.nr && !watching() ? ' no-right' : ''}">${railView()}${grip('l', 'Width of the steps')}${stepView()}${grip('r', 'Width of the Advisor')}${advisorView()}</div>`}<div class="of-toast" id="of-toast" role="status" hidden></div>`;
   putFilm(playing);
   if (shot && $('rail')) setTimeout(() => { shot = 0; }, 1200); // its arrow flew in once
   fit();
@@ -614,6 +644,7 @@ function draw({ top = false, log = false } = {}) {
   if ($('log')) $('log').scrollTop = log ? $('log').scrollHeight : top ? 0 : kept.log ?? 0;
   grow();
   if (top) document.querySelector('.of-step[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest' });
+  $('watch')?.setSelectionRange($('watch').value.length, $('watch').value.length); // writing goes on after the last word
   if (cursor && !top) {
     const again = document.getElementById(cursor[0]);
     again?.focus({ preventScroll: true });
@@ -793,7 +824,10 @@ async function complete(on) {
 const DO = {
   peek() { const on = !peek.pinned; showPeek(on, { pin: true }); peek.left = on; },
   left() { size.nl = !size.nl; keepSize(); draw(); },
-  right() { size.nr = !size.nr; keepSize(); draw(); },
+  right() { if (watching()) { V.watch = 0; V.unwatched = V.at; } else { size.nr = !size.nr; keepSize(); } draw(); },
+  watch() { V.watch = V.at; V.unwatched = 0; draw(); $('watch').focus({ preventScroll: true }); if (narrow.matches && !cinema()) $('watch').scrollIntoView({ block: 'nearest' }); },
+  unwatch() { V.watch = 0; V.unwatched = V.at; draw(); root.querySelector('[data-do="watch"]')?.focus({ preventScroll: true }); },
+  async cinema() { try { await (cinema() ? document.exitFullscreen() : root.requestFullscreen()); } catch { tell('The full screen didn’t open. Please try again.'); } },
   async accept() {
     P.me.missions = [...list(P.me.missions), V.mission];
     await about({ accepted: V.mission });
@@ -858,6 +892,8 @@ async function onClick(event) {
   else if (d.ask) {
     boxes.say[V.at] = `My charts say something about this: “${d.ask}” What could that look like in my life?`;
     size.nr = false;
+    if (watching()) V.unwatched = V.at;
+    V.watch = 0;
     draw();
     $('say').focus();
   } else if (d.source) { await about({ sources: { ...P.me.sources, [d.source]: !P.me.sources[d.source] } }); draw(); focusOn(`[data-source="${d.source}"]`); }
@@ -869,8 +905,9 @@ async function onClick(event) {
 }
 function onInput({ target: t }) {
   const value = t.value;
-  const key = { 'of-choice': 'draft', 'of-aside': 'aside', 'of-notes': 'notes' }[t.id];
+  const key = { 'of-choice': 'draft', 'of-aside': 'aside', 'of-notes': 'notes', 'of-watch': 'notes' }[t.id];
   if (key) typed(V.at, key, value);
+  if (key === 'notes') for (const other of [$('notes'), $('watch')]) if (other && other !== t) other.value = value;
   if (t.dataset.about) typedAnswer(t.dataset.about, value);
   if (t.dataset.cell) { typedAnswer(t.dataset.cell, value); t.parentElement.dataset.words = value; $('said').innerHTML = tableSaid(word(V.at)); }
   if (t.id === 'of-mine') typedMe('mission', value.trim() ? value : null);
@@ -916,6 +953,8 @@ function onGrip(event) {
 }
 const here = () => Boolean(root?.isConnected && P);
 window.addEventListener('resize', () => { if (here()) { fit(); flights(); drawFrame(); } });
+document.addEventListener('fullscreenchange', () => { if (here()) draw(); });
+narrow.addEventListener('change', () => { if (here()) draw(); });
 window.addEventListener('pagehide', () => { if (P) flush(); });
 // Something new from Daniel, or a stage he opened: asked for while the window is in front.
 setInterval(async () => {
@@ -931,7 +970,7 @@ setInterval(async () => {
 export async function showOffering(sub = '') {
   document.title = 'Destiny Quest';
   app.className = 'page offer-page';
-  onLeave(async () => { quiet(); stopFilm(); await flush(); });
+  onLeave(async () => { quiet(); if (cinema()) document.exitFullscreen().catch(() => {}); stopFilm(); await flush(); });
   const from = location.pathname;
   if (!here()) {
     root = document.createElement('div');
@@ -940,6 +979,7 @@ export async function showOffering(sub = '') {
     root.addEventListener('click', onClick);
     root.addEventListener('input', onInput);
     root.addEventListener('keydown', onKey);
+    root.addEventListener('focusout', (event) => { if (event.target.id === 'of-watch' && event.target.isConnected && film?.video.ended && document.hasFocus()) setTimeout(filmEnded, 600); }); // after the click that took the cursor away
     root.addEventListener('pointerdown', onGrip);
     root.addEventListener('pointerover', overPeek);
     root.addEventListener('pointerleave', () => { peek.left = true; if (peek.on && !peek.pinned && !peek.timer) peek.timer = setTimeout(() => { peek.timer = 0; showPeek(false); }, 260); });
@@ -983,7 +1023,7 @@ export async function showOffering(sub = '') {
     V.at = n;
     V.fold[stageOf(n).number] = innerWidth > 720; // on a phone the step comes first; a tap opens the list
     V.daniel = Boolean(V.openDaniel);
-    if (V.openDaniel) size.nr = false;
+    if (V.openDaniel) { size.nr = false; V.watch = 0; }
     if (V.view === 'step') V.openDaniel = false;
     if (`${HOME}/step-${n}` !== location.pathname) history.replaceState(null, '', `${HOME}/step-${n}`);
   }

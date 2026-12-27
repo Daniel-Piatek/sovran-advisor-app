@@ -181,6 +181,82 @@ test('a step can be left out, and the next stage says when it isn’t open', asy
   await expect(page.getByRole('button', { name: 'Go on to “Shape it”' })).toHaveCount(0);
 });
 
+// Notes while the film plays (2026-12-27, the owner's wish), with the same stand-in film as below.
+const madeUpFilm = async (page) => {
+  await page.route('https://cdn.jsdelivr.net/npm/hls.js@*/dist/hls.min.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'window.Hls = class { static isSupported() { return true; } loadSource() {} attachMedia() {} destroy() {} };' }));
+  await page.route('https://image.mux.com/**', (route) => route.fulfill({ status: 404, body: '' }));
+  await page.addInitScript(() => {
+    const state = new WeakMap();
+    Object.defineProperty(HTMLMediaElement.prototype, 'paused', { get() { return state.get(this) !== 'on' || !this.isConnected; } });
+    Object.defineProperty(HTMLMediaElement.prototype, 'ended', { get() { return state.get(this) === 'ended'; } });
+    HTMLMediaElement.prototype.play = function play() { state.set(this, 'on'); this.dispatchEvent(new Event('play')); return Promise.resolve(); };
+    HTMLMediaElement.prototype.pause = function pause() { state.set(this, 'off'); };
+    window.finish = (video) => { state.set(video, 'ended'); video.dispatchEvent(new Event('ended')); };
+  });
+};
+test.describe('notes while a film plays', () => {
+  test.use({ options: { steps: madeUpSteps.map((s) => (s.n === 3 ? { ...s, film: { playback_id: 'pid3', token: 'tok3', thumb: 'thumb3' } } : s)) } });
+  test('they open with the film, close with it, and are the step’s own notes', async ({ page, app }) => {
+    await madeUpFilm(page);
+    await app.begin();
+    for (const n of [1, 2]) await app.save(n, 'Words');
+    await page.goto(`${app.url}/destiny-quest/step-3`);
+    const [video, watch, notes, say] = ['.of-video', '#of-watch', '#of-notes', '#of-say'].map((s) => page.locator(s));
+    const wide = page.viewportSize().width > 1080;
+    await expect(video).toBeVisible();
+    await expect(watch).toHaveCount(0);
+    await notes.fill('Before.');
+    await video.evaluate((v) => { window.first = v; return v.play(); });
+    await expect(watch).toHaveValue('Before.');
+    await expect(watch).not.toBeFocused();
+    await expect(say).toHaveCount(wide ? 0 : 1);
+    const [film, box] = [await video.boundingBox(), await watch.boundingBox()];
+    if (wide) expect(box.x).toBeGreaterThanOrEqual(film.x + film.width); else expect(box.y).toBeGreaterThanOrEqual(film.y + film.height);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await watch.focus();
+    await page.keyboard.type(' While it plays.');
+    await expect(notes).toHaveValue('Before. While it plays.');
+    expect(await video.evaluate((v) => v === window.first && !v.paused)).toBe(true);
+    await video.evaluate((v) => window.finish(v)); // still writing: they stay, until the cursor leaves them
+    await expect(watch).toBeVisible();
+    await page.locator('#of-choice').click();
+    await expect(watch).toHaveCount(0);
+    await expect(page.locator('#of-choice')).toBeFocused();
+    await expect(say).toHaveCount(1);
+    await expect(notes).toHaveValue('Before. While it plays.');
+    await video.evaluate((v) => v.play());
+    await expect(watch).toBeVisible();
+    await video.evaluate((v) => window.finish(v)); // nobody is writing: they close with the film
+    await expect(watch).toHaveCount(0);
+    await video.evaluate((v) => v.play());
+    await page.getByRole('button', { name: 'Close', exact: true }).click(); // closed by hand, they stay closed
+    await video.evaluate((v) => v.play());
+    await expect(watch).toHaveCount(0);
+    await page.getByRole('button', { name: 'Take notes' }).click();
+    await expect(watch).toBeFocused();
+  });
+  test('full screen keeps the notes beside the film', async ({ page, app }) => {
+    test.skip(page.viewportSize().width <= 720, 'a phone has the player’s own full screen');
+    await madeUpFilm(page);
+    await app.begin();
+    for (const n of [1, 2]) await app.save(n, 'Words');
+    await page.goto(`${app.url}/destiny-quest/step-3`);
+    await page.locator('.of-video').evaluate((v) => v.play());
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    await expect(page.getByRole('button', { name: 'Leave full screen' })).toBeVisible();
+    await expect(page.locator('#of-choice')).toBeHidden();
+    await page.locator('#of-watch').focus();
+    await page.keyboard.type('In the big one');
+    const [film, box] = [await page.locator('.of-video').boundingBox(), await page.locator('#of-watch').boundingBox()];
+    expect(film.width).toBeGreaterThan(page.viewportSize().width * 0.6);
+    expect(box.x).toBeGreaterThanOrEqual(film.x + film.width);
+    expect(await page.locator('.of-video').evaluate((v) => !v.paused)).toBe(true);
+    await page.getByRole('button', { name: 'Leave full screen' }).click();
+    await expect(page.locator('#of-choice')).toBeVisible();
+    await expect(page.locator('#of-notes')).toHaveValue('In the big one');
+  });
+});
+
 // A step's film (2026-12-27, the owner: at the top, with the writing below it). Mux and hls.js are stand-ins.
 test.describe('a film', () => {
   test.use({ options: { steps: madeUpSteps.map((s) => (s.n === 3 ? { ...s, film: { playback_id: 'pid3', token: 'tok3', thumb: 'thumb3' } } : s)) } });

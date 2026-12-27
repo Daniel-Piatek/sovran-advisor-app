@@ -123,6 +123,26 @@
   #app .of-mid > .of-box.of-main { padding: 18px 14px 20px !important; }
   .of-root .of-mid .of-title { font-size: 27px; }
 }
+/* Notes while the film plays: in the Advisor's column, or under the film where there is no column beside it. */
+.of-film > .of-filmrow { margin-top: 12px; }
+.of-watch { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 14px; }
+.of-root .of-watch .of-hd { margin: 0; }
+.of-root .of-watch .of-lk { padding: 0; }
+.of-watch > .of-line { margin-bottom: 10px; }
+.of-root .of-watch textarea { flex: 1; min-height: 220px; resize: none; }
+.of-film > .of-watch { margin-top: 12px; padding: 0; border: 0; background: none; }
+/* Full screen: the page itself, with only the film, its buttons under it, and the notes on the right. */
+.of-root.is-cinema { --of-notes: 0px; background: #000; }
+.of-root.is-cinema.is-watching { --of-notes: clamp(280px, 25vw, 420px); }
+.is-cinema * { visibility: hidden; }
+.is-cinema :is(.of-film, .of-film *, .of-watch, .of-watch *, .of-toast) { visibility: visible; }
+.is-cinema :is(.of-rail, .of-mid, .of-side, .of-cols) { overflow: visible !important; }
+#app .is-cinema .of-mid .of-film { position: fixed; z-index: 5; inset: 0 var(--of-notes) 0 0; display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; background: #000; }
+#app .is-cinema .of-film > .of-video { flex: 1; min-height: 0; width: 100%; height: auto; border-radius: 0; background: #000; object-fit: contain; }
+#app .is-cinema .of-filmrow { flex: none; justify-content: flex-end; margin: 0; padding: 10px 16px; }
+#app .is-cinema .of-filmrow .of-btn { border-color: transparent; background: #302D2D; color: #FBFBFB; }
+#app .is-cinema .of-watch { position: fixed; z-index: 6; inset: 0 0 0 auto; width: var(--of-notes); margin: 0; padding: 18px; border: 0; border-radius: 0; background: var(--x-paper); }
+
 /* A mission: white, with a thin line around it in the stage's colour and an arrow that flies to its target (offering.js drawFrame). */
 .of-root .of-one.is-open { position: relative; border-color: var(--x-edge); background: var(--x-paper); }
 .of-one.is-open > .of-in { position: relative; z-index: 1; }
