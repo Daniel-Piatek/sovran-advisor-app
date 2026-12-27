@@ -224,8 +224,12 @@ test.describe('notes while a film plays', () => {
     await expect(page.locator('#of-choice')).toBeFocused();
     await expect(say).toHaveCount(1);
     await expect(notes).toHaveValue('Before. While it plays.');
+    await page.getByRole('button', { name: 'Show me' }).click();
+    await expect(notes).toBeFocused();
+    await expect(notes).toBeInViewport();
     await video.evaluate((v) => v.play());
     await expect(watch).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show me' })).toHaveCount(0);
     await video.evaluate((v) => window.finish(v)); // nobody is writing: they close with the film
     await expect(watch).toHaveCount(0);
     await video.evaluate((v) => v.play());
@@ -284,6 +288,10 @@ test.describe('a film', () => {
     await page.getByRole('button', { name: 'Neighbours' }).click(); // the page is drawn anew
     expect(await video.evaluate((v) => v === window.first && !v.paused)).toBe(true);
     expect(await page.evaluate(() => window.films.length)).toBe(1);
+    // The student's own Watched tick under the film (27 Dec 2026): ticked and kept, and the film plays on.
+    await page.getByRole('button', { name: 'The film: not watched yet' }).click();
+    await expect(page.getByRole('button', { name: 'The film: watched' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await video.evaluate((v) => v === window.first && !v.paused)).toBe(true);
     await save(page).click(); // the last choice of its stage: another screen comes, and the film stops
     await expect(video).toHaveCount(0);
     expect(await page.evaluate(() => window.films.at(-1))).toBe('stopped');

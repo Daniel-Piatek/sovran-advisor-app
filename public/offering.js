@@ -449,8 +449,10 @@ function filmEnded() {
   V.watch = 0;
   draw();
 }
-const watchView = () => `<div class="of-panel of-watch"><div class="of-line"><h2 class="of-hd"><label for="of-watch">My own notes</label></h2><button type="button" class="of-lk" data-do="unwatch">Close</button></div><textarea id="of-watch" maxlength="20000">${e(mine(V.at).notes)}</textarea></div>`;
-const filmView = () => `<div id="of-film" class="of-film"><div class="of-row of-filmrow">${watching() ? '' : '<button type="button" class="of-btn" data-do="watch">Take notes</button>'}${canCinema() ? `<button type="button" class="of-btn" data-do="cinema">${cinema() ? 'Leave full screen' : 'Full screen'}</button>` : ''}</div>${watching() && narrow.matches ? watchView() : ''}</div>`;
+const watchView = () => `<div class="of-panel of-notebox"><div class="of-line"><h2 class="of-hd"><label for="of-watch">My own notes</label></h2><button type="button" class="of-lk" data-do="unwatch">Close</button></div><p class="of-kept">Saved as you type. You’ll find these notes further down in this step.</p><textarea id="of-watch" maxlength="20000">${e(mine(V.at).notes)}</textarea></div>`;
+// Where the notes went, once they've closed: said where the student was just looking, with the way there.
+const keptView = () => (watching() || cinema() || !mine(V.at).notes?.trim() ? '' : '<p class="of-kept">Your notes are saved further down. <button type="button" class="of-lk" data-do="tonotes">Show me</button></p>');
+const filmView = () => `<div id="of-film" class="of-film"><div class="of-row of-filmrow">${watching() ? '' : '<button type="button" class="of-btn" data-do="watch">Take notes</button>'}${canCinema() ? `<button type="button" class="of-btn" data-do="cinema">${cinema() ? 'Leave full screen' : 'Full screen'}</button>` : ''}<span id="of-kept">${keptView()}</span></div>${watching() && narrow.matches ? watchView() : ''}</div>`;
 function putFilm(playing) {
   const slot = $('film');
   const f = slot && filmOf(V.at);
@@ -470,6 +472,14 @@ function putFilm(playing) {
   if (playing && film.video.paused) film.video.play().catch(() => {});
 }
 
+// The student's own Watched tick for a step's film, at the right of the step's name, above the film (D, 27 Dec 2026: "goes up
+// in the upper-right corner above the video instead. Takes up less space.") (D, 27 Dec 2026: "so that they know for their own purposes"). Kept
+// on this computer in offer.me (watched: { step: true }), never sent to the cloud, so Daniel doesn't see it.
+const watchedTick = (n) => {
+  const on = Boolean(P.me.watched?.[n]);
+  return `<button type="button" class="of-watch" data-do="watched" aria-pressed="${on}" aria-label="The film: ${on ? 'watched' : 'not watched yet'}"><span class="of-ring" aria-hidden="true">${on ? '✓' : ''}</span><span>Watched</span></button>`;
+};
+
 function stepView() {
   const n = V.at;
   const s = word(n);
@@ -479,7 +489,8 @@ function stepView() {
   const long = teach.length > 2;
   const asked = list(s.start);
   const first = n === all()[0] && !P.me.told;
-  const head = `<h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>
+  const name = `<h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>`;
+  const head = `${filmOf(n) ? `<div class="of-title-row">${name}${watchedTick(n)}</div>` : name}
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}`;
   const work = `${filmOf(n) ? filmView() : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}${broughtView(s)}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
 ${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
@@ -826,6 +837,7 @@ const DO = {
   left() { size.nl = !size.nl; keepSize(); draw(); },
   right() { if (watching()) { V.watch = 0; V.unwatched = V.at; } else { size.nr = !size.nr; keepSize(); } draw(); },
   watch() { V.watch = V.at; V.unwatched = 0; draw(); $('watch').focus({ preventScroll: true }); if (narrow.matches && !cinema()) $('watch').scrollIntoView({ block: 'nearest' }); },
+  tonotes() { $('notes').closest('.of-box').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('notes').focus({ preventScroll: true }); $('notes').setSelectionRange($('notes').value.length, $('notes').value.length); },
   unwatch() { V.watch = 0; V.unwatched = V.at; draw(); root.querySelector('[data-do="watch"]')?.focus({ preventScroll: true }); },
   async cinema() { try { await (cinema() ? document.exitFullscreen() : root.requestFullscreen()); } catch { tell('The full screen didn’t open. Please try again.'); } },
   async accept() {
@@ -834,6 +846,7 @@ const DO = {
     navigate(V.mission ? `${HOME}/step-${V.at}` : HOME);
   },
   async told() { await about({ told: true }); draw(); readCharts(V.at); },
+  async watched() { const n = V.at; await about({ watched: { [n]: !P.me.watched?.[n] } }); draw(); },
   more() { V.more[V.at] = !V.more[V.at]; draw(); if (!V.more[V.at]) $('mid').scrollTop = 0; },
   picks() { V.picks = !(V.picks ?? !has(V.at)); draw(); },
   deeper() { V.deeper[V.at] = !V.deeper[V.at]; draw(); },
@@ -908,6 +921,7 @@ function onInput({ target: t }) {
   const key = { 'of-choice': 'draft', 'of-aside': 'aside', 'of-notes': 'notes', 'of-watch': 'notes' }[t.id];
   if (key) typed(V.at, key, value);
   if (key === 'notes') for (const other of [$('notes'), $('watch')]) if (other && other !== t) other.value = value;
+  if (key === 'notes' && $('kept')) $('kept').innerHTML = keptView();
   if (t.dataset.about) typedAnswer(t.dataset.about, value);
   if (t.dataset.cell) { typedAnswer(t.dataset.cell, value); t.parentElement.dataset.words = value; $('said').innerHTML = tableSaid(word(V.at)); }
   if (t.id === 'of-mine') typedMe('mission', value.trim() ? value : null);

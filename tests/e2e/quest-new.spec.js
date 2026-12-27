@@ -96,6 +96,26 @@ test.describe('the new Quest on the computer', () => {
     expect(errors).toEqual([]);
   });
 
+  test('lessons: the student ticks a lesson as watched and takes the tick away, on the list and on its page (27 Dec 2026)', async ({ page }) => {
+    const errors = errorsOf(page);
+    await page.goto(`${app.url}/quest/week-1`);
+    const ring = page.getByRole('button', { name: 'Anchoring: not watched yet' });
+    await ring.click();
+    await expect(page.getByRole('button', { name: 'Anchoring: watched' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page).toHaveURL(/\/quest\/week-1$/); // the tick doesn't open the lesson
+    let kept = (await (await page.request.get(`${app.url}/api/quest`)).json()).kept.films;
+    expect(kept.f2).toMatchObject({ mine: true, done: false }); // the student's own: Daniel's summary goes by done
+    await page.getByRole('link', { name: /Anchoring/ }).click();
+    const tick = page.locator('.qd-watch-line .qd-watch');
+    await expect(tick).toHaveText(/Watched/);
+    await expect(tick).toHaveAttribute('aria-pressed', 'true');
+    await tick.click();
+    await expect(tick).toHaveAttribute('aria-pressed', 'false');
+    kept = (await (await page.request.get(`${app.url}/api/quest`)).json()).kept.films;
+    expect(kept.f2.mine).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
   test('every day: a ring is ticked and kept, and a day to come cannot be', async ({ page }) => {
     const errors = errorsOf(page);
     await page.goto(`${app.url}/quest/week-1/daily`);

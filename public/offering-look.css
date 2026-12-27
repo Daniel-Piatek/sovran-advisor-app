@@ -44,7 +44,7 @@
 .of-panel { background: var(--x-paper); }
 .of-mid { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 14px; padding: 26px 20px 28px; }
 .of-mid > * { flex: 1 1 100%; }
-.of-root .of-mid > .of-title { padding: 0 6px 4px; font-size: 34px; }
+.of-root .of-mid > .of-title, .of-root .of-mid > .of-title-row > .of-title { padding: 0 6px 4px; font-size: 34px; }
 .of-mid > :is(.of-box, .of-box.of-main) { flex: 1 1 max(calc(50% - 7px), 500px); max-width: 100%; margin: 0; border-color: var(--x-edge); border-radius: 12px; }
 .of-mid > :is(.of-told, .of-warn) { margin: 0; }
 .of-box > p { max-width: 38.5rem; }
@@ -68,7 +68,7 @@
 [data-theme="dark"] .of-root .of-mid .of-chips button[aria-pressed="true"] { background: var(--color-text); color: var(--x-ground); }
 @media (max-width: 600px) {
   .of-mid { gap: 10px; padding: 18px 10px 14px; }
-  .of-root .of-mid > .of-title { font-size: 27px; }
+  .of-root .of-mid > .of-title, .of-root .of-mid > .of-title-row > .of-title { font-size: 27px; }
 }
 .of-root .of-tocome { color: var(--x-ink-2); }
 .of-work { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
@@ -120,28 +120,32 @@
 [data-theme="light"] .of-main :is(textarea, .of-btn:not(.of-go)), :root:not([data-theme]) .of-main :is(textarea, .of-btn:not(.of-go)) { background: var(--x-paper); }
 @media (max-width: 600px) {
   .of-sheet { padding: 18px 12px 6px; }
+  .of-title-row { flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; }
+  .of-title-row > .of-title { flex: 1 1 100%; }
   #app .of-mid > .of-box.of-main { padding: 18px 14px 20px !important; }
   .of-root .of-mid .of-title { font-size: 27px; }
 }
 /* Notes while the film plays: in the Advisor's column, or under the film where there is no column beside it. */
 .of-film > .of-filmrow { margin-top: 12px; }
-.of-watch { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 14px; }
-.of-root .of-watch .of-hd { margin: 0; }
-.of-root .of-watch .of-lk { padding: 0; }
-.of-watch > .of-line { margin-bottom: 10px; }
-.of-root .of-watch textarea { flex: 1; min-height: 220px; resize: none; }
-.of-film > .of-watch { margin-top: 12px; padding: 0; border: 0; background: none; }
+.of-notebox { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 14px; }
+.of-root .of-notebox .of-hd { margin: 0; }
+.of-root .of-notebox .of-lk { padding: 0; }
+.of-notebox > .of-line { margin-bottom: 10px; }
+.of-root .of-notebox textarea { flex: 1; min-height: 220px; resize: none; }
+.of-film > .of-notebox { margin-top: 12px; padding: 0; border: 0; background: none; }
+#app .of-kept { margin: 0; color: var(--x-ink-2); font: 400 14px/1.36 var(--font-body); }
+#app .of-notebox .of-kept { margin: 0 0 12px; }
 /* Full screen: the page itself, with only the film, its buttons under it, and the notes on the right. */
-.of-root.is-cinema { --of-notes: 0px; background: #000; }
+.of-root.is-cinema { background: var(--of-film-dark); }
 .of-root.is-cinema.is-watching { --of-notes: clamp(280px, 25vw, 420px); }
 .is-cinema * { visibility: hidden; }
-.is-cinema :is(.of-film, .of-film *, .of-watch, .of-watch *, .of-toast) { visibility: visible; }
+.is-cinema :is(.of-film, .of-film *, .of-notebox, .of-notebox *, .of-toast) { visibility: visible; }
 .is-cinema :is(.of-rail, .of-mid, .of-side, .of-cols) { overflow: visible !important; }
-#app .is-cinema .of-mid .of-film { position: fixed; z-index: 5; inset: 0 var(--of-notes) 0 0; display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; background: #000; }
-#app .is-cinema .of-film > .of-video { flex: 1; min-height: 0; width: 100%; height: auto; border-radius: 0; background: #000; object-fit: contain; }
+#app .is-cinema .of-mid .of-film { position: fixed; z-index: 5; inset: 0 var(--of-notes) 0 0; display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; background: var(--of-film-dark); }
+#app .is-cinema .of-film > .of-video { flex: 1; min-height: 0; width: 100%; height: auto; border-radius: 0; background: var(--of-film-dark); object-fit: contain; }
 #app .is-cinema .of-filmrow { flex: none; justify-content: flex-end; margin: 0; padding: 10px 16px; }
-#app .is-cinema .of-filmrow .of-btn { border-color: transparent; background: #302D2D; color: #FBFBFB; }
-#app .is-cinema .of-watch { position: fixed; z-index: 6; inset: 0 0 0 auto; width: var(--of-notes); margin: 0; padding: 18px; border: 0; border-radius: 0; background: var(--x-paper); }
+#app .is-cinema .of-filmrow .of-btn { border-color: transparent; background: var(--of-film-button); color: var(--of-film-ink); }
+#app .is-cinema .of-notebox { position: fixed; z-index: 6; inset: 0 0 0 auto; width: var(--of-notes); margin: 0; padding: 18px; border: 0; border-radius: 0; background: var(--x-paper); }
 
 /* A mission: white, with a thin line around it in the stage's colour and an arrow that flies to its target (offering.js drawFrame). */
 .of-root .of-one.is-open { position: relative; border-color: var(--x-edge); background: var(--x-paper); }

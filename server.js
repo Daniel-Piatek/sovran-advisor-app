@@ -1960,7 +1960,7 @@ export function startServer({
     //   PUT  /api/quest/weeks/:n/homework/:p/done         { on }
     //   GET  /api/quest/news                              { weeks: [n], calls: [n] }: where something is new;  PUT { week, kind: weeks | calls }: it was opened
     //   PUT  /api/quest/ticks                             { week, day, practice, count }: a ring on Every day
-    //   PUT  /api/quest/films/:id                         { at, max, done, week }: where a lesson was left
+    //   PUT  /api/quest/films/:id                         { at, max, done, week, mine }: where a lesson was left, own tick
     //   PUT  /api/quest/marks/:key                        { marks }: all the highlights on that transcript (the older way)
     //   POST /api/quest/marks/:key                        { mark }: one highlight added → { marks } (shared with the phone)
     //   PATCH/DELETE /api/quest/marks/:key/:id            { comment } / nothing: its comment changed, or it removed → { marks }

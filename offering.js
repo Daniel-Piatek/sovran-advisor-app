@@ -40,7 +40,7 @@ export const offeringOn = (db) => moduleOn(db, 'offering');
 
 // ---- What is kept in settings ----
 //   offer.page   what the cloud last gave: { open, send, page, steps, messages }
-//   offer.me     { money, answers: { question id: words }, missions: [accepted: 0 the whole Quest, 1… a stage], told, opened, mission, sources, texts: { stage: words } }
+//   offer.me     { money, answers: { question id: words }, missions: [accepted: 0 the whole Quest, 1… a stage], told, opened, mission, sources, texts: { stage: words }, watched: { step: true } }
 //   offer.wait   what still has to reach the cloud, oldest first
 //   offer.marks  { step: mark }: which readings the Library has for each step now (a reading keeps the mark it was written from)
 const PAGE = 'offer.page';
@@ -165,6 +165,10 @@ export function setAbout(db, input) {
     for (const [id, words] of Object.entries(input.answers)) if (/^[a-z][a-z0-9_-]{0,29}$/.test(id)) next.answers = { ...next.answers, [id]: text(words, 1000) };
   }
   if (input.told === true) next.told = true;
+  // The student's own Watched tick under a step's film (D, 27 Dec 2026), by step number. Stays on this computer.
+  if (input.watched && typeof input.watched === 'object') {
+    for (const [n, on] of Object.entries(input.watched)) if (/^\d{1,2}$/.test(n) && typeof on === 'boolean') next.watched = { ...next.watched, [n]: on };
+  }
   if (Number.isInteger(input.accepted) && input.accepted >= 0 && input.accepted <= 20) next.missions = [...new Set([...me.missions, input.accepted])];
   if (Number.isInteger(input.opened) && input.opened >= 0 && input.opened <= 20) next.opened = input.opened;
   if ('mission' in input) next.mission = input.mission === null ? null : text(input.mission, 600);
