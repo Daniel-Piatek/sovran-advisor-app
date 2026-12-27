@@ -90,6 +90,8 @@
 #app .of-mid .of-box { border: 0 !important; border-radius: 0 !important; background: none !important; padding-left: 4px !important; padding-right: 4px !important; overflow: visible !important; }
 #app .of-mid .of-box+.of-box { border-top: 1px solid var(--x-line) !important; padding-top: 6px; }
 #app .of-mid .of-title { padding-left: 4px; }
+/* The film is a section of its own: a thin line parts it from the first question, as between all the others. */
+#app .of-mid .of-film { padding-bottom: 36px; border-bottom: 1px solid var(--x-line); }
 #app .of-rail .of-step[aria-current] { background: none !important; outline: 2px solid var(--x-sel); outline-offset: -2px; }
 #app .of-mid .of-write>.of-box:first-child { border-top: 1px solid var(--x-line) !important; padding-top: 6px; }
 #app .no-left.no-right .of-mid .of-write>.of-box:first-child { border-top: 0 !important; padding-top: 0; }
