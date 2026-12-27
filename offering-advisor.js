@@ -8,7 +8,7 @@
 // than the choice. When the choice is clear it offers words (offer_words); nothing counts until the student saves them.
 
 import { allChoices, aboutMe, addWords, getStep, keptPage, stagesOf, stepOfChat, wordsOf } from './offering.js';
-import { cellsOf, hasTable } from './public/offering-table.js';
+import { cellsOf, hasTable, tableNotesId } from './public/offering-table.js';
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const MAX_TALK = 24_000;
@@ -83,6 +83,7 @@ function tableBrief(step, answers) {
   const cells = cellsOf(step, answers);
   return [`The page also has a small table, “${title}”, that belongs to their choice and is saved with it. Help them fill it in, a few words in each field, in their own words. So far:`,
     ...columns.map((c, k) => `${c}: ${rows.map((r, i) => `${r}: ${cells[i][k] || '(empty)'}`).join('; ')}`),
+    ...(step.table.notes && answers?.[tableNotesId(step.n)] ? [`Under the table they keep free notes, which stay with them and don't go into the choice: ${answers[tableNotesId(step.n)]}`] : []),
     'When you call offer_words, put the table under the words, for every field the talk has made clear. The page puts each line into its field. Write it exactly in this form, with an empty line before each column:',
     `(their words)\n\n${columns.map((c) => `${c}\n${rows.map((r) => `${r}: …`).join('\n')}`).join('\n\n')}`].join('\n');
 }

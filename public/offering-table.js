@@ -1,5 +1,5 @@
 // A step of the Destiny Quest may have a small table to fill in (the step's `table`, from the cloud: { title, help, columns,
-// rows }). Its fields are kept with the student's other answers. When the choice is saved, what stands in them goes into
+// rows, notes? }). `notes` is the name of one free field under it, which stays with the student and never goes into the choice. Its fields are kept with the student's other answers. When the choice is saved, what stands in them goes into
 // the choice's own text, under the words, so that the later steps, the Advisor and every earlier version have it; and it
 // is taken out again for the box. Used by the page (offering.js here), and by this computer's side of it (../offering.js).
 //
@@ -12,6 +12,7 @@
 const list = (value) => (Array.isArray(value) ? value : []);
 const oneLine = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 export const cellId = (n, row, column) => `table-${n}-${row}-${column}`;
+export const tableNotesId = (n) => `table-${n}-notes`;
 export const hasTable = (step) => list(step?.table?.columns).length > 0 && list(step?.table?.rows).length > 0;
 export const cellsOf = (step, answers) => (hasTable(step) ? step.table.rows.map((_, r) => step.table.columns.map((__, c) => oneLine(answers?.[cellId(step.n, r, c)]))) : []);
 

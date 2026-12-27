@@ -16,7 +16,7 @@ import markdownit from '/vendor/markdown-it/index.mjs';
 import { menuDrawing, request } from './ui.js';
 import { app, screen, navigate, onLeave, refreshOfferingCount } from './shell.js';
 import { attach, coverPoster, thumbSrc } from './quest-new.js';
-import { cellId, cellsOf, hasTable, splitTable, withTable } from './offering-table.js';
+import { cellId, cellsOf, hasTable, splitTable, tableNotesId, withTable } from './offering-table.js';
 
 const HOME = '/destiny-quest';
 const SAVE_MS = 600;
@@ -341,7 +341,8 @@ function tableView(s) {
     const words = e(P.me.answers[id]);
     return `<span class="of-cell" data-column="${e(t.columns[c])}" data-words="${words}"><textarea id="of-${id}" data-cell="${id}" rows="1" maxlength="300" aria-label="${e(t.columns[c])}: ${e(t.rows[r])}">${words}</textarea></span>`;
   };
-  return `<section class="of-box"><h3 class="of-hd">${e(t.title)}</h3>${t.help ? `<p>${e(t.help)}</p>` : ''}${grid(t, field)}</section>`;
+  const free = t.notes ? `<label class="of-label" for="of-table-notes">${e(t.notes)}</label><textarea id="of-table-notes" rows="4" maxlength="4000" data-about="${tableNotesId(s.n)}">${e(P.me.answers[tableNotesId(s.n)])}</textarea>` : '';
+  return `<section class="of-box"><h3 class="of-hd">${e(t.title)}</h3>${t.help ? `<p>${e(t.help)}</p>` : ''}${grid(t, field)}${free}</section>`;
 }
 // The table as text: only the rows that have something in them.
 function gridOf(s, answers) {

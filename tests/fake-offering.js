@@ -35,7 +35,7 @@ export const madeUpSteps = [
   { n: 3, name: 'Who it’s for', touches: [4, 5], ask: 'Who is it for?', teach: ['Think of one person.', 'Say what their days are like.'], pick: ['Neighbours', 'Parents'], saved: 'That’s your person.', opening: 'Who comes to mind?', guide: { aim: 'One person.' } },
   { n: 4, name: 'How we do it', touches: [5], ask: 'How will you do it together?', pick: ['One to one', 'In a circle', 'By letter'], pick_two: true, pick_notes: { 'One to one': 'a walk, a call', 'By letter': 'paper, a stamp', 'In a circle': 'four chairs, a pot of tea' }, teach: ['One to one, or a few at a time.'], opening: 'How do you like to be with people?', guide: {} },
   { n: 5, name: 'Its name', touches: [], ask: 'What is it called?', teach: ['A name people can say.'], no_charts: true,
-    table: { title: 'Then and later', help: 'A few words are enough.', columns: ['Then', 'Later'], rows: ['Said', 'Sung'] }, opening: 'What do you call it now?', guide: {} },
+    table: { title: 'Then and later', help: 'A few words are enough.', columns: ['Then', 'Later'], rows: ['Said', 'Sung'], notes: 'Notes' }, opening: 'What do you call it now?', guide: {} },
   { n: 6, name: 'The first version', touches: [7], ask: 'What is in the first version?', teach: ['Less than you think.'], bring: { step: 5, row: 1, column: 1, title: 'From before', words: 'This is what you wrote:' }, opening: 'What must be in it?', guide: {} },
   { n: 7, name: 'Try it with someone', touches: [], ask: 'Who will try it first?', teach: ['Someone kind.'], opening: 'Who would say yes?', guide: {} },
   { n: 8, name: 'The first invitation', touches: [], ask: 'What will you say?', teach: ['One line, then a question.'], opening: 'How would you say it to a friend?', guide: {} },

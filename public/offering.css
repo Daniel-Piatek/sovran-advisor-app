@@ -157,6 +157,7 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-root .of-box > .of-line:first-child .of-lk { padding: 0; color: inherit; text-decoration-color: currentColor; }
 .of-root .of-label { display: block; margin: 14px 0 5px; font: var(--weight-bold) var(--text-sm)/var(--line-height-short) var(--font-ui); }
 .of-root .of-about .of-hd + .of-label { margin-top: 0; }
+.of-root .of-table + .of-label { margin-top: 20px; font-size: var(--text-base); }
 .of-older { margin-bottom: 18px; }
 .of-root .of-older .of-hint { margin: 0 0 10px; }
 .of-hint { margin: -2px 0 6px; color: var(--color-text-muted); font: var(--text-sm)/var(--line-height-short) var(--font-body); }
