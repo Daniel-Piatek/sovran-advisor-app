@@ -230,6 +230,10 @@ test('the new Quest: this week\'s lessons, ticks for the day, Done goes to the c
     await expect(page.locator('.qn-title')).toHaveText('Meeting the Tyrant');
     await expect(page.locator('.qn-sample')).toHaveCount(0);
     await expect(page.locator('.qn-film b')).toHaveText(['Welcome to Week 2', 'Meeting the Tyrant']);
+    // The student's own Watched tick (27 Dec 2026): ticked on this phone, without opening the lesson.
+    await page.getByRole('button', { name: 'Welcome to Week 2: not watched yet' }).click();
+    await expect(page.getByRole('button', { name: 'Welcome to Week 2: watched' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.qn-title')).toHaveText('Meeting the Tyrant');
 
     // Every day: tick the first time on the first day, then take it back.
     await page.getByRole('tab', { name: /Every day/ }).click();

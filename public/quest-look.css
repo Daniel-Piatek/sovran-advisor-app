@@ -344,3 +344,18 @@
 }
 @media (max-width: 600px) { #app .qx-board .qd-tabs { margin: 14px 10px 10px; } }
 .board-help .help-button { position: static; margin: 0; vertical-align: middle; }
+
+/* The student's own Watched tick on each lesson (D, 27 Dec 2026): a ring at the bottom right of the lesson's card, and
+   beside the film on a lesson's page with the word Watched. Ticked, it fills with the Quest's violet. */
+.qd-film-box { position: relative; min-width: 0; max-width: 27rem; }
+.qd-film-box .qd-film { height: 100%; }
+.qd-film-box .qd-film-words { padding-right: 56px; }
+.qd-watch { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; color: var(--x-ink-2); font: 600 14px/1.36 var(--font-ui); cursor: pointer; }
+.qd-film-box > .qd-watch { position: absolute; right: 15px; bottom: 15px; }
+.qd-watch .qd-ring { pointer-events: none; }
+.qd-watch[aria-pressed="true"] { color: var(--x-quest); }
+.qd-watch[aria-pressed="true"] .qd-ring { background: var(--x-quest); border-color: var(--x-quest); color: #fbfbfb; }
+.qd-watch:hover .qd-ring { border-color: var(--x-quest); }
+.qd-watch:focus-visible { outline: 2px solid var(--x-quest); outline-offset: 3px; border-radius: 16px; }
+.qd-watch-line { display: flex; }
+[data-theme="dark"] .qd-watch[aria-pressed="true"] .qd-ring { color: #1f1d1d; }

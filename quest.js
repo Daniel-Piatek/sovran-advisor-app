@@ -130,7 +130,8 @@ function standing(done, work) {
 // ---- The new Quest on the computer (2026-11-28, the owner's design: Lessons, Every day, This week, Group Calls) ----
 // What this student did is kept on this computer, in settings, like the phone keeps its own:
 //   quest.ticks   { weekKey: { day: { practiceId: count } } }      the rings on Every day (shared with the phone: syncTicks)
-//   quest.films   { filmId: { at, max, done }, last: { week, film } }  where each lesson was left, and which was last
+//   quest.films   { filmId: { at, max, done, mine }, last: { week, film } }  where each lesson was left, which was last,
+//                 and the student's own Watched tick (mine)
 //   quest.tmarks  { key: [{ id, quote, prefix, suffix, comment, at, updated_at }] }  highlights on a transcript (shared
 //                 with the phone: changeTranscriptMark, takePhoneTmark, questShelf)
 const readKept = (db, key, fallback) => {
@@ -222,12 +223,16 @@ export function setTick(db, { week, day, practice, count, stop } = {}) {
   return { week, day, practice, count: n };
 }
 // Where a lesson was left: the furthest point, and watched once nearly all of it was seen. → the film's state
-export function setFilm(db, id, { at, max, done, week } = {}) {
+// mine: the student's own tick, "I've watched it" (D, 27 Dec 2026: "so that they know for their own purposes"). true or
+// false once they have ticked or unticked it; until then the tick follows done. It stays on this computer: never sent to
+// the cloud, so it changes nothing on Daniel's summary, which goes by done alone.
+export function setFilm(db, id, { at, max, done, week, mine } = {}) {
   if (!ID_RE.test(String(id))) throw fail(400, 'Which lesson?');
   const films = readKept(db, 'quest.films', {});
   const was = films[id] ?? { at: 0, max: 0, done: false };
   const num = (x, d) => (Number.isFinite(Number(x)) && Number(x) >= 0 ? Math.min(Number(x), 36000) : d);
   const next = { at: num(at, was.at), max: Math.max(was.max, num(max, 0), num(at, 0)), done: Boolean(was.done || done) };
+  if (typeof mine === 'boolean') next.mine = mine; else if (typeof was.mine === 'boolean') next.mine = was.mine;
   writeKept(db, 'quest.films', { ...films, [id]: next, ...(KEY_RE.test(String(week)) ? { last: { week, film: id } } : {}) });
   if (next.done && !was.done) waitMark(db, week, 'film', id, true); // watched to the end: Daniel sees it on his summary
   return next;

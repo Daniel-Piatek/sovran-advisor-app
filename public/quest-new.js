@@ -169,6 +169,24 @@ const current = () => weeks.at(-1);
 const weekOf = (n) => weeks.find((w) => w.number === n) ?? current();
 const callOf = () => [...weeks].reverse().find((w) => w.call)?.call ?? null;
 const filmState = (f) => kept.films[f.id] ?? { at: 0, max: 0, done: false };
+// The student's own Watched tick (D, 27 Dec 2026: "so that they know for their own purposes"): theirs to tick and untick.
+// Until they touch it, it follows the film: ticked once it was watched to the end.
+const seenByMe = (f) => { const s = filmState(f); return typeof s.mine === 'boolean' ? s.mine : s.done; };
+function watchRing(w, f, redraw, { words = false } = {}) {
+  const on = seenByMe(f);
+  const ring = el('span', { class: 'qd-ring', 'aria-hidden': 'true' }, on ? '✓' : '');
+  return el('button', { type: 'button', class: `qd-watch${words ? ' qd-watch-words' : ''}`, 'aria-pressed': String(on),
+    'aria-label': `${f.title}: ${on ? 'watched' : 'not watched yet'}`, title: on ? 'Watched. Click to take the tick away.' : 'Tick it once you’ve watched it.',
+    onclick: (e) => { e.preventDefault(); e.stopPropagation(); markWatched(w, f, !on).then(redraw); } },
+  ring, words ? el('span', {}, 'Watched') : null);
+}
+async function markWatched(w, f, on) {
+  const was = filmState(f);
+  kept.films = { ...kept.films, [f.id]: { ...was, mine: on } };
+  if (sample) return;
+  try { await request('PUT', `/api/quest/films/${encodeURIComponent(f.id)}`, { at: was.at, max: was.max, mine: on }); }
+  catch { kept.films = { ...kept.films, [f.id]: was }; }
+}
 const weekDays = (w) => [0, 1, 2, 3, 4].map((n) => addDays(w.call_on || today(), n));
 const ticksOn = (w, day, p) => kept.ticks[keyOf(w)]?.[day]?.[p.id] ?? 0;
 function counts(w) {
@@ -178,7 +196,7 @@ function counts(w) {
   const boxes = days.length * practices.reduce((n, p) => n + p.per_day, 0);
   const ticked = days.reduce((n, d) => n + practices.reduce((m, p) => m + Math.min(p.per_day, ticksOn(w, d, p)), 0), 0);
   const hw = w.homework ?? [];
-  return { lessons: [films.filter((f) => filmState(f).done).length, films.length], daily: [ticked, boxes], homework: [hw.filter((h) => h.done).length, hw.length] };
+  return { lessons: [films.filter(seenByMe).length, films.length], daily: [ticked, boxes], homework: [hw.filter((h) => h.done).length, hw.length] };
 }
 const allDone = (c) => c.lessons[0] + c.daily[0] + c.homework[0];
 const allOf = (c) => c.lessons[1] + c.daily[1] + c.homework[1];
@@ -348,14 +366,16 @@ function lessonsTab(w) {
         el('b', {}, 'Continue where you left off')),
       rule());
   }
-  out.push(part(`THE LESSONS FOR ${WEEK(w)}`, 'Watch them in order.'));
+  out.push(part(`THE LESSONS FOR ${WEEK(w)}`, 'Watch them in order. Tick each one you’ve watched.'));
   out.push(el('div', { class: 'qd-films' }, ...list.map((f, i) => {
     const s = filmState(f);
     const chapters = (f.chapters ?? []).length > 1 ? ` · ${f.chapters.length} chapters` : '';
-    return el('a', { class: 'qd-film', href: `/quest/week-${w.number}/lesson/${encodeURIComponent(f.id)}` },
-      el('span', { class: 'qd-thumb', style: thumbStyle(f) }, el('span', { class: 'qd-thumb-n' }, String(i + 1)), el('span', { class: 'qd-thumb-play', 'aria-hidden': 'true' }, '▶')),
-      el('span', { class: 'qd-film-words' }, el('b', {}, f.title), el('small', {}, `${minutes(f.duration)}${chapters}`),
-        s.done ? el('span', { class: 'qd-ok' }, '✓ Watched') : s.max > 0 ? howFar(f) : null));
+    return el('div', { class: 'qd-film-box' },
+      el('a', { class: 'qd-film', href: `/quest/week-${w.number}/lesson/${encodeURIComponent(f.id)}` },
+        el('span', { class: 'qd-thumb', style: thumbStyle(f) }, el('span', { class: 'qd-thumb-n' }, String(i + 1)), el('span', { class: 'qd-thumb-play', 'aria-hidden': 'true' }, '▶')),
+        el('span', { class: 'qd-film-words' }, el('b', {}, f.title), el('small', {}, `${minutes(f.duration)}${chapters}`),
+          !seenByMe(f) && !s.done && s.max > 0 ? howFar(f) : null)),
+      watchRing(w, f, () => drawWeek(w, 'lessons')));
   })));
   return out;
 }
@@ -495,9 +515,12 @@ function drawLesson(w, id) {
   const box = f.sample ? el('div', { class: 'qd-video qd-video-sample' }, el('span', { 'aria-hidden': 'true' }, '▶'), el('small', {}, 'Your films play here')) : video;
   if (!f.sample && f.playback_id) {
     const resume = new URLSearchParams(location.search).get('resume') === '1';
-    player = attach(video, f, { start: resume ? s.at : 0, progress: (at, duration) => { keepFilm(w, f, at, duration); drawChapters(at); } });
+    player = attach(video, f, { start: resume ? s.at : 0, progress: (at, duration) => { const was = seenByMe(f); keepFilm(w, f, at, duration); drawChapters(at); if (seenByMe(f) !== was) drawWatch(); } });
   }
   const nextFilm = list[n];
+  const watchSlot = el('div', { class: 'qd-watch-line' });
+  const drawWatch = () => watchSlot.replaceChildren(watchRing(w, f, drawWatch, { words: true }));
+  drawWatch();
   drawChapters(-1);
   screen.replaceChildren(
     preview(),
@@ -505,6 +528,7 @@ function drawLesson(w, id) {
     livePill() ?? '',
     el('div', { class: 'qd-panel qd-light qd-lesson' },
       el('div', { class: 'qd-lesson-film' }, box,
+        watchSlot,
         s.at > 5 && !s.done ? el('button', { type: 'button', class: 'qd-resume', onclick: () => seek(s.at) }, el('i', { 'aria-hidden': 'true' }, '▶'), ` Carry on from ${clock(s.at)}`) : null,
         nextFilm ? el('a', { class: 'qd-btn-light', href: `/quest/week-${w.number}/lesson/${encodeURIComponent(nextFilm.id)}` }, `Next lesson: ${nextFilm.title} ›`)
           : el('a', { class: 'qd-btn-light', href: `/quest/week-${w.number}/daily` }, 'On to Every day ›'),
@@ -517,7 +541,7 @@ function drawLesson(w, id) {
 }
 async function keepFilm(w, f, at, duration) {
   const st = filmState(f);
-  const next = { at, max: Math.max(st.max, at), done: st.done || (duration > 0 && at >= duration - 15) };
+  const next = { ...st, at, max: Math.max(st.max, at), done: st.done || (duration > 0 && at >= duration - 15) };
   kept.films = { ...kept.films, [f.id]: next, last: { week: keyOf(w), film: f.id } };
   if (!sample) request('PUT', `/api/quest/films/${encodeURIComponent(f.id)}`, { ...next, week: keyOf(w) }).catch(() => { /* kept again at the next moment */ });
 }

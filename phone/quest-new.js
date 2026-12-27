@@ -36,7 +36,7 @@ import { withPending, stillPending } from './reports.js';
 const $ = (id) => document.getElementById(id);
 const WEEKS = 'sovran.phone.quest-weeks';
 const PENDING = 'sovran.phone.quest-pending';
-const FILMS = 'sovran.phone.qn-films';   // { filmId: { at, max, done } } and last: { week, film }
+const FILMS = 'sovran.phone.qn-films';   // { filmId: { at, max, done, mine } } and last: { week, film }; mine: the student's own tick
 const TICKS = 'sovran.phone.qn-ticks';   // { weekKey: { day: { practiceId: count } } }, shared with the computer (cloud/quest-ticks.sql)
 const TICK_WAIT = 'sovran.phone.qn-tick-wait'; // [{ week, day, practice, count, stop }]: rings not yet in the cloud, oldest first,
                                                // and [{ action: 'quest_mark', week, kind, item, done }]: a lesson watched, a homework Done
@@ -295,7 +295,29 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
 
   // ---- Progress ----
   const filmState = (f) => films[f.id] ?? { at: 0, max: 0, done: false };
-  const watched = (f) => filmState(f).done;
+  const watched = (f) => seenByMe(f); // the counts follow the student's own tick
+  // The student's own Watched tick (D, 27 Dec 2026: "so that they know for their own purposes"): theirs to tick and untick,
+  // kept on this phone only and never sent (Daniel's summary goes by done). Until it is touched it follows the film.
+  const seenByMe = (f) => { const st = filmState(f); return typeof st.mine === 'boolean' ? st.mine : st.done; };
+  function watchRing(f, { words = false } = {}) {
+    const button = el('button', { type: 'button', class: `qn-watch${words ? ' qn-watch-words' : ''}` });
+    const paint = () => {
+      const on = seenByMe(f);
+      button.setAttribute('aria-pressed', String(on));
+      button.setAttribute('aria-label', `${f.title}: ${on ? 'watched' : 'not watched yet'}`);
+      button.replaceChildren(el('span', { class: 'qn-ring', 'aria-hidden': 'true' }, on ? '✓' : ''), words ? el('span', {}, 'Watched') : '');
+    };
+    button.addEventListener('click', (e) => {
+      e.stopPropagation();
+      films[f.id] = { ...filmState(f), mine: !seenByMe(f) };
+      if (!sample) write(FILMS, films);
+      if (where.s === 'week') { const y = scrollY; render(); scrollTo(0, y); return; } // the week's counts follow the tick
+      paint();
+    });
+    button.paint = paint;
+    paint();
+    return button;
+  }
   // Monday to Friday, and the weekend days the student is reminded on (Training Reminders), which have STOP Training only.
   const weekDays = (w) => [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(w.call_on || localDay(new Date()), n))
     .filter((d, n) => n < 5 || ([0, 6].includes(dateOf(d).getDay()) && remind.remind && remind.days.includes(dateOf(d).getDay()) && stopOf(w)));
@@ -425,17 +447,19 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
           el('span', { class: 'qn-pl', 'aria-hidden': 'true' }, '▶'),
           el('span', {}, el('b', {}, 'Continue where you left off'), el('small', {}, `Lesson ${n}${ch ? ` · Chapter ${ch.n}` : ''} · at ${clock(ls.at)}`))));
     }
-    out.push(part(`THE LESSONS FOR ${WEEK(w)}`, 'Watch them in order. Long films are in chapters.'));
+    out.push(part(`THE LESSONS FOR ${WEEK(w)}`, 'Watch them in order. Tick each one you’ve watched.'));
     list.forEach((f, i) => {
       const s = filmState(f);
       const chapters = (f.chapters ?? []).length > 1 ? ` · ${f.chapters.length} chapters` : '';
       const thumb = thumbSrc(f);
       const pic = el('span', { class: 'qn-thumb', style: thumb ? { backgroundImage: `url("${thumb}")` } : null }, el('span', { class: 'qn-thumb-n' }, String(i + 1)), el('span', { 'aria-hidden': 'true' }, '▶'));
       coverOf(f, access).then((url) => { if (url) pic.style.backgroundImage = `url("${url}")`; });
-      out.push(el('button', { type: 'button', class: 'qn-film', onclick: () => go({ s: 'lesson', week: w.number, film: f.id }) },
-        pic,
-        el('span', { class: 'qn-film-words' }, el('b', {}, f.title), el('small', {}, `${minutes(f.duration)}${chapters}`),
-          s.done ? el('span', { class: 'qn-ok' }, '✓ Watched') : s.max > 0 ? el('span', { class: 'qn-mini' }, el('i', { style: { width: `${Math.min(100, Math.round((s.max / (f.duration || 1)) * 100))}%` } })) : null)));
+      out.push(el('div', { class: 'qn-film-row' },
+        el('button', { type: 'button', class: 'qn-film', onclick: () => go({ s: 'lesson', week: w.number, film: f.id }) },
+          pic,
+          el('span', { class: 'qn-film-words' }, el('b', {}, f.title), el('small', {}, `${minutes(f.duration)}${chapters}`),
+            !seenByMe(f) && !s.done && s.max > 0 ? el('span', { class: 'qn-mini' }, el('i', { style: { width: `${Math.min(100, Math.round((s.max / (f.duration || 1)) * 100))}%` } })) : null)),
+        watchRing(f)));
     });
     return out;
   }
@@ -647,7 +671,8 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
         start: where.resume ? s.at : 0,
         progress: (at, duration) => {
           const st = filmState(f);
-          films[f.id] = { at, max: Math.max(st.max, at), done: st.done || (duration > 0 && at >= duration - 15) };
+          films[f.id] = { ...st, at, max: Math.max(st.max, at), done: st.done || (duration > 0 && at >= duration - 15) };
+          if (seenByMe(f) !== (typeof st.mine === 'boolean' ? st.mine : st.done)) tickBox.paint();
           if (films[f.id].done && !st.done) { waitTick({ action: 'quest_mark', week: keyOf(w), kind: 'film', item: f.id, done: true }); sendTicks(); }
           films.last = { week: keyOf(w), film: f.id };
           write(FILMS, films);
@@ -655,11 +680,12 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
         },
       });
     }
+    const tickBox = watchRing(f, { words: true });
     const resume = s.at > 5 && !s.done ? el('button', { type: 'button', class: 'qn-resume', onclick: () => seek(s.at) }, el('i', { 'aria-hidden': 'true' }, '▶'), `Carry on from ${clock(s.at)}`) : null;
     drawChapters(-1);
     // Under the film (2026-12-04, the owner's wish): the chapters and the transcript, each a fold that starts shut. With the
     // transcript open the film stays pinned at the top of the screen and the words follow it (qn-lesson-reading).
-    const panel = el('div', { class: 'qn-panel qn-flat qn-lesson' }, box, resume,
+    const panel = el('div', { class: 'qn-panel qn-flat qn-lesson' }, box, el('div', { class: 'qn-watch-line' }, resume ?? el('span'), tickBox),
       (f.chapters ?? []).length > 1 ? fold('THE CHAPTERS OF THIS LESSON', 'Tap one to jump to it. ✓ means watched.', chapters) : null,
       hasWords(w, f) ? transcriptFold(w, false, { film: f, seek, video: f.sample ? null : video, box }, (on) => panel.classList.toggle('qn-lesson-reading', on)) : null);
     return [
