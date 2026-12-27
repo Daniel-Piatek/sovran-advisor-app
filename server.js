@@ -114,7 +114,7 @@ import { listDocs, readDoc } from './docs.js';
 import { listReports, readReport, reportFile, useReports, reportsOn } from './reports.js';
 import * as group from './group-feed.js';
 import { useQuest, questBegun, questOn, questPage, questNews, markSeen, startWork, setDone, setTick, setFilm, setTranscriptMarks, changeTranscriptMark, readTranscript, readLesson, cloudWeeks } from './quest.js';
-import { askOnce, stepChats, useOffering, offeringOn, offeringPage, keptOffering, offeringState, newMessageAlerts, getStep, keptPage, setAbout, setStep, saveChoice, stillFits, writeToDaniel, seenMessages, chartReading, stepChat, stepTalk, useWords as useOfferedWords, sendSoon as sendOffering, shortText, setShortText } from './offering.js';
+import { askOnce, stepChats, useOffering, offeringOn, offeringPage, keptOffering, offeringState, newMessageAlerts, getStep, keptPage, setAbout, setStep, saveChoice, shareChoice, stillFits, writeToDaniel, seenMessages, chartReading, stepChat, stepTalk, useWords as useOfferedWords, sendSoon as sendOffering, shortText, setShortText } from './offering.js';
 import { stepContext } from './offering-advisor.js';
 import { takeAlerts, alertSwitches, setAlertSwitch } from './alerts.js';
 import { tellDaniel, listTells, markTell, tellOn, appVersion, replyOnTell, myTells, unreadTells, seenTell, askClaude } from './tell-daniel.js';
@@ -2007,6 +2007,7 @@ export function startServer({
     //   PUT  /api/offering/me                        { money?, answers? (their words, by the id of a step's start question), sources?, accepted? (the number of a mission: 0 the whole Quest, 1… a stage), told?, opened?, mission? }
     //   PUT  /api/offering/steps/:n                  { notes?, aside?, draft? }: kept as they type
     //   POST /api/offering/steps/:n/choice           { text, aside } or { left_out: true } → { first, marked, finished }
+    //   POST /api/offering/steps/:n/share            { yes }: whether the words of this choice go to Daniel
     //   POST /api/offering/steps/:n/fits             an earlier choice changed and this one still fits
     //   POST /api/offering/steps/:n/reading          { again? }: what their charts say, written by their own AI the first time
     //   GET  /api/offering/steps/:n/talk             the talk with Sovran Advisor and the words it offered
@@ -2025,14 +2026,14 @@ export function startServer({
         const stage = url.pathname.match(/^\/api\/offering\/stages\/(\d+)\/text$/);
         if (stage && req.method === 'POST') { await readJson(req); await shortText(db, stage[1], { ai, dataDir }); return sendJson(res, 200, keptOffering(db)); }
         if (stage && req.method === 'PUT') { setShortText(db, Number(stage[1]), (await readJson(req)).text); return sendJson(res, 200, keptOffering(db)); }
-        const [, n, part] = url.pathname.match(/^\/api\/offering\/steps\/(\d+)(?:\/(choice|fits|reading|talk|ask|stop|words|message|seen))?$/) ?? [];
+        const [, n, part] = url.pathname.match(/^\/api\/offering\/steps\/(\d+)(?:\/(choice|share|fits|reading|talk|ask|stop|words|message|seen))?$/) ?? [];
         if (n && !part && req.method === 'PUT') return sendJson(res, 200, setStep(db, n, await readJson(req)));
         if (part === 'talk' && read) return sendJson(res, 200, stepTalk(db, n));
         if (n && part && part !== 'talk' && req.method === 'POST') {
           const input = await readJson(req);
-          const changed = { choice: () => saveChoice(db, n, input), fits: () => stillFits(db, n), reading: () => chartReading(db, n, { ai, dataDir, again: input.again === true }),
+          const changed = { choice: () => saveChoice(db, n, input), share: () => shareChoice(db, n, input.yes === true), fits: () => stillFits(db, n), reading: () => chartReading(db, n, { ai, dataDir, again: input.again === true }),
             words: () => useOfferedWords(db, n, input.id), message: () => writeToDaniel(db, n, input), seen: () => seenMessages(db, n) }[part];
-          if (changed) { const result = await changed(); if (part === 'choice' || part === 'message') await sendOffering(db); return sendJson(res, part === 'message' ? 201 : 200, { ...(part === 'choice' ? result : {}), page: keptOffering(db) }); }
+          if (changed) { const result = await changed(); if (['choice', 'share', 'message'].includes(part)) await sendOffering(db); return sendJson(res, part === 'message' ? 201 : 200, { ...(part === 'choice' ? result : {}), page: keptOffering(db) }); }
           if (part === 'stop') return sendJson(res, 200, { stopped: stopAnswer(getStep(db, n).conversation_id) });
           const problem = checkMessageInput({ text: input?.text });
           if (problem) return sendJson(res, 400, { error: problem });

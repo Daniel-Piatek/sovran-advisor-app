@@ -96,7 +96,11 @@ test('saving a choice: kept with its history, sent to Daniel, and later choices 
   o.saveChoice(db, 1, { text: '500 a month' });
   assert.equal(o.getStep(db, 4).look, null, 'changed back: nothing left to look at');
   assert.equal(await o.send(db), true);
+  assert.equal(state.saved.filter((s) => s.step === 1).at(-1).text, null, 'decided, but not sent yet');
+  o.shareChoice(db, 1, true);
+  await o.send(db);
   assert.equal(state.saved.filter((s) => s.step === 1).at(-1).text, '500 a month');
+  assert.doesNotMatch(JSON.stringify(state.saved), /My neighbour|One to one/, 'only what the student said yes to');
   assert.equal(state.saved.find((s) => s.step === 2).left_out, true);
   assert.doesNotMatch(JSON.stringify(state), /More later/, 'what was set aside stays here');
 });
@@ -126,6 +130,7 @@ test('offline, a choice waits and goes up later; only the newest of a step', asy
   net.down = true;
   o.saveChoice(db, 1, { text: 'first' });
   o.saveChoice(db, 1, { text: 'second' });
+  o.shareChoice(db, 1, true);
   await o.send(db);
   assert.equal(o.stillWaiting(db), 1);
   net.down = false;
@@ -138,6 +143,7 @@ test('switched off by Daniel, only that a step is decided goes; switched on agai
   const { db, state } = setup({ off: [ME] });
   assert.equal((await o.offeringPage(db)).send, false);
   o.saveChoice(db, 1, { text: 'Mine alone' });
+  o.shareChoice(db, 1, true);
   await o.send(db);
   assert.equal(state.saved.at(-1).text, null);
   assert.doesNotMatch(JSON.stringify(state.saved), /Mine alone/);
@@ -145,6 +151,25 @@ test('switched off by Daniel, only that a step is decided goes; switched on agai
   await o.offeringPage(db);
   await o.send(db);
   assert.equal(state.saved.at(-1).text, 'Mine alone');
+});
+
+test('the words of a choice go only after a yes about that very choice', async () => {
+  const { db, state } = setup();
+  await o.offeringPage(db);
+  assert.throws(() => o.shareChoice(db, 1, true), /Make your choice first/);
+  o.saveChoice(db, 1, { text: 'one' });
+  o.shareChoice(db, 1, false);
+  await o.send(db);
+  await o.offeringPage(db); // the cloud says it has no words for step 1: they still don't go
+  await o.send(db);
+  assert.ok(state.saved.length && state.saved.every((s) => s.text === null));
+  o.shareChoice(db, 1, true);
+  await o.send(db);
+  assert.equal(state.saved.at(-1).text, 'one');
+  await new Promise((done) => { setTimeout(done, 5); });
+  o.saveChoice(db, 1, { text: 'two' });
+  await o.send(db);
+  assert.equal(state.saved.at(-1).text, null, 'new words, a new question');
 });
 
 test('the chart reading: the Library’s parts, written once by the student’s own AI, checked, kept and sent', async () => {
