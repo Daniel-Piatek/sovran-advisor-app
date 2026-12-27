@@ -11,6 +11,9 @@ import { randomUUID } from 'node:crypto';
 import { accessToken } from './google.js';
 import { insertTask } from './tasks.js';
 import { moduleOn } from './modules.js';
+import { wordsOf } from './mail-words.js';
+import { expandGroups } from './mail-groups.js';
+import { addressesOf, fromFor, yourAddresses } from './mail-from.js';
 import { pixelBase, pixelPath, newToken, rememberPeople, defaultFor } from './mail-confirm.js';
 
 const now = () => new Date().toISOString();
@@ -19,20 +22,25 @@ const apiBase = (env = process.env) => String(env.GMAIL_API_URL || 'https://gmai
 const list = (text) => { try { const v = JSON.parse(text); return Array.isArray(v) ? v : []; } catch { return []; } };
 const ADDRESS = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 export const UNDO_SECONDS = 10;
+export const MOST_PEOPLE = 100;
 
 // ---- The message itself ----
 
 const encodeWord = (text) => (/^[\x20-\x7e]*$/.test(text) ? text : `=?UTF-8?B?${Buffer.from(text, 'utf8').toString('base64')}?=`);
+const nameAndAddress = ({ name, email }) => (name ? `${/^[\x20-\x7e]*$/.test(name) ? `"${name.replace(/(["\\])/g, '\\$1')}"` : encodeWord(name)} <${email}>` : email);
 const wrap = (b64) => b64.replace(/(.{76})/g, '$1\r\n');
 
+const foldAddresses = (all) => all.join(all.length > 3 ? ',\r\n ' : ', '); // many go one to a line: a header line has its limit
 const escapeHtml = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const part = (type, text) => [`Content-Type: ${type}; charset=UTF-8`, 'Content-Transfer-Encoding: base64', '', wrap(Buffer.from(text, 'utf8').toString('base64'))];
 
-// pixelUrl: a read confirmation (Mail 9): the mail then has an html version holding the one-pixel picture, beside its text.
-export function buildRaw({ from, to, cc = [], subject, body, inReplyTo = '', references = [], date = new Date(), pixelUrl = '', ics = '' }) {
+// html: the words with their look (mail-words.js); the mail then has both versions, and every mail program shows the one it can.
+// bcc: Gmail sends to these too and takes the line out, so nobody sees it.
+// pixelUrl: a read confirmation (Mail 9): the html version then holds the one-pixel picture.
+export function buildRaw({ from, to, cc = [], bcc = [], subject, body, html: formatted = '', inReplyTo = '', references = [], date = new Date(), pixelUrl = '', ics = '' }) {
   const text = body.replace(/\r?\n/g, '\r\n');
   const head = [
-    `From: ${from}`, `To: ${to.join(', ')}`, ...(cc.length ? [`Cc: ${cc.join(', ')}`] : []),
+    `From: ${from}`, `To: ${foldAddresses(to)}`, ...(cc.length ? [`Cc: ${foldAddresses(cc)}`] : []), ...(bcc.length ? [`Bcc: ${foldAddresses(bcc)}`] : []),
     `Subject: ${encodeWord(subject.replace(/[\r\n]+/g, ' '))}`, `Date: ${date.toUTCString().replace('GMT', '+0000')}`,
     ...(inReplyTo ? [`In-Reply-To: <${inReplyTo}>`] : []), ...(references.length ? [`References: ${references.map((r) => `<${r}>`).join(' ')}`] : []),
     'MIME-Version: 1.0',
@@ -42,14 +50,14 @@ export function buildRaw({ from, to, cc = [], subject, body, inReplyTo = '', ref
     return [...head, `Content-Type: multipart/alternative; boundary="${boundary}"`, '', `--${boundary}`, ...part('text/plain', text), `--${boundary}`,
       ...part('text/calendar; method=REPLY', ics.replace(/\r?\n/g, '\r\n')), `--${boundary}--`].join('\r\n');
   }
-  if (!pixelUrl) return [...head, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap(Buffer.from(text, 'utf8').toString('base64'))].join('\r\n');
-  const boundary = `=_${Buffer.from(pixelUrl).toString('base64url').slice(-16)}`;
-  const html = `<div style="white-space:pre-wrap">${escapeHtml(body)}</div><img src="${pixelUrl}" width="1" height="1" alt="" style="display:none">`;
+  if (!pixelUrl && !formatted) return [...head, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap(Buffer.from(text, 'utf8').toString('base64'))].join('\r\n');
+  const boundary = `=_${randomUUID().replaceAll('-', '')}`;
+  const html = `${formatted || `<div style="white-space:pre-wrap">${escapeHtml(body)}</div>`}${pixelUrl ? `<img src="${pixelUrl}" width="1" height="1" alt="" style="display:none">` : ''}`;
   return [...head, `Content-Type: multipart/alternative; boundary="${boundary}"`, '', `--${boundary}`, ...part('text/plain', text), `--${boundary}`, ...part('text/html', html), `--${boundary}--`].join('\r\n');
 }
 
 const rowOf = (r) => ({
-  id: r.id, account_id: r.account_id, thread_id: r.thread_id, to: list(r.to_addrs), cc: list(r.cc_addrs), subject: r.subject, body: r.body_text,
+  id: r.id, account_id: r.account_id, from: r.from_addr, thread_id: r.thread_id, to: list(r.to_addrs), cc: list(r.cc_addrs), bcc: list(r.bcc_addrs), subject: r.subject, body: r.body_text, body_md: r.body_md,
   confirm: Boolean(r.pixel_token), send_at: r.send_at, state: r.state, sent_at: r.sent_at, remind_days: r.remind_days, remind_at: r.remind_at, reminded: r.reminded === 1, problem: r.problem,
 });
 
@@ -62,15 +70,28 @@ export function canSend(db, mailAccountId) {
 // ---- Your side: write, undo ----
 
 // when: 'now' (ten seconds from now, to undo), 'tomorrow' (08:00 tomorrow, this computer's time), or a time (ISO). seconds: the wait for 'now'.
-export function composeSend(db, { accountId, threadId = null, to, cc = [], subject, body, when = 'now', remindDays = 0, seconds = UNDO_SECONDS, at = new Date(), confirm = false, ics = '' }) {
+// bodyMd: the words as the editor keeps them, and `quote` the mail being answered: they leave formatted, and `body` is made from them.
+// from: which of the account's addresses it leaves from (mail-from.js finds it when none is given).
+// To, Cc and Bcc can name a group (group:<id>). hide: nobody sees the others: everyone is in Bcc, and the mail is to yourself.
+export function composeSend(db, { accountId, from = '', threadId = null, to, cc = [], bcc = [], hide = false, subject, body, bodyMd = '', quote = '', when = 'now', remindDays = 0, seconds = UNDO_SECONDS, at = new Date(), confirm = false, ics = '' }) {
   const account = db.prepare('SELECT * FROM mail_accounts WHERE id = ? AND deleted_at IS NULL').get(accountId);
   if (!account) throw fail(404, 'No such mail account.');
+  const sender = fromFor(db, accountId, { chosen: from, threadId });
   const clean = (v) => (Array.isArray(v) ? v : String(v ?? '').split(/[,;\s]+/)).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
-  const toL = clean(to);
-  const ccL = clean(cc);
-  if (!toL.length) throw fail(400, 'Who is it to?');
-  if ([...toL, ...ccL].some((a) => !ADDRESS.test(a)) || toL.length + ccL.length > 50) throw fail(400, 'One of the addresses is not one: name@example.com.');
-  const text = String(body ?? '').trim();
+  const seen = new Set(); // everyone once, wherever they stand first
+  const people = (v) => expandGroups(db, clean(v)).filter((a) => !seen.has(a) && seen.add(a));
+  let toL = people(to);
+  let ccL = people(cc);
+  let bccL = people(bcc);
+  const everyone = [...toL, ...ccL, ...bccL];
+  if (!everyone.length) throw fail(400, 'Who is it to?');
+  const wrong = everyone.find((a) => !ADDRESS.test(a));
+  if (wrong) throw fail(400, `“${wrong.slice(0, 80)}” is not an address. One looks like this: name@example.com.`);
+  if (everyone.length > MOST_PEOPLE) throw fail(400, `That is ${everyone.length} people. One mail goes to ${MOST_PEOPLE} at most.`);
+  if (hide) [toL, ccL, bccL] = [[], [], everyone];
+  if (!toL.length) toL = [sender.email]; // everyone is in Bcc: a mail still needs someone in To
+  const words = String(bodyMd ?? '').trim() ? wordsOf(bodyMd, quote) : { text: String(body ?? ''), html: '' };
+  const text = words.text.trim();
   if (!text) throw fail(400, 'Write something first.');
   if (text.length > 200_000) throw fail(400, 'That is too long for one mail.');
   const subj = String(subject ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -83,13 +104,13 @@ export function composeSend(db, { accountId, threadId = null, to, cc = [], subje
   }
   const days = Math.max(0, Math.min(60, Math.trunc(Number(remindDays)) || 0));
   // A read confirmation: only when you switched it on for this mail, and only with an address the other side can reach for the picture.
-  if (confirm && !pixelBase(db)) throw fail(409, 'A read confirmation needs a public address for the picture. Set it under Mail › Import and sync first.', 'no_pixel_base');
+  if (confirm && !pixelBase(db)) throw fail(409, 'A read confirmation needs a public address for the picture. Set it under Settings › Mail › Import and sync first.', 'no_pixel_base');
   const token = confirm ? newToken() : null;
   rememberPeople(db, toL, Boolean(confirm)); // remembered per person
   const id = randomUUID();
   const time = now();
-  db.prepare(`INSERT INTO mail_sends (id, created_at, updated_at, account_id, thread_id, to_addrs, cc_addrs, subject, body_text, send_at, remind_days, pixel_token, ics)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, time, time, accountId, threadId, JSON.stringify(toL), JSON.stringify(ccL), subj, text, sendAt.toISOString(), days, token, String(ics ?? '').slice(0, 20_000));
+  db.prepare(`INSERT INTO mail_sends (id, created_at, updated_at, account_id, from_addr, thread_id, to_addrs, cc_addrs, bcc_addrs, subject, body_text, body_md, body_html, send_at, remind_days, pixel_token, ics)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, time, time, accountId, sender.email, threadId, JSON.stringify(toL), JSON.stringify(ccL), JSON.stringify(bccL), subj, text, words.html ? String(bodyMd) : '', words.html, sendAt.toISOString(), days, token, String(ics ?? '').slice(0, 20_000));
   return rowOf(db.prepare('SELECT * FROM mail_sends WHERE id = ?').get(id));
 }
 
@@ -120,28 +141,28 @@ export function quoteOf(m) {
 export function replyDraft(db, threadId, { messageId = '', all = false } = {}) {
   const thread = db.prepare('SELECT t.*, a.email AS account_email FROM mail_threads t JOIN mail_accounts a ON a.id = t.account_id WHERE t.id = ? AND t.deleted_at IS NULL').get(threadId);
   if (!thread) throw fail(404, 'No such conversation.');
-  const me = String(thread.account_email ?? '').toLowerCase();
+  const me = yourAddresses(db, thread.account_id);
   const pixel_ready = Boolean(pixelBase(db));
   if (messageId) {
     const m = db.prepare('SELECT * FROM mail_messages WHERE id = ? AND thread_id = ? AND deleted_at IS NULL').get(messageId, threadId);
     if (!m) throw fail(404, 'That mail is not in this conversation.');
-    const mine = String(m.from_email).toLowerCase() === me;
+    const mine = me.includes(String(m.from_email).toLowerCase());
     const emails = (v) => list(v).map((a) => String(a.email ?? '').toLowerCase()).filter(Boolean);
     const to = mine ? emails(m.to_addrs).slice(0, all ? 50 : 1) : [String(m.from_email).toLowerCase()];
-    const cc = all ? [...new Set([...(mine ? [] : emails(m.to_addrs)), ...emails(m.cc_addrs)])].filter((a) => a !== me && !to.includes(a)) : [];
+    const cc = all ? [...new Set([...(mine ? [] : emails(m.to_addrs)), ...emails(m.cc_addrs)])].filter((a) => !me.includes(a) && !to.includes(a)) : [];
     const base = (m.subject || thread.subject || '').trim();
     return {
-      account_id: thread.account_id, thread_id: threadId, to, ...(all ? { cc } : {}), subject: /^re:/i.test(base) ? base : `Re: ${base}`, body: quoteOf(m),
+      account_id: thread.account_id, from: fromFor(db, thread.account_id, { threadId, messageId }).email, thread_id: threadId, to, ...(all ? { cc } : {}), subject: /^re:/i.test(base) ? base : `Re: ${base}`, body: quoteOf(m),
       replying_to: { id: m.id, name: m.from_name || m.from_email, email: m.from_email, sent_at: m.sent_at, all: Boolean(all) },
       confirm: defaultFor(db, to), pixel_ready,
     };
   }
-  const last = db.prepare(`SELECT from_email, to_addrs, subject FROM mail_messages WHERE thread_id = ? AND deleted_at IS NULL AND lower(from_email) <> lower(?)
-    ORDER BY sent_at DESC, rowid DESC LIMIT 1`).get(threadId, thread.account_email);
+  const last = db.prepare(`SELECT from_email, to_addrs, subject FROM mail_messages WHERE thread_id = ? AND deleted_at IS NULL AND lower(from_email) NOT IN (SELECT value FROM json_each(?))
+    ORDER BY sent_at DESC, rowid DESC LIMIT 1`).get(threadId, JSON.stringify(me));
   const mine = db.prepare('SELECT to_addrs, subject FROM mail_messages WHERE thread_id = ? AND deleted_at IS NULL ORDER BY sent_at DESC, rowid DESC LIMIT 1').get(threadId);
   const to = last ? [last.from_email] : list(mine?.to_addrs).map((a) => a.email).slice(0, 1);
   const base = (last?.subject || mine?.subject || thread.subject || '').trim();
-  return { account_id: thread.account_id, thread_id: threadId, to, subject: /^re:/i.test(base) ? base : `Re: ${base}`, confirm: defaultFor(db, to), pixel_ready };
+  return { account_id: thread.account_id, from: fromFor(db, thread.account_id, { threadId }).email, thread_id: threadId, to, subject: /^re:/i.test(base) ? base : `Re: ${base}`, confirm: defaultFor(db, to), pixel_ready };
 }
 
 // ---- The sender ----
@@ -190,7 +211,7 @@ async function sendOne(db, keyStore, row, { env, fetcher }) {
     if (!base) return fail_('The public address for the read confirmation is not set any more. Nothing was sent.');
     pixelUrl = `${base}${pixelPath(row.pixel_token)}`;
   }
-  const raw = buildRaw({ from: account.email, to: list(row.to_addrs), cc: list(row.cc_addrs), subject: row.subject, body: row.body_text, inReplyTo: reply?.inReplyTo, references: reply?.references ?? [], pixelUrl, ics: row.ics });
+  const raw = buildRaw({ from: nameAndAddress(addressesOf(account).find((a) => a.email === row.from_addr) ?? { email: row.from_addr || account.email }), to: list(row.to_addrs), cc: list(row.cc_addrs), bcc: list(row.bcc_addrs), subject: row.subject, body: row.body_text, html: row.body_html, inReplyTo: reply?.inReplyTo, references: reply?.references ?? [], pixelUrl, ics: row.ics });
   let res;
   try {
     res = await fetcher(`${apiBase(env)}/users/me/messages/send`, {
@@ -214,8 +235,9 @@ async function sendOne(db, keyStore, row, { env, fetcher }) {
 export function remindDue(db, { at = new Date() } = {}) {
   let made = 0;
   for (const s of db.prepare("SELECT * FROM mail_sends WHERE state = 'sent' AND remind_at IS NOT NULL AND reminded = 0 AND remind_at <= ?").all(at.toISOString())) {
-    const account = db.prepare('SELECT email FROM mail_accounts WHERE id = ?').get(s.account_id);
-    const answered = s.thread_id && db.prepare(`SELECT 1 FROM mail_messages WHERE thread_id = ? AND deleted_at IS NULL AND lower(from_email) <> lower(?) AND sent_at > ? LIMIT 1`).get(s.thread_id, account.email, s.sent_at);
+    // A new mail has no conversation here until Gmail has given it one and the sync has read it.
+    s.thread_id ??= s.gmail_thread_id ? db.prepare('SELECT id FROM mail_threads WHERE account_id = ? AND gmail_thread_id = ? AND deleted_at IS NULL').get(s.account_id, s.gmail_thread_id)?.id ?? null : null;
+    const answered = s.thread_id && db.prepare(`SELECT 1 FROM mail_messages WHERE thread_id = ? AND deleted_at IS NULL AND lower(from_email) NOT IN (SELECT value FROM json_each(?)) AND sent_at > ? LIMIT 1`).get(s.thread_id, JSON.stringify(yourAddresses(db, s.account_id)), s.sent_at);
     if (!answered) {
       const d = new Date(at);
       insertTask(db, { text: `No answer yet: ${s.subject || 'a mail'}`, due: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, origin: 'assistant' });

@@ -195,6 +195,11 @@ const icons = {
   chevron: svg('<path d="M5 3l6 5-6 5"/>'),
   folder: svg('<path d="M1.5 4.5v8a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1H7.8L6.3 3.5H2.5a1 1 0 0 0-1 1z"/>'), // a chat folder (2026-12-13)
   close: svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
+  eye: svg('<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>'),
+  shrink: svg('<path d="M13.5 2.5L9.5 6.5M9.5 3v3.5H13M2.5 13.5l4-4M3 9.5h3.5V13"/>'),
+  grow: svg('<path d="M9.5 6.5l4-4M10 2.5h3.5V6M6.5 9.5l-4 4M2.5 10v3.5H6"/>'),
+  bullets: svg('<path d="M6 4h8M6 8h8M6 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01"/>'),
+  numbers: svg('<path d="M7 4h7M7 8h7M7 12h7M2 3l1.2-.8V6M2 10.2c.3-.9 2-.9 2 .2 0 .9-2 1.6-2 2.6h2.2"/>'),
   planner: svg('<rect x="2" y="2.5" width="12" height="11.5" rx="1.5"/><path d="M2 6h12M5 9h3M5 11.5h6"/>'),
   speedy: svg('<path d="M9 1.5L3.5 9h4l-1 5.5L12.5 7h-4z"/>'),
   mail: svg('<rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="M2 4.5l6 4.5 6-4.5"/>'),

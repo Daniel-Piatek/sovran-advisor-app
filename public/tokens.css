@@ -21,9 +21,12 @@
   color-scheme: light;          /* the browser's own parts (scroll bars, text fields) follow */
 
   /* Colours: light theme */
+  --page-size: 1;               /* how large the page is drawn (page-size.js sets it, for each section its own) */
   --color-bg: #fbfbfb;          /* the page: brand White */
   --color-surface: #eceaea;     /* cards, panels, anything raised from the page */
   --color-photo-ground: #fbfbfb; /* Group Circle: behind a see-through picture when it is made smaller (the same in both themes) */
+  --color-mail-paper: #fbfbfb; --color-mail-ink: #222222; /* See it as they will: an email on white, as a mail program shows it (the same in both themes) */
+  --color-scrim: #1c1b1d;       /* what dims the page behind a window (the same in both themes) */
   --color-on-avatar: #fbfbfb;   /* Group Circle: the letter on a person's coloured circle (the same in both themes) */
   --color-text: #302d2d;        /* main text: brand Charcoal */
   --color-text-muted: #555151;  /* secondary text, empty states */
@@ -47,7 +50,7 @@
   --x-notes: #224cff;          /* Notes and Pinned, as words */
   --x-life: #059e30;           /* My Life, as words */
   --menu-color: var(--x-ink-2); /* the drawing before a page's name in the menu; frame.css sets it per page */
-  --menu-notes: #224cff; --menu-life: #059e30; --menu-quest: #733bc4; --menu-journal: #c9a800; --menu-planner: #5cc4c9; /* a drawing's color where the page's own is too pale on white or too dark in the dark */
+  --menu-notes: #224cff; --menu-life: #059e30; --menu-quest: #733bc4; --menu-journal: #c9a800; --menu-planner: #58b574; /* a drawing's color where the page's own is too pale on white or too dark in the dark */
   --x-found: #ffe500; --x-found-ink: #302d2d;          /* the word you searched for */
   /* A warning (time/2): the Planner's day when it holds too much. Always with words. */
   --color-warning: #8f5400;
@@ -101,21 +104,23 @@
   --of-off-0: #cfcaca; --of-off-1: #e8eefb; --of-off-2: #e4f1e7; --of-off-3: #f3d9dc; --of-off-4: #fbf3c9; /* a part of the target not reached yet: its own colour, pale (the owner, 26 Dec 2026) */
   --of-sc: var(--of-s1); --of-wash: var(--of-w1); --of-bar: var(--of-b1); /* the stage on the screen (offering.css, data-stage) */
   --of-l: 286px; --of-r: 330px; --of-part: 0%; /* the columns, dragged wider or narrower; how far a stage is */
+  --mail-name: #167f83; /* who an email is from: Turquoise, so one email stands apart from the next (the owner, 27 Dec 2026) */
+  --x-advisor: #b0922a; /* the frame of Say it: brand Gold, a little darker so it reads on white */
   /* Calendars (time/1): each subscribed calendar's line and dot, never anything else. */
   /* Calendars (2026-11-11, the owner's wish): a calendar's colour is one of the kinds' brand colours, lighter, so the
-     Calendar and the Planner sit with the rest of the app. 1 Turquoise (events), 2 Orange, 3 Violet, 4 Gold, 5 Cobalt, 6 Green. */
+     Calendar and the Planner sit with the rest of the app. 1 Green (events), 2 Orange, 3 Violet, 4 Gold, 5 Cobalt, 6 Pink. */
   --cal-1: color-mix(in srgb, var(--kind-time) 70%, var(--color-bg));
   --cal-2: color-mix(in srgb, var(--kind-tasks) 70%, var(--color-bg));
   --cal-3: color-mix(in srgb, var(--kind-people) 70%, var(--color-bg));
   --cal-4: color-mix(in srgb, var(--kind-goal) 70%, var(--color-bg));
   --cal-5: color-mix(in srgb, var(--kind-notes) 70%, var(--color-bg));
-  --cal-6: color-mix(in srgb, var(--kind-life) 70%, var(--color-bg));
+  --cal-6: color-mix(in srgb, var(--fc-pink) 70%, var(--color-bg));
   --cal-1-fill: color-mix(in srgb, var(--kind-time) 16%, var(--color-bg));
   --cal-2-fill: color-mix(in srgb, var(--kind-tasks) 16%, var(--color-bg));
   --cal-3-fill: color-mix(in srgb, var(--kind-people) 16%, var(--color-bg));
   --cal-4-fill: color-mix(in srgb, var(--kind-goal) 16%, var(--color-bg));
   --cal-5-fill: color-mix(in srgb, var(--kind-notes) 16%, var(--color-bg));
-  --cal-6-fill: color-mix(in srgb, var(--kind-life) 16%, var(--color-bg));
+  --cal-6-fill: color-mix(in srgb, var(--fc-pink) 16%, var(--color-bg));
 
   /* Kinds (2026-11-09, the owner's wish): each kind of information has one brand colour, the same on every
      screen, so a note, a journal entry or a person is known by its colour wherever it shows. It is a disc
@@ -124,8 +129,9 @@
   --kind-notes: #224cff;    --kind-notes-ink: #fbfbfb;    /* Cobalt */
   --kind-journal: #ffe500;  --kind-journal-ink: #302d2d;  /* Yellow (2026-11-10, the owner's wish: swapped with the Assistant) */
   --kind-tasks: #f07a21;    --kind-tasks-ink: #302d2d;    /* Orange */
-  --kind-time: #2fc5c9;     --kind-time-ink: #302d2d;     /* Turquoise: the Calendar, events */
-  --kind-planner: #97e2e4;  --kind-planner-ink: #302d2d;  /* a lighter Turquoise: the Planner (2026-11-09, the owner's wish) */
+  --kind-time: #059e30;     --kind-time-ink: #fbfbfb;     /* Green: the Calendar, events (2026-12-27, the owner's wish: Turquoise went to Mail) */
+  --kind-planner: #82cf95;  --kind-planner-ink: #302d2d;  /* a lighter Green: the Planner, always a lighter shade of the Calendar's (2026-11-09, the owner's wish) */
+  --kind-mail: #2fc5c9;                                   /* Turquoise: Mail (2026-12-27, the owner's wish) */
   --kind-people: #733bc4;   --kind-people-ink: #fbfbfb;   /* Violet: people, companies, the Timeline */
   --kind-life: #059e30;     --kind-life-ink: #fbfbfb;     /* Green: My Life (Key Elements, goals, projects, topics) */
   --kind-assistant: #d9c14b; --kind-assistant-ink: #302d2d; /* Gold (2026-11-10, the owner's wish) */
@@ -138,6 +144,7 @@
   /* How words look (2026-11-24, the owner's choice: twelve named colours, the brand's three first, each tuned for both
      themes; public/format-bar.js). --fc- is a word's colour, --hl- a highlight behind words, which keep the text colour.
      The Google Doc master copy of a Quest week takes the light shades (quest-weeks.js reads them from here). */
+  --own: currentColor; /* an exact colour, given on the words themselves (.fc-own, .hl-own) */
   --fc-crimson: #c71f42; --hl-crimson: #f8dde3;
   --fc-gold: #8f7410;    --hl-gold: #f6edc2;
   --fc-violet: #733bc4;  --hl-violet: #ebe0f8;
@@ -178,6 +185,7 @@
   --font-heading: "Gloock", Georgia, serif;                       /* headings and page titles, Regular only */
   --font-ui: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; /* menus, labels, buttons */
   --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;           /* reading and writing */
+  --font-mail: Arial, Helvetica, sans-serif; /* the words of an email you write, as they arrive (mail-words.js) */
   --font-sans: var(--font-ui);
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
@@ -223,7 +231,8 @@
   --card-preview-lines: 5;
   --task-place-width: 200px;    /* the Tasks page's Home and Written in columns */
   --task-schedule-width: 220px; /* … and its Schedule column */
-  --sidebar-width: 204px;       /* the menu on the left (204 since 2026-12-26); 24 while it is closed (frame.css) */
+  --menu-size: 1; /* the menu's own size (page-size.js) */
+  --sidebar-width: max(180px, 204px * var(--menu-size));       /* the menu on the left (204 since 2026-12-26); 24 while it is closed (frame.css) */
   --top-row-height: 66px;       /* Ask your Advisor, Recently deleted, Light/Dark, over the page */
   --bottom-bar-height: 56px;    /* the same on a phone, along the bottom */
   --entry-when-width: 64px;     /* the time (or day) in front of a journal entry */
@@ -274,9 +283,10 @@
   --x-hint: #98949c;
   --x-sel: #ecebee;
   --x-notes: #b9c6ff; --x-life: #a9ecbb;
-  --menu-notes: #7c95ff; --menu-life: #55c878; --menu-quest: #c6adf2; --menu-journal: #ffe500; --menu-planner: #97e2e4;
+  --menu-notes: #7c95ff; --menu-life: #55c878; --menu-quest: #c6adf2; --menu-journal: #ffe500; --menu-planner: #a9ecbb;
   --x-quest: #e4d9fb; --x-quest-soft: #665d7d; --x-quest-pale: #9b98a3;
   --kind-people: #c6adf2;
+  --kind-time: #55c878; --kind-time-ink: #1f1d1d; --kind-planner: #a9ecbb; --kind-planner-ink: #1f1d1d; /* lighter, to read on charcoal */
   --color-bg: #58575d;
   --color-surface: #403f43;
   --color-text: #f8f7f8;
@@ -313,11 +323,17 @@
   --of-mine: #3d5cf5; --qd-deep: #403f43;
   --of-dq: #cdd6ff; --of-advisor-title: #f0df86; --of-dq-wash: #393b52; --of-ok: #a9ecbb; --of-raise: #4d4c51; --of-link-strong: #d4d1d1; --of-fly: #b99cf0;
   --of-off-0: #58575d; --of-off-1: color-mix(in srgb, #5f7dff 32%, #58575d); --of-off-2: color-mix(in srgb, #3fbf62 30%, #58575d); --of-off-3: color-mix(in srgb, #f0607c 38%, #58575d); --of-off-4: color-mix(in srgb, #e6d25a 40%, #58575d);
+  --mail-name: #8fe0e2;
+  --x-advisor: #f0df86;
   --kind-timeline: #d4d1d1;  --kind-timeline-ink: #1f1d1d; /* Charcoal would vanish on the dark page: a light stone instead */
 }
 
 /* How words look (public/format-bar.js): the classes for the twelve colours live here with their shades, since their
    names are colour names. A highlight keeps the words' own colour. */
+.fc-own { color: var(--own); } /* an exact colour, pasted into an email; on the dark theme light enough to read */
+[data-theme="dark"] .fc-own { color: oklch(from var(--own) max(l, 0.74) c h); }
+.hl-own { background: var(--own); color: inherit; }
+[data-theme="dark"] .hl-own { background: oklch(from var(--own) min(l, 0.42) c h); }
 .fc-crimson { color: var(--fc-crimson); }
 .fc-gold { color: var(--fc-gold); }
 .fc-violet { color: var(--fc-violet); }

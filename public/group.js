@@ -33,7 +33,7 @@ const LONG_SIDE = 1600;
 const TARGET_BYTES = 230_000;
 const DRAFT_KEY = 'group.draft';
 // A person's circle takes one of the brand colours, always the same one for the same name (tokens.css).
-const AVATAR_COLOURS = ['--kind-life', '--kind-notes', '--kind-tasks', '--color-accent', '--kind-time', '--kind-people', '--color-text-muted'];
+const AVATAR_COLOURS = ['--kind-life', '--kind-notes', '--kind-tasks', '--color-accent', '--kind-mail', '--kind-people', '--color-text-muted'];
 
 // ---- Share to Group Circle, from anywhere ----
 // from: where it came from, said back to the student ("This came from your Journal").

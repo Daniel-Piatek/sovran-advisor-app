@@ -22,7 +22,7 @@
 
 /* A small name under or beside a button, while the pointer is on it. */
 .tip { position: absolute; z-index: 9; top: calc(100% + 7px); left: 50%; display: none; padding: 6px 10px; transform: translateX(-50%); border-radius: 7px; background: var(--x-ink); color: var(--x-paper); font: var(--weight-medium) 12.5px/var(--line-height-short) var(--font-ui); letter-spacing: 0; white-space: nowrap; pointer-events: none; }
-:is(.menu-toggle, .sidebar-arrange, .footer-trash, .of-toggle, .mic-pill, .notes-toggle):is(:hover, :focus-visible) > .tip { display: block; }
+:is(.menu-toggle, .sidebar-arrange, .footer-trash, .size-open, .of-toggle, .mic-pill, .notes-toggle):is(:hover, :focus-visible) > .tip { display: block; }
 @media (hover: none) { .tip { display: none !important; } }
 
 .menu-toggle, .menu-logo { display: none; }
@@ -38,6 +38,11 @@
      number 5 of picture 64); a page without a color of its own has a gray one. No discs here: they are for the phone's bar. */
   .sidebar { z-index: 3; gap: 0; padding-inline: 14px; border-right: 0; background: var(--x-frame); }
   .sidebar .sidebar-brand { background: var(--x-frame); }
+  /* Its size, chosen at the top of Arrange (page-size.js): the names, the drawings and Capture. The logo, the lines and Arrange's own box stay. */
+  .sidebar > :not(.sidebar-brand, .sidebar-arrange-bar, .sidebar-line) { zoom: var(--menu-size); }
+  .sidebar-arrange-bar .size-row { margin: 2px -6px; }
+  .sidebar-arrange-bar .size-a { height: 32px; font-size: 16px; }
+  .sidebar-arrange-bar .size-a-1 { font-size: 11px; } .sidebar-arrange-bar .size-a-2 { font-size: 13px; } .sidebar-arrange-bar .size-a-4 { font-size: 19px; } .sidebar-arrange-bar .size-a-5 { font-size: 22px; }
   .sidebar .sidebar-link { gap: 10px; min-height: 27px; margin: 0; padding: 0 10px; box-sizing: border-box; border: 0; border-radius: 9px; font-size: 15px; font-weight: var(--weight-medium); line-height: var(--line-height-short); color: var(--x-ink); }
   .sidebar .menu-drawing { display: grid; place-items: center; flex: none; width: 16px; height: 16px; color: var(--menu-color); }
   .sidebar .menu-drawing svg { width: 16px; height: 16px; stroke-width: 1.4; }
@@ -46,6 +51,7 @@
   .sidebar [data-section="Tasks"] { --menu-color: var(--kind-tasks); }
   .sidebar [data-section="Planner"] { --menu-color: var(--menu-planner); }
   .sidebar [data-section="Calendar"] { --menu-color: var(--kind-time); }
+  .sidebar [data-section="Mail"] { --menu-color: var(--kind-mail); }
   .sidebar [data-section="Timeline"] { --menu-color: var(--kind-timeline); }
   .sidebar :is([data-section="People"], [data-section="Group Circle"]) { --menu-color: var(--kind-people); }
   .sidebar [data-section="My Life"] { --menu-color: var(--menu-life); }
@@ -98,6 +104,36 @@
 /* What the microphone says ("Hold Right ⌥ to dictate") shows under it, while the pointer is on it. */
 .ask-notes button.mic-pill > span:not(.icon) { position: absolute; z-index: 9; top: calc(100% + 7px); left: 50%; display: none; padding: 6px 10px; transform: translateX(-50%); border-radius: 7px; background: var(--x-ink); color: var(--x-paper); font: var(--weight-medium) 12.5px/var(--line-height-short) var(--font-ui); white-space: nowrap; pointer-events: none; }
 @media (hover: hover) { .ask-notes button.mic-pill:is(:hover, :focus-visible) > span:not(.icon) { display: block; } }
+/* The size of the page (page-size.js): two A's beside Light and Dark; the page as a whole is larger or smaller. */
+.screen { zoom: var(--page-size); }
+@media (min-width: 601px) {
+  #app .one-side { min-height: calc((100vh - 118px) / var(--page-size)); }
+  #app .quests-row:not([hidden]) ~ .one-side { min-height: calc((100vh - 166px) / var(--page-size)); }
+}
+.size { position: relative; flex: none; }
+.size[hidden], .size-box[hidden] { display: none; }
+.size-open { position: relative; display: flex; align-items: baseline; gap: 1px; height: 32px; padding: 0 7px; border: 0; border-radius: 8px; background: none; color: var(--color-text-muted); font: var(--weight-button) 13px/32px var(--font-ui); cursor: pointer; }
+.size-open span + span:not(.tip) { font-size: 18px; }
+.size-open:is(:hover, [aria-expanded="true"]) { color: var(--x-ink); }
+.size-open[aria-expanded="true"] > .tip { display: none; }
+.size-box { position: absolute; z-index: 9; top: calc(100% + 8px); right: 0; width: 250px; box-sizing: border-box; padding: 14px 16px; border: 1px solid var(--x-line); border-radius: 12px; background: var(--x-paper); color: var(--x-ink); font: var(--weight-regular) 14px/var(--line-height-short) var(--font-ui); }
+.size-box p { margin: 0 0 8px; }
+.size-row { display: grid; grid-template-columns: repeat(5, 1fr); }
+.size-a { height: 44px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--x-ink); font: var(--weight-button) 20px/1 var(--font-ui); cursor: pointer; }
+.size-a-1 { font-size: 12px; } .size-a-2 { font-size: 16px; } .size-a-4 { font-size: 24px; } .size-a-5 { font-size: 28px; }
+.size-a:hover { background: var(--x-soft); }
+.size-a[aria-pressed="true"] { outline: 2px solid var(--x-sel); outline-offset: -2px; }
+.size-every { margin-top: 10px; padding: 0; border: 0; background: none; color: var(--x-ink-2); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.size-every:hover { color: var(--x-ink); }
+.size-said { display: block; color: var(--x-ink-2); font-size: 13px; }
+.size-said:not(:empty) { margin-top: 6px; }
+/* On a phone the row is at the foot of the page: the box opens above it. */
+@media (max-width: 600px) {
+  #app .page-footer { position: relative; }
+  .size { position: static; }
+  .size-box { top: auto; bottom: calc(100% + 8px); }
+}
+.lib-size .size-box { position: static; margin-top: var(--space-2); }
 /* Light or Dark: the chosen half is white, the other gray. */
 .page-footer .switch-button { background: var(--x-ground); color: var(--x-ink-2); }
 .page-footer .switch-button[aria-pressed="true"] { background: var(--x-paper); color: var(--x-ink); font-weight: var(--weight-button); }
@@ -120,12 +156,12 @@
 #app .tour-card { border-left-width: 1px; border-left-color: var(--color-border); }
 @media (min-width: 601px) {
   /* Most pages are one white box; the ones made of panels have a box for each. */
-  #app.page:not(.qd-page, .offer-page, .page-journal, .planner-page, .assistant-page, .notes-home, .inbox-page, .mail-app-page) > :first-child { max-width: none; min-height: calc(100vh - 118px); margin: 0; padding: 28px 32px; box-sizing: border-box; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
+  #app.page:not(.qd-page, .offer-page, .page-journal, .planner-page, .assistant-page, .notes-home, .inbox-page, .mail-app-page) > :first-child { max-width: none; min-height: calc((100vh - 118px) / var(--page-size)); margin: 0; padding: 28px 32px; box-sizing: border-box; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
   #app :is(.journal-main, .journal-aside, .chat-list, .chat-pane) { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
   #app:is(.assistant-page, .mail-app-page) .top-bar, #app.mail-app-page :is(.mail-list-panel, .mail-reader-col), #app.inbox-page .top-bar, #app.inbox-page .top-bar + * > * { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
   #app:is(.assistant-page, .inbox-page) .top-bar { display: flex; align-items: center; gap: 14px; min-height: 0; margin-bottom: 14px; padding: 14px 22px; }
   #app:is(.assistant-page, .inbox-page) .top-bar .page-add { margin-left: 14px; }
-  #app.mail-app-page .top-bar { margin-bottom: 14px; padding: 14px var(--space-4); } /* New email stays level with the conversation */
+  #app.mail-app-page .top-bar { margin-bottom: 14px; padding: 6px var(--space-4); } /* New email stays level with the conversation */
 }
 
 /* The pages made of two panels fill the window exactly, so only the panels scroll and the page itself stays put.
@@ -135,7 +171,7 @@
   #app:is(.inbox-page, .life-page) > :has(> :is(.inbox-layout, .life-layout)) { display: flex; flex-direction: column; flex: 1; width: 100%; min-height: 0; }
   #app:is(.inbox-page, .life-page) > * > :is(.inbox-layout, .life-layout) { flex: 1; grid-template-rows: minmax(0, 1fr); min-height: 0; }
   #app :is(.inbox-layout > *, .life-layout > *) { max-height: none; min-height: 0; }
-  #app.page-journal .journal-layout { min-height: calc(100vh - var(--top-row-height) - 54px); }
+  #app.page-journal .journal-layout { min-height: calc((100vh - var(--top-row-height) - 54px) / var(--page-size)); }
 }
 @media (min-width: 901px) and (min-height: 560px) {
   #app:is(.assistant-page, .mail-app-page):has(> * > :is(.chat-layout, .mail-layout)) { display: flex; flex-direction: column; height: calc(100vh - var(--top-row-height) - 12px); }
@@ -184,7 +220,6 @@
   #app :is(.life-list, .life-main) { border: 0; border-radius: 0; }
   #app.planner-page { padding-top: 10px; }
   #app.mail-app-page .top-bar { gap: 8px; padding: 10px 12px; border: 1px solid var(--x-edge); border-radius: 12px; }
-  #app.mail-app-page .top-bar .mail-import-link { padding-inline: 0; border-color: transparent; font-size: var(--text-xs); }
   #app.welcome-page .top-bar-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: var(--line-height-tight); }
   #app.life-page .top-bar { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); padding: 0; border: 0; border-radius: 0; }
   #app.life-page .top-bar .page-add { margin-left: auto; }

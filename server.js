@@ -55,6 +55,9 @@ import { invitesOfThread, answerInvite, undoAnswer, PARTSTAT } from './invite.js
 import { mailToTask, tasksOf, describeLimits, LIMITS, draftsToday } from './mail-assistant.js';
 import { getAction, markCardEdited } from './assistant-tools.js';
 import { pixelBase, setPixelBase, recordOpen, confirmationsOf, listPeople as confirmPeople, PIXEL } from './mail-confirm.js';
+import { wordsOf } from './mail-words.js';
+import { addressesOf, readAddresses } from './mail-from.js';
+import { listMailGroups, createMailGroup, updateMailGroup, deleteMailGroup } from './mail-groups.js';
 import { canSend, composeSend, undoSend, listSends, replyDraft, sendDue, remindDue, settleSends, startMailSender, pendingSends, sendNow, retrySend, dismissSend } from './mail-send.js';
 import { syncOnce, setLive, syncState, changeLabels, listOutbox, startMailSync, archiveThread, restoreToInbox, trashThread, restoreFromTrash, pendingChanges, retryMailChange, dismissMailChange } from './mail-sync.js';
 import { importMboxStream, settleImports, mailOverview, listThreads, getThread, checkAccountEmail, setImagesOk, listSenders } from './mail.js';
@@ -111,7 +114,7 @@ import { listDocs, readDoc } from './docs.js';
 import { listReports, readReport, reportFile, useReports, reportsOn } from './reports.js';
 import * as group from './group-feed.js';
 import { useQuest, questOn, questPage, questNews, markSeen, startWork, setDone, setTick, setFilm, setTranscriptMarks, changeTranscriptMark, readTranscript, readLesson, cloudWeeks } from './quest.js';
-import { useOffering, offeringOn, offeringPage, keptOffering, offeringState, newMessageAlerts, getStep, keptPage, setAbout, setStep, saveChoice, stillFits, writeToDaniel, seenMessages, chartReading, stepChat, stepTalk, useWords as useOfferedWords, sendSoon as sendOffering, shortText, setShortText } from './offering.js';
+import { askOnce, useOffering, offeringOn, offeringPage, keptOffering, offeringState, newMessageAlerts, getStep, keptPage, setAbout, setStep, saveChoice, stillFits, writeToDaniel, seenMessages, chartReading, stepChat, stepTalk, useWords as useOfferedWords, sendSoon as sendOffering, shortText, setShortText } from './offering.js';
 import { stepContext } from './offering-advisor.js';
 import { takeAlerts, alertSwitches, setAlertSwitch } from './alerts.js';
 import { tellDaniel, listTells, markTell, tellOn, appVersion, replyOnTell, myTells, unreadTells, seenTell, askClaude } from './tell-daniel.js';
@@ -119,6 +122,7 @@ import { listMarksWithAsks, addMark, changeMark, removeMark, restoreMark, getMar
 import { getPermissions, setPermission, recentActivity, allowedRules, removeRule } from './permissions.js';
 import { startReader, suggestionOf, acceptSuggestion, READER } from './suggestions.js';
 import { startTitler } from './short-titles.js';
+import { sayMail } from './mail-say.js';
 import { phoneDropState, linkPhone, unlinkPhone, startPhoneDrop } from './phone-drop.js';
 import { startTidier } from './tidy.js';
 import qrcode from 'qrcode-generator';
@@ -1565,7 +1569,7 @@ export function startServer({
       return sendJson(res, 200, { ...view, outbox });
     }
     // Drafts (schema 68): a mail being written, kept here as you type, in the Outbox until sent or discarded. Only here, never in Gmail.
-    // GET /api/mail/unsent?account=   the drafts, the latest first;  POST /api/mail/unsent { id?, account_id, thread_id?, to, cc?, subject, body, remind_days?, confirm? }
+    // GET /api/mail/unsent?account=   the drafts, the latest first;  POST /api/mail/unsent { id?, account_id, thread_id?, to, cc?, bcc?, hide?, subject, body | body_md + quote?, remind_days?, confirm? }
     //   saves (answers { draft }, null when there was nothing worth keeping);  GET /api/mail/unsent/:id;  DELETE /api/mail/unsent/:id discards
     //   (kept, deleted_at);  POST /api/mail/unsent/:id/restore  Undo of a discard or a send
     if (url.pathname === '/api/mail/unsent') {
@@ -1616,7 +1620,12 @@ export function startServer({
     }
     // Writing mail (Mail 8). Needs the Google switch “Send mail as you”; every send waits ten seconds (Undo), or until you say.
     // GET  /api/mail/threads/:id/reply?message=&all=1     who a reply goes to, and its subject (message: answer that mail, quoted; all: Reply all)
-    // POST /api/mail/sends { account_id, thread_id?, to, cc?, subject, body, when?: now | tomorrow | ISO time, remind_days?, delay_seconds? }
+    // POST /api/mail/sends { account_id, thread_id?, to, cc?, bcc?, hide?, subject, body | body_md + quote?, when?: now | tomorrow | ISO time, remind_days?, delay_seconds? }
+    //   body_md: the words with their look (Markdown); hide: nobody sees the others; to, cc and bcc can name a group as group:<id>
+    // POST /api/mail/preview { body_md, quote? }           { html }: exactly what would be sent (See it as they will)
+    // POST /api/mail/say { said, body_md?, subject?, to?, from?, answering? }   { to, subject, body_md }: an email from what you said (it sends and keeps nothing)
+    // GET  /api/mail/addresses                             asks Gmail which addresses each account sends from (also in GET /api/mail, as last known)
+    // GET, POST /api/mail/groups { name, people: [{ name, email }] };  PATCH, DELETE /api/mail/groups/:id
     // GET  /api/mail/sends?account=                        what was written, and where each is: waiting, sending, sent, undone, failed
     // POST /api/mail/sends/:id/undo                        take it back (only while it has not been claimed); answers its words
     // POST /api/mail/sends/run                             send what is due now, and make the reminders that are due
@@ -1625,13 +1634,38 @@ export function startServer({
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
       try { return sendJson(res, 200, replyDraft(db, replyMatch[1], { messageId: url.searchParams.get('message') ?? '', all: url.searchParams.get('all') === '1' })); } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message }); throw err; }
     }
+    if (url.pathname === '/api/mail/preview') {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const input = (await readJson(req)) ?? {};
+      return sendJson(res, 200, { html: wordsOf(String(input.body_md ?? '').slice(0, 200_000), input.quote).html });
+    }
+    if (url.pathname === '/api/mail/say') {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      try { return sendJson(res, 200, await sayMail(async (prompt) => (await askOnce({ ai, dataDir, prompt, folder: 'mail' })).text, await readJson(req))); } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message }); throw err; }
+    }
+    if (url.pathname === '/api/mail/addresses') {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
+      await readAddresses(db, keyStore, { env: googleEnv, fetcher: googleFetch });
+      return sendJson(res, 200, { read: true });
+    }
+    const groupsMatch = url.pathname.match(/^\/api\/mail\/groups(?:\/([0-9a-f-]{36}))?$/);
+    if (groupsMatch) {
+      const id = groupsMatch[1];
+      if (!id && req.method === 'GET') return sendJson(res, 200, listMailGroups(db));
+      if (!(id ? ['PATCH', 'DELETE'] : ['POST']).includes(req.method)) return sendJson(res, 405, { error: 'Method not allowed' });
+      try {
+        if (req.method === 'DELETE') return sendJson(res, 200, deleteMailGroup(db, id));
+        const input = (await readJson(req)) ?? {};
+        return id ? sendJson(res, 200, updateMailGroup(db, id, input)) : sendJson(res, 201, createMailGroup(db, input));
+      } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message }); throw err; }
+    }
     if (url.pathname === '/api/mail/sends') {
       if (req.method === 'GET') return sendJson(res, 200, listSends(db, { account: url.searchParams.get('account') ?? '', limit: Number(url.searchParams.get('limit') ?? 20) }));
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
       const input = (await readJson(req)) ?? {};
       try {
-        const made = composeSend(db, { accountId: String(input.account_id ?? ''), threadId: input.thread_id ?? null, to: input.to, cc: input.cc ?? [], subject: input.subject, body: input.body,
-          when: input.when ?? 'now', remindDays: input.remind_days ?? 0, seconds: Math.min(60, Number(input.delay_seconds ?? 10)), confirm: input.confirm === true });
+        const made = composeSend(db, { accountId: String(input.account_id ?? ''), from: input.from ?? '', threadId: input.thread_id ?? null, to: input.to, cc: input.cc ?? [], bcc: input.bcc ?? [], hide: input.hide === true,
+          subject: input.subject, body: input.body, bodyMd: input.body_md, quote: input.quote, when: input.when ?? 'now', remindDays: input.remind_days ?? 0, seconds: Math.min(60, Number(input.delay_seconds ?? 10)), confirm: input.confirm === true });
         if (typeof input.card_id === 'string') markCardEdited(db, input.card_id, made.id); // a draft opened with Edit and sent from the composer is answered
         if (typeof input.draft_id === 'string') { try { discardDraft(db, input.draft_id); } catch { /* already gone */ } } // sent: no longer a draft (Undo brings it back)
         return sendJson(res, 201, made);
@@ -1735,7 +1769,7 @@ export function startServer({
     if (url.pathname === '/api/mail') {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
       const overview = mailOverview(db, { account: url.searchParams.get('account') ?? '' });
-      return sendJson(res, 200, { ...overview, accounts: overview.accounts.map(({ google_account_id: g, ...a }) => ({ ...a, signed_in: Boolean(g), can_read: canRead(db, a.id), can_send: canSend(db, a.id), google_account_id: g ?? null, sync: syncState(db, a.id) })) });
+      return sendJson(res, 200, { ...overview, accounts: overview.accounts.map(({ google_account_id: g, addresses, ...a }) => ({ ...a, addresses: addressesOf({ email: a.email, addresses }), signed_in: Boolean(g), can_read: canRead(db, a.id), can_send: canSend(db, a.id), google_account_id: g ?? null, sync: syncState(db, a.id) })) });
     }
     if (url.pathname === '/api/mail/threads') {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });

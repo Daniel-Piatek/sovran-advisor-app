@@ -6,7 +6,7 @@ The Library is the app's design library: every colour, font, size and piece the 
 
 ## How you use it
 
-- Look here to see how the app looks and why. Switch Light / Dark at the bottom to see both.
+- Look here to see how the app looks and why. Switch **Light** and **Dark** at the top right to see both.
 - When you ask Claude to change how your app looks, it reads this page first, so every screen stays the same style.
 
 ## How it works

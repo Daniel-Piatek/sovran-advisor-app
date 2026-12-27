@@ -95,6 +95,16 @@ if (/"more": "\.\.\."/.test(prompt) || /^A student is creating their own offerin
   out({ type: 'result', subtype: 'success', is_error: false, result: questions.length ? JSON.stringify(checking ? { changes: [{ was: 'x', now: 'y', why: 'z' }], reading: { ...reading, more: 'You speak from what you have lived, and it was checked.' } } : reading) : `This is my offering. ${first}` });
   process.exit(0);
 }
+// Say it (mail-say.js): "tell NAME …" goes to NAME; the words said become the email, under the one that stands there; "no-mail" answers with nothing to use.
+if (/^You write an email for the owner of this app/.test(prompt)) {
+  const part = (after) => new RegExp(`${after}[^\\n]*\\n<<<\\n([\\s\\S]*?)\\n>>>`).exec(prompt)?.[1] ?? '';
+  const words = part('What they said:');
+  const stands = part('The email as it stands now');
+  if (/slow-mail/.test(words)) await pause(1500);
+  out({ type: 'system', subtype: 'init', cwd: process.cwd(), apiKeySource: 'none' });
+  out({ type: 'result', subtype: 'success', is_error: false, result: /no-mail/.test(words) ? 'To: \nSubject: \n---\n' : `To: ${/tell (\w+)/i.exec(words)?.[1] ?? ''}\nSubject: Our call\n---\n${stands ? `${stands}\n\n` : ''}Written: **${words}**\n\n- one\n- two` });
+  process.exit(0);
+}
 if (after('--resume') && !fs.existsSync(memory)) {
   out({ type: 'result', subtype: 'error_during_execution', is_error: true, result: `No conversation found with session ID: ${session}` });
   process.exit(1);

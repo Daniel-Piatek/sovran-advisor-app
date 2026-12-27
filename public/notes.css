@@ -87,7 +87,7 @@
 /* The round button on the line between them. */
 .notes-toggle { display: none; }
 @media (min-width: 1000px) {
-  .notes-two { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; height: calc(100vh - 120px); }
+  .notes-two { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; height: calc((100vh - 120px) / var(--page-size)); }
   .notes-list, .notes-open { overflow-y: auto; }
   .notes-open { padding: 40px 60px 26px; }
   .notes-open .notes-back { display: none; }

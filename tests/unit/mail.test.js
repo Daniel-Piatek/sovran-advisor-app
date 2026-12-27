@@ -35,7 +35,7 @@ test('the Mail module declares its permissions and its tables, and every one of 
   const db = emptyDb();
   const mail = listModules(db).find((m) => m.id === 'mail');
   assert.deepEqual(mail.permissions, ['mail.read', 'mail.send', 'mail.modify']);
-  assert.deepEqual(mail.tables.filter((t) => t.startsWith('mail_')), ['mail_accounts', 'mail_threads', 'mail_messages', 'mail_labels', 'mail_imports', 'mail_outbox', 'mail_senders', 'mail_sends', 'mail_opens', 'mail_confirm_people']);
+  assert.deepEqual(mail.tables.filter((t) => t.startsWith('mail_')), ['mail_accounts', 'mail_threads', 'mail_messages', 'mail_labels', 'mail_imports', 'mail_outbox', 'mail_senders', 'mail_sends', 'mail_groups', 'mail_opens', 'mail_confirm_people']);
   for (const table of mail.tables) assert.equal(db.prepare('SELECT count(*) AS n FROM sqlite_master WHERE name = ?').get(table).n, 1, table);
 });
 

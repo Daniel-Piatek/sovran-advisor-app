@@ -159,7 +159,7 @@ export const MODULES = [
     label: 'Mail',
     description: 'Your own mail, kept in the app. Needs a Google sign-in of your own (Settings › Google); setup directions will follow later. Reading your mail and sending mail as you are two separate switches.',
     permissions: ['mail.read', 'mail.send', 'mail.modify'],
-    tables: ['google_accounts', 'google_log', 'mail_accounts', 'mail_threads', 'mail_messages', 'mail_labels', 'mail_imports', 'mail_outbox', 'mail_senders', 'mail_sends', 'mail_opens', 'mail_confirm_people'],
+    tables: ['google_accounts', 'google_log', 'mail_accounts', 'mail_threads', 'mail_messages', 'mail_labels', 'mail_imports', 'mail_outbox', 'mail_senders', 'mail_sends', 'mail_groups', 'mail_opens', 'mail_confirm_people'],
     tools: [], // its four tools (mail_search, mail_read, mail_draft, mail_to_task) go with the module: assistant-tools.js MODULE_TOOLS
     public: ['GET /o/<token>.gif'], // the one address anything outside may reach (Mail 9), and only while Mail is on
     jobs: ['mail-sync', 'mail-sender'], // Live with Gmail (Mail 4): off until switched on, stops with the module

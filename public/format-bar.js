@@ -9,7 +9,7 @@ import { Plugin, PluginKey, TextSelection } from '/vendor/prosemirror-state/dist
 import { toggleMark } from '/vendor/prosemirror-commands/dist/index.js';
 import { el, icon } from './ui.js';
 
-import { COLOURS } from './markdown-spans.js';
+import { COLOURS, isExact } from './markdown-spans.js';
 
 export { COLOURS };
 export const colourLabel = (name) => name[0].toUpperCase() + name.slice(1);
@@ -161,7 +161,9 @@ export function formatBar() {
         for (const button of bar.querySelectorAll('[data-mark]')) button.setAttribute('aria-pressed', String(hasMark(state, marks[button.dataset.mark])));
         const colour = colourAt(state, marks.colour);
         const glow = colourAt(state, marks.highlight);
-        bar.querySelector('.format-colour-glyph').className = `format-colour-glyph${colour ? ` fc-${colour}` : ''}`;
+        const glyph = bar.querySelector('.format-colour-glyph');
+        glyph.className = `format-colour-glyph${colour ? ` fc-${isExact(colour) ? 'own' : colour}` : ''}`;
+        glyph.style.setProperty('--own', isExact(colour) ? `#${colour}` : '');
         bar.querySelector('.format-highlight-glyph').className = `format-highlight-glyph hl-${glow || COLOURS[5]}`; // with none yet, the yellow
         bar.querySelector('.format-open-link').setAttribute('aria-pressed', String(state.doc.rangeHasMark(state.selection.from, state.selection.to, marks.link)));
         for (const which of ['link', 'colour', 'highlight']) bar.querySelector(`.format-open-${which}`).setAttribute('aria-expanded', String(open === which));

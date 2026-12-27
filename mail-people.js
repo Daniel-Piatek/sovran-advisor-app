@@ -6,6 +6,7 @@
 // Switch Mail off and the people stay; only the mail section goes.
 
 import { createPerson } from './people.js';
+import { yourAddresses } from './mail-from.js';
 import { addressesIn, addressFilter, lastMailDay } from './mail-touch.js';
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -34,12 +35,12 @@ export function matchAddress(db, email) {
 
 // Who is in a conversation (not you), each with the person and company behind the address.
 export function peopleOfThread(db, threadId) {
-  const own = db.prepare('SELECT a.email FROM mail_threads t JOIN mail_accounts a ON a.id = t.account_id WHERE t.id = ?').get(threadId)?.email?.toLowerCase();
+  const own = yourAddresses(db, db.prepare('SELECT account_id FROM mail_threads WHERE id = ?').get(threadId)?.account_id);
   const seen = new Map();
   for (const m of db.prepare('SELECT from_name, from_email, to_addrs, cc_addrs FROM mail_messages WHERE thread_id = ? AND deleted_at IS NULL ORDER BY sent_at, rowid').all(threadId)) {
     for (const a of [{ name: m.from_name, email: m.from_email }, ...list(m.to_addrs), ...list(m.cc_addrs)]) {
       const email = String(a.email ?? '').toLowerCase();
-      if (!email || email === own) continue;
+      if (!email || own.includes(email)) continue;
       if (!seen.has(email) || (!seen.get(email).name && a.name)) seen.set(email, { email, name: a.name ?? '' });
     }
   }

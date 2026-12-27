@@ -32,7 +32,7 @@ test('Mail sits after the Inbox, and with nothing imported it says so', async ({
   await page.goto(`${app.url}/mail`);
   await expect(page.getByRole('heading', { name: 'Mail', level: 1 })).toBeVisible();
   await expect(page.getByText('No mail yet.')).toBeVisible();
-  await page.getByRole('link', { name: /Import and sync/ }).click();
+  await page.getByRole('link', { name: 'Import your Gmail history' }).click();
   await expect(page).toHaveURL(`${app.url}/mail/import`);
   await expect(page.getByRole('heading', { name: 'Import and sync', level: 1 })).toBeVisible();
   await expect(section(page, 'Your mail')).toContainText('Nothing is kept yet.');
@@ -73,8 +73,8 @@ test('give it the Takeout file: the count per label, the files read in, and the 
   const lena = rows.filter({ hasText: 'Onboarding call on Thursday?' });
   await expect(lena).toContainText('Demo Owner, Lena Fischer');
   await expect(lena).toContainText('Perfect, see you Thursday at 10.');
-  await expect(lena).toContainText('3 messages');
-  await expect(rows.filter({ hasText: 'Invoice 2026-114' })).toContainText('1 message');
+  await expect(lena.locator('.mail-count')).toHaveText('3');
+  await expect(rows.filter({ hasText: 'Invoice 2026-114' }).locator('.mail-count')).toHaveCount(0); // one message is no news
   await expect(rows.filter({ hasText: 'Eingeladen: Gartenfest' })).toContainText('Zoë Dubois');
 
   // the database holds what the page says
@@ -150,7 +150,7 @@ test('with Mail switched off the screen and its place go, and every message is s
 
   await setMail(app, true);
   await page.goto(`${app.url}/mail`);
-  await expect(page.getByRole('tab', { name: /Important/ })).toBeVisible();
+  await expect(page.locator('.mail-tabs-button')).toHaveText('Inbox');
   await page.goto(`${app.url}/mail/import`);
   await expect(section(page, 'Your mail')).toContainText('48 messages');
 });

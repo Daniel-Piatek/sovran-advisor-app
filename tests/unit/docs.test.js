@@ -80,8 +80,8 @@ test('docs_read: a view or some words give the page, with its link to cite; read
   assert.ok(READ_TOOLS.includes('docs_read'));
   const planner = runTool(db, 'docs_read', { view: 'planner' });
   assert.match(planner, /^# Planner \(cite it as \[Planner help\]\(\/help\/planner\)\)/);
-  assert.match(planner, /budget line/);
-  assert.equal(findDocs(db, { words: 'budget line' })[0].id, 'planner');
+  assert.match(planner, /counts honestly/);
+  assert.equal(findDocs(db, { words: 'counts honestly' })[0].id, 'planner');
   assert.match(runTool(db, 'docs_read', { words: 'zzzz qqqq' }), /No help page/);
   assert.match(runTool(db, 'docs_read', { view: 'planner' }, { readOnly: true }), /Planner/, 'the Inbox reader may read it too');
 });

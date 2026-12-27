@@ -121,7 +121,7 @@ export function answerInvite(db, messageId, partstat, { at = new Date(), seconds
   if (!WORDS[partstat]) throw fail(400, 'The answer is yes, maybe or no.');
   const message = db.prepare('SELECT * FROM mail_messages WHERE id = ? AND deleted_at IS NULL').get(messageId);
   if (!message) throw fail(404, 'No such mail.');
-  if (!message.invite_ics) throw fail(409, 'This mail has no invitation the app kept. Read the mail in again (Mail › Import and sync) and it will.', 'no_ics');
+  if (!message.invite_ics) throw fail(409, 'This mail has no invitation the app kept. Read the mail in again (Settings › Mail › Import and sync) and it will.', 'no_ics');
   const invite = parseInvite(message.invite_ics, { me: myAddresses(db, message.account_id) });
   if (!invite) throw fail(409, 'The invitation in this mail could not be read.', 'unreadable');
   if (invite.method !== 'REQUEST') throw fail(409, invite.method === 'CANCEL' ? 'The organiser cancelled this meeting: there is nothing to answer.' : 'This is not an invitation to answer.', 'not_a_request');

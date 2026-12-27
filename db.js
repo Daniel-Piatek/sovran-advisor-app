@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const schema = fs.readFileSync(fileURLToPath(new URL('./schema.sql', import.meta.url)), 'utf8');
 
-export const SCHEMA_VERSION = 86;
+export const SCHEMA_VERSION = 88;
 
 // Each step moves the database from version N-1 to N.
 const steps = {
@@ -435,6 +435,23 @@ const steps = {
   86(db) {
     const columns = db.prepare("SELECT name FROM pragma_table_info('notes')").all().map((c) => c.name);
     if (columns.length && !columns.includes('pinned_at')) db.exec('ALTER TABLE notes ADD COLUMN pinned_at TEXT');
+  },
+  // 87 (APP Daniel's 97): a mail keeps how its words look, can hide its people from each other, and can go to a group (mail-words.js,
+  // mail-groups.js, 2026-12-27): mail_sends and mail_drafts get columns; mail_groups is new (made from schema.sql).
+  87(db) {
+    const add = (table, columns) => {
+      const has = db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all().map((c) => c.name);
+      if (has.length) for (const [name, type] of columns) if (!has.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+    };
+    add('mail_sends', [['bcc_addrs', "TEXT NOT NULL DEFAULT '[]'"], ['body_md', "TEXT NOT NULL DEFAULT ''"], ['body_html', "TEXT NOT NULL DEFAULT ''"]]);
+    add('mail_drafts', [['bcc_addrs', "TEXT NOT NULL DEFAULT ''"], ['body_md', "TEXT NOT NULL DEFAULT ''"], ['hide', 'INTEGER NOT NULL DEFAULT 0']]);
+  },
+  // 88 (APP Daniel's 98): a mail leaves from the address you choose, of those Gmail lets the account send as (mail-from.js, 2026-12-27).
+  88(db) {
+    for (const [table, column] of [['mail_accounts', 'addresses'], ['mail_sends', 'from_addr'], ['mail_drafts', 'from_addr']]) {
+      const has = db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all().map((c) => c.name);
+      if (has.length && !has.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
+    }
   },
 };
 

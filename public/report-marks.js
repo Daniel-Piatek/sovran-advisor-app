@@ -7,6 +7,7 @@
 // them. The answer streams in beside the words, and the questions and answers stay there (in the margin, gold-edged), kept as
 // that highlight's own chat: also in the Assistant's list of chats, and read by the assistant with the report.
 
+import { scaleOf } from './page-size.js';
 import markdownit from '/vendor/markdown-it/index.mjs';
 import { el, icon, request, undoBar } from './ui.js';
 import { moduleOn } from './modules.js';
@@ -141,7 +142,8 @@ export async function markReport({ report, sections, list, undoPlace }) {
       if (!notes.length) continue;
       if (getComputedStyle(notes[0]).position !== 'absolute') { for (const n of notes) n.style.top = ''; continue; }
       const top = s.margin.getBoundingClientRect().top;
-      const placed = notes.map((n) => ({ n, at: (s.element.querySelector(`mark[data-mark="${n.dataset.mark}"]`)?.getBoundingClientRect().top ?? top) - top }))
+      const large = scaleOf(s.margin);
+      const placed = notes.map((n) => ({ n, at: ((s.element.querySelector(`mark[data-mark="${n.dataset.mark}"]`)?.getBoundingClientRect().top ?? top) - top) / large }))
         .sort((a, b) => a.at - b.at);
       let next = 0;
       for (const p of placed) {

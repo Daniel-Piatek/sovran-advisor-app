@@ -6,11 +6,12 @@ import { openCapture, whenCaptured } from './capture.js';
 import { forgetPageNames } from './editor.js';
 import { moduleOn, onModulesChanged } from './modules.js';
 import { micPill } from './dictation.js';
+import { menuSize, pageSize } from './page-size.js';
 import { openAdvisorPanel, advisorPanelLeaves } from './advisor-panel.js';
 
 export const app = document.getElementById('app');
 // Every screen draws into `screen`; the bottom bar sits below it on every screen.
-export const screen = el('div');
+export const screen = el('div', { class: 'screen' });
 
 // ---- The sidebar: on a phone, a bar along the bottom ----
 // Capture on top (⌘K), then the sections. The Inbox shows how many captures wait. On a
@@ -213,6 +214,7 @@ const elementOf = (token) => blocks[token] ?? (movable.includes(linkOf(token)) ?
 const tokenOf = (item) => (item.classList.contains('sidebar-line') ? LINE : item.dataset.section);
 const arrangeBar = el('div', { class: 'sidebar-arrange-bar', hidden: true },
   el('p', { class: 'sidebar-arrange-title' }, 'Arrange your sidebar'),
+  menuSize(),
   el('p', { class: 'sidebar-arrange-help' }, 'Drag to move. + adds a line, × takes one away.'),
   el('div', { class: 'sidebar-arrange-buttons' },
     el('button', { type: 'button', class: 'button button-primary sidebar-arrange-done', onclick: () => stopArranging() }, icon('check'), 'Done'),
@@ -547,6 +549,13 @@ const askBox = el('form', {
 export function focusAsk(words = '') { askInput.value = words; askInput.focus(); }
 const deletedLink = el('a', { class: 'footer-trash', href: '/deleted', 'aria-label': 'Recently deleted' }, icon('trash'), el('span', { class: 'tip', 'aria-hidden': 'true' }, 'Recently deleted'));
 
+// The size of the page that is open, for each section its own. A board has its own zoom.
+const size = pageSize();
+function sizeOfPage(path) {
+  const section = path.startsWith('/boards') ? null : sections.find((s) => s.owns(path)) ?? { name: 'other', label: 'this page' };
+  size.show(section?.name ?? null, section?.label ?? section?.name);
+}
+
 function themeSwitch() {
   const buttons = {};
   const show = () => {
@@ -563,7 +572,7 @@ function themeSwitch() {
       type: 'button', class: 'switch-button switch-button-text', onclick: () => choose(name),
     }, name === 'light' ? 'Light' : 'Dark'))));
   show();
-  return el('footer', { class: 'page-footer' }, askBox, deletedLink, group);
+  return el('footer', { class: 'page-footer' }, askBox, deletedLink, size, group);
 }
 
 app.append(screen, themeSwitch());
@@ -607,6 +616,7 @@ async function route() {
   afterCapture = () => {};
   forgetPageNames(); // a page may have been renamed meanwhile
   showSection(location.pathname);
+  sizeOfPage(location.pathname);
   advisorPanelLeaves(location.pathname);
   askBox.hidden = /^\/assistant(\/|$)/.test(location.pathname);
   refreshInboxCount();
