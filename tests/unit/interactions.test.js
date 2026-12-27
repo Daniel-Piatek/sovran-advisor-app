@@ -56,9 +56,9 @@ test('log lines are on the Timeline and on a person’s and a company’s tab; d
   logInteraction(db, { about: { kind: 'company', id: nord.id }, kind: 'meeting', note: 'Studio visit', when: '2026-11-06' }, { at: NOW });
   const big = timeline(db, { now: NOW }).items;
   assert.deepEqual(big.map((i) => [i.kind, i.text, i.where, i.who]), [
-    ['interaction', 'Said hello', 'Logged · message', ['Lena Fischer']],
-    ['interaction', 'Studio visit', 'Logged · meeting', ['Nordlicht Studio']],
-    ['interaction', 'Budget is approved, wants a draft by the 20th', 'Logged · call', ['Jonas Weber']],
+    ['interaction', 'Said hello', 'Message', ['Lena Fischer']],
+    ['interaction', 'Studio visit', 'Meeting', ['Nordlicht Studio']],
+    ['interaction', 'Budget is approved, wants a draft by the 20th', 'Call', ['Jonas Weber']],
   ]);
   assert.equal(big[2].href, `/people/${jonas.id}?tab=timeline`);
   assert.equal(big[1].href, `/companies/${nord.id}?tab=timeline`);

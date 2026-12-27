@@ -247,7 +247,7 @@ export function libraryContent() {
     part('Kind chip', 'A Tab that switches one kind on and off: pressed is on (bold, on the surface colour). It carries the kind’s shape.',
       el('div', { class: 'tabs' },
         el('button', { type: 'button', class: 'tab', 'aria-pressed': 'true' }, icon('notes'), ' Notes'),
-        el('button', { type: 'button', class: 'tab', 'aria-pressed': 'false' }, icon('inbox'), ' Captures'))),
+        el('button', { type: 'button', class: 'tab', 'aria-pressed': 'false' }, icon('inbox'), ' Inbox'))),
     part('Approval card', 'What Sovran Advisor wants to do, waiting for your yes. Solid when decided; the buttons are plain.',
       el('div', { class: 'lib-chat' },
         el('div', { class: 'action-card', 'data-kind': 'step', 'data-state': 'proposed', role: 'group', 'aria-label': 'An approval card (an example)' },

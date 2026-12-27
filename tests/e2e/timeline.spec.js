@@ -44,13 +44,13 @@ test('the Timeline: today on top with a line at now; every kind is a row that op
   await expect(page).toHaveURL(/\/inbox(\?c=[0-9a-f-]{36})?$/); // the Inbox opens its first capture
 });
 
-test('switch Captures off, then search a name: only the rows that hold it are left, and the address keeps both', async ({ page, app }) => {
+test('switch Inbox off, then search a name: only the rows that hold it are left, and the address keeps both', async ({ page, app }) => {
   await seed(app);
   await send(app, 'POST', '/api/captures', { body: 'Lena asked about the budget' });
   await page.goto(`${app.url}/timeline`);
   await expect(rows(page).filter({ hasText: 'Lena asked about the budget' })).toHaveCount(1);
-  await page.getByRole('button', { name: 'Captures' }).click();
-  await expect(page.getByRole('button', { name: 'Captures' })).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Inbox' }).click();
+  await expect(page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Inbox' })).toHaveAttribute('aria-pressed', 'false');
   await expect(rows(page).filter({ hasText: 'Lena asked about the budget' })).toHaveCount(0);
   await expect(rows(page).filter({ hasText: 'Send the proposal' })).toHaveCount(1);
   await page.getByLabel('Search the Timeline').fill('lena');
@@ -60,7 +60,7 @@ test('switch Captures off, then search a name: only the rows that hold it are le
   // Reloaded, it is as it was left; Escape clears the search.
   await page.reload();
   await expect(page.getByLabel('Search the Timeline')).toHaveValue('lena');
-  await expect(page.getByRole('button', { name: 'Captures' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Inbox' })).toHaveAttribute('aria-pressed', 'false');
   await page.getByLabel('Search the Timeline').press('Escape');
   await expect(rows(page).filter({ hasText: 'Send the proposal' })).toHaveCount(1);
   await page.getByLabel('Search the Timeline').fill('nothing of the sort');

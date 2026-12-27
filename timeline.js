@@ -13,6 +13,8 @@ import { plainWords } from './links.js';
 export const TIMELINE_KINDS = ['note', 'entry', 'task', 'event', 'capture', 'interaction'];
 export const MAX_LIMIT = 200;
 
+// What a logged line is called on its row: the plain word for the contact (2026-12-27, the owner had to ask what "Logged" was).
+const CONTACT = { call: 'Call', meeting: 'Meeting', coffee: 'Coffee', message: 'Message', other: 'Contact' };
 const pad = (n) => String(n).padStart(2, '0');
 // An ISO time (UTC) as the owner's own local time, to the millisecond (so a page can end exactly at a row).
 export function localSecond(iso) {
@@ -143,7 +145,7 @@ export function timeline(db, { kinds = TIMELINE_KINDS, q = '', before = '', limi
         WHERE l.from_kind = 'interaction' AND l.from_id = ? ORDER BY l.rowid`).all(r.id).map((w) => ({ ...w }));
       const first = who[0];
       found.push({
-        kind: 'interaction', id: r.id, at: exactTime(r), text: clip(r.note), where: `Logged · ${r.kind}`,
+        kind: 'interaction', id: r.id, at: exactTime(r), text: clip(r.note), where: CONTACT[r.kind] ?? CONTACT.other,
         href: first ? `${first.kind === 'person' ? '/people/' : '/companies/'}${first.id}?tab=timeline` : '/people', who: who.map((w) => w.name), ...via('interaction', r.id),
       });
     }
@@ -152,7 +154,7 @@ export function timeline(db, { kinds = TIMELINE_KINDS, q = '', before = '', limi
     const m = matching(words, ['body']);
     for (const r of db.prepare(`SELECT id, body, captured_at AS at FROM captures WHERE deleted_at IS NULL AND captured_at <= ? AND captured_at <= ?${m.sql}
       ORDER BY captured_at DESC LIMIT ?`).all(beforeIso, nowIso, ...m.params, n + 1)) {
-      found.push({ kind: 'capture', id: r.id, at: localSecond(r.at), text: clip(firstLine(r.body) || 'Capture'), where: 'Capture', href: '/inbox' });
+      found.push({ kind: 'capture', id: r.id, at: localSecond(r.at), text: clip(firstLine(r.body) || 'Capture'), where: 'Inbox', href: '/inbox' });
     }
   }
 

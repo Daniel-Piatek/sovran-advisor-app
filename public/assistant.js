@@ -88,7 +88,8 @@ export function cardNode(card, changed) {
   const adds = ['add_task', 'add_note', 'append_to_journal', 'close_day', 'log_interaction', 'board_draw', 'calendar_propose'].includes(card.kind);
   const states = {
     done: '', proposed: 'Waiting for you', applied: card.kind === 'mail_send' ? 'Sent, with ten seconds to undo' : step ? 'Allowed' : adds ? 'Approved' : 'Applied',
-    dismissed: step ? 'Not allowed' : adds ? (card.kind === 'add_note' && card.reason) || 'Not now' : 'Dismissed', // a note's reason: a newer version took its place undone: 'Taken back', refused: 'Never allowed',
+    dismissed: step ? 'Not allowed' : adds ? (card.kind === 'add_note' && card.reason) || 'Not now' : 'Dismissed', // a note's reason: a newer version took its place
+    undone: 'Taken back', refused: 'Never allowed',
   };
   // An approval card: Approve / Not now for what it would add, Allow once / No for a step
   // of its own, Apply / Dismiss for a change.

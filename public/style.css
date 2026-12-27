@@ -4167,13 +4167,15 @@ html[data-section="play"] { --section: var(--color-accent); } /* the Tour: Crims
 /* A kind's tab or chip (the Timeline's Notes, Journal, Tasks, Events…) wears the kind's colour: a line
    underneath when it is on (2026-11-09, the owner's choice: no wash behind it). */
 :is(.tab, .chip):has(> .icon[data-icon="notes"], > .icon[data-icon="journal"], > .icon[data-icon="task"], > .icon[data-icon="calendar"],
-  > .icon[data-icon="planner"], > .icon[data-icon="person"], > .icon[data-icon="key_element"]) {
+  > .icon[data-icon="planner"], > .icon[data-icon="person"], > .icon[data-icon="key_element"], > .icon[data-icon="inbox"]) {
   border-bottom: calc(var(--border-width) * 3) solid var(--kind);
 }
 :is(.tab, .chip)[aria-pressed="true"]:has(> .icon[data-icon="notes"], > .icon[data-icon="journal"], > .icon[data-icon="task"],
-  > .icon[data-icon="calendar"], > .icon[data-icon="planner"], > .icon[data-icon="person"], > .icon[data-icon="key_element"]) {
+  > .icon[data-icon="calendar"], > .icon[data-icon="planner"], > .icon[data-icon="person"], > .icon[data-icon="key_element"], > .icon[data-icon="inbox"]) {
   background: transparent;
 }
+/* The Inbox has no colour of its own in the menu, so its line is the neutral one (2026-12-27: all kinds look alike). */
+:is(.tab, .chip):has(> .icon[data-icon="inbox"]) { --kind: var(--line-timeline); }
 /* Switched off, a kind's tab has no line and its drawing is pale. */
 :is(.tab, .chip)[aria-pressed="false"]:has(> .icon[data-icon]) { border-bottom-color: var(--color-border); }
 :is(.tab, .chip)[aria-pressed="false"] > .icon[data-icon] { opacity: 0.4; }

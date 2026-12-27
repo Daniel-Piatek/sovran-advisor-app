@@ -28,15 +28,15 @@ test('log a message to Jonas: it is the newest row on his tab and on the Timelin
   await log.getByRole('button', { name: 'Log' }).click();
   await expect(page.getByText('Logged a message with Jonas Weber.')).toBeVisible();
   await expect(rows(page).first().locator('.timeline-text')).toHaveText('Sent the draft proposal');
-  await expect(rows(page).first().locator('.timeline-where')).toHaveText('Logged · message');
+  await expect(rows(page).first().locator('.timeline-where')).toHaveText('Message');
   await expect(rows(page).first().locator('.timeline-via')).toHaveCount(0); // on his own tab he is no news
   await expect(rows(page)).toHaveCount(2);
   await expect(log.getByLabel('What happened')).toHaveValue('');
 
-  // On the Timeline page: there too, marked Logged and with his name.
+  // On the Timeline page: there too, marked Message and with his name.
   await page.goto(`${app.url}/timeline`);
   const row = rows(page).filter({ hasText: 'Sent the draft proposal' });
-  await expect(row.locator('.timeline-where')).toHaveText('Logged · message');
+  await expect(row.locator('.timeline-where')).toHaveText('Message');
   await expect(row.locator('.timeline-via')).toHaveText('· Jonas Weber');
   await row.click();
   await expect(page).toHaveURL(`${app.url}/people/${jonas.id}?tab=timeline`);
@@ -68,18 +68,18 @@ test('a log line needs a sentence and cannot be in the future; the company’s t
   await log.getByLabel('Day').fill('2026-11-02');
   await log.getByLabel('Kind').selectOption('meeting');
   await log.getByRole('button', { name: 'Log' }).click();
-  await expect(rows(page).filter({ hasText: 'From the future' }).locator('.timeline-where')).toHaveText('Logged · meeting');
+  await expect(rows(page).filter({ hasText: 'From the future' }).locator('.timeline-where')).toHaveText('Meeting');
   await expect(rows(page).filter({ hasText: 'From the future' }).locator('.timeline-via')).toHaveCount(0); // the company's own line
   await expect(rows(page).first().locator('.timeline-text')).toHaveText('From the future'); // 2 Nov is after 1 Nov
 });
 
-test('the Logged chip narrows the Timeline to log lines; with People in depth off the log line goes with the tab', async ({ page, app }) => {
+test('the Calls & meetings chip narrows the Timeline to log lines; with People in depth off the log line goes with the tab', async ({ page, app }) => {
   const jonas = await send(app, 'POST', '/api/people', { name: 'Jonas Weber' });
   await app.createNote({ title: 'A note' });
   await send(app, 'POST', '/api/interactions', { about: { kind: 'person', id: jonas.id }, kind: 'call', note: 'Budget is approved', when: '2026-10-30' });
   await page.goto(`${app.url}/timeline`);
   await expect(rows(page)).toHaveCount(2);
-  for (const name of ['Notes', 'Journal', 'Tasks', 'Events', 'Captures']) await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name }).click();
+  for (const name of ['Notes', 'Journal', 'Tasks', 'Events', 'Inbox']) await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name }).click();
   await expect(rows(page).locator('.timeline-text')).toHaveText(['Budget is approved · Jonas Weber']);
   await page.getByLabel('Search the Timeline').fill('jonas'); // the name of who it was with finds it too
   await expect(rows(page)).toHaveCount(1);
@@ -106,7 +106,7 @@ test('Settings has Log an interaction among what the assistant may do, and the a
   await card.getByRole('button', { name: 'Approve' }).click();
   await expect(card).toContainText('Approved');
   const [logged] = (await (await fetch(`${app.url}/api/timeline?about=person:${lena.id}`)).json()).items;
-  expect([logged.text, logged.where]).toEqual(['she wants the workshop in November', 'Logged · call']);
+  expect([logged.text, logged.where]).toEqual(['she wants the workshop in November', 'Call']);
   await card.getByRole('button', { name: 'Undo' }).click();
   await expect(card).toContainText('Taken back');
   expect((await (await fetch(`${app.url}/api/timeline`)).json()).items).toEqual([]);
@@ -118,5 +118,5 @@ test('Settings has Log an interaction among what the assistant may do, and the a
   const done = page.locator('.action-card[data-kind="log_interaction"]').last();
   await expect(done).toContainText('Logged a coffee with Lena Fischer: “quick catch-up”');
   await expect(done.getByRole('button', { name: 'Undo' })).toBeVisible();
-  expect((await (await fetch(`${app.url}/api/timeline?about=person:${lena.id}`)).json()).items.map((i) => i.where)).toEqual(['Logged · coffee']);
+  expect((await (await fetch(`${app.url}/api/timeline?about=person:${lena.id}`)).json()).items.map((i) => i.where)).toEqual(['Coffee']);
 });
