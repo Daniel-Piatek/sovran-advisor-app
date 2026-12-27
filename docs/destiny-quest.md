@@ -12,6 +12,7 @@ The Destiny Quest is where you make **Your Targeted Offering**: 33 steps, one de
 - At the top you see which stage you are in and how many of the 33 steps you've decided. Point at it, or click it, and the archer opens: the arrow flies one dot further with each step, the line behind it fills in with the stage's colour, and a ring of the target fills in when you finish a stage.
 - The small round arrows on both sides of the step close the columns on the left and on the right, so you have more room. Click them again to bring a column back.
 - The middle holds only the step you're on: **What this step is** (**Read on** for all of it, **Listen** to have it read aloud), **What your charts say** (**Go deeper** for more), **My own notes**, and **Your choice**.
+- Some steps have a list to choose from, with a few examples for each name. Click one and it goes into the box, where you can change it or write your own words instead. After you save, the list folds away; **Show the list** opens it again.
 - **Sovran Advisor** on the right knows the step, what your charts say about it and every choice you've made. Just answer its question. When it offers you words, **Use these words** puts them in the box; the other ideas go under **What I set aside**. Change anything you like, then **Save my choice**.
 - **It can also look in** lets it read your journal, your notes or your other chats. Click one to switch it on or off.
 - A step doesn't fit? **Not for me, leave this step out**. You can come back to it any time.
