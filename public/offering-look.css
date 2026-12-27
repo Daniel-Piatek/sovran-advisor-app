@@ -91,7 +91,7 @@
 #app .of-mid .of-box+.of-box { border-top: 1px solid var(--x-line) !important; padding-top: 6px; }
 #app .of-mid .of-title { padding-left: 4px; }
 /* The film is a section of its own: a thin line parts it from the first question, as between all the others. */
-#app .of-mid .of-film { padding-bottom: 36px; border-bottom: 1px solid var(--x-line); }
+#app .of-mid .of-film { margin-top: 0; padding-bottom: 36px; border-bottom: 1px solid var(--x-line); }
 #app .of-rail .of-step[aria-current] { background: none !important; outline: 2px solid var(--x-sel); outline-offset: -2px; }
 #app .of-mid .of-write>.of-box:first-child { border-top: 1px solid var(--x-line) !important; padding-top: 6px; }
 #app .no-left.no-right .of-mid .of-write>.of-box:first-child { border-top: 0 !important; padding-top: 0; }
@@ -100,6 +100,29 @@
 #app .of-arrived .of-hd { color: var(--of-dq) !important; }
 #app .of-arrived p { color: var(--x-ink) !important; }
 #app .of-told { margin-bottom: 28px !important; }
+/* The middle is two boxes, one under the other, each in a frame of the stage's colour: the work of the step (.of-sheet), and
+   Your choice (.of-main) in a soft tint of that colour, so it is found at a glance (the owner, 27 Dec 2026). */
+#app .of-cols > .of-mid { display: flex; flex-flow: column nowrap; gap: 14px; padding: 0; border: 0 !important; background: none !important; }
+#app .of-mid > * { flex: none; }
+.of-sheet { display: flex; flex-direction: column; gap: 14px; padding: 26px 20px 12px; }
+.of-sheet, #app .of-mid > .of-box.of-main { border: 2px solid var(--of-sc) !important; border-radius: 14px !important; background: var(--x-paper) !important; }
+.of-root .of-mid .of-title { padding: 0 6px 4px 4px; font-size: 34px; }
+#app .of-mid > .of-box.of-main { padding: 26px 24px 28px !important; background: color-mix(in srgb, var(--of-sc) 13%, var(--x-paper)) !important; }
+#app .of-mid > .of-told { margin-bottom: 0 !important; }
+.of-root .of-main .of-title { padding: 0 0 20px; }
+.of-root .of-main .of-warn { margin: 0 0 20px; }
+#app .of-main > .of-hd { margin: 0 0 12px; padding: 0; font: 300 30px/1.2 var(--font-heading); letter-spacing: 0; text-transform: none; color: var(--x-ink); }
+#app .of-main > :is(.of-title, .of-warn) + .of-hd { font-size: 24px; }
+.of-root .of-main .of-row { align-items: center; }
+.of-done { display: inline-flex; align-items: center; gap: 9px; margin-left: auto; padding: 8px 0; cursor: pointer; }
+.of-root .of-done span { font: var(--weight-button) var(--text-base)/1.3 var(--font-ui); }
+.of-done input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--of-sc); }
+[data-theme="light"] .of-main :is(textarea, .of-btn:not(.of-go)), :root:not([data-theme]) .of-main :is(textarea, .of-btn:not(.of-go)) { background: var(--x-paper); }
+@media (max-width: 600px) {
+  .of-sheet { padding: 18px 12px 6px; }
+  #app .of-mid > .of-box.of-main { padding: 18px 14px 20px !important; }
+  .of-root .of-mid .of-title { font-size: 27px; }
+}
 /* A mission: white, with a thin line around it in the stage's colour and an arrow that flies to its target (offering.js drawFrame). */
 .of-root .of-one.is-open { position: relative; border-color: var(--x-edge); background: var(--x-paper); }
 .of-one.is-open > .of-in { position: relative; z-index: 1; }

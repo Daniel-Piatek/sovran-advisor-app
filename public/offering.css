@@ -193,7 +193,7 @@ html[data-section] .page.offer-page { border-top: 0; }
 @media (prefers-reduced-motion: reduce) { .of-dots i { animation: none; } }
 
 /* A step's small table: a field for each row and column, as tall as its words; and the same again, as text, in Your choice. */
-.of-table { display: grid; grid-template-columns: auto repeat(var(--of-columns), minmax(0, 1fr)); gap: 10px 14px; align-items: center; margin-top: 14px; }
+.of-table { display: grid; gap: 10px 14px; align-items: center; margin-top: 14px; }
 .of-root .of-table b { font: var(--weight-button) var(--text-base)/1.3 var(--font-ui); }
 .of-cell { display: grid; align-self: stretch; }
 .of-cell::after { content: attr(data-words) " "; visibility: hidden; border: 1px solid transparent; }

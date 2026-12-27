@@ -280,6 +280,34 @@ test.describe('a small table', () => {
   });
 });
 
+test('Completed saves the choice and moves it to the top; without it, it goes back under the step', async ({ page, app }) => {
+  await app.begin();
+  await page.goto(`${app.url}/destiny-quest/step-1`);
+  const order = () => page.locator('#of-mid').evaluate((m) => [...m.children].map((c) => (c.matches('.of-main') ? 'choice' : 'step')));
+  const tick = page.getByLabel('Completed');
+  expect(await order()).toEqual(['step', 'choice']);
+  await tick.click(); // nothing is written yet
+  await expect(tick).not.toBeChecked();
+  expect(await order()).toEqual(['step', 'choice']);
+  await page.locator('#of-notes').fill('A note of mine');
+  await page.locator('#of-choice').fill('Words not saved yet');
+  await tick.check();
+  await expect.poll(order).toEqual(['choice', 'step']);
+  expect(app.offering.saved.at(-1).text).toBe('Words not saved yet');
+  await expect(page.locator('.of-main .of-title')).toBeInViewport();
+  await expect(page.locator('.of-title')).toHaveCount(1);
+  await expect(page.locator('#of-notes')).toHaveValue('A note of mine');
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await expect(tick).toBeChecked();
+  expect(await order()).toEqual(['choice', 'step']);
+  await tick.uncheck();
+  await expect.poll(order).toEqual(['step', 'choice']);
+  await expect(page.locator('#of-choice')).toHaveValue('Words not saved yet');
+  expect(app.offering.saved).toHaveLength(1);
+});
+
 test('messages with Daniel: an alert, the thread on the step, and all of them together', async ({ page, app }) => {
   await app.begin();
   app.daniel(2, 'What would small look like?', { wants_answer: true });
