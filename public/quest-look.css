@@ -354,8 +354,7 @@
 .qd-film-box > .qd-watch { position: absolute; right: 15px; bottom: 15px; }
 .qd-watch .qd-ring { pointer-events: none; }
 .qd-watch[aria-pressed="true"] { color: var(--x-quest); }
-.qd-watch[aria-pressed="true"] .qd-ring { background: var(--x-quest); border-color: var(--x-quest); color: #fbfbfb; }
+.qd-watch[aria-pressed="true"] .qd-ring { background: var(--x-quest); border-color: var(--x-quest); color: var(--color-accent-text); }
 .qd-watch:hover .qd-ring { border-color: var(--x-quest); }
 .qd-watch:focus-visible { outline: 2px solid var(--x-quest); outline-offset: 3px; border-radius: 16px; }
 .qd-watch-line { display: flex; }
-[data-theme="dark"] .qd-watch[aria-pressed="true"] .qd-ring { color: #1f1d1d; }

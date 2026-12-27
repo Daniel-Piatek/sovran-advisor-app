@@ -95,6 +95,7 @@
      step that is open. Stage 3 is Crimson, as the accent is: there it marks the stage, never an action. */
   --of-s1: #167f83; --of-s2: #733bc4; --of-s3: #c71f42; --of-s4: #224cff;
   --of-b1: #167f83; --of-b2: #733bc4; --of-b3: #c71f42; --of-b4: #224cff; --of-on-bar: #fbfbfb;
+  --of-film-dark: #1c1b1d; --of-film-button: #302d2d; --of-film-ink: #fbfbfb; --of-notes: 0px; /* a step's film in full screen, and the width of the notes beside it */
   --of-w1: #e9f1f1; --of-w2: #f1eef7; --of-w3: #f8f0f2; --of-w4: #eef1fb;
   --of-dq: #224cff; --of-dq-name: #224cff; --of-dq-wash: #e9edff; /* the Destiny Quest's own Cobalt: its name, Daniel's messages */
   --of-go: #c71f42; --of-mine: #224cff;    /* the one red button, and My offering, on both themes */

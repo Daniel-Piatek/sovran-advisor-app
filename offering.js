@@ -24,6 +24,7 @@ import { codexArgs, codexEnv, lineReader } from './codex.js';
 import { moduleOn } from './modules.js';
 import { questTag } from './tags.js';
 import { libraryKey, LIBRARY_URL } from './sovran-library.js';
+import { splitTable } from './public/offering-table.js';
 
 export const MAX_TEXT = 4000;
 export const SOURCES = ['journal', 'own', 'notes', 'chats']; // what the Advisor may look in: the journal is on at first, the rest is the student's to switch on
@@ -39,7 +40,7 @@ export const offeringOn = (db) => moduleOn(db, 'offering');
 
 // ---- What is kept in settings ----
 //   offer.page   what the cloud last gave: { open, send, page, steps, messages }
-//   offer.me     { money, answers: { question id: words }, missions: [accepted: 0 the whole Quest, 1… a stage], told, opened, mission, sources, texts: { stage: words }, watched: { step: true } }
+//   offer.me     { money, answers: { question id: words }, missions: [accepted: 0 the whole Quest, 1… a stage], told, opened, mission, sources, texts: { stage: words }, watched: { step: true }, share: { step: { at: the choice it was asked about, yes } } }
 //   offer.wait   what still has to reach the cloud, oldest first
 //   offer.marks  { step: mark }: which readings the Library has for each step now (a reading keeps the mark it was written from)
 const PAGE = 'offer.page';
@@ -87,7 +88,7 @@ export async function loadPage(db, { fresh = false } = {}) {
   }
   const page = writeKept(db, PAGE, cleanPage(answer));
   // Daniel switched the sending on again: the choices the cloud is missing go up once more.
-  for (const n of list(answer.missing)) if (currentChoice(db, n)) waitFor(db, choiceUp(db, n));
+  for (const n of list(answer.missing)) if (shared(db, n)) waitFor(db, choiceUp(db, n));
   return page;
 }
 
@@ -193,7 +194,7 @@ export function saveChoice(db, value, input) {
   const { n, step, kept } = openStep(db, value);
   const leftOut = input?.left_out === true;
   const words = leftOut ? '' : text(input?.text ?? '').trim();
-  if (!leftOut && !words) throw fail(400, 'Write your choice first, then save it.');
+  if (!leftOut && !words) throw fail(400, 'Write your choice first.');
   const was = currentChoice(db, n);
   const stage = stageOf(kept, n);
   const same = was && was.left_out === leftOut && was.text === words;
@@ -232,8 +233,20 @@ export function setShortText(db, stage, words) {
 }
 
 // ---- On its way to Daniel ----
+// The words of a choice go only when the student said yes to "Send it to Daniel?" about that very choice (the owner, 27 Dec
+// 2026); before that, and after a no, only that the step is decided.
+export const shared = (db, n) => { const c = currentChoice(db, n); const s = aboutMe(db).share?.[n]; return Boolean(c && !c.left_out && s?.yes && s.at === c.at); };
+export function shareChoice(db, value, yes) {
+  const { n } = openStep(db, value);
+  const c = currentChoice(db, n);
+  if (!c || c.left_out) throw fail(400, 'Make your choice first.');
+  const me = aboutMe(db);
+  writeKept(db, ME, { ...me, share: { ...me.share, [n]: { at: c.at, yes: yes === true } } });
+  waitFor(db, choiceUp(db, n));
+  send(db).catch(() => {});
+}
 // A choice or a reading waits in offer.wait until the cloud has it, oldest first, so nothing is lost offline.
-const choiceUp = (db, n) => { const c = currentChoice(db, n); return { action: 'offer_save', step: n, text: c.text, left_out: c.left_out, at: c.at }; };
+const choiceUp = (db, n) => { const c = currentChoice(db, n); return { action: 'offer_save', step: n, text: shared(db, n) ? c.text : null, left_out: c.left_out, at: c.at }; };
 const sameThing = (a, b) => a.action === b.action && a.step === b.step;
 function waitFor(db, item) {
   if (!where.cloud) return;
@@ -474,13 +487,15 @@ export function addWords(db, n, messageId, { words, aside }) {
 // "Use these words": they go into the choice's box, not saved yet; what came up and wasn't used is added under What I set
 // aside. Only lines are added there: nothing the student typed is changed.
 export function useWords(db, value, id) {
-  const { n } = openStep(db, value);
+  const { n, step } = openStep(db, value);
   const row = offeredWords(db, n).find((w) => w.id === id);
   if (!row) throw fail(404, 'Those words are no longer there.');
   const { aside } = getStep(db, n);
   const more = row.aside.filter((idea) => !aside.includes(idea));
   db.prepare('UPDATE offer_words SET used_at = ?, updated_at = ? WHERE id = ?').run(now(), now(), id);
-  return changeStep(db, n, { draft: row.words, aside: [aside.trimEnd(), ...more].filter(Boolean).join('\n').slice(0, MAX_TEXT) });
+  const { words, answers } = splitTable(step, row.words); // what belongs in the step's table goes into its fields
+  if (answers) setAbout(db, { answers: Object.fromEntries(Object.entries(answers).filter(([, said]) => said)) });
+  return changeStep(db, n, { draft: words, aside: [aside.trimEnd(), ...more].filter(Boolean).join('\n').slice(0, MAX_TEXT) });
 }
 export function stepTalk(db, value) {
   const { n } = openStep(db, value);

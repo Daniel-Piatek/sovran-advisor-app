@@ -90,6 +90,8 @@
 #app .of-mid .of-box { border: 0 !important; border-radius: 0 !important; background: none !important; padding-left: 4px !important; padding-right: 4px !important; overflow: visible !important; }
 #app .of-mid .of-box+.of-box { border-top: 1px solid var(--x-line) !important; padding-top: 6px; }
 #app .of-mid .of-title { padding-left: 4px; }
+/* The film is a section of its own: a thin line parts it from the first question, as between all the others. */
+#app .of-mid .of-film { margin-top: 0; padding-bottom: 36px; border-bottom: 1px solid var(--x-line); }
 #app .of-rail .of-step[aria-current] { background: none !important; outline: 2px solid var(--x-sel); outline-offset: -2px; }
 #app .of-mid .of-write>.of-box:first-child { border-top: 1px solid var(--x-line) !important; padding-top: 6px; }
 #app .no-left.no-right .of-mid .of-write>.of-box:first-child { border-top: 0 !important; padding-top: 0; }
@@ -98,6 +100,62 @@
 #app .of-arrived .of-hd { color: var(--of-dq) !important; }
 #app .of-arrived p { color: var(--x-ink) !important; }
 #app .of-told { margin-bottom: 28px !important; }
+/* The middle is two boxes, one under the other, each in a frame of the stage's colour: the work of the step (.of-sheet), and
+   My choice (.of-main) in a soft tint of that colour, so it is found at a glance (the owner, 27 Dec 2026). */
+#app .of-cols > .of-mid { display: flex; flex-flow: column nowrap; gap: 14px; padding: 0; border: 0 !important; background: none !important; }
+#app .of-mid > * { flex: none; }
+.of-sheet { display: flex; flex-direction: column; gap: 14px; padding: 26px 20px 12px; }
+.of-sheet, #app .of-mid > .of-box.of-main { border: 2px solid var(--of-sc) !important; border-radius: 14px !important; background: var(--x-paper) !important; }
+.of-root .of-mid .of-title { padding: 0 6px 4px 4px; font-size: 34px; }
+#app .of-mid > .of-box.of-main { padding: 26px 24px 28px !important; background: color-mix(in srgb, var(--of-sc) 13%, var(--x-paper)) !important; }
+#app .of-mid > .of-told { margin-bottom: 0 !important; }
+.of-root .of-main .of-warn { margin: 0 0 20px; }
+#app .of-main > .of-hd, #app .of-choice-top > .of-hd { margin: 0 0 12px; padding: 0; font: 300 30px/1.2 var(--font-heading); letter-spacing: 0; text-transform: none; color: var(--x-ink); }
+.of-root .of-main .of-row { align-items: center; }
+.of-choice-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: 14px; }
+#app .of-choice-top > .of-hd { margin: 0; }
+.of-made:empty { display: none; }
+.of-root .of-made { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 16px; min-height: 38px; margin-left: auto; font: 400 14px/1.36 var(--font-ui); }
+.of-made span { color: var(--x-ink-2); }
+.of-root .of-main .of-title { padding: 4px 0 16px; font-size: 26px; }
+.of-title-row.is-end { justify-content: flex-end; }
+#of-foot { margin-top: 16px; }
+#of-foot:empty { display: none; }
+#of-foot > .of-row { margin: 0; gap: 8px 18px; }
+.of-send-ask { padding: 16px 18px; border: 1px solid var(--x-edge); border-radius: 10px; background: var(--x-paper); }
+.of-root .of-send-ask h4 { margin: 0 0 12px; font: 300 22px/1.2 var(--font-heading); }
+.of-send-ask .of-row { margin: 0; }
+[data-theme="light"] .of-main :is(textarea, .of-btn:not(.of-go)), :root:not([data-theme]) .of-main :is(textarea, .of-btn:not(.of-go)) { background: var(--x-paper); }
+@media (max-width: 600px) {
+  .of-sheet { padding: 18px 12px 6px; }
+  .of-root .of-made { flex-basis: 100%; justify-content: flex-start; }
+  .of-title-row { flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; }
+  .of-title-row > .of-title { flex: 1 1 100%; }
+  #app .of-mid > .of-box.of-main { padding: 18px 14px 20px !important; }
+  .of-root .of-mid .of-title { font-size: 27px; }
+}
+/* Notes while the film plays: in the Advisor's column, or under the film where there is no column beside it. */
+.of-film > .of-filmrow { margin-top: 12px; }
+.of-notebox { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 14px; }
+.of-root .of-notebox .of-hd { margin: 0; }
+.of-root .of-notebox .of-lk { padding: 0; }
+.of-notebox > .of-line { margin-bottom: 10px; }
+.of-root .of-notebox textarea { flex: 1; min-height: 220px; resize: none; }
+.of-film > .of-notebox { margin-top: 12px; padding: 0; border: 0; background: none; }
+#app .of-kept { margin: 0; color: var(--x-ink-2); font: 400 14px/1.36 var(--font-body); }
+#app .of-notebox .of-kept { margin: 0 0 12px; }
+/* Full screen: the page itself, with only the film, its buttons under it, and the notes on the right. */
+.of-root.is-cinema { background: var(--of-film-dark); }
+.of-root.is-cinema.is-watching { --of-notes: clamp(280px, 25vw, 420px); }
+.is-cinema * { visibility: hidden; }
+.is-cinema :is(.of-film, .of-film *, .of-notebox, .of-notebox *, .of-toast) { visibility: visible; }
+.is-cinema :is(.of-rail, .of-mid, .of-side, .of-cols) { overflow: visible !important; }
+#app .is-cinema .of-mid .of-film { position: fixed; z-index: 5; inset: 0 var(--of-notes) 0 0; display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; background: var(--of-film-dark); }
+#app .is-cinema .of-film > .of-video { flex: 1; min-height: 0; width: 100%; height: auto; border-radius: 0; background: var(--of-film-dark); object-fit: contain; }
+#app .is-cinema .of-filmrow { flex: none; justify-content: flex-end; margin: 0; padding: 10px 16px; }
+#app .is-cinema .of-filmrow .of-btn { border-color: transparent; background: var(--of-film-button); color: var(--of-film-ink); }
+#app .is-cinema .of-notebox { position: fixed; z-index: 6; inset: 0 0 0 auto; width: var(--of-notes); margin: 0; padding: 18px; border: 0; border-radius: 0; background: var(--x-paper); }
+
 /* A mission: white, with a thin line around it in the stage's colour and an arrow that flies to its target (offering.js drawFrame). */
 .of-root .of-one.is-open { position: relative; border-color: var(--x-edge); background: var(--x-paper); }
 .of-one.is-open > .of-in { position: relative; z-index: 1; }

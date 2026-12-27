@@ -16,6 +16,7 @@ import markdownit from '/vendor/markdown-it/index.mjs';
 import { request } from './ui.js';
 import { app, screen, navigate, onLeave, refreshOfferingCount } from './shell.js';
 import { attach, coverPoster, thumbSrc } from './quest-new.js';
+import { cellId, cellsOf, hasTable, splitTable, withTable } from './offering-table.js';
 
 const HOME = '/destiny-quest';
 const SAVE_MS = 600;
@@ -329,6 +330,34 @@ function chartsView(n) {
   }).join('')}<dl>${ends.map(([t, x]) => `<div><dt>${t}</dt><dd>${e(x)}</dd></div>`).join('')}</dl></div>` : ''}`;
 }
 
+// The small table a step may have (offering-table.js): one field for each row and column. What stands in it is shown again
+// in My choice, and saved with it, so nothing is written twice.
+const grid = (t, cell) => `<div class="of-table" style="grid-template-columns:auto repeat(${t.columns.length}, minmax(0, 1fr))"><span></span>${t.columns.map((c) => `<b>${e(c)}</b>`).join('')}${t.rows.map((row, r) => `<b>${e(row)}</b>${t.columns.map((_, c) => cell(r, c)).join('')}`).join('')}</div>`;
+function tableView(s) {
+  if (!hasTable(s)) return '';
+  const t = s.table;
+  const field = (r, c) => {
+    const id = cellId(s.n, r, c);
+    const words = e(P.me.answers[id]);
+    return `<span class="of-cell" data-words="${words}"><textarea id="of-${id}" data-cell="${id}" rows="1" maxlength="300" aria-label="${e(t.columns[c])}: ${e(t.rows[r])}">${words}</textarea></span>`;
+  };
+  return `<section class="of-box"><h3 class="of-hd">${e(t.title)}</h3>${t.help ? `<p>${e(t.help)}</p>` : ''}${grid(t, field)}</section>`;
+}
+const gridOf = (s, answers) => { const cells = cellsOf(s, answers); return cells.flat().some(Boolean) ? grid(s.table, (r, c) => `<span>${e(cells[r][c])}</span>`) : ''; };
+// A saved choice in two parts: its words, and its table drawn as one.
+const saidWords = (n) => splitTable(word(n), said(n)).words;
+const saidTable = (n) => gridOf(word(n), splitTable(word(n), said(n)).answers);
+function tableSaid(s) {
+  return gridOf(s, P.me.answers) || `<p class="of-quiet">What you write under “${e(s.table.title)}” will appear here too.</p>`;
+}
+// What was written into the table of an earlier step, shown where a later step goes on from it (the step's `bring`).
+function broughtView(s) {
+  const b = s.bring;
+  const from = b && has(b.step) ? word(b.step) : null;
+  const words = from && splitTable(from, choice(b.step).text).answers?.[cellId(b.step, b.row, b.column)];
+  return words ? `<section class="of-box"><h3 class="of-hd">${e(b.title)}</h3><p>${e(b.words)}</p><blockquote class="of-brought">${e(words)}</blockquote></section>` : '';
+}
+
 const when = (iso) => {
   const d = new Date(iso);
   const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86_400_000);
@@ -363,21 +392,53 @@ function pickView(s, now, saved) {
   return `${saved ? `<button type="button" class="of-lk" data-do="picks" aria-expanded="${open}">${open ? 'Hide the list' : 'Show the list'}</button>` : ''}${open ? `${s.pick_help ? `<p class="of-quiet">${e(s.pick_help)}</p>` : ''}<div class="of-picks">${s.pick.map(one).join('')}</div>` : ''}`;
 }
 
-function choiceView(n) {
+// Making the choice (the owner, 27 Dec 2026): what is typed is kept by itself, so nothing here says "save". "This is my
+// choice" makes the words above the student's choice, for now; then one question, whether it goes to Daniel; then the way to
+// the next step. The box stands on top when the student comes back to a step they've decided (V.top, set as it opens),
+// until they click Change my choice (kept with their other answers).
+const changeId = (n) => `change-${n}`;
+const changing = (n) => P.me.answers[changeId(n)] === 'yes';
+const asks = (n) => P.send && has(n) && !word(n).agree && P.me.share?.[n]?.at !== choice(n).at;
+const wordsNow = (n) => {
+  const s = word(n);
+  const words = $('choice')?.value ?? mine(n).draft ?? (has(n) ? splitTable(s, choice(n).text).words : '');
+  return words.trim() ? withTable(s, words, P.me.answers).trim() : '';
+};
+const made = (n) => has(n) && !word(n).agree && !changing(n) && !asks(n) && wordsNow(n) === choice(n).text;
+const goButton = (n) => { const next = all().find((m) => m > n); return next ? `<button type="button" class="of-btn" data-do="next">Go to step ${next}</button>` : ''; };
+// A choice that is made: the box's first line has the words "My choice" on the left and, in the upper right corner, where
+// the choice went and the ways on (the owner, 27 Dec 2026).
+function madeView(n) {
+  if (!made(n)) return '';
+  const where = !P.send ? '' : !P.me.share[n].yes ? '<span>Not sent to Daniel</span><button type="button" class="of-lk" data-do="share">Send it</button>'
+    : `<span>${P.waiting ? 'It will go to Daniel as soon as you’re online' : 'Sent to Daniel'}</span>`;
+  return `${where}<button type="button" class="of-lk" data-do="change">Change my choice</button>${goButton(n)}`;
+}
+const topLine = (n) => `<div class="of-choice-top"><h3 class="of-hd">${e(word(n).label ?? 'My choice')}</h3><div id="of-made" class="of-made">${madeView(n)}</div></div>`;
+// Under the words: what there is to do next.
+function footView(n) {
+  const s = word(n);
+  const note = V.note?.n === n && (V.note.bad || !asks(n)) ? `<div class="of-note" role="status">${V.note.html}</div>` : '';
+  if (made(n)) return note;
+  if (s.agree) return `${has(n) ? `<div class="of-row">${goButton(n)}</div>` : ''}${note}`;
+  const pick = `<button type="button" class="of-btn of-go" data-do="save">${e(s.save_label ?? 'This is my choice')}</button>`;
+  if (!has(n)) return `<div class="of-row">${pick}${choice(n) ? goButton(n) : '<button type="button" class="of-lk" data-do="skip">Not for me, leave this step out</button>'}</div>${choice(n) ? '<p class="of-quiet">You left this step out. Make a choice any time to bring it back.</p>' : ''}${note}`;
+  if (changing(n) || wordsNow(n) !== choice(n).text) return `<div class="of-row">${pick}</div>${note}`;
+  return `<div class="of-send-ask" role="group" aria-labelledby="of-send-q"><h4 id="of-send-q">Send it to Daniel?</h4><div class="of-row"><button type="button" class="of-btn of-go" data-do="share">Yes, send it</button><button type="button" class="of-btn" data-do="keep">Not now</button></div></div>${note}`;
+}
+function choiceView(n, head = '') {
   const s = word(n);
   const m = mine(n);
-  const note = V.note?.n === n ? `<div class="of-note" role="status">${V.note.html}</div>` : '';
-  const next = n < all().at(-1) ? '<button type="button" class="of-btn" data-do="next">Next step</button>' : '';
   if (s.agree) {
-    return `<section class="of-box of-main"><h3 class="of-hd">Your choice</h3><label class="of-tick"><input type="checkbox" id="of-agree"${has(n) ? ' checked disabled' : ''}><span>${e(s.agree)}</span></label><div class="of-row">${next}</div>${note}</section>`;
+    return `<section class="of-box of-main">${topLine(n)}${head}<label class="of-tick"><input type="checkbox" id="of-agree"${has(n) ? ' checked disabled' : ''}><span>${e(s.agree)}</span></label><div id="of-foot">${footView(n)}</div></section>`;
   }
   const older = list(P.choices[n]).slice(1);
-  const now = m.draft ?? (has(n) ? choice(n).text : '');
-  return `<section class="of-box of-main"><h3 class="of-hd">${e(s.label ?? 'Your choice')}</h3><div class="of-line"><label for="of-choice">${e(s.ask)}</label>${older.length ? `<button type="button" class="of-lk" data-do="history" aria-expanded="${V.history}">Earlier versions (${older.length})</button>` : ''}</div>
+  const now = splitTable(s, m.draft ?? (has(n) ? choice(n).text : '')).words;
+  return `<section class="of-box of-main">${topLine(n)}${head}<div class="of-line"><label for="of-choice">${e(s.ask)}</label>${older.length ? `<button type="button" class="of-lk" data-do="history" aria-expanded="${V.history}">Earlier versions (${older.length})</button>` : ''}</div>
 ${older.length && V.history ? `<div class="of-history">${older.map((x, k) => `<div><small>Replaced ${e(when(P.choices[n][k].at))}</small><p>${x.left_out ? 'Left out: not for me.' : lines(x.text)}</p>${x.left_out ? '' : `<button type="button" class="of-lk" data-again="${k + 1}">Use this again</button>`}</div>`).join('')}</div>` : ''}
 ${s.pick ? pickView(s, now, has(n)) : ''}
-<textarea id="of-choice" rows="3" maxlength="4000">${e(now)}</textarea><label class="of-label" for="of-aside">What I set aside, and why</label><textarea id="of-aside" rows="2" maxlength="4000">${e(m.aside)}</textarea>
-<div class="of-row"><button type="button" class="of-btn of-go" data-do="save">${e(s.save_label ?? 'Save my choice')}</button>${next}</div>${choice(n) ? (has(n) ? '' : '<p class="of-quiet">You left this step out. Save a choice any time to bring it back.</p>') : '<button type="button" class="of-lk of-skip" data-do="skip">Not for me, leave this step out</button>'}${note}</section>`;
+<textarea id="of-choice" rows="3" maxlength="4000">${e(now)}</textarea>${hasTable(s) ? `<div id="of-said">${tableSaid(s)}</div>` : ''}<label class="of-label" for="of-aside">What I set aside, and why</label><textarea id="of-aside" rows="2" maxlength="4000">${e(m.aside)}</textarea>
+<div id="of-foot">${footView(n)}</div></section>`;
 }
 
 // What Daniel can see of this page, and what he can't: two short lists side by side.
@@ -393,7 +454,33 @@ function seesView() {
 // that is offline, begin with the writing. The page is drawn anew often, so the player is kept and put back each time.
 let film = null; // { of: which film, video, player }
 const filmOf = (n) => { const f = word(n).film; return f?.playback_id && f.token && !P.offline ? f : null; };
-function stopFilm() { film?.player.stop(); film = null; }
+function stopFilm() { film?.player.stop(); film?.video.remove(); film = null; }
+// Where the browser can, the player is moved without stopping, so that the film goes on without a gap.
+const place = (box, video) => (box.moveBefore && video.isConnected ? box.moveBefore(video, box.firstChild) : box.prepend(video));
+
+// Notes while the film plays (the owner, 27 Dec 2026): the step's own notes, opened beside the film in the Advisor's column,
+// or under the film where the columns stand below each other. In full screen the whole page is taken, not the player alone,
+// so the notes can stay beside the film; an iPhone has only the player's own full screen.
+// They open when the film starts and close when it ends; while the student is still writing they wait until the cursor
+// leaves them. Closed by hand, they stay closed for that film (V.unwatched) until Take notes.
+const narrow = matchMedia('(max-width: 1080px)');
+const cinema = () => Boolean(root) && document.fullscreenElement === root;
+const canCinema = () => Boolean(document.fullscreenEnabled) && !matchMedia('(max-width: 720px)').matches;
+const watching = () => V.view === 'step' && V.watch === V.at && Boolean(filmOf(V.at));
+function filmStarted() {
+  if (V.view !== 'step' || watching() || V.unwatched === V.at) return;
+  V.watch = V.at;
+  draw();
+}
+function filmEnded() {
+  if (!watching() || document.activeElement === $('watch')) return;
+  V.watch = 0;
+  draw();
+}
+const watchView = () => `<div class="of-panel of-notebox"><div class="of-line"><h2 class="of-hd"><label for="of-watch">My own notes</label></h2><button type="button" class="of-lk" data-do="unwatch">Close</button></div><p class="of-kept">When you’re done taking notes here, you’ll find them saved further down this page, under “My own notes.”</p><textarea id="of-watch" maxlength="20000">${e(mine(V.at).notes)}</textarea></div>`;
+// Where the notes went, once they've closed: said where the student was just looking, with the way there.
+const keptView = () => (watching() || cinema() || !mine(V.at).notes?.trim() ? '' : '<p class="of-kept">Your notes are saved further down. <button type="button" class="of-lk" data-do="tonotes">Show me</button></p>');
+const filmView = () => `<div id="of-film" class="of-film"><div class="of-row of-filmrow">${watching() ? '' : '<button type="button" class="of-btn" data-do="watch">Take notes</button>'}${canCinema() ? `<button type="button" class="of-btn" data-do="cinema">${cinema() ? 'Leave full screen' : 'Full screen'}</button>` : ''}<span id="of-kept">${keptView()}</span></div>${watching() && narrow.matches ? watchView() : ''}</div>`;
 function putFilm(playing) {
   const slot = $('film');
   const f = slot && filmOf(V.at);
@@ -404,10 +491,12 @@ function putFilm(playing) {
     const video = Object.assign(document.createElement('video'), { className: 'of-video', controls: true, playsInline: true, preload: 'metadata', poster: thumbSrc(f) });
     video.setAttribute('aria-label', `The film: ${nameOf(V.at)}`);
     coverPoster(video, f);
-    video.addEventListener('play', () => { if (V.listening) { quiet(); draw(); } });
+    video.addEventListener('play', () => { if (V.listening) { quiet(); draw(); } filmStarted(); });
+    video.addEventListener('ended', filmEnded);
     film = { of, video, player: attach(video, f) };
   }
-  slot.append(film.video);
+  film.video.setAttribute('controlslist', canCinema() ? 'nofullscreen' : ''); // one way to full screen: the one with the notes
+  place(slot, film.video);
   if (playing && film.video.paused) film.video.play().catch(() => {});
 }
 
@@ -428,15 +517,18 @@ function stepView() {
   const long = teach.length > 2;
   const asked = list(s.start);
   const first = n === all()[0] && !P.me.told;
+  const name = `<h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>`;
+  const head = `${filmOf(n) && !V.top ? `<div class="of-title-row">${name}${watchedTick(n)}</div>` : name}
+${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}`;
+  const work = `${filmOf(n) ? filmView() : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}${broughtView(s)}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
+${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
+${aboutYou(asked.filter((q) => q.id !== 'money'))}${tableView(s)}
+</div><div class="of-write"><section class="of-box"><h3 class="of-hd"><label for="of-notes">My own notes</label></h3><textarea id="of-notes" rows="3" maxlength="20000">${e(mine(n).notes)}</textarea></section></div></div>`;
+  // Two boxes: the work of the step, and My choice under it. When the student comes back to a step they've decided,
+  // My choice stands on top, so it is the first thing they see (the owner, 27 Dec 2026).
   return `<section class="of-mid" id="of-mid" data-stage="${stage.number}" aria-label="Step ${n}">
 ${first ? `<div class="of-told">${seesView()}<button type="button" class="of-btn" data-do="told">I’ve read this</button></div>` : ''}
-${filmOf(n) ? `<div class="of-title-row"><h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>${watchedTick(n)}</div>` : `<h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>`}
-${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}
-${filmOf(n) ? '<div id="of-film" class="of-film"></div>' : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
-${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
-${aboutYou(asked.filter((q) => q.id !== 'money'))}
-</div><div class="of-write"><section class="of-box"><h3 class="of-hd"><label for="of-notes">My own notes</label></h3><textarea id="of-notes" rows="3" maxlength="20000">${e(mine(n).notes)}</textarea></section>
-${choiceView(n)}</div></div></section>`;
+${V.top ? `${choiceView(n, head)}<div class="of-sheet">${filmOf(n) ? `<div class="of-title-row is-end">${watchedTick(n)}</div>` : ''}${work}</div>` : `<div class="of-sheet">${head}${work}</div>${choiceView(n)}`}</section>`;
 }
 
 // ---- The right: messages with Daniel, and Sovran Advisor ----
@@ -459,10 +551,11 @@ function logView(n) {
     return `${m.text.trim() ? `<div class="of-msg of-md">${markdown.render(m.text)}</div>` : ''}${of(m.id)}`;
   }).join('');
   const loose = list(talk.words).filter((w) => !shown.has(w.message_id)).map(card).join('');
-  return `<div class="of-msg">${known.length ? `<p>Before we start, these are the choices you’ve already made that matter for this step:</p>${known.map((m) => `<p><b>${m}. ${e(nameOf(m))}:</b> ${lines(said(m))}</p>`).join('')}` : ''}<p>${e(opening)}</p></div>${messages}${loose}${talk.pending ? `<div class="of-msg is-mine">${lines(talk.pending)}</div>` : ''}${talk.live ? `<div class="of-msg of-md">${markdown.render(talk.live)}</div>` : ''}${talk.busy ? `<div class="of-msg of-working" role="status" aria-label="Sovran Advisor is writing">${dots}${talk.doing ? `<span>${e(talk.doing)}</span>` : ''}</div>` : ''}${talk.error ? `<p class="of-problem" role="alert">${e(talk.error)}</p>` : ''}`;
+  return `<div class="of-msg">${known.length ? `<p>Before we start, these are the choices you’ve already made that matter for this step:</p>${known.map((m) => `<p><b>${m}. ${e(nameOf(m))}:</b> ${lines(saidWords(m))}</p>`).join('')}` : ''}<p>${e(opening)}</p></div>${messages}${loose}${talk.pending ? `<div class="of-msg is-mine">${lines(talk.pending)}</div>` : ''}${talk.live ? `<div class="of-msg of-md">${markdown.render(talk.live)}</div>` : ''}${talk.busy ? `<div class="of-msg of-working" role="status" aria-label="Sovran Advisor is writing">${dots}${talk.doing ? `<span>${e(talk.doing)}</span>` : ''}</div>` : ''}${talk.error ? `<p class="of-problem" role="alert">${e(talk.error)}</p>` : ''}`;
 }
 function advisorView() {
   const n = V.at;
+  if (watching() && !narrow.matches) return `<section class="of-side" id="of-side" data-stage="${stageOf(n).number}" aria-label="My own notes">${watchView()}</section>`;
   const isNew = fresh(n);
   const unread = all().filter(waits).length;
   return `<section class="of-side" id="of-side" data-stage="${stageOf(n).number}" aria-label="Messages and Sovran Advisor">
@@ -514,7 +607,7 @@ ${[0, 10, 20].map((d) => `<path d="M${ax + (d - 12) * k} ${y - 10 * k}h${9 * k}l
 const title = () => (P.page.name_step && has(P.page.name_step) ? said(P.page.name_step) : 'My offering');
 const tools = '<div class="of-row of-tools"><button type="button" class="of-btn" data-do="print">Print</button><button type="button" class="of-btn" data-do="copy">Copy</button></div>';
 const mission = () => P.me.mission || P.page.mission;
-const offerCard = () => (list(P.page.card).length ? `<div class="of-card">${P.page.card.map(([label, ids]) => `<div><small>${e(label)}</small><p>${ids.filter(has).map((m) => lines(said(m))).join('<br>') || 'Not decided yet'}</p></div>`).join('')}</div>` : '');
+const offerCard = () => (list(P.page.card).length ? `<div class="of-card">${P.page.card.map(([label, ids]) => `<div><small>${e(label)}</small><p>${ids.filter(has).map((m) => lines(saidWords(m))).join('<br>') || 'Not decided yet'}</p></div>`).join('')}</div>` : '');
 
 function shortView(stage) {
   const words = P.me.texts?.[stage];
@@ -535,7 +628,7 @@ ${again ? `<div class="of-again"><p class="of-again-words">${e(missionOf(mission
     const ids = stepsOf(s);
     const yes = ids.filter(choice);
     const no = ids.filter((m) => !choice(m));
-    return `<details class="of-set" data-stage="${s.number}"${yes.length && !done ? ' open' : ''}><summary><span>${e(s.title)}</span>${chev}</summary>${yes.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}${mine(m).look ? '<i>Look again</i>' : ''}</b><span>${lines(said(m))}</span></button>`).join('')}${no.length ? `<p class="of-tocome"><b>Still to come:</b> ${no.map((m) => e(nameOf(m))).join(' · ')}</p>` : ''}</details>`;
+    return `<details class="of-set" data-stage="${s.number}"${yes.length && !done ? ' open' : ''}><summary><span>${e(s.title)}</span>${chev}</summary>${yes.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}${mine(m).look ? '<i>Look again</i>' : ''}</b><span>${lines(saidWords(m))}${saidTable(m)}</span></button>`).join('')}${no.length ? `<p class="of-tocome"><b>Still to come:</b> ${no.map((m) => e(nameOf(m))).join(' · ')}</p>` : ''}</details>`;
   }).join('');
   const aside = all().filter((m) => mine(m).aside?.trim());
   return `<section class="of-panel of-one" id="of-one"><div class="of-in"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div>${bigFlight()}${pause}${offerCard()}<h3 class="of-sub">All my choices</h3>${sets}${aside.length ? `<details class="of-set is-plain"><summary><span>What I set aside</span>${chev}</summary>${aside.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}</b><span>${lines(mine(m).aside)}</span></button>`).join('')}</details>` : ''}</div></section>`;
@@ -564,19 +657,22 @@ const messagesView = () => {
 // ---- Drawing ----
 function draw({ top = false, log = false } = {}) {
   if (!root?.isConnected) return;
-  const kept = Object.fromEntries(['mid', 'rail', 'log', 'one', 'cols'].map((id) => [id, $(id)?.scrollTop]));
+  const kept = Object.fromEntries(['mid', 'rail', 'log', 'one', 'cols', 'watch'].map((id) => [id, $(id)?.scrollTop]));
   const field = root.contains(document.activeElement) && document.activeElement.id ? document.activeElement : null;
   const cursor = field && 'selectionStart' in field && field.tagName === 'TEXTAREA' ? [field.id, field.selectionStart, field.selectionEnd] : field ? [field.id] : null;
   // Between two columns: a small round button on the line. A click closes or opens the column beside it, dragging the line
   // (or the button) makes it wider or narrower.
   const grip = (g, label) => {
-    const shut = g === 'l' ? size.nl : size.nr;
-    const what = g === 'l' ? 'the steps' : 'Sovran Advisor';
+    const shut = g === 'l' ? size.nl : size.nr && !watching();
+    const what = g === 'l' ? 'the steps' : watching() ? 'my notes' : 'Sovran Advisor';
     return `<div class="of-grip is-${g}" data-grip="${g}" role="separator" aria-orientation="vertical" aria-label="${label}" tabindex="0"></div><button type="button" class="of-toggle is-${g}" data-grip="${g}" data-do="${g === 'l' ? 'left' : 'right'}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} ${what}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="${(g === 'l') === shut ? 'M4.5 2l4 4-4 4' : 'M7.5 2l-4 4 4 4'}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tip" aria-hidden="true">${shut ? 'Show' : 'Hide'} ${what}</span></button>`;
   };
   const view = { mission: missionView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
   const playing = film && !film.video.paused && !film.video.ended;
-  root.innerHTML = `${topBar()}${P.offline ? '<p class="of-offline" role="status">You’re offline. You can go on working; what you save goes to Daniel later.</p>' : ''}${view ? view() : `<div id="of-cols" class="of-cols${size.nl ? ' no-left' : ''}${size.nr ? ' no-right' : ''}">${railView()}${grip('l', 'Width of the steps')}${stepView()}${grip('r', 'Width of the Advisor')}${advisorView()}</div>`}<div class="of-toast" id="of-toast" role="status" hidden></div>`;
+  if (film && root.contains(film.video) && root.parentElement.moveBefore) place(root.parentElement, film.video);
+  root.classList.toggle('is-cinema', cinema());
+  root.classList.toggle('is-watching', watching());
+  root.innerHTML = `${topBar()}${P.offline ? '<p class="of-offline" role="status">You’re offline. You can go on working; what you save goes to Daniel later.</p>' : ''}${view ? view() : `<div id="of-cols" class="of-cols${size.nl ? ' no-left' : ''}${size.nr && !watching() ? ' no-right' : ''}">${railView()}${grip('l', 'Width of the steps')}${stepView()}${grip('r', 'Width of the Advisor')}${advisorView()}</div>`}<div class="of-toast" id="of-toast" role="status" hidden></div>`;
   putFilm(playing);
   if (shot && $('rail')) setTimeout(() => { shot = 0; }, 1200); // its arrow flew in once
   fit();
@@ -587,6 +683,7 @@ function draw({ top = false, log = false } = {}) {
   if ($('log')) $('log').scrollTop = log ? $('log').scrollHeight : top ? 0 : kept.log ?? 0;
   grow();
   if (top) document.querySelector('.of-step[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest' });
+  $('watch')?.setSelectionRange($('watch').value.length, $('watch').value.length); // writing goes on after the last word
   if (cursor && !top) {
     const again = document.getElementById(cursor[0]);
     again?.focus({ preventScroll: true });
@@ -708,20 +805,23 @@ async function seen(n) {
 const quiet = () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); V.listening = false; };
 
 // ---- What the buttons do ----
-const sent = () => (!P.send ? 'Saved.' : P.waiting ? 'Saved. It will go to Daniel as soon as you’re online.' : 'Saved, and sent to Daniel.');
 async function save(body) {
   const n = V.at;
   const first = !choice(n);
   let result;
-  try { result = await change(`steps/${n}/choice`, body); } catch (err) { V.note = { n, html: e(err.message) }; draw(); return; }
-  if (result.finished) { V.note = null; shot = result.finished; navigate(`${HOME}/${result.finished === P.stages.length ? 'finished' : `stage-${result.finished}`}`); return; }
+  try { result = await change(`steps/${n}/choice`, body); } catch (err) { V.note = { n, bad: true, html: e(err.message) }; draw(); return; }
+  if (changing(n)) typedAnswer(changeId(n), '');
+  if (result.finished) {
+    V.finished = { n, stage: result.finished };
+    if (!asks(n)) { afterStage(result.finished); return; }
+  }
   const hit = result.marked;
   const one = hit.length === 1;
   V.note = { n, html: body.left_out ? 'Left out. You can come back to it any time.'
-    : hit.length ? `${sent()} Because of this change, you may want to look at ${one ? 'a later step' : `${hit.length} later steps`} again: <b>${hit.map((m) => `${m}. ${e(nameOf(m))}`).join(' · ')}</b>. ${one ? 'It’s' : 'They’re'} marked with an orange ! on the left, and what you wrote there is still the same.`
-      : `${sent()} ${first && word(n).saved ? e(word(n).saved) : 'Your Advisor will remember this choice in the later steps.'}` };
+    : hit.length ? `Because of this change, you may want to look at ${one ? 'a later step' : `${hit.length} later steps`} again: <b>${hit.map((m) => `${m}. ${e(nameOf(m))}`).join(' · ')}</b>. ${one ? 'It’s' : 'They’re'} marked with an orange ! on the left, and what you wrote there is still the same.`
+      : first && word(n).saved ? e(word(n).saved) : 'Your Advisor will remember this choice in the later steps.' };
   draw();
-  root.querySelector('.of-note')?.scrollIntoView({ block: 'nearest' });
+  $('foot').scrollIntoView({ block: 'nearest' });
   if (!peek.pinned) showPeek(true, { ms: 2600 }); // the arrow is seen flying on
 }
 function goNext() {
@@ -729,7 +829,7 @@ function goNext() {
   if (!n) return;
   const s = stageOf(n);
   if (s.open) { navigate(`${HOME}/step-${n}`); return; }
-  V.note = { n: V.at, html: s.here ? `“${e(s.title)}” opens when you’ve saved a choice for every step in “${e(P.stages[s.number - 2].title)}”, or left the step out.` : `“${e(s.title)}” isn’t open yet. You’ll find it here as soon as it is.` };
+  V.note = { n: V.at, html: s.here ? `“${e(s.title)}” opens when you’ve made a choice for every step in “${e(P.stages[s.number - 2].title)}”, or left the step out.` : `“${e(s.title)}” isn’t open yet. You’ll find it here as soon as it is.` };
   draw();
   root.querySelector('.of-note')?.scrollIntoView({ block: 'nearest' });
 }
@@ -737,10 +837,38 @@ const about = async (changes) => { Object.assign(P.me, changes); await flush(); 
 const keepShort = async (words) => { const stage = V.view === 'finished' ? P.stages.at(-1).number : V.stage; try { take(await request('PUT', `/api/offering/stages/${stage}/text`, { text: words })); V.edit = false; } catch (err) { tell(err.message); } draw(); };
 const toChoice = () => { $('choice').closest('.of-box').scrollIntoView({ block: 'start' }); $('choice').focus({ preventScroll: true }); };
 
+// An earlier version again: its words into the box, and its table, if it had one, into the fields.
+function useAgain(text) {
+  const s = word(V.at);
+  const { words, answers } = splitTable(s, text);
+  typed(V.at, 'draft', words);
+  if (answers) s.table.rows.forEach((_, r) => s.table.columns.forEach((__, c) => typedAnswer(cellId(s.n, r, c), answers[cellId(s.n, r, c)] ?? '')));
+}
+
+// Whether the choice goes to Daniel. The last choice of a stage: the stage's own page comes after the answer.
+async function share(yes) {
+  const n = V.at;
+  try { await change(`steps/${n}/share`, { yes }); } catch (err) { V.note = { n, bad: true, html: e(err.message) }; }
+  if (V.at !== n || V.view !== 'step') return;
+  if (V.finished?.n === n && !asks(n)) { afterStage(V.finished.stage); return; }
+  draw();
+  root.querySelector('.of-choice-top').scrollIntoView({ block: 'nearest' }); // what was done stands in its corner
+  root.querySelector('[data-do="next"]')?.focus({ preventScroll: true });
+}
+function afterStage(stage) {
+  Object.assign(V, { note: null, finished: null });
+  shot = stage;
+  navigate(`${HOME}/${stage === P.stages.length ? 'finished' : `stage-${stage}`}`);
+}
+
 const DO = {
   peek() { const on = !peek.pinned; showPeek(on, { pin: true }); peek.left = on; },
   left() { size.nl = !size.nl; keepSize(); draw(); },
-  right() { size.nr = !size.nr; keepSize(); draw(); },
+  right() { if (watching()) { V.watch = 0; V.unwatched = V.at; } else { size.nr = !size.nr; keepSize(); } draw(); },
+  watch() { V.watch = V.at; V.unwatched = 0; draw(); $('watch').focus({ preventScroll: true }); if (narrow.matches && !cinema()) $('watch').scrollIntoView({ block: 'nearest' }); },
+  tonotes() { $('notes').closest('.of-box').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('notes').focus({ preventScroll: true }); $('notes').setSelectionRange($('notes').value.length, $('notes').value.length); },
+  unwatch() { V.watch = 0; V.unwatched = V.at; draw(); root.querySelector('[data-do="watch"]')?.focus({ preventScroll: true }); },
+  async cinema() { try { await (cinema() ? document.exitFullscreen() : root.requestFullscreen()); } catch { tell('The full screen didn’t open. Please try again.'); } },
   async accept() {
     P.me.missions = [...list(P.me.missions), V.mission];
     await about({ accepted: V.mission });
@@ -766,8 +894,11 @@ const DO = {
   },
   history() { V.history = !V.history; draw(); },
   next: goNext,
-  save() { V.picks = null; save({ text: $('choice').value, aside: $('aside').value }); },
+  save() { V.picks = null; const words = $('choice').value; save({ text: words.trim() && withTable(word(V.at), words, P.me.answers), aside: $('aside').value }); },
   skip() { save({ left_out: true }); },
+  share() { return share(true); },
+  keep() { return share(false); },
+  change() { typedAnswer(changeId(V.at), 'yes'); V.top = false; V.note = null; draw(); toChoice(); },
   async fits() { try { await change(`steps/${V.at}/fits`); V.note = null; draw(); tell('Your choice stays as it is.'); } catch (err) { tell(err.message); } },
   async daniel() { V.daniel = !V.daniel; draw(); if (V.daniel) { await seen(V.at); draw(); } },
   async write() {
@@ -806,26 +937,41 @@ async function onClick(event) {
   else if (d.ask) {
     boxes.say[V.at] = `My charts say something about this: “${d.ask}” What could that look like in my life?`;
     size.nr = false;
+    if (watching()) V.unwatched = V.at;
+    V.watch = 0;
     draw();
     $('say').focus();
   } else if (d.source) { await about({ sources: { ...P.me.sources, [d.source]: !P.me.sources[d.source] } }); draw(); focusOn(`[data-source="${d.source}"]`); }
   else if (d.money) { await about({ money: d.money }); draw(); focusOn(`[data-money="${d.money}"]`); }
   else if (d.tap) { typedAnswer(d.tap, P.me.answers[d.tap] === d.words ? '' : d.words); draw(); focusOn(`[data-tap="${d.tap}"][data-words="${CSS.escape(d.words)}"]`); }
   else if (d.pick) { typed(V.at, 'draft', pickWords(word(V.at), pickNext(word(V.at), $('choice').value, d.pick))); draw(); focusOn(`[data-pick="${CSS.escape(d.pick)}"]`); }
-  else if (d.again) { typed(V.at, 'draft', P.choices[V.at][Number(d.again)].text); draw(); $('choice').focus({ preventScroll: true }); }
+  else if (d.again) { useAgain(P.choices[V.at][Number(d.again)].text); draw(); $('choice').focus({ preventScroll: true }); }
   else if (d.use) { try { await change(`steps/${V.at}/words`, { id: d.use }); draw(); toChoice(); } catch (err) { tell(err.message); } }
 }
 function onInput({ target: t }) {
   const value = t.value;
-  const key = { 'of-choice': 'draft', 'of-aside': 'aside', 'of-notes': 'notes' }[t.id];
+  const key = { 'of-choice': 'draft', 'of-aside': 'aside', 'of-notes': 'notes', 'of-watch': 'notes' }[t.id];
   if (key) typed(V.at, key, value);
+  if (key === 'notes') for (const other of [$('notes'), $('watch')]) if (other && other !== t) other.value = value;
+  if (key === 'notes' && $('kept')) $('kept').innerHTML = keptView();
   if (t.dataset.about) typedAnswer(t.dataset.about, value);
+  if (t.dataset.cell) { typedAnswer(t.dataset.cell, value); t.parentElement.dataset.words = value; $('said').innerHTML = tableSaid(word(V.at)); }
+  if ((key === 'draft' || t.dataset.cell) && $('foot')) {
+    const now = [madeView(V.at), footView(V.at)];
+    if (now.join() !== V.foot) { V.foot = now.join(); [$('made').innerHTML, $('foot').innerHTML] = now; }
+  }
   if (t.id === 'of-mine') typedMe('mission', value.trim() ? value : null);
   if (t.id === 'of-say') boxes.say[V.at] = value;
   if (t.id === 'of-todan') boxes.daniel[V.at] = value;
   if (t.closest('.of-comp')) grow();
 }
 function onKey(event) {
+  if (event.key === 'Enter' && !event.isComposing && event.target.dataset?.cell) { // a field holds a few words: Enter goes to the next one
+    event.preventDefault();
+    const fields = [...root.querySelectorAll('[data-cell]')];
+    (fields[fields.indexOf(event.target) + 1] ?? event.target).focus();
+    return;
+  }
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.target.closest('.of-comp textarea')) {
     event.preventDefault();
     const b = event.target.closest('.of-comp').querySelector('.of-send');
@@ -857,6 +1003,8 @@ function onGrip(event) {
 }
 const here = () => Boolean(root?.isConnected && P);
 window.addEventListener('resize', () => { if (here()) { fit(); flights(); drawFrame(); } });
+document.addEventListener('fullscreenchange', () => { if (here()) draw(); });
+narrow.addEventListener('change', () => { if (here()) draw(); });
 window.addEventListener('pagehide', () => { if (P) flush(); });
 // Something new from Daniel, or a stage he opened: asked for while the window is in front.
 setInterval(async () => {
@@ -872,7 +1020,7 @@ setInterval(async () => {
 export async function showOffering(sub = '') {
   document.title = 'Destiny Quest';
   app.className = 'page offer-page';
-  onLeave(async () => { quiet(); stopFilm(); await flush(); });
+  onLeave(async () => { quiet(); if (cinema()) document.exitFullscreen().catch(() => {}); stopFilm(); await flush(); });
   const from = location.pathname;
   if (!here()) {
     root = document.createElement('div');
@@ -881,6 +1029,7 @@ export async function showOffering(sub = '') {
     root.addEventListener('click', onClick);
     root.addEventListener('input', onInput);
     root.addEventListener('keydown', onKey);
+    root.addEventListener('focusout', (event) => { if (event.target.id === 'of-watch' && event.target.isConnected && film?.video.ended && document.hasFocus()) setTimeout(filmEnded, 600); }); // after the click that took the cursor away
     root.addEventListener('pointerdown', onGrip);
     root.addEventListener('pointerover', overPeek);
     root.addEventListener('pointerleave', () => { peek.left = true; if (peek.on && !peek.pinned && !peek.timer) peek.timer = setTimeout(() => { peek.timer = 0; showPeek(false); }, 260); });
@@ -922,9 +1071,11 @@ export async function showOffering(sub = '') {
     V.mission = stageOf(n).number;
     if (stageOf(n) !== was) V.fold[was.number] = false;
     V.at = n;
+    V.top = has(n) && !changing(n);
+    V.finished = null;
     V.fold[stageOf(n).number] = innerWidth > 720; // on a phone the step comes first; a tap opens the list
     V.daniel = Boolean(V.openDaniel);
-    if (V.openDaniel) size.nr = false;
+    if (V.openDaniel) { size.nr = false; V.watch = 0; }
     if (V.view === 'step') V.openDaniel = false;
     if (`${HOME}/step-${n}` !== location.pathname) history.replaceState(null, '', `${HOME}/step-${n}`);
   }

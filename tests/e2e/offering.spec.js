@@ -23,7 +23,7 @@ const test = base.extend({
   },
 });
 const title = (page) => page.locator('.of-title');
-const save = (page) => page.getByRole('button', { name: 'Save my choice' });
+const save = (page) => page.getByRole('button', { name: 'This is my choice' });
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
 test.describe('readings that were renewed', () => {
@@ -99,8 +99,10 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await expect(page.locator('#of-choice')).toHaveValue('Enough for the rent.');
   await expect(page.locator('#of-aside')).toHaveValue('A lot\nNothing');
   await save(page).click();
-  await expect(page.locator('.of-note')).toContainText('Saved, and sent to Daniel.');
-  expect(app.offering.saved.map((x) => x.text)).toEqual(['Enough for the rent.']);
+  expect(app.offering.saved.map((x) => x.text)).toEqual([null]); // decided; the words wait for a yes
+  await page.getByRole('button', { name: 'Yes, send it' }).click();
+  await expect(page.locator('#of-made')).toContainText('Sent to Daniel');
+  expect(app.offering.saved.at(-1).text).toBe('Enough for the rent.');
   await expect(page.locator('.of-name')).toContainText('1 of 8 decided');
   await expect(page.locator('.of-name small b')).toHaveText('Find it');
   // The archer waits folded away; it opens by itself for a moment after a choice, and with its button (26 Dec 2026).
@@ -114,12 +116,13 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await expect(fold).toBeHidden();
 
   // A step with a sentence to agree with, then the last one, by a tap.
-  await page.getByRole('button', { name: 'Next step' }).click();
+  await page.getByRole('button', { name: 'Go to step 2' }).click();
   await page.getByLabel('I will start small').check();
-  await expect(page.locator('.of-note')).toContainText('Saved');
-  await page.getByRole('button', { name: 'Next step' }).click();
+  await page.getByRole('button', { name: 'Go to step 3' }).click();
   await page.getByRole('button', { name: 'Parents' }).click();
   await save(page).click();
+  await page.getByRole('button', { name: 'Not now' }).click();
+  expect(app.offering.saved.at(-1)).toMatchObject({ step: 3, text: null });
 
   // The stage is finished: its own page opens by itself, with the choices as one short text.
   await expect(page).toHaveURL(/\/destiny-quest\/stage-1$/);
@@ -156,6 +159,7 @@ test('a changed choice marks the later steps it touches, and every version is ke
   await page.goto(`${app.url}/destiny-quest/step-1`);
   await page.locator('#of-choice').fill('Second words');
   await save(page).click();
+  await page.getByRole('button', { name: 'Not now' }).click();
   await expect(page.locator('.of-note')).toContainText('Because of this change, you may want to look at a later step again: 3. Who it’s for');
   await page.getByRole('button', { name: 'Earlier versions (1)' }).click();
   await expect(page.locator('.of-history')).toContainText('First words');
@@ -173,12 +177,91 @@ test('a step can be left out, and the next stage says when it isn’t open', asy
   await app.save(1, 'Words');
   await app.save(2, 'I will');
   await page.goto(`${app.url}/destiny-quest/step-3`);
-  await page.getByRole('button', { name: 'Next step' }).click();
-  await expect(page.locator('.of-note')).toContainText('“Shape it” isn’t open yet.');
+  await expect(page.getByRole('button', { name: 'Go to step 4' })).toHaveCount(0); // nothing is decided yet
   await page.getByRole('button', { name: 'Not for me, leave this step out' }).click();
   await expect(page).toHaveURL(/stage-1$/);
   await expect(page.locator('.of-pause')).toContainText('This stage isn’t open yet.');
   await expect(page.getByRole('button', { name: 'Go on to “Shape it”' })).toHaveCount(0);
+});
+
+// Notes while the film plays (2026-12-27, the owner's wish), with the same stand-in film as below.
+const madeUpFilm = async (page) => {
+  await page.route('https://cdn.jsdelivr.net/npm/hls.js@*/dist/hls.min.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'window.Hls = class { static isSupported() { return true; } loadSource() {} attachMedia() {} destroy() {} };' }));
+  await page.route('https://image.mux.com/**', (route) => route.fulfill({ status: 404, body: '' }));
+  await page.addInitScript(() => {
+    const state = new WeakMap();
+    Object.defineProperty(HTMLMediaElement.prototype, 'paused', { get() { return state.get(this) !== 'on' || !this.isConnected; } });
+    Object.defineProperty(HTMLMediaElement.prototype, 'ended', { get() { return state.get(this) === 'ended'; } });
+    HTMLMediaElement.prototype.play = function play() { state.set(this, 'on'); this.dispatchEvent(new Event('play')); return Promise.resolve(); };
+    HTMLMediaElement.prototype.pause = function pause() { state.set(this, 'off'); };
+    window.finish = (video) => { state.set(video, 'ended'); video.dispatchEvent(new Event('ended')); };
+  });
+};
+test.describe('notes while a film plays', () => {
+  test.use({ options: { steps: madeUpSteps.map((s) => (s.n === 3 ? { ...s, film: { playback_id: 'pid3', token: 'tok3', thumb: 'thumb3' } } : s)) } });
+  test('they open with the film, close with it, and are the step’s own notes', async ({ page, app }) => {
+    await madeUpFilm(page);
+    await app.begin();
+    for (const n of [1, 2]) await app.save(n, 'Words');
+    await page.goto(`${app.url}/destiny-quest/step-3`);
+    const [video, watch, notes, say] = ['.of-video', '#of-watch', '#of-notes', '#of-say'].map((s) => page.locator(s));
+    const wide = page.viewportSize().width > 1080;
+    await expect(video).toBeVisible();
+    await expect(watch).toHaveCount(0);
+    await notes.fill('Before.');
+    await video.evaluate((v) => { window.first = v; return v.play(); });
+    await expect(watch).toHaveValue('Before.');
+    await expect(watch).not.toBeFocused();
+    await expect(say).toHaveCount(wide ? 0 : 1);
+    const [film, box] = [await video.boundingBox(), await watch.boundingBox()];
+    if (wide) expect(box.x).toBeGreaterThanOrEqual(film.x + film.width); else expect(box.y).toBeGreaterThanOrEqual(film.y + film.height);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await watch.focus();
+    await page.keyboard.type(' While it plays.');
+    await expect(notes).toHaveValue('Before. While it plays.');
+    expect(await video.evaluate((v) => v === window.first && !v.paused)).toBe(true);
+    await video.evaluate((v) => window.finish(v)); // still writing: they stay, until the cursor leaves them
+    await expect(watch).toBeVisible();
+    await page.locator('#of-choice').click();
+    await expect(watch).toHaveCount(0);
+    await expect(page.locator('#of-choice')).toBeFocused();
+    await expect(say).toHaveCount(1);
+    await expect(notes).toHaveValue('Before. While it plays.');
+    await page.getByRole('button', { name: 'Show me' }).click();
+    await expect(notes).toBeFocused();
+    await expect(notes).toBeInViewport();
+    await video.evaluate((v) => v.play());
+    await expect(watch).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show me' })).toHaveCount(0);
+    await video.evaluate((v) => window.finish(v)); // nobody is writing: they close with the film
+    await expect(watch).toHaveCount(0);
+    await video.evaluate((v) => v.play());
+    await page.getByRole('button', { name: 'Close', exact: true }).click(); // closed by hand, they stay closed
+    await video.evaluate((v) => v.play());
+    await expect(watch).toHaveCount(0);
+    await page.getByRole('button', { name: 'Take notes' }).click();
+    await expect(watch).toBeFocused();
+  });
+  test('full screen keeps the notes beside the film', async ({ page, app }) => {
+    test.skip(page.viewportSize().width <= 720, 'a phone has the player’s own full screen');
+    await madeUpFilm(page);
+    await app.begin();
+    for (const n of [1, 2]) await app.save(n, 'Words');
+    await page.goto(`${app.url}/destiny-quest/step-3`);
+    await page.locator('.of-video').evaluate((v) => v.play());
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    await expect(page.getByRole('button', { name: 'Leave full screen' })).toBeVisible();
+    await expect(page.locator('#of-choice')).toBeHidden();
+    await page.locator('#of-watch').focus();
+    await page.keyboard.type('In the big one');
+    const [film, box] = [await page.locator('.of-video').boundingBox(), await page.locator('#of-watch').boundingBox()];
+    expect(film.width).toBeGreaterThan(page.viewportSize().width * 0.6);
+    expect(box.x).toBeGreaterThanOrEqual(film.x + film.width);
+    expect(await page.locator('.of-video').evaluate((v) => !v.paused)).toBe(true);
+    await page.getByRole('button', { name: 'Leave full screen' }).click();
+    await expect(page.locator('#of-choice')).toBeVisible();
+    await expect(page.locator('#of-notes')).toHaveValue('In the big one');
+  });
 });
 
 // A step's film (2026-12-27, the owner: at the top, with the writing below it). Mux and hls.js are stand-ins.
@@ -212,7 +295,8 @@ test.describe('a film', () => {
     await page.getByRole('button', { name: 'The film: not watched yet' }).click();
     await expect(page.getByRole('button', { name: 'The film: watched' })).toHaveAttribute('aria-pressed', 'true');
     expect(await video.evaluate((v) => v === window.first && !v.paused)).toBe(true);
-    await save(page).click(); // the last choice of its stage: another screen comes, and the film stops
+    await save(page).click();
+    await page.getByRole('button', { name: 'Not now' }).click(); // the last choice of its stage: another screen comes, and the film stops
     await expect(video).toHaveCount(0);
     expect(await page.evaluate(() => window.films.at(-1))).toBe('stopped');
     await page.goto(`${app.url}/destiny-quest/step-2`); // a step without a film begins with the writing
@@ -251,6 +335,84 @@ test.describe('a list to choose from', () => {
   });
 });
 
+test.describe('a small table', () => {
+  test.use({ options: { open: 3 } });
+  test('what is typed in it stands in My choice, is saved with it, comes back with an earlier version, and goes on to a later step', async ({ page, app }) => {
+    await app.begin();
+    for (const n of [1, 2, 3, 4]) await app.save(n, 'Words');
+    await page.goto(`${app.url}/destiny-quest/step-5`);
+    const field = (name) => page.getByRole('textbox', { name, exact: true });
+    const said = page.locator('#of-said');
+    await expect(said).toHaveText('What you write under “Then and later” will appear here too.');
+    await field('Then: Said').fill('Good morning, and some more words, so that they need a second line');
+    await field('Then: Said').press('Enter');
+    await expect(field('Later: Said')).toBeFocused();
+    await field('Later: Sung').fill('A long song');
+    await expect(said).toContainText('Good morning');
+    expect(await field('Then: Said').evaluate((t) => t.scrollHeight - t.clientHeight)).toBeLessThanOrEqual(1);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await page.locator('#of-choice').fill('The name');
+    await save(page).click();
+    await page.getByRole('button', { name: 'Yes, send it' }).click();
+    await expect.poll(() => app.offering.saved.at(-1).text).toBe('The name\n\nThen\nSaid: Good morning, and some more words, so that they need a second line\n\nLater\nSung: A long song');
+    await page.goto(`${app.url}/destiny-quest/step-6`);
+    await expect(page.locator('.of-brought')).toHaveText('A long song');
+    await page.goto(`${app.url}/destiny-quest/step-5`);
+    await expect(page.locator('#of-choice')).toHaveValue('The name');
+    await field('Later: Sung').fill('A short one');
+    await page.locator('#of-choice').fill('Another name');
+    await save(page).click();
+    await page.getByRole('button', { name: 'Earlier versions (1)' }).click();
+    await page.getByRole('button', { name: 'Use this again' }).click();
+    await expect(page.locator('#of-choice')).toHaveValue('The name');
+    await expect(field('Later: Sung')).toHaveValue('A long song');
+  });
+});
+
+test('making the choice: one button, one question about Daniel, and the choice on top when the student comes back', async ({ page, app }) => {
+  await app.begin();
+  await page.goto(`${app.url}/destiny-quest/step-1`);
+  const order = () => page.locator('#of-mid').evaluate((m) => [...m.children].map((c) => (c.matches('.of-main') ? 'choice' : 'step')));
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const said = page.locator('#of-made');
+  await save(page).click(); // nothing is written yet
+  await expect(page.locator('.of-note')).toContainText('Write your choice first.');
+  await page.locator('#of-notes').fill('A note of mine');
+  await page.locator('#of-choice').fill('My words');
+  await expect(button('Go to step 2')).toHaveCount(0);
+  await save(page).click();
+  await expect(save(page)).toHaveCount(0);
+  await button('Not now').click();
+  await expect(said).toContainText('Not sent to Daniel');
+  await expect(said).toBeInViewport();
+  expect(app.offering.saved.every((x) => x.text === null)).toBe(true);
+  expect(await order()).toEqual(['step', 'choice']); // not at that moment
+  const [top, heading] = [await said.boundingBox(), await page.locator('.of-main .of-choice-top .of-hd').boundingBox()];
+  if (page.viewportSize().width > 720) expect(top.x).toBeGreaterThan(heading.x + heading.width);
+  await button('Send it').click();
+  await expect(said).toContainText('Sent to Daniel');
+  expect(app.offering.saved.at(-1).text).toBe('My words');
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await expect.poll(order).toEqual(['choice', 'step']);
+  await expect(page.locator('.of-title')).toHaveCount(1);
+  await expect(page.locator('#of-notes')).toHaveValue('A note of mine');
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await page.locator('#of-choice').press('End');
+  await page.keyboard.type(' and more'); // other words: the button is there again, and nothing goes by itself
+  await expect(said).toBeEmpty();
+  await expect(save(page)).toBeVisible();
+  await page.locator('#of-choice').fill('My words');
+  await expect(said).toContainText('Sent to Daniel');
+  await button('Change my choice').click();
+  expect(await order()).toEqual(['step', 'choice']);
+  await page.locator('#of-choice').fill('Other words');
+  await save(page).click();
+  await expect(button('Not now')).toBeVisible(); // asked again, about the new words
+  await expect.poll(() => app.offering.saved.at(-1).text).toBe(null);
+  expect(JSON.stringify(app.offering.saved)).not.toContain('Other words');
+});
+
 test('messages with Daniel: an alert, the thread on the step, and all of them together', async ({ page, app }) => {
   await app.begin();
   app.daniel(2, 'What would small look like?', { wants_answer: true });
@@ -281,7 +443,8 @@ test('offline: the page is there, a choice waits, and goes up later', async ({ p
   await expect(page.locator('.of-offline')).toBeVisible();
   await page.locator('#of-choice').fill('Written offline');
   await save(page).click();
-  await expect(page.locator('.of-note')).toContainText('It will go to Daniel as soon as you’re online.');
+  await page.getByRole('button', { name: 'Yes, send it' }).click();
+  await expect(page.locator('#of-made')).toContainText('It will go to Daniel as soon as you’re online');
   expect(app.offering.saved).toEqual([]);
   app.net.down = false;
   await page.reload();
@@ -298,6 +461,7 @@ test.describe('every stage open', () => {
     await expect(title(page)).toContainText('The first invitation');
     await page.locator('#of-choice').fill('Come along on Tuesday.');
     await save(page).click();
+    await page.getByRole('button', { name: 'Not now' }).click();
     await expect(page.locator('.of-arrived')).toContainText('Mission accomplished');
     await expect(page.locator('.of-end .of-head')).toContainText('A Week of My Own');
     await expect(page.locator('.of-end')).toContainText('Made up 1');
