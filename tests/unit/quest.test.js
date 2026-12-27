@@ -11,6 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { prepareDatabase } from '../../db.js';
 import { setLibraryKey } from '../../sovran-library.js';
 import { useGroup, questWeeks, questTranscript } from '../../group-feed.js';
+import { addFirstTags, tagsOf } from '../../tags.js';
 import { useQuest, cloudWeeks, questPage, startWork, questNews, markSeen, takePhoneEntry, readTranscript, questText } from '../../quest.js';
 
 const KEY = 'sovran_madeupmadeupmadeupmadeup';
@@ -266,8 +267,10 @@ test('a piece of homework with a name has one chat, called by it', async () => {
   const week = { ...SHELF[0], homework: [{ text: 'Tell your story.', where: 'advisor', name: ' My Life  Story ' }, { text: 'Ask.', where: 'advisor' }] };
   useQuest({ weeks: async () => [week], guide: false });
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'quest-name-'));
+  addFirstTags(db);
   const first = await startWork(db, 1, 1, 'chat', { dataDir });
   assert.equal(db.prepare('SELECT title FROM conversations WHERE id = ?').get(first.id).title, 'My Life Story');
+  assert.deepEqual(tagsOf(db, 'chat', first.id).map((t) => t.name), ['Sovran Quest']);
   assert.match(first.draft, /homework \(My Life Story\): “Tell your story\.”/);
   assert.equal((await questPage(db)).weeks[0].homework[0].name, 'My Life Story');
   const again = await startWork(db, 1, 1, 'chat', { dataDir });
@@ -296,6 +299,8 @@ test('a week is called what Daniel named it: on the page, in the journal and for
   assert.deepEqual(weeks.map((w) => [w.number, w.label, w.intermission]), [[8, 'Week 7', undefined], [7, 'INTERMISSION', true], [6, undefined, undefined]]);
   assert.equal(weeks[1].homework[0].label, 'Sovran Quest · INTERMISSION · Homework 1');
   assert.equal(weeks[2].homework[0].label, 'Sovran Quest · Week 6 · Homework 1');
+  addFirstTags(db); // what is begun in the intermission prepares the Destiny Quest
+  assert.deepEqual(tagsOf(db, 'entry', (await startWork(db, 7, 1, 'entry')).id).map((t) => t.name), ['Destiny Quest']);
   const words = await questText(db);
   assert.match(words, /INTERMISSION · Your Life Story .*\/quest\/week-7/);
   assert.match(words, /Week 7 · Your Offering .*\/quest\/week-8/);

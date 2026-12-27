@@ -1520,7 +1520,7 @@ CREATE TABLE IF NOT EXISTS item_tags (
   deleted_at TEXT,
   origin TEXT NOT NULL DEFAULT 'typed' CHECK (origin IN ('typed', 'captured', 'imported', 'assistant')),
   tag_id TEXT NOT NULL REFERENCES tags (id),
-  item_kind TEXT NOT NULL CHECK (item_kind IN ('note', 'entry', 'person', 'company', 'task', 'capture')),
+  item_kind TEXT NOT NULL CHECK (item_kind IN ('note', 'entry', 'person', 'company', 'task', 'capture', 'chat')), -- chat: a Sovran Advisor chat (schema 89)
   item_id TEXT NOT NULL,
   from_text INTEGER NOT NULL DEFAULT 0 CHECK (from_text IN (0, 1)),
   moved_from TEXT

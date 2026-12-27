@@ -4,10 +4,11 @@
 // same way, or with its ••• menu (New chat here, New folder inside, Rename, Move up, Move down, Move to…, Delete
 // folder, Link to…). A folder can be linked to people, companies, notes and My Life items (D, 14 Dec 2026): a small
 // link mark with the count on its row opens them in a pop-up (a single chat too: Link to… above it), and each linked page lists it under Advisor chats (advisorChatsSection). Deleting a folder moves what it held up one level and can be undone. The search box finds a chat by its
-// name in any folder. Which folders are open is kept in this browser.
+// name or by a tag it carries, in any folder; the Tags button under it shows only the chats with the tags picked (2026-12-27). Which folders are open is kept in this browser.
 
 import { el, icon, request, undoBar } from './ui.js';
 import { moreMenu } from './group.js';
+import { tagFilter, tagChip, tagsOn } from './tags.js';
 
 export const MAX_DEPTH = 3;
 const OPEN_KEY = 'advisor.folders.open';
@@ -60,7 +61,8 @@ export function chatTree({ getCurrent, changed, problem, undoPlace }) {
   const open = readOpen();
   let query = '';
   let editing = false; // a name is being typed: the tree is not drawn over the box
-  const search = el('input', { type: 'search', class: 'chat-search', placeholder: 'Find a chat', 'aria-label': 'Find a chat' });
+  const search = el('input', { type: 'search', class: 'chat-search', placeholder: tagsOn() ? 'Find a chat or a tag' : 'Find a chat', 'aria-label': 'Find a chat' });
+  const byTag = tagFilter('chat', () => paint());
   search.addEventListener('input', () => { query = search.value.trim().toLowerCase(); paint(); });
   let box = null; // the list's element, given by draw
   let head = null;
@@ -264,12 +266,15 @@ export function chatTree({ getCurrent, changed, problem, undoPlace }) {
   }
 
   // ---- Drawing ----
+  const hasTags = (c, ids) => ids.every((id) => (c.tags ?? []).some((t) => t.id === id));
+  const fits = (c) => (c.title || 'New chat').toLowerCase().includes(query) || (c.tags ?? []).some((t) => t.name.toLowerCase().includes(query.replace(/^#/, '') || ' '));
   function chatRow(c, depth, withPath = false) {
     const current = getCurrent();
     const row = el('a', {
       class: 'chat-list-item', href: `/assistant/${c.id}`, style: indent(depth), ...(c.id === current?.id ? { 'aria-current': 'page' } : {}),
     }, el('span', { class: 'chat-list-name' }, c.title || 'New chat'),
     ...(withPath && c.chat_folder_id ? [el('span', { class: 'chat-list-path' }, icon('folder'), pathOf(c.chat_folder_id))] : []),
+    ...(withPath && c.tags?.length ? [el('span', { class: 'chat-list-tags' }, ...c.tags.map((t) => tagChip(t, { link: false })))] : []),
     ...(c.links?.length ? [linksButton({ chat: c })] : []));
     dragFrom(row, 'text/x-chat', c.id);
     return row;
@@ -348,9 +353,11 @@ export function chatTree({ getCurrent, changed, problem, undoPlace }) {
   function paint() {
     if (!box || editing) return;
     const nodes = [];
-    if (query) {
-      const found = chats.filter((c) => (c.title || 'New chat').toLowerCase().includes(query));
-      nodes.push(...(found.length ? found.map((c) => chatRow(c, 0, true)) : [el('p', { class: 'plan-empty' }, 'No chat by that name.')]));
+    const picked = byTag.picked();
+    if (query || picked.length) {
+      const found = chats.filter((c) => fits(c) && hasTags(c, picked));
+      const none = picked.length ? 'No chat with these tags.' : tagsOn() ? 'No chat with that name or tag.' : 'No chat by that name.';
+      nodes.push(...(found.length ? found.map((c) => chatRow(c, 0, true)) : [el('p', { class: 'plan-empty' }, none)]));
     } else if (!folders.length) {
       nodes.push(...(chats.length ? chats.map((c) => chatRow(c, 0)) : [el('p', { class: 'plan-empty' }, 'No chats yet.')]));
     } else {
@@ -360,7 +367,7 @@ export function chatTree({ getCurrent, changed, problem, undoPlace }) {
       dropOn(top, null);
       nodes.push(top, ...(loose.length ? loose.map((c) => chatRow(c, 0)) : [el('p', { class: 'plan-empty chat-loose-empty' }, 'Drag a chat here to take it out of its folder.')]));
     }
-    box.replaceChildren(head, el('div', { class: 'chat-search-row' }, search, newFolderButton()), ...nodes);
+    box.replaceChildren(head, el('div', { class: 'chat-search-row' }, search), el('div', { class: 'chat-list-tools' }, byTag.element, newFolderButton()), ...nodes);
   }
 
   // list: the Chats column; headNode: its head (title and buttons); all: every chat (with chat_folder_id).

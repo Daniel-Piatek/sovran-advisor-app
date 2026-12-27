@@ -26,7 +26,21 @@
 @media (hover: none) { .tip { display: none !important; } }
 
 .menu-toggle, .menu-logo { display: none; }
-.menu-drawing { display: none; }
+/* The thin drawing before a page's name in the menu, the same on a computer and in the phone's bar, in the page's color. */
+.menu-drawing { display: grid; place-items: center; flex: none; width: 16px; height: 16px; color: var(--menu-color); }
+.menu-drawing svg { width: 100%; height: 100%; stroke-width: 1.4; }
+:is(.sidebar, .more-menu) [data-section="Notes"] { --menu-color: var(--line-notes); }
+:is(.sidebar, .more-menu) [data-section="Journal"] { --menu-color: var(--line-journal); }
+:is(.sidebar, .more-menu) [data-section="Tasks"] { --menu-color: var(--line-tasks); }
+:is(.sidebar, .more-menu) [data-section="Planner"] { --menu-color: var(--line-planner); }
+:is(.sidebar, .more-menu) [data-section="Calendar"] { --menu-color: var(--line-time); }
+:is(.sidebar, .more-menu) [data-section="Mail"] { --menu-color: var(--line-mail); }
+:is(.sidebar, .more-menu) [data-section="Timeline"] { --menu-color: var(--line-timeline); }
+:is(.sidebar, .more-menu) :is([data-section="People"], [data-section="Group Circle"]) { --menu-color: var(--line-people); }
+:is(.sidebar, .more-menu) [data-section="My Life"] { --menu-color: var(--line-life); }
+:is(.sidebar, .more-menu) [data-section="Sovran Advisor"] { --menu-color: var(--line-assistant); }
+:is(.sidebar, .more-menu) [data-section="Quest"] { --menu-color: var(--line-quest); }
+@media (max-width: 600px) { .menu-drawing { width: 20px; height: 20px; } }
 
 /* ---- A computer ---- */
 @media (min-width: 601px) {
@@ -35,31 +49,17 @@
   :root[data-menu="closed"] { --sidebar-width: 24px; }
 
   /* The menu: close together, each name with a thin drawing in the color of its page's title (2026-12-26, the owner's pick,
-     number 5 of picture 64); a page without a color of its own has a gray one. No discs here: they are for the phone's bar. */
+     number 5 of picture 64); a page without a color of its own has a gray one. The drawings and their colors are the same everywhere (style.css, Kinds). */
   .sidebar { z-index: 3; gap: 0; padding-inline: 14px; border-right: 0; background: var(--x-frame); }
   .sidebar .sidebar-brand { background: var(--x-frame); }
   /* Its size, chosen at the top of Arrange (page-size.js): the names, the drawings and Capture. The logo, the lines and Arrange's own box stay. */
   .sidebar > :not(.sidebar-brand, .sidebar-arrange-bar, .sidebar-line) { zoom: var(--menu-size); }
-  .sidebar-arrange-bar .size-row { margin: 2px -6px; }
+  .sidebar-arrange-bar .size-row { margin: 4px -6px; }
   .sidebar-arrange-bar .size-a { height: 32px; font-size: 16px; }
   .sidebar-arrange-bar .size-a-1 { font-size: 11px; } .sidebar-arrange-bar .size-a-2 { font-size: 13px; } .sidebar-arrange-bar .size-a-4 { font-size: 19px; } .sidebar-arrange-bar .size-a-5 { font-size: 22px; }
   .sidebar .sidebar-link { gap: 10px; min-height: 27px; margin: 0; padding: 0 10px; box-sizing: border-box; border: 0; border-radius: 9px; font-size: 15px; font-weight: var(--weight-medium); line-height: var(--line-height-short); color: var(--x-ink); }
-  .sidebar .menu-drawing { display: grid; place-items: center; flex: none; width: 16px; height: 16px; color: var(--menu-color); }
-  .sidebar .menu-drawing svg { width: 16px; height: 16px; stroke-width: 1.4; }
-  .sidebar [data-section="Notes"] { --menu-color: var(--menu-notes); }
-  .sidebar [data-section="Journal"] { --menu-color: var(--menu-journal); }
-  .sidebar [data-section="Tasks"] { --menu-color: var(--kind-tasks); }
-  .sidebar [data-section="Planner"] { --menu-color: var(--menu-planner); }
-  .sidebar [data-section="Calendar"] { --menu-color: var(--kind-time); }
-  .sidebar [data-section="Mail"] { --menu-color: var(--kind-mail); }
-  .sidebar [data-section="Timeline"] { --menu-color: var(--kind-timeline); }
-  .sidebar :is([data-section="People"], [data-section="Group Circle"]) { --menu-color: var(--kind-people); }
-  .sidebar [data-section="My Life"] { --menu-color: var(--menu-life); }
-  .sidebar [data-section="Sovran Advisor"] { --menu-color: var(--kind-assistant); }
-  .sidebar [data-section="Quest"] { --menu-color: var(--menu-quest); }
   .sidebar .sidebar-link:not([aria-current="page"]):hover { background: var(--x-soft); }
   .sidebar .sidebar-link[aria-current="page"] { font-weight: var(--weight-button); }
-  .sidebar .sidebar-link > .icon { display: none; }
   .sidebar .sidebar-link > :is(.new-dot, .sidebar-count) { margin-left: auto; }
   .sidebar .sidebar-capture { margin-bottom: 10px; border-color: var(--x-edge); background: var(--x-paper); }
   .sidebar:not(.is-arranging) .sidebar-line { margin: 10px; background: var(--x-frame-line); }
@@ -148,8 +148,6 @@
 #app .page-video-line { margin-top: calc(-1 * var(--space-2)); }
 #app a:is(.chip, .tab) { text-decoration: none; }
 #app:is(.planner-page, .life-page) .page-video-line { margin: 0 var(--space-1) var(--space-2); }
-/* The green of My Life is too dark to read as words on charcoal. */
-[data-theme="dark"][data-section="key_element"] { --section: var(--x-life); }
 #app :is(.tray, .plan-board, .life-list, .life-main) { border-color: var(--x-edge); border-radius: 12px; }
 #app:is(.planner-page, .life-page, .inbox-page, .mail-app-page, .assistant-page) .top-bar { border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
 .capture-box { border: 1px solid var(--x-sel); border-radius: 12px; }
@@ -233,7 +231,7 @@
 /* ---- The answer beside the page (public/advisor-panel.js) ---- */
 .ask-panel { position: fixed; z-index: 8; top: 84px; right: 32px; bottom: 32px; display: flex; flex-direction: column; width: 372px; box-sizing: border-box; padding: 16px 18px; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); color: var(--x-ink); font: var(--weight-regular) 15px/var(--line-height-base) var(--font-body); }
 .ask-panel > header { flex: none; display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--x-line); }
-.ask-panel > header b { margin-right: auto; font: var(--weight-bold) 13px/var(--line-height-short) var(--font-ui); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--of-advisor-title); }
+.ask-panel > header b { margin-right: auto; font: var(--weight-bold) 13px/var(--line-height-short) var(--font-ui); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--line-assistant); }
 .ask-panel-whole { font: var(--weight-medium) 13px/var(--line-height-short) var(--font-ui); color: var(--x-ink); text-underline-offset: 3px; }
 .ask-panel button { cursor: pointer; }
 .ask-panel-close { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--x-ink); }

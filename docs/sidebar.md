@@ -11,7 +11,7 @@ The sidebar is the column on the left with your sections: Notes, Journal, Inbox 
 - A small **+** sits between two sections. Click it to add a line there.
 - Each line has a red **×**. Click it to take that line away. You can drag a line to a new place, too.
 - Click **Done** when it looks right. Your sidebar stays that way, even after you restart.
-- **Start over** puts back the order and the one line the app came with.
+- **Reset** puts back the order and the one line the app came with.
 - Tour, Help and Settings always stay at the foot of the column, so you can always find them. The Library is in Settings.
 - The small **round arrow** on the edge of the page closes the sidebar, so the page takes the whole width. Click it again to bring the sidebar back.
 - On a phone the sidebar is a bar along the bottom, and stays as it is.
@@ -19,4 +19,4 @@ The sidebar is the column on the left with your sections: Notes, Journal, Inbox 
 
 ## How it works
 
-The sidebar is drawn in `public/shell.js`. Its order, with a `—` for each line, is kept in this browser's storage under `sidebar.layout` (an older `sidebar.order` is read once and then replaced). A line shows only between two sections you can see, so switching a module off never leaves a line at the top, at the bottom or doubled. Its size is `menuSize()` in `public/page-size.js`, kept under `sidebar.size`. Arrange mode is `arrangeSidebar()`; Start over is `resetSidebar()`, both also on the Settings page (`public/settings.js`). With the keyboard, Alt+Up and Alt+Down move the section or line you are on; Esc ends Arrange.
+The sidebar is drawn in `public/shell.js`. Its order, with a `—` for each line, is kept in this browser's storage under `sidebar.layout` (an older `sidebar.order` is read once and then replaced). A line shows only between two sections you can see, so switching a module off never leaves a line at the top, at the bottom or doubled. Its size is `menuSize()` in `public/page-size.js`, kept under `sidebar.size`. Arrange mode is `arrangeSidebar()`; Reset is `resetSidebar()`, both also on the Settings page (`public/settings.js`). With the keyboard, Alt+Up and Alt+Down move the section or line you are on; Esc ends Arrange.

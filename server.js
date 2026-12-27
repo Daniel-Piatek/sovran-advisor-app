@@ -33,7 +33,7 @@ import { readLink, fetchTitle } from './link-titles.js';
 import { linkedFrom, linkTarget, suggestLinks } from './links.js';
 import { chatPages, pagesNamed } from './chat-pages.js';
 import { listModules, checkModuleInput, setModule, moduleOn } from './modules.js';
-import { listTags, ensureTag, itemsWithTags, tagOverview, updateTag, deleteTag, restoreTag, joinTags, createGroup, updateGroup, deleteGroup, restoreGroup, checkItem, tagsOf, addItemTag, removeItemTag, starterState, addStarterTags } from './tags.js';
+import { listTags, ensureTag, itemsWithTags, tagOverview, updateTag, deleteTag, restoreTag, joinTags, createGroup, updateGroup, deleteGroup, restoreGroup, checkItem, tagsOf, addItemTag, removeItemTag, starterState, addStarterTags, addFirstTags, carryChatTags } from './tags.js';
 import { sovranPicture } from './tag-pictures.js';
 import { createGoogleEvent, answerGoogleEvent, changeGoogleEvent, sendDue as sendGoogleCalendar, resolveClash as resolveGoogleClash, retryChange, listOutbox as listGoogleOutbox, getGuards, setGuards, startGoogleCalendarSend } from './gcal-write.js';
 import { readGoogleCalendar, startGoogleCalendarRead, writableCalendars, googleCalendarState, googleCalendarJob, googleCalendarSendJob } from './gcal.js';
@@ -113,8 +113,8 @@ import { getCourse, setCourseUrl } from './course.js';
 import { listDocs, readDoc } from './docs.js';
 import { listReports, readReport, reportFile, useReports, reportsOn } from './reports.js';
 import * as group from './group-feed.js';
-import { useQuest, questOn, questPage, questNews, markSeen, startWork, setDone, setTick, setFilm, setTranscriptMarks, changeTranscriptMark, readTranscript, readLesson, cloudWeeks } from './quest.js';
-import { askOnce, useOffering, offeringOn, offeringPage, keptOffering, offeringState, newMessageAlerts, getStep, keptPage, setAbout, setStep, saveChoice, stillFits, writeToDaniel, seenMessages, chartReading, stepChat, stepTalk, useWords as useOfferedWords, sendSoon as sendOffering, shortText, setShortText } from './offering.js';
+import { useQuest, questBegun, questOn, questPage, questNews, markSeen, startWork, setDone, setTick, setFilm, setTranscriptMarks, changeTranscriptMark, readTranscript, readLesson, cloudWeeks } from './quest.js';
+import { askOnce, stepChats, useOffering, offeringOn, offeringPage, keptOffering, offeringState, newMessageAlerts, getStep, keptPage, setAbout, setStep, saveChoice, stillFits, writeToDaniel, seenMessages, chartReading, stepChat, stepTalk, useWords as useOfferedWords, sendSoon as sendOffering, shortText, setShortText } from './offering.js';
 import { stepContext } from './offering-advisor.js';
 import { takeAlerts, alertSwitches, setAlertSwitch } from './alerts.js';
 import { tellDaniel, listTells, markTell, tellOn, appVersion, replyOnTell, myTells, unreadTells, seenTell, askClaude } from './tell-daniel.js';
@@ -179,6 +179,8 @@ export function startServer({
   useOffering({ cloud: (base, body) => group.askCloud(base, body), everyMs: questEvery });
   useReports({ dir: path.join(dataDir, 'reports') }); // Reports (reports.js): made-up reports here only without a library key (tests, demo)
   settleAnswers(db);
+  const firstTags = () => addFirstTags(db, [...questBegun(db), ...stepChats(db)]); // Sovran Quest, Destiny Quest and Offer One, once
+  firstTags();
   settleImports(db);
   settleSends(db); // a mail that was being sent when the app stopped is never sent again by itself
   // The assistant's tools answer only with this secret, made now and never shown or logged.
@@ -692,6 +694,7 @@ export function startServer({
         const problem = checkCaptureInput(input);
         if (problem) return sendJson(res, 400, { error: problem });
         const made = createCapture(db, { body: input.body, world: input.world });
+        if (typeof input.chat_id === 'string') carryChatTags(db, input.chat_id, 'capture', made.id); // sent from a chat with Sovran Advisor
         reader.read(made.id); // saving never waits for it
         readLink(db, made.id, { fetcher: linkFetcher }); // nor for a pasted link's title
         return sendJson(res, 201, made);
@@ -1136,7 +1139,7 @@ export function startServer({
     //   POST   /api/conversations/:id/messages    { text }: the answer streams back as lines of JSON
     //   POST   /api/conversations/:id/stop        end the answer under way
     if (url.pathname === '/api/conversations') {
-      if (req.method === 'GET') return sendJson(res, 200, listConversations(db).map((c) => ({ ...c, links: linksOf(db, 'chat', c.id) })));
+      if (req.method === 'GET') return sendJson(res, 200, listConversations(db).map((c) => ({ ...c, links: linksOf(db, 'chat', c.id), tags: moduleOn(db, 'tags') ? tagsOf(db, 'chat', c.id) : [] })));
       if (req.method === 'POST') {
         const input = (await readJson(req)) ?? {};
         return sendJson(res, 201, createConversation(db, dataDir, { chatFolderId: folderForNewChat(db, input.chat_folder_id) }));
@@ -2179,6 +2182,7 @@ export function startServer({
         const problem = checkModuleInput(input);
         if (problem) return sendJson(res, 400, { error: problem });
         const modules = setModule(db, input.id, input.on);
+        if (input.id === 'tags') firstTags();
         if (input.id === 'phone-drop' && !input.on) unlinkPhone(db, { fetcher: phoneDropFetch }).catch(() => {}); // the box in the cloud goes too
         return sendJson(res, 200, listed(modules));
       }

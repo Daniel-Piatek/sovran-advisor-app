@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const schema = fs.readFileSync(fileURLToPath(new URL('./schema.sql', import.meta.url)), 'utf8');
 
-export const SCHEMA_VERSION = 88;
+export const SCHEMA_VERSION = 89;
 
 // Each step moves the database from version N-1 to N.
 const steps = {
@@ -452,6 +452,19 @@ const steps = {
       const has = db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all().map((c) => c.name);
       if (has.length && !has.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
     }
+  },
+  // 89: a chat with Sovran Advisor can carry tags too (tags.js, 2026-12-27): item_tags is made again, with 'chat' among its
+  // kinds, every row kept.
+  89(db) {
+    const table = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'item_tags'").get();
+    if (!table || table.sql.includes("'chat'")) return;
+    for (const index of ['item_tags_once', 'item_tags_by_item', 'item_tags_by_tag']) db.exec(`DROP INDEX IF EXISTS ${index}`);
+    db.exec('ALTER TABLE item_tags RENAME TO item_tags_before');
+    const start = schema.indexOf('CREATE TABLE IF NOT EXISTS item_tags');
+    db.exec(schema.slice(start, schema.indexOf('CREATE TABLE', start + 1)));
+    const columns = db.prepare("SELECT name FROM pragma_table_info('item_tags_before')").all().map((c) => c.name).join(', ');
+    db.exec(`INSERT INTO item_tags (${columns}) SELECT ${columns} FROM item_tags_before`);
+    db.exec('DROP TABLE item_tags_before');
   },
 };
 

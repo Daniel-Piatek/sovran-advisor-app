@@ -16,21 +16,21 @@ export const screen = el('div', { class: 'screen' });
 // ---- The sidebar: on a phone, a bar along the bottom ----
 // Capture on top (⌘K), then the sections. The Inbox shows how many captures wait. On a
 // phone, the sections marked `more` (People, My Life, Assistant, Tour, Settings) sit under a More button instead.
-// `drawing` is a section's thin drawing in the menu on a computer.
+// A section's icon is also its thin drawing in the menu; `drawing` names another one (Quests: the North Star).
 
 const sections = [
-  { name: 'Notes', drawing: 'edit', href: '/', icon: 'notes', owns: (path) => path === '/' || path.startsWith('/notes/') || path.startsWith('/boards') || /^\/tags(\/|$)/.test(path) },
-  { name: 'Journal', drawing: 'report', href: '/journal', icon: 'journal', owns: (path) => path === '/journal' || path.startsWith('/journal/') },
-  { name: 'Tasks', drawing: 'task', module: 'tasks', href: '/tasks', icon: 'task', owns: (path) => path === '/tasks' },
-  { name: 'Planner', drawing: 'clock', module: 'planner', href: '/planner', icon: 'planner', owns: (path) => /^\/planner(\/|$)/.test(path) },
-  { name: 'Calendar', drawing: 'calendar', module: 'calendar', href: '/calendar', icon: 'calendar', owns: (path) => /^\/calendar(\/|$)/.test(path) },
-  { name: 'Timeline', drawing: 'timeline', href: '/timeline', icon: 'timeline', more: true, module: 'people-plus', owns: (path) => path === '/timeline' },
-  { name: 'People', drawing: 'person', href: '/people', icon: 'person', more: true, owns: (path) => /^\/(people|companies)(\/|$)/.test(path) },
-  { name: 'My Life', drawing: 'key_element', module: 'life', href: '/life', icon: 'key_element', more: true, owns: (path) => /^\/life(\/|$)/.test(path) },
-  { name: 'Reports', drawing: 'bars', href: '/reports', icon: 'report', more: true, module: 'reports', owns: (path) => /^\/reports(\/|$)/.test(path) },
-  { name: 'Inbox', drawing: 'inbox', href: '/inbox', icon: 'inbox_disc', owns: (path) => path === '/inbox' },
-  { name: 'Mail', drawing: 'mail', href: '/mail', icon: 'mail', more: true, module: 'mail', owns: (path) => /^\/mail(\/|$)/.test(path) },
-  { name: 'Sovran Advisor', drawing: 'assistant', href: '/assistant', icon: 'assistant', more: true, owns: (path) => /^\/assistant(\/|$)/.test(path) },
+  { name: 'Notes', href: '/', icon: 'notes', owns: (path) => path === '/' || path.startsWith('/notes/') || path.startsWith('/boards') || /^\/tags(\/|$)/.test(path) },
+  { name: 'Journal', href: '/journal', icon: 'journal', owns: (path) => path === '/journal' || path.startsWith('/journal/') },
+  { name: 'Tasks', module: 'tasks', href: '/tasks', icon: 'task', owns: (path) => path === '/tasks' },
+  { name: 'Planner', module: 'planner', href: '/planner', icon: 'planner', owns: (path) => /^\/planner(\/|$)/.test(path) },
+  { name: 'Calendar', module: 'calendar', href: '/calendar', icon: 'calendar', owns: (path) => /^\/calendar(\/|$)/.test(path) },
+  { name: 'Timeline', href: '/timeline', icon: 'timeline', more: true, module: 'people-plus', owns: (path) => path === '/timeline' },
+  { name: 'People', href: '/people', icon: 'person', more: true, owns: (path) => /^\/(people|companies)(\/|$)/.test(path) },
+  { name: 'My Life', module: 'life', href: '/life', icon: 'key_element', more: true, owns: (path) => /^\/life(\/|$)/.test(path) },
+  { name: 'Reports', href: '/reports', icon: 'report', more: true, module: 'reports', owns: (path) => /^\/reports(\/|$)/.test(path) },
+  { name: 'Inbox', href: '/inbox', icon: 'inbox', owns: (path) => path === '/inbox' },
+  { name: 'Mail', href: '/mail', icon: 'mail', more: true, module: 'mail', owns: (path) => /^\/mail(\/|$)/.test(path) },
+  { name: 'Sovran Advisor', href: '/assistant', icon: 'assistant', more: true, owns: (path) => /^\/assistant(\/|$)/.test(path) },
   // Quests and Group Circle have their own section under the others, with a thin line above (2026-11-23, the owner's wish).
   // Quests is one line for both Quests (2026-12-25, the owner: "make it all one thing rather than two separate things"): the
   // Sovran Quest (quest.js, public/quest.js; module quest), there while you are in a Quest group, and the Destiny Quest: Your
@@ -38,16 +38,16 @@ const sections = [
   // top of both pages goes between them (questsRow). Its name here stays Quest: a sidebar you arranged is kept by that name.
   { name: 'Quest', label: 'Quests', drawing: 'north_star', quest: true, href: '/quest', icon: 'quest-expressive', more: true, module: ['quest', 'offering'], owns: (path) => /^\/(quest|destiny-quest)(\/|$)/.test(path) },
   // Group Circle (group-feed.js, public/group.js; module group, on in a new install): your Quest group's Announcements and Circle.
-  { name: 'Group Circle', drawing: 'group', quest: true, href: '/group', icon: 'group', more: true, module: 'group', owns: (path) => /^\/group(\/|$)/.test(path) },
+  { name: 'Group Circle', quest: true, href: '/group', icon: 'group', more: true, module: 'group', owns: (path) => /^\/group(\/|$)/.test(path) },
   // The course's own page online (course.js), in a new tab; there while the module is on and an address is known.
-  { name: 'Course', drawing: 'course', module: 'course', external: true, href: '#', icon: 'course', more: true, owns: () => false },
+  { name: 'Course', module: 'course', external: true, href: '#', icon: 'course', more: true, owns: () => false },
   // The Tour (tour.js): short films of the app, and of the parts you can switch on (2026-11-16, the owner's wish).
-  { name: 'Tour', drawing: 'play', href: '/tour', icon: 'play', more: true, owns: (path) => path === '/tour' },
+  { name: 'Tour', href: '/tour', icon: 'play', more: true, owns: (path) => path === '/tour' },
   // Help (2026-11-24, the owner's pick): Tell Daniel and what you told him, with his replies and a red number for a new one,
   // then the help pages (public/help.js). There while Tell Daniel or Help pages is on, so it outlasts the Quest.
   // Pinned at the foot between Tour and Settings (the owner's wish, 2026-11-25).
-  { name: 'Help', drawing: 'help', href: '/help', icon: 'help', more: true, module: ['tell', 'help'], owns: (path) => /^\/help(\/|$)/.test(path) || path === '/told-daniel' },
-  { name: 'Settings', drawing: 'settings', href: '/settings', icon: 'settings', more: true, owns: (path) => path === '/settings' },
+  { name: 'Help', href: '/help', icon: 'help', more: true, module: ['tell', 'help'], owns: (path) => /^\/help(\/|$)/.test(path) || path === '/told-daniel' },
+  { name: 'Settings', href: '/settings', icon: 'settings', more: true, owns: (path) => path === '/settings' },
   // The Library (the app's looks) left the sidebar for Settings on 2026-11-24 (the owner's wish); /library still opens it.
 ];
 
@@ -61,13 +61,13 @@ const countFor = { Inbox: inboxCount, Quest: newDot('all'), 'Group Circle': grou
 // While the menu is closed, a dot on its arrow says that something is new in a Quest or in Group Circle.
 const menuDot = el('span', { class: 'new-dot', role: 'img', 'aria-label': 'Something new', hidden: true });
 const linkTo = (section) => el('a', { class: section.more ? 'sidebar-link in-more' : 'sidebar-link', href: section.href, 'data-section': section.name },
-  menuDrawing(section.drawing), icon(section.icon), el('span', {}, section.label ?? section.name), countFor[section.name] ?? null);
+  menuDrawing(section.drawing ?? section.icon), el('span', {}, section.label ?? section.name), countFor[section.name] ?? null);
 const sectionLinks = sections.map(linkTo);
 // More (a phone only): a small menu above the bar with the sections that don't fit.
 const moreMenu = el('div', { class: 'more-menu', role: 'menu', 'aria-label': 'More', hidden: true },
   ...sections.filter((s) => s.more).map((section) => el('a', {
     class: 'more-link', href: section.href, role: 'menuitem', 'data-section': section.name, onclick: () => { moreMenu.hidden = true; moreButton.setAttribute('aria-expanded', 'false'); },
-  }, icon(section.icon), el('span', {}, section.label ?? section.name), section.name === 'Quest' ? newDot('all') : null)));
+  }, menuDrawing(section.drawing ?? section.icon), el('span', {}, section.label ?? section.name), section.name === 'Quest' ? newDot('all') : null)));
 // A section that belongs to a module is there while the module is on.
 const sectionOf = (name) => sections.find((s) => s.name === name);
 function showModuleSections() {
@@ -203,7 +203,7 @@ document.body.append(menuButton, menuLogo);
 // Every section but those pinned to the foot, and the thin lines between them, can be put in your own order, and lines added
 // or taken away anywhere. The pinned tags move as one piece. Remembered in this browser. At first there is one
 // line, above Quests and Group Circle (2026-11-23, the owner's wish). Arrange mode (a right click on the sidebar, or Settings >
-// Sidebar) shows a grip on what moves, a small + between two sections to add a line, an × on each line, Done and Start over.
+// Sidebar) shows a grip on what moves, a small + between two sections to add a line, an × on each line, Done and Reset.
 const LAYOUT_KEY = 'sidebar.layout';
 const LINE = '—';
 const TAGS = 'Pinned tags';
@@ -215,10 +215,10 @@ const tokenOf = (item) => (item.classList.contains('sidebar-line') ? LINE : item
 const arrangeBar = el('div', { class: 'sidebar-arrange-bar', hidden: true },
   el('p', { class: 'sidebar-arrange-title' }, 'Arrange your sidebar'),
   menuSize(),
-  el('p', { class: 'sidebar-arrange-help' }, 'Drag to move. + adds a line, × takes one away.'),
+  el('p', { class: 'sidebar-arrange-help' }, el('span', {}, 'Drag to move'), el('span', {}, '+ adds a line'), el('span', {}, '× takes one away')),
   el('div', { class: 'sidebar-arrange-buttons' },
     el('button', { type: 'button', class: 'button button-primary sidebar-arrange-done', onclick: () => stopArranging() }, icon('check'), 'Done'),
-    el('button', { type: 'button', class: 'button button-quiet sidebar-arrange-reset', onclick: () => resetSidebar() }, 'Start over')));
+    el('button', { type: 'button', class: 'button button-quiet sidebar-arrange-reset', onclick: () => resetSidebar() }, 'Reset')));
 sidebar.insertBefore(arrangeBar, captureButton);
 
 // A thin line between sections; while you arrange, it has an × that takes it away.
@@ -331,7 +331,7 @@ function stopArranging() {
   arrangeButton.hidden = false;
   tidyLines();
 }
-// Start over: the order and the line the app came with.
+// Reset: the order and the line the app came with.
 export function resetSidebar() {
   try { for (const key of [LAYOUT_KEY, ORDER_KEY]) localStorage.removeItem(key); } catch { /* nothing kept */ }
   applyLayout({ column: null });

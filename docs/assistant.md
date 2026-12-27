@@ -7,7 +7,7 @@ A chat with Sovran Advisor, your own AI, inside the app. It can read and write y
 ## How you use it
 
 - **New chat** starts a conversation. Earlier chats are listed beside it.
-- **Folders** keep the chats in order. The folder button beside *Find a chat* makes one. A folder can hold chats and other folders, up to three levels deep (for example Clients › 2026 › one client). Click a folder to open or close it.
+- **Folders** keep the chats in order. **+ Folder** under *Find a chat* makes one. A folder can hold chats and other folders, up to three levels deep (for example Clients › 2026 › one client). Click a folder to open or close it.
 - **Move a chat**: drag it onto a folder, or press **Move to…** above the open chat. Drag it onto *Not in a folder* to take it out. A chat is in one folder at a time.
 - A folder's **•••** menu: **New chat here** (the new chat starts in that folder), **New folder inside**, **Rename**, **Move up** and **Move down** (your own order), **Move to…**, **Link to…** and **Delete folder**. Deleting a folder deletes no chat: what it held moves up one level, and **Undo** puts it back.
 - **Link to…** links a folder to a person, company, note or My Life item. A small link mark with the count sits on the folder's row; it opens a pop-up of the linked pages (click one to open it, × unlinks it, Link to… adds another), and that page gets an **Advisor chats** section with the folder and its chats.
@@ -15,7 +15,8 @@ A chat with Sovran Advisor, your own AI, inside the app. It can read and write y
 - **Call** (beside **Send**) lets you talk with it aloud. See [Dictation and calls](/help/dictation).
 - **Send to Inbox** under an answer keeps it, or the part you selected, as an Inbox item.
 - You don’t have to come here to ask: **Ask your Advisor** stands at the top of every page. See [The row at the top of every page](/help/top-row).
-- **Find a chat** finds a chat by its name in any folder, and shows which folder it is in.
+- **Tags**: **+ Tag** above the open chat puts a tag on it. What Sovran Advisor saves for you from that chat gets the same tags. See [Tags](/help/tags).
+- **Find a chat or a tag** finds a chat by its name or by a tag it has, in any folder, and shows which folder it is in. The **Tags** button under it shows only the chats with the tags you pick.
 - Type and press **Enter** to send; **Shift+Enter** starts a new line. **Stop** ends an answer early.
 - **Point it to a page**: type **[[** in the box. A list opens that narrows as you type: pages whose name fits first, then notes and journal entries with the words inside them. Pick one (arrows and Enter, or a click) and its name goes in as [[Its name]]; Sovran Advisor reads exactly that page. Don't remember the words? The last line, **Ask Sovran Advisor to find it**, puts [[find: what you typed]] in your question, and it searches by meaning. **Escape** closes the list.
 - Under an answer, **Citations** are the pages it used: click one to open it.

@@ -9,11 +9,9 @@ test('the sidebar shows Capture and every section, and marks where you are', asy
   await expect(sections(page).getByRole('link')).toHaveText(isMobile
     ? ['Notes', 'Journal', 'Tasks', 'Planner', 'Calendar', 'Inbox']
     : ['Notes', 'Journal', 'Tasks', 'Planner', 'Calendar', 'Timeline', 'People', 'My Life', 'Reports', 'Inbox', 'Mail', 'Sovran Advisor', 'Group Circle', 'Tour', 'Help', 'Settings']);
-  const inboxIcon = sections(page).getByRole('link', { name: 'Inbox', exact: true }).locator('[data-icon="inbox_disc"] svg.kind-disc');
-  // On a computer each name has a thin drawing, never a disc (2026-12-26, the owner's choice); the phone's bar keeps its icons.
-  await expect(sections(page).locator('a > .menu-drawing:visible')).toHaveCount(isMobile ? 0 : 16);
-  if (isMobile) await expect(inboxIcon).toBeVisible();
-  else await expect(sections(page).locator('a > .icon:visible')).toHaveCount(0);
+  // Each name has a thin drawing, never a disc (2026-12-26, the owner's choice), on a phone too (2026-12-27).
+  await expect(sections(page).locator('a > .menu-drawing:visible')).toHaveCount(isMobile ? 6 : 16);
+  await expect(sections(page).locator('a > .icon')).toHaveCount(0);
   await expect(sections(page).getByRole('button', { name: 'More' })).toHaveCount(isMobile ? 1 : 0);
   await expect(sections(page).getByRole('button', { name: /Capture/ })).toBeVisible();
   await expect(sections(page).getByRole('link', { name: 'Notes' })).toHaveAttribute('aria-current', 'page');
@@ -70,7 +68,7 @@ test('on a phone, More opens People, My Life, Reports, Assistant and Settings, a
   await sections(page).getByRole('button', { name: 'More' }).click();
   const menu = page.getByRole('menu', { name: 'More' });
   await expect(menu.getByRole('menuitem')).toHaveText(['Timeline', 'People', 'My Life', 'Reports', 'Mail', 'Sovran Advisor', 'Group Circle', 'Tour', 'Help', 'Settings']);
-  await expect(menu.getByRole('menuitem', { name: 'Group Circle' }).locator('[data-icon="group"]')).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Group Circle' }).locator('.menu-drawing svg')).toBeVisible();
   await menu.getByRole('menuitem', { name: 'My Life' }).click();
   await expect(page).toHaveURL(`${app.url}/life`);
   await expect(menu).toBeHidden();
@@ -113,7 +111,7 @@ test('Tour, Help and Settings sit at the foot of the column, and the others can 
   expect((await names()).slice(-4)).toEqual(['Group Circle', 'Tour', 'Help', 'Settings']);
 });
 
-test('you arrange the sidebar: lines added, moved and taken away, Group Circle moved, kept, and Start over', async ({ page, app, isMobile }) => {
+test('you arrange the sidebar: lines added, moved and taken away, Group Circle moved, kept, and Reset', async ({ page, app, isMobile }) => {
   test.skip(isMobile, 'on a phone the sidebar is a bar along the bottom; arranging is for a computer');
   await page.goto(app.url);
   const sidebar = page.locator('#sidebar');
@@ -155,11 +153,11 @@ test('you arrange the sidebar: lines added, moved and taken away, Group Circle m
   expect((await column()).slice(0, 5)).toEqual(['Group Circle', 'Notes', 'Journal', 'Tasks', '—']);
   await page.keyboard.press('Escape');
 
-  // Settings > Sidebar > Start over: the order and the line the app came with.
+  // Settings > Sidebar > Reset: the order and the line the app came with.
   await page.goto(`${app.url}/settings`);
   const part = page.getByRole('region', { name: 'Sidebar' });
   if (await part.getByRole('button', { name: 'Sidebar', exact: true }).getAttribute('aria-expanded') !== 'true') await part.getByRole('button', { name: 'Sidebar', exact: true }).click();
-  await part.getByRole('button', { name: 'Start over' }).click();
+  await part.getByRole('button', { name: 'Reset' }).click();
   expect((await column()).slice(0, 2)).toEqual(['Notes', 'Journal']);
   expect((await column()).slice(-2)).toEqual(['—', 'Group Circle']);
 });

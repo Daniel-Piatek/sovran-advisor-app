@@ -22,6 +22,7 @@ import path from 'node:path';
 import { claudeEnv, createConversation, getConversation, isAnswering, renameConversation } from './assistant.js';
 import { codexArgs, codexEnv, lineReader } from './codex.js';
 import { moduleOn } from './modules.js';
+import { questTag } from './tags.js';
 import { libraryKey, LIBRARY_URL } from './sovran-library.js';
 
 export const MAX_TEXT = 4000;
@@ -451,8 +452,11 @@ export function stepChat(db, value, dataDir) {
   const chat = createConversation(db, dataDir);
   renameConversation(db, chat.id, `Your Offering · ${n}. ${wordsOf(step, aboutMe(db)).name}`.slice(0, 80));
   changeStep(db, n, { conversation_id: chat.id });
+  questTag(db, 'Destiny Quest', 'chat', chat.id); // and what it saves for the student gets the tag too (tags.js carryChatTags)
   return chat.id;
 }
+// The steps' chats so far, with their tag: for the first time the tags are made (addFirstTags).
+export const stepChats = (db) => db.prepare("SELECT conversation_id AS id FROM offer_steps WHERE conversation_id != '' AND deleted_at IS NULL").all().map(({ id }) => ({ name: 'Destiny Quest', kind: 'chat', id }));
 export const stepOfChat = (db, conversationId) => db.prepare('SELECT step FROM offer_steps WHERE conversation_id = ? AND deleted_at IS NULL').get(conversationId)?.step ?? null;
 const WORDS = 'id, step, message_id, words, aside, used_at, created_at';
 const wordsRow = (row) => ({ ...row, aside: parse(row.aside) ?? [] });

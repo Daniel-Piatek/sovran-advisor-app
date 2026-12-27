@@ -3,7 +3,7 @@
 // all of them in Your highlights at the top. The report itself is never changed: the marks are rows kept in this app
 // (report-marks.js on the server). A mark finds its place again by its words, with a little of the text before and after, so it
 // survives a newer version of the report; one whose words are gone is listed as no longer found, never lost.
-// Ask about this (2026-11-17, the owner's wish): select words, press the robot's Ask about this, and ask Sovran Advisor about
+// Ask about this (2026-11-17, the owner's wish): select words, press Ask about this, and ask Sovran Advisor about
 // them. The answer streams in beside the words, and the questions and answers stay there (in the margin, gold-edged), kept as
 // that highlight's own chat: also in the Assistant's list of chats, and read by the assistant with the report.
 

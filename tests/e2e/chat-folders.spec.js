@@ -113,3 +113,48 @@ test('drag a chat onto a folder, and back out to Not in a folder', async ({ page
   await chats(page).getByRole('link', { name: 'Dream from Tuesday' }).dragTo(chats(page).getByRole('heading', { name: 'Not in a folder' }));
   await expect(page.locator('.chat-where')).toContainText('Not in a folder');
 });
+
+// Tags on chats (2026-12-27, the owner's wish): put on above the open chat; found by typing the tag or with the Tags button.
+test('a chat gets a tag, is found by it, and what you send from it to the Inbox has it too', async ({ page, app }) => {
+  await askInNewChat(page, app, 'Who could I help');
+  await page.locator('.chat-tags').getByRole('button', { name: 'Tag', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Find or make a tag' }).fill('offer');
+  await page.getByRole('option', { name: /Offer One/ }).click();
+  await expect(page.locator('.chat-tags .tag-chip')).toHaveText(['Offer One']);
+  await page.getByRole('button', { name: 'Send to Inbox' }).click();
+  await expect(page.getByText('Sent to the Inbox.')).toBeVisible();
+  await askInNewChat(page, app, 'Something else');
+  const other = chats(page).getByRole('link', { name: 'Something else' });
+  await expect(other).toBeVisible();
+  await expect(page.locator('.chat-tags .tag-chip')).toHaveCount(0);
+  await chats(page).getByRole('searchbox', { name: 'Find a chat' }).fill('#offer');
+  await expect(chats(page).getByRole('link')).toHaveCount(1);
+  await expect(chats(page).getByRole('link', { name: /Who could I help/ })).toContainText('Offer One');
+  await chats(page).getByRole('searchbox', { name: 'Find a chat' }).fill('');
+  await chats(page).getByRole('button', { name: 'Tags', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Find a tag' }).fill('offer');
+  await page.getByRole('option', { name: /Offer One/ }).click();
+  await expect(other).toHaveCount(0);
+  await expect(chats(page).getByRole('link', { name: /Who could I help/ })).toBeVisible();
+  const [capture] = await (await page.request.get(`${app.url}/api/captures`)).json();
+  const tags = await (await page.request.get(`${app.url}/api/item-tags?kind=capture&id=${capture.id}`)).json();
+  expect(tags.map((t) => t.name)).toEqual(['Offer One']);
+});
+
+// One drawing and one color for each kind (2026-12-27): the box to ask, the Timeline and the page's title are as in the menu.
+for (const theme of ['light', 'dark']) test(`icons and titles are drawn and colored as in the menu, ${theme}`, async ({ page, app, isMobile }) => {
+  test.skip(isMobile, 'the same drawings; the bar has only some of the names');
+  await page.emulateMedia({ colorScheme: theme });
+  await page.goto(`${app.url}/timeline`);
+  const inMenu = async (name) => page.locator(`.sidebar [data-section="${name}"] .menu-drawing`).first().evaluate((n) => [n.innerHTML, getComputedStyle(n).color]);
+  const here = (place) => place.evaluate((n) => [n.innerHTML, getComputedStyle(n).color]);
+  expect(await here(page.locator('.ask-notes > .icon').first())).toEqual(await inMenu('Sovran Advisor'));
+  for (const [chip, name] of [['Notes', 'Notes'], ['Journal', 'Journal'], ['Tasks', 'Tasks'], ['Events', 'Calendar']]) {
+    expect(await here(page.locator('#app').getByRole('button', { name: chip, exact: true }).locator('.icon'))).toEqual(await inMenu(name));
+  }
+  for (const [address, name] of [['/journal', 'Journal'], ['/tasks', 'Tasks'], ['/planner', 'Planner'], ['/calendar', 'Calendar'], ['/people', 'People'], ['/life', 'My Life'], ['/mail', 'Mail'], ['/assistant', 'Sovran Advisor'], ['/group', 'Group Circle'], ['/timeline', 'Timeline']]) {
+    await page.goto(`${app.url}${address}`);
+    const [, color] = await inMenu(name);
+    await expect(page.locator('.top-bar-title').first(), address).toHaveCSS('color', color);
+  }
+});

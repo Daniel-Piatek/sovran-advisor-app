@@ -179,10 +179,9 @@ export const MODULES = [
     // Tags (2026-11-22, the owner's wish; tags.js, public/tags.js): one list of tags for notes, journal entries, people,
     // companies, tasks and Inbox items, in groups you make. Off, every tag row, Tags button and the Tags tab are gone, #words
     // put on no tag, and the rows wait in tags, tag_groups and item_tags.
-    id: 'tags',
-    starter: false, // off until switched on in Settings › Modules
+    id: 'tags', // on for everybody who never switched it (2026-12-27, the owner's wish: "so that there are tags that exist, so they can see them")
     label: 'Tags',
-    description: 'Put tags on notes, journal entries, people, companies, tasks and Inbox items, or type #word in your writing. Find everything with a tag from the Tags button on each screen, or the Tags tab in Notes. Group your tags and pin the ones you use most.',
+    description: 'Put tags on notes, journal entries, people, companies, tasks, Inbox items and chats with Sovran Advisor, or type #word in your writing. Find everything with a tag from the Tags button on each screen, or the Tags tab in Notes. Group your tags and pin the ones you use most.',
     tables: ['tags', 'tag_groups', 'item_tags'],
   },
   {

@@ -101,7 +101,10 @@
 .qd-go { white-space: nowrap; }
 .qd-light .qd-tk { font: 600 15px/1.36 var(--font-ui); gap: 10px; }
 .qd-tk i { width: 28px; height: 28px; border-color: var(--x-ink-2); font-size: 14px; }
-.qd-light .qd-kindl { color: var(--x-ink); }
+.qd-light .qd-card .qd-kindl { color: var(--k); } /* Journal and Sovran Advisor in the colour they have in the menu (2026-12-27) */
+.qd-light .qd-card[data-kind="report"] :is(.qd-kindl, .kind-line) { color: var(--x-ink); }
+.kind-line svg { width: 32px; height: 32px; }
+.kind-line svg[viewBox="0 0 16 16"] { stroke-width: 1.05; } /* the menu's drawings, as thin as the others at this size */
 @container (max-width: 760px) {
   .qd-light .qd-card,
   .qd-light .qd-card.qd-kind { grid-template-columns: 30px minmax(0, 1fr) auto; padding: 18px; gap: 0 12px; }
@@ -269,7 +272,7 @@
   .qx-board { position: relative; }
   .qd-light .qd-card::before { box-sizing: border-box; background: none !important; border: 2px solid var(--k); }
   .qd-prac-name>img { background: none !important; border: 2px solid var(--k); padding: 7px !important; }
-  .qd-light .qd-card .kind-line { grid-column: 1; grid-row: 1/4; align-self: start; justify-self: center; margin: 22px 0 0; display: grid; color: color-mix(in srgb,var(--k) 45%,var(--x-ink)); }
+  .qd-light .qd-card .kind-line { grid-column: 1; grid-row: 1/4; align-self: start; justify-self: center; margin: 22px 0 0; display: grid; color: var(--k); }
   [data-theme="dark"] .qd-light .qd-card::before,
   [data-theme="dark"] .qd-prac-name>img { border-color: color-mix(in srgb,var(--k) 76%,var(--qd-on-strong)); }
 }
@@ -287,7 +290,7 @@
   .qd-light .qd-card.qd-kind { grid-template-columns: 56px minmax(0,1fr) !important; gap: 0 14px !important; padding: 18px 16px !important; position: relative; }
   .qd-light .qd-card::before { content: ""; box-sizing: border-box; grid-column: 1; grid-row: 1/4; align-self: start; width: 56px; height: 56px; border-radius: 12px; border: 2px solid var(--k); }
   .qd-light .qd-card .qd-stand { grid-column: 1 !important; grid-row: 1/4 !important; align-self: start; justify-self: center; width: 42px !important; height: 42px !important; margin: 7px 0 0 !important; object-fit: contain; position: static !important; }
-  .qd-light .qd-card .kind-line { grid-column: 1; grid-row: 1/4; align-self: start; justify-self: center; margin: 14px 0 0; display: grid; color: color-mix(in srgb,var(--k) 45%,var(--x-ink)); }
+  .qd-light .qd-card .kind-line { grid-column: 1; grid-row: 1/4; align-self: start; justify-self: center; margin: 14px 0 0; display: grid; color: var(--k); }
   .kind-line svg { width: 28px; height: 28px; }
   .qd-light .qd-card .qd-card-words { display: contents; }
   .qd-light .qd-card .qd-card-acts { grid-column: 2 !important; flex-wrap: wrap; }

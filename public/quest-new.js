@@ -16,7 +16,7 @@
 // (PUT /api/quest/ticks, /films/:id; POST, PATCH, DELETE /marks/:key; quest.js on the server); homework Done as before.
 // The highlights are shared with go Sovran on the phone (2026-12-04), through its sealed shelf and notes.
 
-import { el, icon, request } from './ui.js';
+import { el, icon, menuDrawing, request } from './ui.js';
 import { screen, app, navigate, openAssistantWith, onLeave, questNewsIs, questsRow } from './shell.js';
 import { textIndex, offsetOf, locate, wrap } from './report-marks.js';
 
@@ -24,8 +24,8 @@ const HLS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ORDINAL = ['', 'once', 'twice', 'three times', 'four times', 'five times'];
 // The label and colour of each kind of homework (the owner, 28 Nov: a stripe on the left and a bold label).
-const KINDS = { journal: { label: 'JOURNAL', colour: 'var(--qd-journal)', go: 'Write in my Journal' }, report: { label: 'SOVRAN PATTERN REPORT', colour: 'var(--qd-pattern)', go: 'Open my report' }, advisor: { label: 'SOVRAN ADVISOR', colour: 'var(--qd-advisor)', go: 'Ask Sovran Advisor' },
-  life: { label: 'IN REAL LIFE', colour: 'var(--qd-life)', go: '' } }; // In Real Life (D, 2026-11-28): done out in their day, nothing to open
+const KINDS = { journal: { label: 'JOURNAL', colour: 'var(--line-journal)', go: 'Write in my Journal' }, report: { label: 'SOVRAN PATTERN REPORT', colour: 'var(--qd-pattern)', go: 'Open my report' }, advisor: { label: 'SOVRAN ADVISOR', colour: 'var(--line-assistant)', go: 'Ask Sovran Advisor' },
+  life: { label: 'IN REAL LIFE', colour: 'var(--line-life)', go: '' } }; // In Real Life (D, 2026-11-28): done out in their day, nothing to open
 
 // ---- Small helpers ----
 const two = (n) => String(n).padStart(2, '0');
@@ -443,15 +443,13 @@ function homeworkTab(w) {
   }))];
 }
 // A piece of homework with no character of its own has a line drawing of its kind in the frame instead.
-const LINES = {
-  journal: '<path d="M12 6.2c-2.4-1.7-5.4-2.3-8.5-1.900v13.600c3.1-.4 6.1.2 8.5 1.9 2.4-1.7 5.4-2.3 8.5-1.900V4.300c-3.1-.4-6.1.2-8.5 1.900z"/><path d="M12 6.200v13.6"/>',
-  report: '<rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M8.5 16v-3M12 16V8.500M15.5 16v-5"/>',
-  advisor: '<path d="M12 2.500v3"/><rect x="4" y="5.5" width="16" height="13.5" rx="3.5"/><path d="M9 11v1.200M15 11v1.200M9 15.500h6"/>',
-  life: '<circle cx="8.5" cy="8" r="3"/><path d="M3 19c.5-3.6 2.6-5.4 5.5-5.400S13.5 15.4 14 19"/><circle cx="16.5" cy="9" r="2.4"/><path d="M16.3 13.800c2.5 0 4.2 1.5 4.7 4.7"/>',
-};
+// Journal, Sovran Advisor and Reports have the drawing they have in the menu.
+const LIFE_LINE = '<circle cx="8.5" cy="8" r="3"/><path d="M3 19c.5-3.6 2.6-5.4 5.5-5.400S13.5 15.4 14 19"/><circle cx="16.5" cy="9" r="2.4"/><path d="M16.3 13.800c2.5 0 4.2 1.5 4.7 4.7"/>';
+const MENU_NAME = { journal: 'journal', report: 'report', advisor: 'assistant' };
 function lineOf(where) {
+  if (MENU_NAME[where]) { const line = menuDrawing(MENU_NAME[where]); line.className = 'kind-line'; return line; }
   const t = document.createElement('template');
-  t.innerHTML = `<span class="kind-line" aria-hidden="true"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${LINES[where] ?? LINES.life}</svg></span>`;
+  t.innerHTML = `<span class="kind-line" aria-hidden="true"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${LIFE_LINE}</svg></span>`;
   return t.content.firstChild;
 }
 async function doneHomework(w, h) {

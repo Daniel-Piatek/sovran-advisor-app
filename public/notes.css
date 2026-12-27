@@ -5,7 +5,7 @@
 .notes-page .untitled { color: var(--color-text-muted); }
 .notes-page small { font: var(--weight-medium) 12.5px/var(--line-height-short) var(--font-ui); color: var(--x-ink-2); }
 
-#app.notes-page { --page-title-color: var(--x-notes); }
+#app.notes-page { --page-title-color: var(--line-notes); }
 
 /* ---- As it opens ---- */
 .notes-page .notes-top { display: flex; align-items: center; gap: 22px; min-height: 0; margin: 0; padding: 16px 24px; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
@@ -15,7 +15,7 @@
 .notes-link { font-size: 14px; font-weight: var(--weight-medium); color: var(--x-ink-2); }
 .notes-page .notes-link:hover, .notes-more:hover, .notes-page .notes-back:hover, .notes-title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .notes-pins { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; margin-top: 16px; padding: 14px 24px; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
-.notes-pins h2 { display: flex; align-items: center; gap: 7px; margin: 0; font: var(--weight-bold) 12px/var(--line-height-short) var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--x-notes); }
+.notes-pins h2 { display: flex; align-items: center; gap: 7px; margin: 0; font: var(--weight-bold) 12px/var(--line-height-short) var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--line-notes); }
 .notes-pins h2 svg { display: block; width: 14px; height: 14px; }
 .notes-pins > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 24px; }
 .notes-title { display: block; overflow: hidden; padding: 4px 0; font-size: 14.5px; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
@@ -67,7 +67,7 @@
 .note-top .tag-row { margin: 0; }
 .note-top .save-status { font-size: 12.5px; }
 .note-pin { display: flex; align-items: center; gap: 6px; margin-left: auto; padding: 5px 0; border: 0; background: none; font: var(--weight-button) 13px/var(--line-height-short) var(--font-ui); color: var(--x-ink-2); cursor: pointer; }
-.note-pin[aria-pressed="true"] { color: var(--x-notes); }
+.note-pin[aria-pressed="true"] { color: var(--line-notes); }
 .note-pin svg { display: block; width: 14px; height: 14px; }
 .note-more { position: relative; }
 .note-more summary { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--x-ink-2); list-style: none; cursor: pointer; }

@@ -19,6 +19,7 @@ import { startGroupDraft } from './group.js';
 import { tellDanielButton } from './tell-daniel.js';
 import { moduleOn } from './modules.js';
 import { chatTree } from './chat-folders.js';
+import { tagRow } from './tags.js';
 import { dueLabel } from './due.js';
 import { firstWordWords } from './spoken.js';
 import { callControls } from './call.js';
@@ -179,8 +180,8 @@ function keepButtons(message, body, question = '') {
   const done = (text, href) => result.replaceChildren(text, ...(href ? [' ', el('a', { href }, 'Open')] : []));
   const inbox = el('button', { type: 'button', class: 'button save-chat-to-inbox', title: 'Send this reply (or the part you selected) to the Inbox', onclick: async () => {
     const { text } = keepOf(message, body);
-    try { await request('POST', '/api/captures', { body: text, world: 'inner' }); done('Sent to the Inbox.', '/inbox'); } catch (err) { done(`Couldn't send: ${err.message}`); }
-  } }, icon('inbox_disc'), 'Send to Inbox');
+    try { await request('POST', '/api/captures', { body: text, world: 'inner', chat_id: message.conversation_id }); done('Sent to the Inbox.', '/inbox'); } catch (err) { done(`Couldn't send: ${err.message}`); }
+  } }, icon('inbox'), 'Send to Inbox');
   // Share to Group Circle (2026-11-19, the owner's wish): the reply (or the part you selected), to check before posting.
   const share = moduleOn('group') ? el('button', { type: 'button', class: 'button share-to-group', title: 'Share this reply (or the part you selected) with your group',
     onclick: () => startGroupDraft(keepOf(message, body).text, 'Sovran Advisor') }, icon('group'), 'Share to Group Circle') : null;
@@ -316,6 +317,8 @@ export async function showAssistant(id) {
   effortBox.addEventListener('change', savePick);
   const undoPlace = el('div', {});
   const where = el('div', { class: 'chat-where', hidden: true }); // the folder the open chat is in, Move to… and Link to… (drawWhere)
+  const tagsPlace = el('div', { class: 'chat-tags', hidden: true }); // the open chat's tags (2026-12-27, the owner's wish; drawTags)
+  let tagsOf = null; // the chat whose tags are drawn there
   // Wide view (2026-11-11, the owner's wish): the conversation in a large window over the page, its size
   // dragged at the corner, closed with the button, Esc or a click beside it. Remembered on this computer.
   const wideButton = el('button', { type: 'button', class: 'button button-quiet chat-wide-toggle', 'aria-pressed': 'false', onclick: () => setWide(!wide) });
@@ -353,7 +356,7 @@ export async function showAssistant(id) {
     el('div', { class: 'chat-layout' },
       list,
       backdrop,
-      el('section', { class: 'chat-pane', 'aria-label': 'Chat' }, el('div', { class: 'chat-pane-bar' }, where, wideButton), thread,
+      el('section', { class: 'chat-pane', 'aria-label': 'Chat' }, el('div', { class: 'chat-pane-bar' }, where, wideButton), tagsPlace, thread,
         call.widget,
         pickRow,
         el('div', { class: 'chat-composer' }, input, el('span', { class: 'chat-buttons' }, call.button, stopButton, sendButton)), problem)),
@@ -409,6 +412,7 @@ export async function showAssistant(id) {
     const head = el('div', { class: 'chat-list-head' }, el('h2', { class: 'chat-list-title' }, 'Chats'), actions);
     await tree.draw(list, head, chats);
     drawWhere();
+    drawTags();
     showPicked(list);
   }
   // Where the chat open now is kept, above it: "In Clients › 2026" (a new chat from New chat here: the folder it goes into).
@@ -421,6 +425,15 @@ export async function showAssistant(id) {
     where.replaceChildren(
       ...(path ? [icon('folder'), el('span', {}, conversation ? 'In ' : 'New chat in '), el('b', {}, path)] : movable ? [el('span', {}, 'Not in a folder')] : []),
       ...(movable ? [tree.moveButton(conversation), ...tree.chatLinkControls(conversation)] : []));
+  }
+
+  // The tags of the open chat, under that line, with + Tag. What Sovran Advisor saves for you from it carries them (tags.js).
+  function drawTags() {
+    const id = conversation?.messages?.length ? conversation.id : null;
+    if (id === tagsOf) return;
+    tagsOf = id;
+    tagsPlace.hidden = !id;
+    tagsPlace.replaceChildren(...(id ? [tagRow('chat', id, { onChange: () => { void drawList(); } }).element] : []));
   }
 
   function drawThread() {

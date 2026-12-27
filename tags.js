@@ -1,5 +1,6 @@
 // Tags (2026-11-22, the owner's wish; module `tags`): one list of tags shared by everything. A tag such as "retreat" can
-// sit on a note, a journal entry, a person, a company, an Inbox item and a task; opening it shows all of them together.
+// sit on a note, a journal entry, a person, a company, an Inbox item, a task and a chat with Sovran Advisor; opening it shows
+// all of them together.
 //   tags        the tags: a name (two that differ only in capitals or spaces are the same tag: name_key), a colour from
 //               the kinds' colours (TAG_COLORS, never the accent), at most one group, and pinned (shown in the sidebar)
 //   tag_groups  groups the owner makes, names and fills: any number, any size, one level (no groups inside groups)
@@ -11,6 +12,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { moduleOn } from './modules.js';
+import { libraryKey } from './sovran-library.js';
+import { guideKey } from './group-feed.js';
 
 const now = () => new Date().toISOString();
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -30,8 +33,9 @@ export const TAG_KINDS = {
   company: { table: 'companies', label: 'Companies', title: 'x.name', detail: "''", order: 'x.name COLLATE NOCASE', asc: true, path: (r) => `/companies/${r.id}` },
   task: { table: 'tasks', label: 'Tasks', title: 'x.text', detail: "CASE WHEN x.done = 1 THEN 'done' ELSE x.due END", order: 'x.updated_at', path: (r) => `/tasks?open=${r.id}` },
   capture: { table: 'captures', label: 'Inbox', title: 'substr(x.body, 1, 120)', detail: 'x.state', order: 'x.captured_at', where: "x.state = 'waiting'", path: (r) => `/inbox?c=${r.id}` }, // once sorted, what it became carries its tags
+  chat: { table: 'conversations', label: 'Advisor chats', title: "CASE WHEN trim(x.title) = '' THEN 'New chat' ELSE x.title END", detail: "''", order: 'x.updated_at', path: (r) => `/assistant/${r.id}` }, // what the Advisor saves from it carries its tags (carryChatTags)
 };
-export const KIND_ORDER = ['note', 'entry', 'person', 'company', 'task', 'capture'];
+export const KIND_ORDER = ['note', 'entry', 'person', 'company', 'task', 'capture', 'chat'];
 
 // "Retreat ", "retreat" and "RETREAT" are one tag; a leading # is not part of the name.
 export const cleanName = (name) => String(name ?? '').normalize('NFC').replace(/^#+/, '').replace(/\s+/g, ' ').trim();
@@ -75,7 +79,10 @@ export const SOVRAN_PICTURES = ['medusa', 'gremlin', 'werewolf', 'mummy', 'zombi
   'hero', 'phoenix', 'quantum', 'sovran', 'destiny'];
 export const pictureUrl = (picture) => (/^[0-9a-f]{64}$/.test(picture ?? '') ? `/files/${picture}`
   : /^sovran:[a-z]+$/.test(picture ?? '') ? `/api/tag-pictures/${picture.slice(7)}` : null);
-const shown = (t) => ({ ...t, pinned: Boolean(t.pinned), picture_url: pictureUrl(t.picture) });
+// A Sovran picture is only pointed at when it can be had: kept here already, or with a Sovran key to fetch it with.
+const canHavePicture = (db, picture) => !/^sovran:/.test(picture ?? '')
+  || Boolean(libraryKey(db) || guideKey(db) || db.prepare('SELECT 1 FROM settings WHERE key = ? AND deleted_at IS NULL').get(`tag-picture.${picture.slice(7)}`));
+const shown = (db, t) => ({ ...t, pinned: Boolean(t.pinned), picture_url: canHavePicture(db, t.picture) ? pictureUrl(t.picture) : null });
 
 function liveGroup(db, id) {
   return id ? db.prepare('SELECT id FROM tag_groups WHERE id = ? AND deleted_at IS NULL').get(id) ?? null : null;
@@ -84,7 +91,7 @@ function liveGroup(db, id) {
 export function getTag(db, id, { deleted = false } = {}) {
   const tag = db.prepare(`SELECT ${TAG_COLUMNS} FROM tags t WHERE t.id = ? ${deleted ? '' : 'AND t.deleted_at IS NULL'}`).get(id);
   if (!tag) return null;
-  return { ...shown(tag), group_id: liveGroup(db, tag.group_id)?.id ?? null };
+  return { ...shown(db, tag), group_id: liveGroup(db, tag.group_id)?.id ?? null };
 }
 
 const findByKey = (db, key) => db.prepare('SELECT id FROM tags WHERE name_key = ? AND deleted_at IS NULL').get(key)?.id ?? null;
@@ -105,7 +112,7 @@ export function listTags(db) {
   const groups = plain(db.prepare('SELECT id, name, position, created_at, updated_at FROM tag_groups WHERE deleted_at IS NULL ORDER BY position, name COLLATE NOCASE').all());
   const groupIds = new Set(groups.map((g) => g.id));
   const tags = db.prepare(`SELECT ${TAG_COLUMNS} FROM tags t WHERE t.deleted_at IS NULL`).all()
-    .map((t) => ({ ...shown(t), group_id: groupIds.has(t.group_id) ? t.group_id : null, count: by.get(t.id)?.count ?? 0, counts: by.get(t.id)?.counts ?? {} }))
+    .map((t) => ({ ...shown(db, t), group_id: groupIds.has(t.group_id) ? t.group_id : null, count: by.get(t.id)?.count ?? 0, counts: by.get(t.id)?.counts ?? {} }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   return { tags, groups };
 }
@@ -324,7 +331,7 @@ export function addStarterTags(db) {
 
 // ---- Tags on items ----
 
-export const checkItem = (kind, id) => (!TAG_KINDS[kind] ? 'kind is note, entry, person, company, task or capture.'
+export const checkItem = (kind, id) => (!TAG_KINDS[kind] ? 'kind is note, entry, person, company, task, capture or chat.'
   : typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id) ? 'id is the item’s id.' : null);
 
 const itemExists = (db, kind, id) => Boolean(db.prepare(`SELECT 1 FROM ${TAG_KINDS[kind].table} WHERE id = ? AND deleted_at IS NULL`).get(id));
@@ -383,12 +390,55 @@ export function copyItemTags(db, fromKind, fromId, toKind, toId) {
   for (const tag of tagsOf(db, fromKind, fromId)) putOn(db, tag.id, toKind, toId);
 }
 
+// What Sovran Advisor saves for you from a chat (a note, a journal entry, a task), or you send from it to the Inbox, carries
+// the chat's tags (2026-12-27, the owner's wish: what comes out of the Destiny Quest is tagged Destiny Quest).
+export function carryChatTags(db, conversationId, kind, id) {
+  if (conversationId && id && moduleOn(db, 'tags')) copyItemTags(db, 'chat', conversationId, kind, id);
+}
+
+// ---- The tags that are there from the start (2026-12-27, D: "have them in there for people so that there are tags that exist") ----
+
+// Sovran Quest, Destiny Quest and Offer One, in the group Quests: made once, by themselves. What was begun in a Quest before
+// gets its tag at the same time. Renamed, regrouped or removed, they stay as you left them.
+const FIRST_TAGS_KEY = 'tags.first';
+export const FIRST_TAGS = [
+  ['Sovran Quest', 'What you write and talk about while you do the homework of the Sovran Quest.'],
+  ['Destiny Quest', 'What you write and talk about while you create your offering in the Destiny Quest.'],
+  ['Offer One', 'Your first offering, and everything that belongs to it.'],
+];
+// begun: what was begun in a Quest before, [{ name, kind, id }] (quest.js questBegun, offering.js stepChats).
+export function addFirstTags(db, begun = []) {
+  if (!moduleOn(db, 'tags') || db.prepare('SELECT 1 FROM settings WHERE key = ?').get(FIRST_TAGS_KEY)) return false;
+  db.exec('SAVEPOINT first_tags');
+  try {
+    const { group } = STARTER_TAGS.find((g) => g.group === 'Quests');
+    const groupId = db.prepare('SELECT id FROM tag_groups WHERE lower(name) = lower(?) AND deleted_at IS NULL').get(group)?.id ?? createGroup(db, { name: group }).id;
+    for (const [name, description] of FIRST_TAGS) {
+      if (findByKey(db, nameKey(name))) continue;
+      const picture = `sovran:${name.split(' ')[0].toLowerCase()}`;
+      updateTag(db, ensureTag(db, name, { group_id: groupId }).id, { description, ...(SOVRAN_PICTURES.includes(picture.slice(7)) ? { picture } : {}) });
+    }
+    for (const { name, kind, id } of begun) questTag(db, name, kind, id);
+    const time = now();
+    db.prepare('INSERT INTO settings (id, created_at, updated_at, key, value) VALUES (?, ?, ?, ?, ?)').run(randomUUID(), time, time, FIRST_TAGS_KEY, JSON.stringify(time.slice(0, 10)));
+    db.exec('RELEASE first_tags');
+  } catch (err) { db.exec('ROLLBACK TO first_tags'); db.exec('RELEASE first_tags'); throw err; }
+  return true;
+}
+
+// Puts a Quest's tag on what was begun in it, while there is a tag of that name (one you removed isn't made again).
+export function questTag(db, name, kind, id) {
+  if (!moduleOn(db, 'tags')) return;
+  const tagId = findByKey(db, nameKey(name));
+  if (tagId && itemExists(db, kind, id)) putOn(db, tagId, kind, id);
+}
+
 // ---- Finding by tag ----
 
 // The items that carry every one of these tags, of one kind, newest first (people and companies by name).
 export function itemsWithTags(db, tagIds, kind, { limit = MAX_ITEMS } = {}) {
   const k = TAG_KINDS[kind];
-  if (!k) throw fail(400, 'kind is note, entry, person, company, task or capture.');
+  if (!k) throw fail(400, 'kind is note, entry, person, company, task, capture or chat.');
   const ids = [...new Set(tagIds)].filter(Boolean);
   if (!ids.length) return [];
   const has = ids.map(() => 'EXISTS (SELECT 1 FROM item_tags it WHERE it.item_kind = ? AND it.item_id = x.id AND it.tag_id = ? AND it.deleted_at IS NULL)').join(' AND ');

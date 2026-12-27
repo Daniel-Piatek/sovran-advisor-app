@@ -8,6 +8,7 @@ Your notes: anything you want to keep and find again, each on its own page.
 
 - **New note** (at the top) opens an empty page. Give it a title and write. It saves by itself as you type; there is no Save button.
 - Notes opens with the notes you **pinned**, and then a box for each of your **tags** with how many notes it holds and the newest three. Notes without a tag are in the last box, **No tag yet**. While Tags is switched off (Settings › Modules), all your notes are in one box, the newest first.
+- **+ Tag** under a note's title puts a tag on it. Pick one you have, or type a new name. **Sovran Quest**, **Destiny Quest** and **Offer One** are there from the start, and you can make as many more as you like. You can also type **#word** in the note itself. See [Tags](/help/tags).
 - **Click a tag's name** and its notes are listed on the left with their dates, with one of them open beside the list. Click another title to open that one. On a phone you see the list first, and then the note you tap.
 - **Search** (at the top) finds a note by any word in its title or text, and shows the sentence the word is in. In a tag's list it searches only the notes with that tag. Type a tag with its sign, like **#family**, to go to that tag.
 - **Pin** (at the top right of a note) puts the note in the Pinned row on top of Notes. Click it again to take it out.

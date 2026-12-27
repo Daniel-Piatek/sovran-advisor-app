@@ -12,6 +12,7 @@ import { createNote, getNote, updateNote } from '../../notes.js';
 import { createEntry } from '../../entries.js';
 import { createTask, getTask, listTasks, localDay } from '../../tasks.js';
 import { setModule } from '../../modules.js';
+import { addItemTag, tagsOf } from '../../tags.js';
 import { addDays } from '../../public/due.js';
 import { runTool, applyAction, dismissAction, undoAction, getAction } from '../../assistant-tools.js';
 import { createConversation } from '../../assistant.js';
@@ -219,4 +220,18 @@ test('a note this chat already made is not made twice: a new version goes throug
   undoAction(db, second.cards[0].id);
   runTool(db, 'add_note', { title: 'List', body: 'Two' }, second.run);
   assert.equal(second.cards.length, 2);
+});
+
+test('what the assistant saves from a chat has the chat’s tags, at once or after Approve (2026-12-27)', async () => {
+  const db = emptyDb();
+  const { run } = withConversation(db);
+  addItemTag(db, 'chat', run.conversationId, { name: 'Destiny Quest' });
+  const of = (kind, id) => tagsOf(db, kind, id).map((t) => t.name);
+  setPermission(db, 'append_to_journal', 'alone');
+  await runTool(db, 'append_to_journal', { text: 'What I love doing.' }, run);
+  assert.deepEqual(of('entry', db.prepare('SELECT id FROM journal_entries').get().id), ['Destiny Quest']);
+  setPermission(db, 'add_note', 'ask');
+  await runTool(db, 'add_note', { title: 'My Life Timeline', body: 'Born.' }, run);
+  const card = db.prepare("SELECT id FROM assistant_actions WHERE kind = 'add_note'").get();
+  assert.deepEqual(of('note', applyAction(db, card.id).target_id), ['Destiny Quest']);
 });

@@ -5,14 +5,20 @@ const send = (app, method, url, body) => fetch(app.url + url, {
   method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
 }).then((r) => r.json());
 
-// Tags is off in a new install (starter: false): the first test shows that, the rest switch it on first.
-test('off in a new install: no tag row, no Tags button, no Settings › Tags', async ({ page, app }) => {
+// Tags is on in a new install, with three tags there from the start (2026-12-27); the first test switches it off.
+test('switched off: no tag row, no Tags button, no Settings › Tags', async ({ page, app }) => {
+  await send(app, 'PATCH', '/api/modules', { id: 'tags', on: false });
   const note = await app.createNote({ title: 'Venues', body: 'For the #retreat' });
   await page.goto(`${app.url}/notes/${note.id}`);
   await expect(page.locator('.note-info')).toBeVisible();
   await expect(page.locator('.tag-row')).toBeHidden();
   await page.goto(`${app.url}/settings`);
   await expect(page.locator('section[aria-label="Tags"]')).toHaveCount(0);
+});
+
+test('Sovran Quest, Destiny Quest and Offer One are there from the start', async ({ page, app }) => {
+  await page.goto(`${app.url}/tags`);
+  for (const name of ['Sovran Quest', 'Destiny Quest', 'Offer One']) await expect(page.locator('.tags-index-row', { hasText: name })).toBeVisible();
 });
 
 test.describe('switched on', () => {
@@ -46,7 +52,7 @@ test.describe('switched on', () => {
     const notes = page.locator('.tag-page-kind', { has: page.locator('.tag-page-kind-title', { hasText: 'Notes' }) });
     await expect(notes.locator('.tagged-row')).toHaveCount(2);
     await notes.getByRole('link', { name: /Open all 3/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/\\?tags=${tags[0].id}$`));
+    await expect(page).toHaveURL(new RegExp(`/\\?tags=${tags.find((t) => t.name === 'retreat').id}$`));
     await expect(page.locator('.notes-line')).toHaveCount(3);
   });
 
@@ -68,14 +74,14 @@ test.describe('switched on', () => {
     const part = page.locator('section[aria-label="Tags"]');
     await part.getByLabel('New group’s name').fill('Projects');
     await part.getByRole('button', { name: 'Add group' }).click();
-    await expect(part.locator('[data-group-id]')).toHaveCount(1);
+    await expect(part.locator('[data-group-id]')).toHaveCount(2); // Quests is there from the start
     await part.locator('[data-fold="tags-list"] summary').click();
     await part.getByLabel('Group of retreat').selectOption({ label: 'Projects' });
-    await expect(part.locator('[data-group-id] .tag-settings-count')).toHaveText('1 tag');
+    await expect(part.locator('[data-group-id] .tag-settings-count')).toHaveText(['3 tags', '1 tag']);
     await part.getByRole('button', { name: 'Remove the tag retreat' }).click();
-    await expect(part.locator('[data-tag-id]')).toHaveCount(0);
+    await expect(part.locator('[data-tag-id]')).toHaveCount(3);
     await part.getByRole('button', { name: 'Undo' }).click();
-    await expect(part.locator('[data-tag-id]')).toHaveCount(1);
+    await expect(part.locator('[data-tag-id]')).toHaveCount(4);
   });
 });
 
@@ -88,7 +94,8 @@ test.describe('switched on, words and pictures', () => {
 test('a tag’s page holds a few words on what it is and a picture beside its name', async ({ page, app }) => {
   await app.createNote({ title: 'Venues', body: 'For the #retreat' });
   const { tags } = await send(app, 'GET', '/api/tags');
-  await page.goto(`${app.url}/tags/${tags[0].id}`);
+  const retreat = tags.find((t) => t.name === 'retreat');
+  await page.goto(`${app.url}/tags/${retreat.id}`);
   await expect(page.locator('.tag-page-description')).toHaveText('No description yet.');
   await page.getByRole('button', { name: 'Add a description' }).click();
   await page.getByLabel('Description of retreat').fill('Where we go in spring.');
@@ -99,7 +106,7 @@ test('a tag’s page holds a few words on what it is and a picture beside its na
   await expect(page.locator('img.tag-picture')).toHaveAttribute('src', /^\/files\/[0-9a-f]{64}$/);
   await page.goto(`${app.url}/tags`);
   await expect(page.locator('.tags-index-row img.tag-picture.is-small')).toHaveCount(1);
-  await page.goto(`${app.url}/tags/${tags[0].id}`);
+  await page.goto(`${app.url}/tags/${retreat.id}`);
   await page.getByRole('button', { name: 'Remove picture' }).click();
   await expect(page.locator('img.tag-picture')).toHaveCount(0);
   await expect(page.locator('.tag-page-title .tag-mark')).toHaveCount(1);
@@ -108,8 +115,6 @@ test('a tag’s page holds a few words on what it is and a picture beside its na
 });
 
 test.describe('without a Sovran key', () => {
-  // The test app has no Sovran key, so the starter pictures can't be had (404) and the tag shape stands in.
-  test.use({ expectedConsoleErrors: [/404 \(Not Found\)/] });
   test.beforeEach(async ({ app }) => { await send(app, 'PATCH', '/api/modules', { id: 'tags', on: true }); });
 
   test('Settings › Tags: one tap adds the Sovran starter tags, each with its words', async ({ page, app }) => {
@@ -118,7 +123,7 @@ test.describe('without a Sovran key', () => {
     await part.getByRole('button', { name: 'Add the Sovran starter tags' }).click();
     await expect(part.locator('[data-group-id]')).toHaveCount(2);
     await expect(part.locator('.tag-settings-starter')).toBeHidden();
-    await expect(part.locator('[data-tag-id]')).toHaveCount(18);
+    await expect(part.locator('[data-tag-id]')).toHaveCount(19); // 13 characters, 5 Quests and Offer One
     await part.locator('[data-fold="tags-list"] summary').click();
     await expect(part.getByLabel('Description of Medusa')).toHaveValue(/Fear, anxiety, worry/);
     await part.getByLabel('Description of Hero Quest').fill('Six weeks of STOP.');

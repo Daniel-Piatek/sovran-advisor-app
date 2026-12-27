@@ -510,7 +510,7 @@ export async function showSettings() {
       el('p', { class: 'settings-video' }, pageVideo('sidebar', 'your Sidebar', '/settings#sidebar-part')),
       el('div', { class: 'settings-row-buttons' },
         el('button', { type: 'button', class: 'button button-primary', onclick: () => arrangeSidebar() }, 'Arrange the sidebar'),
-        el('button', { type: 'button', class: 'button button-quiet', onclick: () => resetSidebar() }, 'Start over'))),
+        el('button', { type: 'button', class: 'button button-quiet', onclick: () => resetSidebar() }, 'Reset'))),
     el('section', { class: 'settings-part', 'aria-label': 'Modules' },
       el('h2', { class: 'settings-title' }, 'Modules'),
       el('p', { class: 'empty' }, 'Parts of the app you can switch off. A module that is off hides its menus and chips and keeps everything it made.'),
