@@ -411,11 +411,12 @@ function putFilm(playing) {
   if (playing && film.video.paused) film.video.play().catch(() => {});
 }
 
-// The student's own Watched tick under a step's film (D, 27 Dec 2026: "so that they know for their own purposes"). Kept
+// The student's own Watched tick for a step's film, at the right of the step's name, above the film (D, 27 Dec 2026: "goes up
+// in the upper-right corner above the video instead. Takes up less space.") (D, 27 Dec 2026: "so that they know for their own purposes"). Kept
 // on this computer in offer.me (watched: { step: true }), never sent to the cloud, so Daniel doesn't see it.
 const watchedTick = (n) => {
   const on = Boolean(P.me.watched?.[n]);
-  return `<div class="of-watch-line"><button type="button" class="of-watch" data-do="watched" aria-pressed="${on}" aria-label="The film: ${on ? 'watched' : 'not watched yet'}"><span class="of-ring" aria-hidden="true">${on ? '✓' : ''}</span><span>Watched</span></button></div>`;
+  return `<button type="button" class="of-watch" data-do="watched" aria-pressed="${on}" aria-label="The film: ${on ? 'watched' : 'not watched yet'}"><span class="of-ring" aria-hidden="true">${on ? '✓' : ''}</span><span>Watched</span></button>`;
 };
 
 function stepView() {
@@ -429,9 +430,9 @@ function stepView() {
   const first = n === all()[0] && !P.me.told;
   return `<section class="of-mid" id="of-mid" data-stage="${stage.number}" aria-label="Step ${n}">
 ${first ? `<div class="of-told">${seesView()}<button type="button" class="of-btn" data-do="told">I’ve read this</button></div>` : ''}
-<h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>
+${filmOf(n) ? `<div class="of-title-row"><h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>${watchedTick(n)}</div>` : `<h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>`}
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}
-${filmOf(n) ? `<div id="of-film" class="of-film"></div>${watchedTick(n)}` : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
+${filmOf(n) ? '<div id="of-film" class="of-film"></div>' : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
 ${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
 ${aboutYou(asked.filter((q) => q.id !== 'money'))}
 </div><div class="of-write"><section class="of-box"><h3 class="of-hd"><label for="of-notes">My own notes</label></h3><textarea id="of-notes" rows="3" maxlength="20000">${e(mine(n).notes)}</textarea></section>
