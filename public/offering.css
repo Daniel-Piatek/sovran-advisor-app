@@ -253,7 +253,8 @@ html[data-section] .page.offer-page { border-top: 0; }
 /* ---- The whole-page views: the opening, My offering, a finished stage, the messages, the closing screen ---- */
 .of-one { flex: 1; min-height: 0; }
 .of-in { max-width: 860px; margin: 0 auto; padding: 32px 28px 44px; }
-.of-root :is(.of-head h2, .of-closed) { font: var(--weight-section) 34px/1.15 var(--font-heading); }
+.of-root .of-head h2 { font: var(--weight-section) 34px/1.15 var(--font-heading); }
+.of-root .of-closed { font: var(--weight-title) 34px/1.15 var(--font-heading); } /* the only title on the page */
 .of-root .of-closed { margin-bottom: var(--space-4); color: var(--of-dq); }
 .of-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .is-open .of-in { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; max-width: 760px; min-height: 100%; }
