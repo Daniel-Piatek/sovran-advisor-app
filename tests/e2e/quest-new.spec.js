@@ -171,7 +171,8 @@ test.describe('the new Quest on the computer', () => {
     await expect(page.locator('.qd-panel')).toHaveClass(/qd-light/);
     await expect(page.locator('.qd-homework, .qd-panel').first()).toHaveCSS('background-color', 'rgb(251, 251, 251)');
     expect(await colour(page.locator('.qd-card .qd-rich').first(), 'color')).toBe('rgb(48, 45, 45)');
-    await expect(page.locator('.qd-due')).toContainText('Any time before');
+    await expect(page.locator('.qd-due-by')).toContainText('Any time before');
+    await expect(page.locator('.qd-due-by')).toHaveCSS('color', 'rgb(199, 31, 66)'); // in red, so it's seen first
     await expect(page.locator('.qd-panel')).not.toContainText('TO DO');
     await page.getByRole('tab', { name: /Every day/ }).click();
     await expect(page.locator('.qd-panel')).toHaveClass(/qd-light/);

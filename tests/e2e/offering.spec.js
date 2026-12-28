@@ -625,7 +625,7 @@ test.describe('Quests', () => {
     await place('sovran').click();
     await expect(page.locator('.quests-bar')).toBeHidden();
     await expect(page.locator('.qd-tab')).toHaveText([/^To Do/]);
-    await expect(page.locator('.qd-panel')).toContainText('Any time before the call on Monday 4 January');
+    await expect(page.locator('.qd-panel')).toContainText('Use the time between now and our call on Monday January 4');
     await expect(page.locator('.qd-side')).toContainText('INTERMISSION · NOW');
     await expect(dot('sovran')).toBeHidden();
     expect(await sideways(page)).toBeLessThanOrEqual(0);

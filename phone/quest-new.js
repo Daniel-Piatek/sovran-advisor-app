@@ -373,6 +373,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
   const eyebrow = (words) => el('p', { class: 'qn-eyebrow' }, words);
   const heading = (words, cls = '') => el('h1', { class: `qn-title ${cls}` }, words);
   const part = (label, line) => el('div', { class: 'qn-ph' }, label ? el('b', {}, label) : null, line ? el('span', {}, line) : null);
+  const due = (line) => el('div', { class: 'qn-ph qn-by' }, el('span', {}, line)); // by when, in red so it's seen first (the owner, 28 Dec 2026)
   const sampleNote = () => (sample ? el('p', { class: 'qn-sample' }, 'Sample content, to try the screens. Your real weeks show here once their films and practices are in.') : null);
   const panel = (...kids) => el('div', { class: 'qn-panel' }, ...kids);
 
@@ -611,7 +612,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     const after = w.intermission && call ? callAround(call, dateOf(w.call_on || today()).getTime()) : null; // the first call after the intermission
     if (!hw.length) return [part('', `Your homework comes after ${next}’s call.`)];
     return [
-      part('', after ? `Any time before the call on ${after.start.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}.` : `Any time before ${next}’s call.`),
+      due(after ? `Use the time between now and our call on ${after.start.toLocaleDateString('en-US', { weekday: 'long' })} ${after.start.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}.` : `Any time before ${next}’s call.`),
       ...hw.map((h, i) => {
         const kind = KINDS[h.where];
         const done = homeworkDone(w, i);

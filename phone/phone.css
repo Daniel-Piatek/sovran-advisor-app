@@ -487,6 +487,7 @@ body.in-qn .page { padding-bottom: 0; }
 .qn-ph { margin: 2px 0 2px; line-height: 1.36; }
 .qn-ph b { display: block; font-family: var(--ui); font-weight: 700; font-size: 0.8125rem; letter-spacing: 0.1em; color: var(--qn-heading); } /* the owner, 28 Nov: titles in Gold so the sections are seen first */
 .qn-ph span { font-size: 0.875rem; font-weight: 600; color: var(--qn-on); }
+.qn-ph.qn-by span { color: var(--crimson); }
 .qn-panel > .qn-ph:not(:first-child) { border-top: 1px solid var(--qn-line); padding-top: 16px; margin-top: 10px; }
 .qn-ph.qn-ph-line { border-bottom: 1px solid var(--qn-line); padding-bottom: 12px; margin-bottom: 6px; }
 .qn-foot { margin: 8px 0 0; border-top: 1px solid var(--qn-line); padding-top: 14px; font-size: 0.8125rem; line-height: 1.36; color: var(--qn-quiet); }
