@@ -35,6 +35,7 @@ const addDays = (day, n) => { const d = dateOf(day); d.setDate(d.getDate() + n);
 const today = () => localDay(new Date());
 const clock = (s) => { const t = Math.max(0, Math.round(Number(s) || 0)); const h = Math.floor(t / 3600); const m = Math.floor((t % 3600) / 60); return h ? `${h}:${two(m)}:${two(t % 60)}` : `${m}:${two(t % 60)}`; };
 const minutes = (s) => { const m = Math.round((Number(s) || 0) / 60); return m < 1 ? 'Under a minute' : `${m} min`; };
+const callDay = (d) => `${d.toLocaleDateString('en-US', { weekday: 'long' })} ${d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`; // Monday January 4, as the owner writes it
 const longDay = (day) => dateOf(day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const hourWords = (date) => { const h = date.getHours(); const m = date.getMinutes(); return `${h % 12 || 12}${m ? `:${two(m)}` : ''} ${h < 12 ? 'AM' : 'PM'}`; };
 const short = (text, n = 140) => { const t = String(text).replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
@@ -282,7 +283,7 @@ function preview() {
   return sample ? el('div', { class: 'qd-preview' }, el('span', {}, 'Sample weeks: your real weeks show once their films and practices are in.')) : document.createTextNode(''); // never "null" on the page
 }
 const part = (label, line) => el('p', { class: 'qd-part' }, el('b', {}, label), line ? el('span', {}, line) : null);
-const due = (line) => el('p', { class: 'qd-due' }, line); // by when the homework is due; the tab above already says what it is (the owner, 2026-12-26)
+const due = (line, by = false) => el('p', { class: by ? 'qd-due qd-due-by' : 'qd-due' }, line); // by when the homework is due, in red so it's seen first (the owner, 2026-12-28); the tab above already says what it is (the owner, 2026-12-26)
 const rule = () => el('hr', { class: 'qd-rule' });
 function callsPill() {
   const live = liveState(callOf());
@@ -445,7 +446,7 @@ function homeworkTab(w) {
   const next = call ? DAYS[call.weekday] : 'Monday';
   const back = w.intermission && call ? callAround(call, dateOf(w.call_on || today()).getTime()) : null; // the first call after the intermission
   if (!hw.length) return [due(`Your homework comes after ${next}’s call`)];
-  return [due(back ? `Any time before the call on ${longDay(localDay(back.start))}` : `Any time before ${next}’s call`), el('div', { class: 'qd-cards' }, ...hw.map((h) => {
+  return [due(back ? `Use the time between now and our call on ${callDay(back.start)}` : `Any time before ${next}’s call`, true), el('div', { class: 'qd-cards' }, ...hw.map((h) => {
     const kind = KINDS[h.where];
     const pic = h.where === 'report' ? 'pattern' : h.picture;
     const done = el('button', { type: 'button', class: 'qd-tk', 'aria-pressed': String(Boolean(h.done)), onclick: () => doneHomework(w, h) }, el('i', { 'aria-hidden': 'true' }, h.done ? '✓' : ''), 'Done');

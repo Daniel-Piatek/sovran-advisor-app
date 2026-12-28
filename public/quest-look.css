@@ -218,6 +218,7 @@
 .qd-due { margin: 0 0 12px; font: 700 13px/1.36 var(--font-ui); letter-spacing: .07em; text-transform: uppercase; color: var(--x-quest); }
 .qd-panel.qd-light:has(.qd-cards) { padding: 22px 26px 8px; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
 .qd-panel.qd-light .qd-due { margin: 0 0 4px; }
+.qd-due.qd-due-by { color: var(--color-accent); }
 .qd-panel .qd-cards { gap: 0; }
 .qd-light .qd-cards .qd-card,
 .qd-light .qd-cards .qd-card.qd-kind { padding: 20px 0; border: 0; border-radius: 0; background: none; }
