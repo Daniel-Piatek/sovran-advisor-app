@@ -604,6 +604,10 @@ test.describe('Quests', () => {
     // Inside one, the icons of all four, and its dot is gone once the page was shown.
     await box('destiny').click();
     await expect(page.locator('.quests-icon')).toHaveCount(4);
+    for (const [id, name] of [['sovran', 'quest-expressive'], ['destiny', 'destiny-badge'], ['calls', 'group-calls'], ['circle', 'group-circle']]) {
+      await expect(place(id).locator('.icon')).toHaveAttribute('data-icon', name);
+      await expect.poll(() => place(id).locator('img').evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+    }
     await expect(place('destiny')).toHaveAttribute('aria-current', 'page');
     await expect(dot('destiny')).toBeHidden();
     await expect(dot('sovran')).toBeVisible();

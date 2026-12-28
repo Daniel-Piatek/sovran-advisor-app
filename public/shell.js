@@ -96,8 +96,8 @@ const destinyHere = () => moduleOn('offering') && offeringOpen;
 const PLACES = [
   { id: 'sovran', name: 'Sovran Quest', href: '/quest', picture: 'quest-expressive', here: () => questHere() },
   { id: 'destiny', name: 'Destiny Quest', href: '/destiny-quest', picture: 'destiny-badge', here: () => destinyHere() },
-  { id: 'calls', name: 'Group Calls', href: '/quest/calls', picture: 'video', here: () => questHere() },
-  { id: 'circle', name: 'Group Circle', href: '/group', picture: 'group', here: () => moduleOn('group') && inQuestGroup },
+  { id: 'calls', name: 'Group Calls', href: '/quest/calls', picture: 'group-calls', here: () => questHere() },
+  { id: 'circle', name: 'Group Circle', href: '/group', picture: 'group-circle', here: () => moduleOn('group') && inQuestGroup },
 ];
 export const questPlaces = () => PLACES.filter((p) => p.here());
 const placeOf = (path) => (/^\/quest\/calls(\/|$)/.test(path) ? 'calls' : /^\/quest(\/|$)/.test(path) ? 'sovran' : /^\/destiny-quest(\/|$)/.test(path) ? 'destiny' : /^\/group(\/|$)/.test(path) ? 'circle' : null);

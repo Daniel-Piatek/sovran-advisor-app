@@ -203,7 +203,6 @@ const icons = {
   planner: svg('<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>'),
   speedy: svg('<path d="M9 1.5L3.5 9h4l-1 5.5L12.5 7h-4z"/>'),
   mail: svg('<rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="M2 4.5l6 4.5 6-4.5"/>'),
-  video: svg('<rect x="1.5" y="4" width="9" height="8" rx="1.8"/><path d="M10.5 7.2l4-2.2v6l-4-2.2z"/>'), // Group Calls (2026-12-27)
   mic: svg('<rect x="6" y="1.5" width="4" height="8" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5M5.5 14.5h5"/>'),
   log: svg('<path d="M3 4.5h10M3 8h10M3 11.5h6"/>'),
   // A telephone handset: a voice call with Sovran Advisor (advanced/voice/3).
@@ -251,7 +250,9 @@ const discs = {
 };
 
 // The Sovran Quest's own icons, the small-display versions the owner had made, only resized.
-const pictures = { 'quest-expressive': '/brand/sovran-quest-expressive-small.png', 'quest-simple': '/brand/sovran-quest-simple-small.png', 'destiny-badge': '/brand/destiny-badge.png' };
+// Group Calls (the group on a screen) and Group Circle (people sitting in a circle), each in a white circle like the Quests (the owner, 2026-12-28).
+const pictures = { 'quest-expressive': '/brand/sovran-quest-expressive-small.png', 'quest-simple': '/brand/sovran-quest-simple-small.png', 'destiny-badge': '/brand/destiny-badge.png',
+  'group-calls': '/brand/group-calls.svg', 'group-circle': '/brand/group-circle.svg' };
 
 export function icon(name) {
   const span = el('span', { class: 'icon', 'data-icon': name }); // style.css colours a kind's icon (Kinds, tokens.css)
