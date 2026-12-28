@@ -28,7 +28,7 @@ export const madeUpSteps = [
   { n: 1, name: 'What is enough', touches: [3, 4], ask: 'What would be enough?', job: 'Help them name an amount or a feeling.',
     start: [{ id: 'money', question: 'Do you want to be paid for it?', tap: [['y', 'Yes'], ['n', 'No'], ['u', 'Not sure yet']] },
       { id: 'does', question: 'What do you do now?', hint: 'Nothing yet is a fine place to start.' }, { id: 'time', question: 'How much time do you have?', tap: [['a', 'An hour'], ['b', 'A day']] }],
-    teach: ['Enough is a number you can stand on.', 'It keeps you steady when a bigger number calls.', 'You can change it later.'],
+    teach: ['Enough is a number you can stand on.', 'It keeps you steady when a bigger number calls.', 'You can change it later.'], teach_titles: [['Why', 1], ['Good to know', 2]],
     money: { n: { name: 'What it gives you', ask: 'What would it give you?', teach: ['Not everything is for money.'] } },
     opening: 'What would make this worth doing?', guide: { aim: 'One clear line.', questions: ['What would be enough?', 'Why that?'], good: 'It can be checked.', stuck: 'Ask about last month.' } },
   { n: 2, name: 'Start simple', touches: [], ask: 'Can you start small?', agree: 'I will start small, and make it better as I go.', no_charts: true, teach: ['A small start is a real start.'], opening: 'What is the smallest version?', guide: {} },

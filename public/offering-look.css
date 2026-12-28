@@ -49,8 +49,16 @@
 .of-mid > :is(.of-told, .of-warn) { margin: 0; }
 .of-box > p { max-width: 38.5rem; }
 .of-root :is(.of-box > p, #of-charts > p, .of-about .of-hint, .of-msg, .of-dm, .of-q, .of-deeper dd) { font-family: var(--font-body); }
-.of-box:has([data-do="listen"]) { columns: 2 21rem; column-gap: 44px; }
-.of-box:has([data-do="listen"]) > :is(.of-line, .of-lk) { column-span: all; }
+/* "What this step is": the first paragraph larger, then each part with its short title on the left, split by thin lines; under
+   each other where the box is narrow (D, 28 Dec 2026: "Let's go with 1. Titles on the left"). */
+.of-box:has([data-do="listen"]) { container-type: inline-size; }
+.of-root .of-box > p.of-lead { max-width: none; margin: 2px 0 14px; font: 600 19px/1.36 var(--font-ui); color: var(--x-ink); }
+.of-part { display: grid; grid-template-columns: 160px minmax(0, 38.5rem); gap: 0 28px; padding: 14px 0; border-top: 1px solid var(--x-line); }
+.of-root .of-part h4 { margin: 0; padding-top: 1px; font: 700 15.5px/1.36 var(--font-ui); color: var(--x-ink); }
+.of-root .of-part p { margin: 0 0 10px; font-family: var(--font-body); }
+.of-root .of-part p:last-child { margin-bottom: 0; }
+.of-part + .of-lk { margin-top: 6px; }
+@container (max-width: 560px) { .of-part { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
 .of-box > .of-lk { display: block; }
 .of-root .of-hd { letter-spacing: .07em; }
 .of-root textarea { border-color: var(--x-field-edge); background: var(--x-field); }
@@ -169,3 +177,5 @@
 @media (max-width: 720px) {
   .of-root .is-open .of-in { padding: 34px 30px 92px; }
 }
+/* With both side columns closed, the step keeps a width that is still easy to read, in the middle (D, 28 Dec 2026). */
+#app .of-cols.no-left.no-right > .of-mid > * { width: 100%; max-width: 1000px; margin-inline: auto; }
