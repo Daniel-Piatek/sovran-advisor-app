@@ -206,7 +206,6 @@
 .quests-box:focus-visible { outline: 2px solid var(--x-sel); outline-offset: 2px; }
 .quests-box-picture { display: grid; place-items: center; }
 .quests-box-picture .icon-picture { display: block; width: 78px; height: 78px; }
-.quests-box-picture svg { display: block; width: 50px; height: 50px; }
 .quests-box-words > * { display: block; margin: 0; }
 .quests-box h2 { margin-bottom: 7px; font: var(--weight-section) 29px/1.15 var(--font-heading); }
 .quests-box b { margin-bottom: 2px; font: var(--weight-bold) 12.5px/var(--line-height-short) var(--font-ui); letter-spacing: .07em; text-transform: uppercase; }
@@ -226,7 +225,6 @@
 .quests-icons { display: flex; align-items: center; gap: 4px; padding-left: 9px; border-left: 1px solid var(--x-line); }
 .quests-icon { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; }
 .quests-icon .icon-picture { display: block; width: 25px; height: 25px; }
-.quests-icon svg { display: block; width: 20px; height: 20px; }
 .quests-icon > .new-dot { position: absolute; top: 1px; right: 1px; width: 9px; height: 9px; box-sizing: content-box; border: 2px solid var(--x-paper); }
 .quests-switch a:focus-visible { outline: 2px solid var(--x-sel); outline-offset: -1px; }
 .quests-bar { display: none; }
@@ -239,7 +237,6 @@
   .quests-name + .quests-name::before { content: ""; position: absolute; left: -9px; top: 8px; bottom: 8px; width: 1px; background: var(--x-line); }
   .quests-name .icon { display: grid; place-items: center; }
   .quests-name .icon-picture { display: block; width: 40px; height: 40px; }
-  .quests-name svg { display: block; width: 28px; height: 28px; }
   .quests-name b { display: block; font: var(--weight-button) 15px/var(--line-height-short) var(--font-ui); }
   .quests-name small { display: block; min-height: 18px; color: var(--color-text-muted); font: var(--weight-medium) 13px/var(--line-height-short) var(--font-body); }
 }
@@ -258,7 +255,6 @@
   .quests-name::before { display: none; }
   .quests-box { grid-template-columns: 56px minmax(0, 1fr); gap: 16px; min-height: 170px; padding: 20px; }
   .quests-box-picture .icon-picture { width: 56px; height: 56px; }
-  .quests-box-picture svg { width: 38px; height: 38px; }
   .quests-box h2 { font-size: 24px; }
 }
 @media (max-width: 600px) {
@@ -267,7 +263,6 @@
   .quests-boxes { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .quests-box { grid-template-columns: 58px minmax(0, 1fr); gap: 16px; min-height: 0; padding: 16px 18px; border-radius: 12px; }
   .quests-box-picture .icon-picture { width: 58px; height: 58px; }
-  .quests-box-picture svg { width: 40px; height: 40px; }
   .quests-box h2 { margin-bottom: 4px; font-size: 24px; }
   .quests-box-go { margin-top: 6px !important; }
   #app .quests-switch { width: auto; max-width: none; height: 50px; margin: 0 0 10px; align-self: stretch; }
