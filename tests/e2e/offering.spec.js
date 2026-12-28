@@ -136,6 +136,22 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
 
+// "What this step is": the first paragraph, then each part with its short title on the left; Read on shows the rest (D, 28 Dec 2026).
+test('the step’s words have short titles on the left, and Read on shows all of them', async ({ page, app }) => {
+  await app.begin();
+  await page.goto(`${app.url}/destiny-quest`);
+  const words = page.locator('.of-box:has([data-do="listen"])');
+  await expect(words.locator('.of-lead')).toHaveText('Enough is a number you can stand on.');
+  await expect(words.locator('.of-part h4')).toHaveText(['Why']);
+  await page.getByRole('button', { name: 'Read on' }).click();
+  await expect(words.locator('.of-part h4')).toHaveText(['Why', 'Good to know']);
+  await expect(words.locator('.of-part').nth(1)).toContainText('You can change it later.');
+  const [title, text] = await words.locator('.of-part').first().locator(':scope > *').evaluateAll((els) => els.map((x) => x.getBoundingClientRect()));
+  if (page.viewportSize().width > 1100) expect(text.left).toBeGreaterThan(title.right); // beside each other on a large screen
+  else expect(text.top).toBeGreaterThanOrEqual(title.bottom); // under each other on a phone
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+});
+
 test('what is typed is kept without saving, on this computer only', async ({ page, app }) => {
   await app.begin();
   await page.goto(`${app.url}/destiny-quest/step-1`);

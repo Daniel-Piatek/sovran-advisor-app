@@ -48,7 +48,7 @@ const talks = {}; // step → { messages, words, live, pending, doing, error }
 const boxes = { say: {}, daniel: {} }; // words in the two writing boxes, not sent yet
 const reading = { busy: new Set(), problem: {} };
 const short = { busy: false, problem: '' };
-const size = { l: 0.16, r: 0.25, nl: false, nr: false, side: 'advisor' }; // the two outer columns, as shares of the row (D, 26 Dec 2026), and which of its three parts the right one shows
+const size = { l: 0.15, r: 0.21, nl: false, nr: false, side: 'advisor' }; // the two outer columns, as shares of the row (D, 26 Dec 2026), and which of its three parts the right one shows
 const wide = { l: 0, r: 0 }; // what they are now, in pixels
 try { Object.assign(size, JSON.parse(localStorage.getItem(LAYOUT) ?? '{}')); } catch { /* as it comes */ }
 const keepSize = () => { try { localStorage.setItem(LAYOUT, JSON.stringify(size)); } catch { /* not kept: fine */ } };
@@ -522,19 +522,28 @@ const watchedTick = (n) => {
   return `<button type="button" class="of-watch" data-do="watched" aria-pressed="${on}" aria-label="The film: ${on ? 'watched' : 'not watched yet'}"><span class="of-ring" aria-hidden="true">${on ? '✓' : ''}</span><span>Watched</span></button>`;
 };
 
+// "What this step is": the first paragraph on its own, then each part with its short title on the left (D, 28 Dec 2026: "Let's go
+// with 1. Titles on the left"). Words without titles show as plain paragraphs. Folded, it shows the first paragraph and the first part.
+function teachView(s, teach, open) {
+  const at = list(s.teach_titles).filter(([, i]) => i > 0 && i < teach.length);
+  if (!at.length) return (open ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('');
+  const parts = at.map(([title, from], k) => `<div class="of-part"><h4>${e(title)}</h4><div>${teach.slice(from, at[k + 1]?.[1] ?? teach.length).map((t) => `<p>${e(t)}</p>`).join('')}</div></div>`);
+  return `<p class="of-lead">${e(teach[0])}</p>${(open ? parts : parts.slice(0, 1)).join('')}`;
+}
+
 function stepView() {
   const n = V.at;
   const s = word(n);
   const stage = stageOf(n);
   const l = mine(n).look;
   const teach = list(s.teach);
-  const long = teach.length > 2;
+  const long = s.teach_titles?.length ? list(s.teach_titles).filter(([, i]) => i > 0 && i < teach.length).length > 1 : teach.length > 2;
   const asked = list(s.start);
   const first = n === all()[0] && !P.me.told;
   const name = `<h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>`;
   const head = `${filmOf(n) && !V.top ? `<div class="of-title-row">${name}${watchedTick(n)}</div>` : name}
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}`;
-  const work = `${filmOf(n) ? filmView() : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}${broughtView(s)}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${(V.more[n] ? teach : teach.slice(0, 2)).map((t) => `<p>${e(t)}</p>`).join('')}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
+  const work = `${filmOf(n) ? filmView() : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}${broughtView(s)}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${teachView(s, teach, V.more[n])}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
 ${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
 ${aboutYou(asked.filter((q) => q.id !== 'money'))}${tableView(s)}
 </div></div>`;
