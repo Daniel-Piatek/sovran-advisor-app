@@ -9,6 +9,7 @@ How the AI agent (Claude Code, Codex or any other) works on this project. Read i
 - To make it their own, the owner changes settings, switches sections on in Settings › Modules, or adds modules of their own. Changing the files that came with the app works too, but the next update may clash with those changes: say so before making one. `CUSTOMISING.md` is the owner's own guide to this.
 - **`MY-CHANGES.md` is the owner's list of their own changes** (left out of git, so no update ever touches it). Read it at the start of every session. After every change to their copy, add a short entry: the date, what they asked for in their words, the files touched, and why. Write the owner's own rules, lessons learned and details of their computer and phone there too, not in this file: this file comes with the app, and an update replaces it. Create `MY-CHANGES.md` the first time it is needed.
 - Prefer new files of their own (a new module, a new screen) over editing the app's files, so updates combine cleanly. Commit each finished change in their copy (it is never pushed anywhere), so an update can merge it.
+- The five lines above are for a student's own copy. When you work on this repository itself, which every student gets, `MY-CHANGES.md` does not apply: a rule goes in this file and a note on its page in `docs/agents/` (see "Keeping this file short").
 
 ## Never do this
 
@@ -23,6 +24,8 @@ These hold everywhere. Each page in `docs/agents/` has the details for its part.
 - **go Sovran.** The phone draws only what the student's own computer has sealed. There is one exception, for Daniel's own Notes and Journal. Don't use it for anything else without asking. Phones already installed depend on the name `capture.webmanifest`, its `id` and the `sovran.phone.*` storage keys: never change them.
 - **Copies already in use.** Never renumber a database step that has shipped. Commit subjects on `main` are what students read as "what is new": write them in plain words.
 - **Open to the internet.** Never make the app public without a login, and never set its public address on the owner's behalf.
+- **Rows.** Never really remove a row, and never clear deleted rows on their own. Deleting only sets `deleted_at`.
+- **The myICOR course.** Never download or export course content in bulk, even when asked.
 - **Brand pictures.** Never redraw or retype the logos, the wordmark, the crowns or the Quest pictures.
 
 ## Before you change a part of the app
@@ -45,6 +48,7 @@ Open the page first and read it. These pages are not loaded by themselves.
 | A new component or colour: what is approved already | `docs/agents/approved-components.md` |
 | A test, or a fault that is hard to find | `docs/agents/lessons.md` |
 | A lesson from the myICOR course | `docs/agents/myicor.md` |
+| Anything not listed here (People, Journal, Inbox, Tasks, Timeline, Settings and the rest) | `docs/agents/database.md` names every table and its file. Then search `docs/agents/` for the part's name |
 
 The file as it was before 29 December 2026, when all of this stood in one place, is kept unchanged in `docs/agents/long-version/`. It is there for the record: work from this file and the pages.
 
