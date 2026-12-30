@@ -126,6 +126,92 @@ function codexWindowsSteps(state, k) {
     step('**Come back here and press Check again.** It should now say Sovran Advisor works.'));
 }
 
+// Sign in again, from here (2026-12-30, the owner’s wish): one button starts the program’s own sign-in (ai.js) and
+// its page opens in the browser. This page waits, says what to press there, takes the code Claude’s page sometimes
+// shows, and when the sign-in has worked, presses Check again by itself. The Terminal steps stay, folded, for when the
+// button can’t help.
+const SIGN_IN_POLL_MS = 2000;
+export function signInPart(state, { recheck = () => {} } = {}) {
+  const claude = state.provider === 'claude';
+  const name = claude ? 'Claude' : 'ChatGPT';
+  const label = claude ? 'Sign in to Claude' : 'Sign in to ChatGPT'; // whole words, so the help check finds them
+  const button = el('button', { type: 'button', class: 'button' }, label);
+  const live = el('div', { class: 'ai-signin-live', 'aria-live': 'polite' });
+  let timer = null;
+  const stopWaiting = () => { clearTimeout(timer); timer = null; };
+
+  const codeBox = () => {
+    const input = el('input', { type: 'text', class: 'ai-signin-code', 'aria-label': 'Code from the Claude page', autocomplete: 'off', spellcheck: 'false' });
+    const said = el('p', { class: 'empty' });
+    const send = el('button', { type: 'button', class: 'button button-quiet' }, 'Send code');
+    send.addEventListener('click', async () => {
+      said.textContent = '';
+      try { await request('POST', '/api/assistant/signin/code', { code: input.value }); said.textContent = 'Sent. Waiting for Claude…'; }
+      catch (err) { said.textContent = err.message; }
+    });
+    return el('div', { class: 'ai-signin-paste' },
+      el('p', {}, ...rich('**If the Claude page shows a code instead,** press its Copy button, then paste it here and press **Send code**.')),
+      el('div', { class: 'ai-check-line' }, input, send), said);
+  };
+
+  const show = (now) => {
+    if (now.state === 'waiting') {
+      button.textContent = `Sign in to ${name} again`;
+      const link = now.url ? el('a', { href: now.url, target: '_blank', rel: 'noopener' }, `open the ${name} page here`) : null;
+      live.replaceChildren(
+        el('p', { class: 'ai-check-title' }, `Waiting for you in your web browser…`),
+        el('p', {}, ...rich(claude
+          ? 'A **Claude** page has opened in your browser. Sign in with the Claude account that has your paid plan (Pro or higher) if it asks, and press **Authorize**. Then come back to this page: it notices by itself.'
+          : 'An **OpenAI** page has opened in your browser. Sign in with your ChatGPT account if it asks, and press **Continue**. When the page says **Signed in to Codex**, come back to this page: it notices by itself.')),
+        ...(link ? [el('p', {}, 'No page opened? ', link, '.')] : []),
+        ...(claude && now.can_paste ? [live.querySelector('.ai-signin-paste') ?? codeBox()] : []));
+      return;
+    }
+    stopWaiting();
+    button.disabled = false;
+    if (now.state === 'done') {
+      button.hidden = true;
+      live.replaceChildren(el('p', { class: 'ai-check-title' }, `✓ You’re signed in to ${name}. Checking that Sovran Advisor answers…`));
+      recheck();
+      return;
+    }
+    if (now.state === 'failed') {
+      button.textContent = `Sign in to ${name} again`;
+      const why = now.detail === 'timed_out' ? 'It waited ten minutes and stopped.'
+        : now.detail === 'stopped' ? 'It was stopped.'
+        : now.detail === 'missing' ? `${state.program} couldn’t be started.`
+        : now.detail ? `It said: “${now.detail}”` : '';
+      live.replaceChildren(el('p', {}, `The sign-in didn’t finish. ${why} Press the button to try once more, or use the other way below.`));
+    }
+  };
+
+  const poll = async () => {
+    try { show(await request('GET', '/api/assistant/signin')); } catch { /* the next look */ }
+    if (timer !== null) timer = setTimeout(poll, SIGN_IN_POLL_MS);
+  };
+
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    stopWaiting();
+    live.replaceChildren(el('p', {}, 'Opening the sign-in page…'));
+    try {
+      const now = await request('POST', '/api/assistant/signin', {});
+      show(now);
+      if (now.state === 'waiting') { button.disabled = false; timer = setTimeout(poll, SIGN_IN_POLL_MS); }
+    } catch (err) {
+      button.disabled = false;
+      live.replaceChildren(el('p', {}, `The sign-in couldn’t start: ${err.message}`));
+    }
+  });
+
+  return el('div', { class: 'ai-signin' },
+    el('p', {}, ...rich(`Press **Sign in to ${name}**. A ${name} sign-in page opens in your web browser. It takes about a minute.`)),
+    button, live);
+}
+
+// The Terminal way, folded: for when the button can’t help.
+const byHand = (title, ...body) => el('details', { class: 'ai-check-byhand' }, el('summary', {}, title), ...body);
+
 // Restart Sovran Central first (2026-11-17): an app left running from before a log-out can't read the computer's
 // saved sign-ins, so it says “not signed in” even when you are. Starting it fresh fixes that; on a Mac the icon does.
 function freshStartStep(k) {
@@ -135,7 +221,7 @@ function freshStartStep(k) {
 }
 
 // What a result says, and what to do: one block.
-export function checkAdvice(state) {
+export function checkAdvice(state, { recheck } = {}) {
   const k = keysFor(state.platform);
   const claude = state.provider === 'claude';
   const name = claude ? 'Claude' : 'ChatGPT';
@@ -150,10 +236,14 @@ export function checkAdvice(state) {
         installSteps(state, k), el('p', { class: 'empty' }, HELP_LINE));
     case 'signed_out':
       return box('signed_out', `${state.program} isn’t signed in to your ${name} account.`,
-        el('ol', { class: 'ai-check-steps' },
-          freshStartStep(k),
-          step('**Press Check again.** If it now says Sovran Advisor works, you’re done.'),
-          step(`**If it still says you aren’t signed in,** sign in once, in ${k.shell}. It takes about two minutes.${claude ? '' : ' Any ChatGPT plan works; Plus or higher is best, Free and Go are for light use.'} Follow these steps:`, signInSteps(state, k))),
+        el('p', {}, claude ? 'Claude asks you to sign in again from time to time. Nothing is wrong with Sovran Central.'
+          : 'ChatGPT asks you to sign in again from time to time. Any ChatGPT plan works; Plus or higher is best, Free and Go are for light use.'),
+        signInPart(state, { recheck }),
+        byHand('If the button doesn’t work: other ways to sign in',
+          el('ol', { class: 'ai-check-steps' },
+            freshStartStep(k),
+            step('**Press Check again.** If it now says Sovran Advisor works, you’re done.'),
+            step(`**If it still says you aren’t signed in,** sign in once, in ${k.shell}. It takes about two minutes. Follow these steps:`, signInSteps(state, k)))),
         el('p', { class: 'empty' }, HELP_LINE));
     case 'free':
       return box('free', 'Your Claude account is on the Free plan.',
@@ -161,7 +251,8 @@ export function checkAdvice(state) {
         el('ol', { class: 'ai-check-steps' },
           step('**Upgrade your Claude account** to Pro or higher, inside the Claude app or on the plans page.',
             el('a', { href: 'https://claude.com/pricing', target: '_blank', rel: 'noopener' }, 'Open Claude’s plans page')),
-          step(`**Then sign in again,** so ${state.program} sees your paid plan. Follow these steps:`, signInSteps(state, k))),
+          step(`**Then sign in again,** so ${state.program} sees your paid plan.`, signInPart(state, { recheck }),
+            byHand(`If the button doesn’t work: sign in in ${k.shell}`, signInSteps(state, k)))),
         el('p', { class: 'empty' }, HELP_LINE));
     default:
       return box('other', 'Sovran Advisor didn’t answer.',
@@ -187,7 +278,7 @@ export function checkPart() {
     try {
       const state = await request('POST', '/api/assistant/check', {});
       note.textContent = '';
-      result.replaceChildren(checkAdvice(state));
+      result.replaceChildren(checkAdvice(state, { recheck: () => button.click() }));
       button.textContent = 'Check again';
     } catch (err) {
       note.textContent = `The check couldn’t run: ${err.message}`;

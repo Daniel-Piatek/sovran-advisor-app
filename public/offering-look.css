@@ -156,7 +156,9 @@
 .is-cinema :is(.of-film, .of-film *, .of-notebox, .of-notebox *, .of-toast) { visibility: visible; }
 .is-cinema :is(.of-rail, .of-mid, .of-side, .of-cols) { overflow: visible !important; }
 #app .is-cinema .of-mid .of-film { position: fixed; z-index: 5; inset: 0 var(--of-notes) 0 0; display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; background: var(--of-film-dark); }
-#app .is-cinema .of-film > .of-video { flex: 1; min-height: 0; width: 100%; height: auto; border-radius: 0; background: var(--of-film-dark); object-fit: contain; }
+#app .is-cinema .of-film > .of-screen { flex: 1; min-height: 0; display: flex; }
+#app .is-cinema .of-screen > .of-video { flex: 1; min-height: 0; width: 100%; height: auto; border-radius: 0; background: var(--of-film-dark); object-fit: contain; }
+#app .is-cinema .of-closing { border-radius: 0; background: var(--of-film-dark); }
 #app .is-cinema .of-filmrow { flex: none; justify-content: flex-end; margin: 0; padding: 10px 16px; }
 #app .is-cinema .of-filmrow .of-btn { border-color: transparent; background: var(--of-film-button); color: var(--of-film-ink); }
 #app .is-cinema .of-notebox { position: fixed; z-index: 6; inset: 0 0 0 auto; width: var(--of-notes); margin: 0; padding: 18px; border: 0; border-radius: 0; background: var(--x-paper); }
