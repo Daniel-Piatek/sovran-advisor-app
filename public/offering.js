@@ -462,6 +462,12 @@ let film = null; // { of: which film, box, video, closing, player }
 // picture named in the step's film (film.closing, as film.cover), laid over the player when the film ends; it goes on replay.
 const closingSrc = (f) => (/^[A-Z0-9-]{2,20}\/[A-Za-z0-9_-]{22}\.jpg$/.test(String(f?.closing ?? '')) ? `/api/quest/covers/${f.closing}` : '');
 const filmOf = (n) => { const f = word(n).film; return f?.playback_id && f.token && !P.offline ? f : null; };
+function showClosing(closing, on, now = false) {
+  if (!closing) return;
+  if (!on) { closing.classList.remove('is-on'); closing.hidden = true; return; }
+  closing.hidden = false;
+  if (now) closing.classList.add('is-on'); else requestAnimationFrame(() => closing.classList.add('is-on'));
+}
 function stopFilm() { film?.player.stop(); film?.box.remove(); film = null; }
 // Where the browser can, the player is moved without stopping, so that the film goes on without a gap.
 const place = (box, video) => (box.moveBefore && video.isConnected ? box.moveBefore(video, box.firstChild) : box.prepend(video));
@@ -516,12 +522,15 @@ function putFilm(playing) {
     let closing = null;
     if (src) {
       closing = Object.assign(document.createElement('button'), { type: 'button', className: 'of-closing', hidden: true });
-      closing.setAttribute('aria-label', 'Play the film again');
-      closing.append(Object.assign(document.createElement('img'), { src, alt: '' }), Object.assign(document.createElement('span'), { className: 'of-again', textContent: '▶' }));
+      closing.setAttribute('aria-label', 'Replay the film');
+      closing.append(Object.assign(document.createElement('img'), { src, alt: '' }), Object.assign(document.createElement('span'), { className: 'of-again', textContent: '▶ Replay' }));
       closing.addEventListener('click', () => { video.currentTime = 0; video.play().catch(() => {}); });
-      video.addEventListener('ended', () => { closing.hidden = false; requestAnimationFrame(() => closing.classList.add('is-on')); });
-      for (const e of ['play', 'seeking']) video.addEventListener(e, () => { closing.classList.remove('is-on'); closing.hidden = true; });
+      video.addEventListener('ended', () => showClosing(closing, true));
+      for (const e of ['play', 'seeking']) video.addEventListener(e, () => showClosing(closing, false));
       box.append(closing);
+      // Ticked Watched, the slide stays in the cover's place (D, 30 Dec 2026: "keep it so that the end screen stays there in
+      // place... a visual sign for them that they watched the video", with "Replay" super easy to click).
+      if (P.me.watched?.[V.at]) showClosing(closing, true, true);
     }
     film = { of, box, video, closing, player: attach(video, f) };
   }
@@ -939,7 +948,12 @@ const DO = {
     navigate(V.mission ? `${HOME}/step-${V.at}` : HOME);
   },
   async told() { await about({ told: true }); draw(); readCharts(V.at); },
-  async watched() { const n = V.at; await about({ watched: { [n]: !P.me.watched?.[n] } }); draw(); },
+  async watched() {
+    const n = V.at; const on = !P.me.watched?.[n];
+    await about({ watched: { [n]: on } });
+    if (film?.closing && (on ? film.video.paused : !film.video.ended)) showClosing(film.closing, on); // ticked: the slide stays in place
+    draw();
+  },
   more() { V.more[V.at] = !V.more[V.at]; draw(); if (!V.more[V.at]) $('mid').scrollTop = 0; },
   picks() { V.picks = !(V.picks ?? !has(V.at)); draw(); },
   deeper() { V.deeper[V.at] = !V.deeper[V.at]; draw(); },

@@ -377,7 +377,7 @@ test.describe('a step film with a closing slide', () => {
     await app.begin();
     for (const n of [1, 2]) await app.save(n, 'Words');
     await page.goto(`${app.url}/destiny-quest/step-3`);
-    const [video, closing] = [page.locator('.of-video'), page.getByRole('button', { name: 'Play the film again' })];
+    const [video, closing] = [page.locator('.of-video'), page.getByRole('button', { name: 'Replay the film' })];
     await expect(video).toBeVisible();
     await expect(closing).toBeHidden();
     await expect.poll(() => video.getAttribute('poster')).toBe(`/api/quest/covers/${pic('c')}`); // the step's own cover
@@ -388,7 +388,16 @@ test.describe('a step film with a closing slide', () => {
     expect(Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height)).toBeLessThan(2);
     await closing.click();
     await expect(closing).toBeHidden();
-    expect(await video.evaluate((v) => !v.paused)).toBe(true);
+    expect(await video.evaluate((v) => !v.paused)).toBe(true);    // Ticked Watched: the slide stays in the cover's place, also when the student comes back.
+    await video.evaluate((v) => v.pause());
+    await page.getByRole('button', { name: 'The film: not watched yet' }).click();
+    await expect(closing).toBeVisible();
+    await page.goto(`${app.url}/destiny-quest/step-2`);
+    await page.goto(`${app.url}/destiny-quest/step-3`);
+    await expect(closing).toBeVisible();
+    await expect(closing).toContainText('Replay');
+    await page.getByRole('button', { name: 'The film: watched' }).click(); // unticked: the cover again
+    await expect(closing).toBeHidden();
   });
 });
 
