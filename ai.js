@@ -143,3 +143,81 @@ export async function checkAssistant({ provider, command, folder, env, platform 
   const reason = (problem || firstLine(asked.stderr) || firstLine(asked.stdout) || `It stopped (${asked.code}).`).slice(0, 300);
   return result(sortProblem(reason, provider), { detail: reason });
 }
+
+// Sign in again from Settings (2026-12-30, the owner’s wish after a student’s Claude sign-in ran out): the
+// Sign in button starts the program’s own sign-in here, so no one opens Terminal. `claude auth login` and
+// `codex login` both open the sign-in page in the browser on this computer and wait for it on this computer
+// (a page on localhost), so pressing Authorize (Claude) or Continue (ChatGPT) there finishes it. Claude’s page
+// sometimes shows a code instead: the page takes it and passes it on, as Terminal would. One sign-in at a time;
+// it is given up after SIGN_IN_TIMEOUT_MS. The page asks for its state every few seconds.
+export const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
+let signing = null; // { provider, state: waiting | done | failed, url, detail, child, timer, startedAt }
+
+const signInArgs = (provider) => (provider === 'codex' ? ['login'] : ['auth', 'login', '--claudeai']);
+const firstUrl = (text) => (String(text).match(/https:\/\/[^\s"'<>]+/) ?? [''])[0];
+
+export function signInState() {
+  if (!signing) return { state: 'idle' };
+  const { provider, state, url, detail } = signing;
+  return { provider, program: PROGRAM_NAMES[provider], state, url, detail, can_paste: provider === 'claude' && state === 'waiting' };
+}
+
+export function stopSignIn() {
+  if (!signing) return signInState();
+  clearTimeout(signing.timer);
+  if (signing.state === 'waiting') {
+    try { signing.child.kill('SIGTERM'); } catch { /* already gone */ }
+    signing.state = 'failed';
+    signing.detail = 'stopped';
+  }
+  return signInState();
+}
+
+export function startSignIn({ provider, command, env = process.env, timeout = SIGN_IN_TIMEOUT_MS }) {
+  // A new press starts again: the old one may have been left half-way (and Codex waits on one fixed port).
+  if (signing?.state === 'waiting') stopSignIn();
+  let child;
+  try {
+    child = spawn(command[0], [...command.slice(1), ...signInArgs(provider)], { env, stdio: ['pipe', 'pipe', 'pipe'] });
+  } catch (error) {
+    signing = { provider, state: 'failed', url: '', detail: error.message, child: null, timer: null };
+    return signInState();
+  }
+  const mine = { provider, state: 'waiting', url: '', detail: '', child, out: '', timer: null };
+  signing = mine;
+  const read = (d) => {
+    mine.out = (mine.out + d).slice(-20_000);
+    if (!mine.url) mine.url = firstUrl(mine.out);
+  };
+  child.stdout.on('data', read);
+  child.stderr.on('data', read);
+  child.stdin.on('error', () => {});
+  child.on('error', (error) => {
+    if (mine.state !== 'waiting') return;
+    clearTimeout(mine.timer);
+    mine.state = 'failed';
+    mine.detail = /ENOENT/.test(error.code ?? error.message) ? 'missing' : error.message;
+  });
+  child.on('close', (code) => {
+    clearTimeout(mine.timer);
+    if (mine.state !== 'waiting') return;
+    mine.state = code === 0 ? 'done' : 'failed';
+    mine.detail = code === 0 ? '' : (firstLine(mine.out.replace(/\r/g, '').split('\n').reverse().join('\n')) || `It stopped (${code}).`).slice(0, 300);
+  });
+  mine.timer = setTimeout(() => {
+    if (mine.state !== 'waiting') return;
+    try { child.kill('SIGTERM'); } catch { /* already gone */ }
+    mine.state = 'failed';
+    mine.detail = 'timed_out';
+  }, timeout);
+  return signInState();
+}
+
+// The code Claude’s page shows when it can’t hand the sign-in back by itself: passed on, as if pasted in Terminal.
+export function sendSignInCode(code) {
+  const text = String(code ?? '').trim();
+  if (!text || text.length > 2000 || /\s/.test(text)) throw fail(400, 'Paste the code from the Claude page.');
+  if (!signing || signing.state !== 'waiting' || signing.provider !== 'claude') throw fail(409, 'No Claude sign-in is waiting for a code. Press Sign in again.');
+  signing.child.stdin.write(`${text}\n`);
+  return signInState();
+}

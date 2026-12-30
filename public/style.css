@@ -5748,3 +5748,10 @@ mark.qd-hl.qd-hl-note::after { content: "✎"; font-size: var(--text-xs); margin
 .chat-pages-menu .chat-pages-find { border-top: var(--line); margin-top: var(--space-1); border-radius: 0; }
 .chat-pages-menu .slash-menu-label { display: flex; flex-direction: column; min-width: 0; line-height: var(--line-height-short); }
 .chat-pages-piece { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); color: var(--color-text-muted); }
+/* Sign in again from Settings (ai-check.js, 2026-12-30): the button, what to press in the browser, the code box; the Terminal way folded below. */
+.ai-signin { margin: 0 0 var(--space-3); }
+.ai-signin > .button { margin: 0 0 var(--space-2); }
+.ai-signin-live p { margin: 0 0 var(--space-2); }
+.ai-signin-code { flex: 1 1 16rem; min-width: 0; padding: var(--space-1) var(--space-2); border: var(--line); border-radius: var(--radius-sm); background: var(--color-bg); font-family: var(--font-mono); font-size: var(--text-sm); }
+.ai-check-byhand { margin: 0 0 var(--space-3); padding-top: var(--space-3); border-top: var(--line); }
+.ai-check-byhand > summary { cursor: pointer; font-weight: var(--weight-bold); margin: 0 0 var(--space-2); }

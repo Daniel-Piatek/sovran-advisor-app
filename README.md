@@ -9,7 +9,8 @@ notes, and an AI assistant that knows them, all on your own computer.
   if you use ChatGPT instead, your own ChatGPT (OpenAI's Codex, with your own ChatGPT plan).
   Choose in Settings › Sovran Advisor's AI. It reads and writes your notes, journal and contacts
   when you ask. The **Check** button there tests that it is installed, signed in and answering,
-  and if not, gives every step to put it right.
+  and if not, gives every step to put it right. When a sign-in has run out, **Sign in to Claude**
+  (or **Sign in to ChatGPT**) there opens the sign-in page in your browser: no Terminal needed.
   **Send to Inbox** and **Share to Group Circle** sit in their own row beneath a reply, above the source links.
   The Inbox button and navigation use the same white tray inside a red circle, and Group Circle uses the same purple three-circle icon as the sidebar.
 - **The Sovran Library.** Paste the key you were given in Settings, and Sovran Advisor can also

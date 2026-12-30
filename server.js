@@ -100,7 +100,7 @@ import {
 import { applyAction, dismissAction, undoAction, planCards } from './assistant-tools.js';
 import { handleMcp } from './mcp.js';
 import { getWelcome, setWelcome } from './welcome.js';
-import { chosenAI, getAssistantChoice, setProvider, checkAssistant } from './ai.js';
+import { chosenAI, getAssistantChoice, setProvider, checkAssistant, startSignIn, signInState, sendSignInCode, stopSignIn } from './ai.js';
 import { getPick, setPick, pickState, checkPickInput } from './ai-pick.js';
 import { findCodex, codexEnv } from './codex.js';
 import { startable } from './scripts/windows-program.js';
@@ -2330,6 +2330,20 @@ export function startServer({
       }
       return sendJson(res, 200, await checking);
     }
+    // Sign in again (ai.js, 2026-12-30): POST /api/assistant/signin starts the chosen AI's own sign-in (its page opens
+    //   in the browser); GET → { state: idle | waiting | done | failed, provider, program, url, detail, can_paste };
+    //   POST /api/assistant/signin/code { code } passes on the code Claude's page shows; DELETE stops it.
+    if (url.pathname === '/api/assistant/signin') {
+      if (req.method === 'GET') return sendJson(res, 200, signInState());
+      if (req.method === 'DELETE') return sendJson(res, 200, stopSignIn());
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const { provider, command } = ai();
+      return sendJson(res, 200, startSignIn({ provider, command, env: provider === 'codex' ? codexEnv() : claudeEnv() }));
+    }
+    if (url.pathname === '/api/assistant/signin/code') {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      try { return sendJson(res, 200, sendSignInCode(((await readJson(req)) ?? {}).code)); } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message }); throw err; }
+    }
     // Model and effort (ai-pick.js, module ai-pick): GET /api/assistant/pick?chat=<id> → { on, provider, models, efforts, model, effort }
     //   for the AI that answers now; PUT { chat?, model?, effort? } keeps it, for that AI, for that chat and for a new chat
     if (url.pathname === '/api/assistant/pick') {
@@ -2820,6 +2834,7 @@ export function startServer({
         reader.stop();
         titler.stop();
         tidier.stop();
+        stopSignIn();
         await stopAll();
         await new Promise((done) => { server.close(() => { db.close(); done(); }); server.closeAllConnections(); }); // a kept-open connection must not hold the app up
       };
