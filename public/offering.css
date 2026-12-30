@@ -144,6 +144,16 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-watch[aria-pressed="true"] { color: var(--of-dq); }
 .of-watch[aria-pressed="true"] .of-ring { background: var(--of-dq); border-color: var(--of-dq); color: var(--of-film-ink); }
 .of-video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: var(--qd-deep); }
+.of-screen { position: relative; container-type: inline-size; }
+/* The closing slide over the player when the film has ended; a click plays the film again. */
+.of-closing { position: absolute; inset: 0; display: block; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--qd-deep); cursor: pointer; opacity: 0; transition: opacity 0.9s ease; }
+.of-closing.is-on { opacity: 1; }
+.of-closing[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .of-closing { transition: none; } }
+.of-closing img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* Sized to the player, so it stays in the slide's free corner (right of the logo) on a phone too. */
+.of-replay { position: absolute; right: 2.4cqi; bottom: 2.4cqi; display: inline-flex; align-items: center; padding: 0.6em 1.2em 0.55em; border-radius: 999px; background: var(--of-film-button); color: var(--of-film-ink); font: 600 clamp(12px, 2.2cqi, 15px)/1 var(--font-ui); opacity: 0.92; }
+.of-closing:hover .of-replay, .of-closing:focus-visible .of-replay { opacity: 1; }
 .of-box { margin-top: var(--space-3); padding: 0 18px 16px; border: var(--line); border-radius: 12px; background: var(--color-bg); overflow: hidden; }
 .of-box.of-main { border: 1.5px solid var(--of-sc); }
 .of-box > p { margin-bottom: 9px; }

@@ -95,3 +95,24 @@ BEGIN
   PERFORM offering.save(A, 1, 'garden again', false, now());
   PERFORM pg_temp.ok(offering.for_student(A)->'missing' = '[]'::jsonb AND offering.student(G, an)->'choices'->0->>'text' = 'garden again', 'and they are back');
 END $$;
+
+-- A step film's cover and closing slide (group-feed.sql picture_ok): Daniel's pictures, named in the step's film, for a
+-- student whose stage with that step is open; nobody else.
+DO $$
+DECLARE A text := repeat('a', 64); C text := repeat('c', 64); E text := repeat('e', 64); G text := repeat('f', 64);
+        cov text := 'ALL/' || repeat('c', 22) || '.jpg'; clo text := 'ALL/' || repeat('k', 22) || '.jpg';
+        later text := 'ALL/' || repeat('l', 22) || '.jpg'; hers text := 'SQ01/' || repeat('h', 22) || '.jpg';
+BEGIN
+  DELETE FROM offering.access; DELETE FROM offering.steps;
+  INSERT INTO group_feed.pictures (path, uploader, bytes) VALUES (cov, 'guide', 9), (clo, 'guide', 9), (later, 'guide', 9), (hers, 'client-bbbbbbbbbbbb', 9)
+    ON CONFLICT DO NOTHING;
+  INSERT INTO offering.steps (n, name, body) VALUES (1, 'First', jsonb_build_object('film', jsonb_build_object('cover', cov, 'closing', clo))),
+    (2, 'Second', jsonb_build_object('film', jsonb_build_object('cover', hers))), (3, 'Third', jsonb_build_object('film', jsonb_build_object('cover', later)));
+  PERFORM pg_temp.ok(NOT group_feed.picture_ok(A, cov), 'a step''s cover: not before its stage is open');
+  INSERT INTO offering.access (owner, open) VALUES ('group:SQ01', 1);
+  PERFORM pg_temp.ok(group_feed.picture_ok(A, cov) AND group_feed.picture_ok(A, clo), 'open: its cover and closing slide');
+  PERFORM pg_temp.ok(NOT group_feed.picture_ok(A, later), 'not those of a stage still closed');
+  PERFORM pg_temp.ok(NOT group_feed.picture_ok(C, cov) AND NOT group_feed.picture_ok(E, cov), 'nor for another group, or a key in no group');
+  PERFORM pg_temp.ok(NOT group_feed.picture_ok(A, hers), 'a student''s own picture named in a film is not passed round');
+  PERFORM pg_temp.ok(group_feed.picture_ok(G, later), 'Daniel sees them all');
+END $$;
