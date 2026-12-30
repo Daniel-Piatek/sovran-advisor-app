@@ -523,7 +523,7 @@ function putFilm(playing) {
     if (src) {
       closing = Object.assign(document.createElement('button'), { type: 'button', className: 'of-closing', hidden: true });
       closing.setAttribute('aria-label', 'Replay the film');
-      closing.append(Object.assign(document.createElement('img'), { src, alt: '' }), Object.assign(document.createElement('span'), { className: 'of-again', textContent: '▶ Replay' }));
+      closing.append(Object.assign(document.createElement('img'), { src, alt: '' }), Object.assign(document.createElement('span'), { className: 'of-replay', textContent: '▶ Replay' }));
       closing.addEventListener('click', () => { video.currentTime = 0; video.play().catch(() => {}); });
       video.addEventListener('ended', () => showClosing(closing, true));
       for (const e of ['play', 'seeking']) video.addEventListener(e, () => showClosing(closing, false));
