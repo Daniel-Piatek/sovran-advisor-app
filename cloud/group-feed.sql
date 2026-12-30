@@ -241,6 +241,13 @@ BEGIN
   IF EXISTS (SELECT 1 FROM group_feed.pictures WHERE path = p_path AND uploader = w->>'student')
     OR EXISTS (SELECT 1 FROM group_feed.posts p WHERE p_path = ANY (p.pictures) AND p.deleted_at IS NULL AND p.hidden_at IS NULL
                AND (p.group_code IS NULL OR p.group_code = w->>'group')) THEN RETURN true; END IF;
+  -- A Destiny Quest step's film pictures (2026-12-30, the owner's wish: each step's film has its own cover and closing
+  -- slide): Daniel's, named in the step's film, for a student whose stage with that step is open (cloud/offering.sql).
+  IF to_regclass('offering.steps') IS NOT NULL THEN -- a separate test: the query below can't be planned before offering.sql has run
+    IF EXISTS (SELECT 1 FROM group_feed.pictures WHERE path = p_path AND uploader = 'guide')
+       AND EXISTS (SELECT 1 FROM offering.steps s WHERE p_path IN (s.body->'film'->>'cover', s.body->'film'->>'closing')
+                   AND offering.step_open(offering.student_of(p_key_hash), s.n)) THEN RETURN true; END IF;
+  END IF;
   IF to_regclass('group_feed.quest_weeks') IS NULL OR w->>'group' IS NULL THEN RETURN false; END IF; -- cloud/quest.sql not run yet
   RETURN EXISTS (SELECT 1 FROM group_feed.pictures WHERE path = p_path AND uploader = 'guide')
     AND EXISTS (SELECT 1 FROM group_feed.quest_weeks q WHERE q.group_code = w->>'group'
