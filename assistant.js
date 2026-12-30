@@ -26,6 +26,7 @@ import { pickArgs } from './ai-pick.js';
 import { guideInstructions } from './library-guide.js';
 import { namesIn } from './people-names.js';
 import { stepBrief } from './offering-advisor.js';
+import { sortProblem } from './ai.js';
 
 const now = () => new Date().toISOString();
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -412,7 +413,14 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
       else if (!result || result.is_error || (code !== 0 && code !== null)) {
         state = 'failed';
         const reason = (result?.is_error && result.result) || reader.state.problem || problem.trim().split('\n').filter((l) => !/^WARNING|^\d{4}-\d\d-\d\dT/.test(l))[0] || `It stopped (${code}).`;
-        answer = answer ? `${answer}\n\n(${reason})` : `Sovran Advisor couldn't answer: ${reason}`;
+        // A sign-in that ran out (Claude's "reached its time limit", 30 Dec 2026, a student's report): the AI's own words
+        // say to type commands, so first say plainly where the steps are; its words follow, for whoever helps.
+        const signedOut = sortProblem(reason, provider) === 'signed_out';
+        const ai = provider === 'codex' ? 'ChatGPT' : 'Claude';
+        const plain = signedOut
+          ? `${ai} needs you to sign in again. Open Settings › Sovran Advisor’s AI and press Check: it shows each step.\n\n(${ai} said: ${reason})`
+          : reason;
+        answer = answer ? `${answer}\n\n${signedOut ? plain : `(${reason})`}` : `Sovran Advisor couldn't answer: ${plain}`;
       }
       if (!answer && result?.result) answer = result.result;
       if (provider === 'codex' && !model && reader.state.thread) model = codexModel(reader.state.thread);
