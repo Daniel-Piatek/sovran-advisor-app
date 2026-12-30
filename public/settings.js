@@ -277,8 +277,9 @@ function aiSection() {
   return el('section', { class: 'settings-part', 'aria-label': 'Which AI' },
     el('h2', { class: 'settings-title' }, 'Sovran Advisor’s AI'),
     el('p', { class: 'empty' }, 'Choose the one you have a plan with. It answers in Sovran Advisor and sorts your Inbox in the background. Your notes stay on this computer either way.'),
+    status,
     el('div', { class: 'library-key', role: 'group', 'aria-label': 'AI' }, ...buttons),
-    status, check);
+    check);
 }
 
 // The Sovran Library (sovran-library.js): the key the student was given, pasted once. Only its last four
