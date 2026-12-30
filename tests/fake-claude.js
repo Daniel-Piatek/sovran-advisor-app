@@ -44,7 +44,24 @@ if (args[0] === 'auth' && args[1] === 'status') {
   process.stdout.write(`${JSON.stringify(auth, null, 2)}\n`);
   process.exit(auth.loggedIn ? 0 : 1);
 }
-if (args.includes('--version')) { console.log('2.1.0 (Claude Code)'); process.exit(0); }
+// `claude auth login` (Sign in again, ai.js): says what the real one says, then waits as it does: for the browser
+// (a test writes <DATA_DIR>/fake-claude-authorize, as if Authorize was pressed) or for a pasted code ("good-code"
+// works, anything else fails). Either way it signs in: fake-claude-auth.json goes.
+if (args[0] === 'auth' && args[1] === 'login') {
+  const signedIn = (how) => { if (authFile) fs.rmSync(authFile, { force: true }); console.log(`Login successful. (${how})`); process.exit(0); };
+  process.stdout.write('Opening browser to sign in…\nIf the browser didn\'t open, visit:\nhttps://claude.ai/oauth/authorize?fake=1\nPaste code here if prompted > ');
+  const authorize = process.env.DATA_DIR ? path.join(process.env.DATA_DIR, 'fake-claude-authorize') : null;
+  setInterval(() => { if (authorize && fs.existsSync(authorize)) { fs.rmSync(authorize); signedIn('browser'); } }, 100);
+  let typed = '';
+  process.stdin.on('data', (d) => {
+    typed += d;
+    if (!typed.includes('\n')) return;
+    if (typed.trim() === 'good-code') signedIn('code');
+    console.error('OAuth error: Invalid code');
+    process.exit(1);
+  });
+  await new Promise(() => {}); // the rest of this stand-in never runs: it waits for the sign-in
+} else if (args.includes('--version')) { console.log('2.1.0 (Claude Code)'); process.exit(0); }
 if (auth.fails && args.includes('-p')) {
   process.stdout.write(`${JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: auth.fails })}\n`);
   process.exit(1);

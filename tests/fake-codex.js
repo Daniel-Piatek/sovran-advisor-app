@@ -25,7 +25,20 @@ if (args[0] === 'login' && args[1] === 'status') {
   console.log(auth.loggedIn ? 'Logged in using ChatGPT' : 'Not logged in');
   process.exit(auth.loggedIn ? 0 : 1);
 }
-if (args[0] === 'features' && args[1] === 'list') {
+// `codex login` (Sign in again, ai.js): says what the real one says, then waits for the browser (a test writes
+// <DATA_DIR>/fake-codex-authorize, as if Continue was pressed) and signs in: fake-codex-auth.json goes.
+if (args[0] === 'login' && args.length === 1) {
+  console.log('Starting local login server on http://localhost:1455.\nIf your browser did not open, navigate to this URL to authenticate:\n\nhttps://auth.openai.com/oauth/authorize?fake=1\n');
+  const authorize = process.env.DATA_DIR ? path.join(process.env.DATA_DIR, 'fake-codex-authorize') : null;
+  setInterval(() => {
+    if (!authorize || !fs.existsSync(authorize)) return;
+    fs.rmSync(authorize);
+    if (authFile) fs.rmSync(authFile, { force: true });
+    console.log('Successfully logged in');
+    process.exit(0);
+  }, 100);
+  await new Promise(() => {}); // the rest of this stand-in never runs: it waits for the sign-in
+} else if (args[0] === 'features' && args[1] === 'list') {
   console.log('shell_tool                               stable             true');
   console.log('apps                                     stable             true');
   process.exit(0);

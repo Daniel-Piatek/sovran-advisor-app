@@ -37,6 +37,55 @@ test('not signed in: every step, the line to type, then Check again works', asyn
   await expect(result).toHaveAttribute('data-result', 'working');
 });
 
+// Sign in again from Settings (2026-12-30): one button, the browser page, and Check again by itself.
+test('not signed in: Sign in to Claude, Authorize in the browser, and it checks again by itself', async ({ page, app }) => {
+  fs.writeFileSync(path.join(app.dataDir, 'fake-claude-auth.json'), JSON.stringify({ loggedIn: false, authMethod: 'none' }));
+  await page.goto(`${app.url}/settings`);
+  await part(page).getByRole('button', { name: 'Check', exact: true }).click();
+  const result = part(page).locator('.ai-check-result');
+  await expect(result).toHaveAttribute('data-result', 'signed_out');
+  await expect(result).toContainText('Nothing is wrong with Sovran Central');
+  // The Terminal way is folded away below the button.
+  await expect(result.locator('.ai-check-byhand')).not.toHaveAttribute('open', '');
+  await expect(result.getByText('Open Terminal')).toBeHidden();
+  await result.getByRole('button', { name: 'Sign in to Claude' }).click();
+  await expect(result).toContainText('Waiting for you in your web browser');
+  await expect(result).toContainText('press Authorize');
+  await expect(result.getByRole('link', { name: 'open the Claude page here' })).toHaveAttribute('href', 'https://claude.ai/oauth/authorize?fake=1');
+  await expect(result.getByRole('textbox', { name: 'Code from the Claude page' })).toBeVisible();
+  await part(page).screenshot({ path: test.info().outputPath('signin-waiting.png') });
+  fs.writeFileSync(path.join(app.dataDir, 'fake-claude-authorize'), '');
+  await expect(result).toHaveAttribute('data-result', 'working', { timeout: 15_000 });
+  await part(page).screenshot({ path: test.info().outputPath('signin-done.png') });
+});
+
+test('not signed in: the code from the Claude page, pasted here, signs in', async ({ page, app }) => {
+  fs.writeFileSync(path.join(app.dataDir, 'fake-claude-auth.json'), JSON.stringify({ loggedIn: false, authMethod: 'none' }));
+  await page.goto(`${app.url}/settings`);
+  await part(page).getByRole('button', { name: 'Check', exact: true }).click();
+  const result = part(page).locator('.ai-check-result');
+  await result.getByRole('button', { name: 'Sign in to Claude' }).click();
+  await result.getByRole('textbox', { name: 'Code from the Claude page' }).fill('good-code');
+  await result.getByRole('button', { name: 'Send code' }).click();
+  await expect(result).toHaveAttribute('data-result', 'working', { timeout: 15_000 });
+});
+
+test('ChatGPT not signed in: Sign in to ChatGPT, Continue in the browser, and it checks again by itself', async ({ page, app }) => {
+  fs.writeFileSync(path.join(app.dataDir, 'fake-codex-auth.json'), JSON.stringify({ loggedIn: false }));
+  await page.goto(`${app.url}/settings`);
+  await part(page).getByRole('button', { name: 'ChatGPT' }).click();
+  await part(page).getByRole('button', { name: 'Check', exact: true }).click();
+  const result = part(page).locator('.ai-check-result');
+  await expect(result).toHaveAttribute('data-result', 'signed_out');
+  await result.getByRole('button', { name: 'Sign in to ChatGPT' }).click();
+  await expect(result).toContainText('Signed in to Codex');
+  await expect(result.getByRole('link', { name: 'open the ChatGPT page here' })).toHaveAttribute('href', 'https://auth.openai.com/oauth/authorize?fake=1');
+  await expect(result.getByRole('textbox')).toHaveCount(0);
+  await part(page).screenshot({ path: test.info().outputPath('chatgpt-signin-waiting.png') });
+  fs.writeFileSync(path.join(app.dataDir, 'fake-codex-authorize'), '');
+  await expect(result).toHaveAttribute('data-result', 'working', { timeout: 15_000 });
+});
+
 test('a Free plan: upgrade, then sign in again', async ({ page, app }) => {
   fs.writeFileSync(path.join(app.dataDir, 'fake-claude-auth.json'), JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'free' }));
   await page.goto(`${app.url}/settings`);
