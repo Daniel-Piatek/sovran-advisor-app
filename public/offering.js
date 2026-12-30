@@ -457,9 +457,12 @@ function seesView() {
 // A step's film (2026-12-27, the owner's wish: "the film at the top, with the writing below it"). It comes with the step's
 // words from the cloud (film: { playback_id, token, thumb, cover }, as a Quest lesson's); a step without one, and a page
 // that is offline, begin with the writing. The page is drawn anew often, so the player is kept and put back each time.
-let film = null; // { of: which film, video, player }
+let film = null; // { of: which film, box, video, closing, player }
+// A step film's closing slide (2026-12-30, the owner's wish: "have these final slides put in at the end of the films"): Daniel's
+// picture named in the step's film (film.closing, as film.cover), laid over the player when the film ends; it goes on replay.
+const closingSrc = (f) => (/^[A-Z0-9-]{2,20}\/[A-Za-z0-9_-]{22}\.jpg$/.test(String(f?.closing ?? '')) ? `/api/quest/covers/${f.closing}` : '');
 const filmOf = (n) => { const f = word(n).film; return f?.playback_id && f.token && !P.offline ? f : null; };
-function stopFilm() { film?.player.stop(); film?.video.remove(); film = null; }
+function stopFilm() { film?.player.stop(); film?.box.remove(); film = null; }
 // Where the browser can, the player is moved without stopping, so that the film goes on without a gap.
 const place = (box, video) => (box.moveBefore && video.isConnected ? box.moveBefore(video, box.firstChild) : box.prepend(video));
 
@@ -507,10 +510,23 @@ function putFilm(playing) {
     coverPoster(video, f);
     video.addEventListener('play', () => { if (V.listening) { quiet(); draw(); } filmStarted(); });
     video.addEventListener('ended', filmEnded);
-    film = { of, video, player: attach(video, f) };
+    const box = Object.assign(document.createElement('div'), { className: 'of-screen' });
+    box.append(video);
+    const src = closingSrc(f);
+    let closing = null;
+    if (src) {
+      closing = Object.assign(document.createElement('button'), { type: 'button', className: 'of-closing', hidden: true });
+      closing.setAttribute('aria-label', 'Play the film again');
+      closing.append(Object.assign(document.createElement('img'), { src, alt: '' }), Object.assign(document.createElement('span'), { className: 'of-again', textContent: '▶' }));
+      closing.addEventListener('click', () => { video.currentTime = 0; video.play().catch(() => {}); });
+      video.addEventListener('ended', () => { closing.hidden = false; requestAnimationFrame(() => closing.classList.add('is-on')); });
+      for (const e of ['play', 'seeking']) video.addEventListener(e, () => { closing.classList.remove('is-on'); closing.hidden = true; });
+      box.append(closing);
+    }
+    film = { of, box, video, closing, player: attach(video, f) };
   }
   film.video.setAttribute('controlslist', canCinema() ? 'nofullscreen' : ''); // one way to full screen: the one with the notes
-  place(slot, film.video);
+  place(slot, film.box);
   if (playing && film.video.paused) film.video.play().catch(() => {});
 }
 
@@ -705,7 +721,7 @@ function draw({ top = false, log = false } = {}) {
   };
   const view = { mission: missionView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
   const playing = film && !film.video.paused && !film.video.ended;
-  if (film && root.contains(film.video) && root.parentElement.moveBefore) place(root.parentElement, film.video);
+  if (film && root.contains(film.box) && root.parentElement.moveBefore) place(root.parentElement, film.box);
   root.classList.toggle('is-cinema', cinema());
   root.classList.toggle('is-watching', watching());
   root.innerHTML = `${topBar()}${P.offline ? '<p class="of-offline" role="status">You’re offline. You can go on working; what you save goes to Daniel later.</p>' : ''}${view ? view() : `<div id="of-cols" class="of-cols${size.nl ? ' no-left' : ''}${size.nr ? ' no-right' : ''}">${railView()}${grip('l', 'Width of the steps')}${stepView()}${grip('r', 'Width of the right column')}${sideView()}</div>`}<div class="of-toast" id="of-toast" role="status" hidden></div>`;

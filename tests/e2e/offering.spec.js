@@ -357,6 +357,41 @@ test.describe('a film', () => {
   });
 });
 
+// A step film's closing slide (30 Dec 2026): laid over the player when the film ends, gone again when it plays.
+test.describe('a step film with a closing slide', () => {
+  const pic = (c) => `ALL/${c.repeat(22)}.jpg`;
+  test.use({ options: { steps: madeUpSteps.map((s) => (s.n === 3 ? { ...s, film: { playback_id: 'pid3', token: 'tok3', thumb: 'thumb3', cover: pic('c'), closing: pic('k') } } : s)) } });
+  test('comes at the end and goes on replay', async ({ page, app }) => {
+    const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==', 'base64');
+    await page.route('https://cdn.jsdelivr.net/npm/hls.js@*/dist/hls.min.js', (route) => route.fulfill({ contentType: 'text/javascript',
+      body: 'window.Hls = class { static isSupported() { return true; } loadSource() {} attachMedia() {} destroy() {} };' }));
+    const asked = [];
+    await page.route('**/api/quest/covers/**', (r) => { asked.push(new URL(r.request().url()).pathname); return r.fulfill({ contentType: 'image/jpeg', body: jpeg }); });
+    await page.route('https://image.mux.com/**', (r) => r.fulfill({ contentType: 'image/jpeg', body: jpeg }));
+    await page.addInitScript(() => {
+      const on = new WeakSet();
+      Object.defineProperty(HTMLMediaElement.prototype, 'paused', { get() { return !on.has(this) || !this.isConnected; } });
+      HTMLMediaElement.prototype.play = function play() { on.add(this); this.dispatchEvent(new Event('play')); return Promise.resolve(); };
+      HTMLMediaElement.prototype.pause = function pause() { on.delete(this); };
+    });
+    await app.begin();
+    for (const n of [1, 2]) await app.save(n, 'Words');
+    await page.goto(`${app.url}/destiny-quest/step-3`);
+    const [video, closing] = [page.locator('.of-video'), page.getByRole('button', { name: 'Play the film again' })];
+    await expect(video).toBeVisible();
+    await expect(closing).toBeHidden();
+    await expect.poll(() => video.getAttribute('poster')).toBe(`/api/quest/covers/${pic('c')}`); // the step's own cover
+    await video.evaluate((v) => v.dispatchEvent(new Event('ended')));
+    await expect(closing).toBeVisible();
+    expect(asked).toContain(`/api/quest/covers/${pic('k')}`);
+    const [a, b] = [await video.boundingBox(), await closing.boundingBox()];
+    expect(Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height)).toBeLessThan(2);
+    await closing.click();
+    await expect(closing).toBeHidden();
+    expect(await video.evaluate((v) => !v.paused)).toBe(true);
+  });
+});
+
 test.describe('a list to choose from', () => {
   test.use({ options: { open: 2 } });
   test('names with a few examples: one tap fills the box, and the list folds away once it is saved', async ({ page, app }) => {
