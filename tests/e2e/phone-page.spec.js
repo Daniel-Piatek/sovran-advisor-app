@@ -310,3 +310,19 @@ test('on a fresh open the splash screen plays once, a tap skips it, and a reload
   await expect(fresh.locator('#splash')).toHaveCount(0, { timeout: 500 });
   await again.close();
 });
+
+test('if the phone cannot keep a note the words stay in the box', async ({ browser }, testInfo) => {
+  const { page, context } = await phone(browser, testInfo, { answer: () => 'offline' });
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key !== 'sovran.phone.waiting') set.call(this, key, value);
+    };
+  });
+  await page.locator('#text').fill('Still here');
+  await page.locator('#keep').click();
+  await expect(page.locator('#status')).toHaveText('This phone couldn’t save your words. Copy them before you leave.', { timeout: 2000 });
+  await expect(page.locator('#text')).toHaveValue('Still here');
+  await expect(page.locator('#keep')).toBeEnabled();
+  await context.close();
+});
