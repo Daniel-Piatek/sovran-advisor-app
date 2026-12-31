@@ -244,8 +244,10 @@ export function applyPendingMove(dataDir) {
   // Undo belongs to the old database. Clear it before the swap, even on a retry.
   const state = path.join(dataDir, 'update.json');
   if (fs.existsSync(state)) {
-    const update = JSON.parse(fs.readFileSync(state, 'utf8'));
-    if (update.last_update) {
+    // A record that cannot be read offers no undo either, so the move goes on.
+    let update = null;
+    try { update = JSON.parse(fs.readFileSync(state, 'utf8')); } catch { /* unreadable */ }
+    if (update?.last_update) {
       delete update.last_update;
       fs.writeFileSync(state + '.move', JSON.stringify(update, null, 2));
       fs.renameSync(state + '.move', state);
@@ -261,7 +263,11 @@ export function applyPendingMove(dataDir) {
   const keptAt = path.join(dataDir, fs.readFileSync(record, 'utf8'));
   for (const name of ['app.db', 'app.db-wal', 'app.db-shm']) {
     const file = path.join(dataDir, name);
-    if (fs.existsSync(file)) fs.renameSync(file, path.join(keptAt, name));
+    if (!fs.existsSync(file)) continue;
+    // Never write over what is already kept there: after a cut-off move those are the owner's notes.
+    let to = path.join(keptAt, name);
+    for (let n = 2; fs.existsSync(to); n++) to = path.join(keptAt, `${name}.${n}`);
+    fs.renameSync(file, to);
   }
   fs.renameSync(path.join(dir, 'app.db'), path.join(dataDir, 'app.db'));
   let summary = {};

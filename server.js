@@ -106,7 +106,7 @@ import { findCodex, codexEnv } from './codex.js';
 import { startable } from './scripts/windows-program.js';
 import { startBackups, listBackups, checkAllBackups, restoreFile } from './backup.js';
 import { wordsReader, wordsNoteFromUpload, wordsNoteFromKept } from './file-words.js';
-import { writeMoveFile, moveFileName, receiveMoveFile, moveStatus, cancelMove, confirmMove, applyPendingMove } from './move.js';
+import { writeMoveFile, moveFileName, receiveMoveFile, moveStatus, cancelMove, confirmMove, applyPendingMove, pendingDir } from './move.js';
 import { getLibrary, setLibraryKey, libraryServer, libraryKey } from './sovran-library.js';
 import { libraryGuide } from './library-guide.js';
 import { getCourse, setCourseUrl } from './course.js';
@@ -186,7 +186,12 @@ function openServer(server, {
 } = {}) {
   // A moving file you said yes to (Settings › Backups and moving) takes the place of what is here, before the
   // database is opened; what was here is kept in data/before-move-<time>/ (move.js).
-  try { applyPendingMove(dataDir); } catch (err) { throw new Error(`The moving file could not be brought in: ${err.message}`); }
+  try { applyPendingMove(dataDir); } catch (err) {
+    // Once the swap has begun (move.js writes kept-at first) the notes are half way: stop, and the next start finishes it.
+    // Before that the notes here are whole, so they open as they were and the move waits for the next start.
+    if (fs.existsSync(path.join(pendingDir(dataDir), 'kept-at'))) throw new Error(`The moving file could not be brought in: ${err.message}`);
+    console.error(`The moving file could not be brought in: ${err.message}`);
+  }
   const db = openDatabase(dataDir);
   group.useGroup({ dir: path.join(dataDir, 'group-pictures') }); // Group Circle (group-feed.js): each picture kept here once fetched
   // The Sovran Quest (quest.js): the weeks Daniel published for your group, from the Quest shelf in the Sovran cloud

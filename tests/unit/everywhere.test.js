@@ -205,3 +205,55 @@ test('a confirmed move clears only the earlier database’s undo record', (t) =>
   applyPendingMove(dir);
   assert.deepEqual(JSON.parse(fs.readFileSync(state)), { check: { behind: 1 } });
 });
+
+test('a move goes on when the update record cannot be read', (t) => {
+  const dir = temp(t, 'bad-record-');
+  const pending = path.join(dir, 'move-pending');
+  fs.mkdirSync(pending);
+  for (const f of ['confirmed', 'app.db']) fs.writeFileSync(path.join(pending, f), 'new');
+  fs.writeFileSync(path.join(dir, 'update.json'), '{ cut off');
+  applyPendingMove(dir);
+  assert.equal(fs.readFileSync(path.join(dir, 'app.db'), 'utf8'), 'new');
+});
+
+test('a move never writes over notes it has already kept', (t) => {
+  const dir = temp(t, 'kept-twice-');
+  const pending = path.join(dir, 'move-pending');
+  const kept = path.join(dir, 'before-move-earlier');
+  for (const d of [pending, kept]) fs.mkdirSync(d);
+  for (const f of ['confirmed', 'app.db']) fs.writeFileSync(path.join(pending, f), 'new');
+  fs.writeFileSync(path.join(pending, 'kept-at'), 'before-move-earlier');
+  fs.writeFileSync(path.join(kept, 'app.db'), 'original');
+  fs.writeFileSync(path.join(dir, 'app.db'), 'made in between');
+  applyPendingMove(dir);
+  assert.equal(fs.readFileSync(path.join(kept, 'app.db'), 'utf8'), 'original');
+  assert.equal(fs.readFileSync(path.join(kept, 'app.db.2'), 'utf8'), 'made in between');
+  assert.equal(fs.readFileSync(path.join(dir, 'app.db'), 'utf8'), 'new');
+});
+
+test('a move that fails before the swap leaves the app open on its own notes; one cut off in the swap stops the start', async (t) => {
+  const dir = temp(t, 'move-fails-');
+  const db = openDatabase(dir);
+  note(db, 'n1', 'Mine');
+  db.close();
+  const pending = path.join(dir, 'move-pending');
+  // A kept file that cannot be brought in: the same name is a folder in the moving file and a file here.
+  fs.mkdirSync(path.join(pending, 'files', 'a'), { recursive: true });
+  fs.writeFileSync(path.join(pending, 'files', 'a', 'inside'), 'x');
+  fs.mkdirSync(path.join(dir, 'files'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'files', 'a'), 'here already');
+  for (const f of ['confirmed', 'app.db']) fs.writeFileSync(path.join(pending, f), 'new');
+  const app = await startServer({ ...quiet, dataDir: dir });
+  try {
+    const notes = await (await fetch(`${app.url}/api/notes`)).json();
+    assert.ok(JSON.stringify(notes).includes('Mine'));
+    assert.ok(fs.existsSync(path.join(pending, 'app.db')), 'the move still waits');
+  } finally { await app.close(); }
+  // The swap had begun: the record names where the notes were being kept, and that place cannot be written.
+  fs.rmSync(path.join(pending, 'files'), { recursive: true });
+  fs.writeFileSync(path.join(pending, 'kept-at'), 'before-move-gone');
+  await assert.rejects(startServer({ ...quiet, dataDir: dir }), /could not be brought in/);
+  const mine = new DatabaseSync(path.join(dir, 'app.db'), { readOnly: true });
+  assert.equal(mine.prepare("SELECT title FROM notes WHERE id = 'n1'").get().title, 'Mine');
+  mine.close();
+});

@@ -104,7 +104,8 @@ export function recoverUpdate({ appDir, dataDir, gitPath, npm } = {}) {
 
     // Going back had finished; only the notes from before the update were still to be put in place.
     if (busy.kind === 'undo' && busy.stage === 'swap') {
-      const { last_undo = {} } = JSON.parse(fs.readFileSync(stateFile(dataDir), 'utf8'));
+      let last_undo = {};
+      try { last_undo = JSON.parse(fs.readFileSync(stateFile(dataDir), 'utf8')).last_undo ?? {}; } catch { /* no record: the copy gets a fresh name */ }
       const kept = last_undo.kept ?? `before-undo-${Date.now()}.db`;
       if (!last_undo.kept) writeState(dataDir, { last_undo: { ...last_undo, kept } });
       finishUndo(dataDir, kept);
