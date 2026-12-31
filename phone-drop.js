@@ -167,7 +167,8 @@ async function openIncomingNote(box, sealed) {
   try {
     return await unseal(box.key, sealed);
   } catch {
-    // Saved chats use a separate key. Unreadable items are discarded as before.
+    // Saved chats use a separate key. An item neither key opens can never be read: it leaves the drop box, and the
+    // Inbox says so once (unreadLine, the owner's choice of 31 Dec 2026), so the person can do it again.
     if (!box.seal) return null;
     try {
       return { ...(await openSealed(box.seal, sealed)), saved: true };
@@ -224,6 +225,35 @@ function keepIncomingNote(db, box, id, note) {
   }
 }
 
+// What the Inbox says when something from the phone could not be opened. The person does not know how the phone
+// and the computer talk, so it says what happened, what to do now, and that nothing needs to change.
+export function unreadLine(times) {
+  const first = times.filter(Boolean).map((t) => new Date(t)).filter((d) => !Number.isNaN(d.getTime())).sort((a, b) => a - b)[0];
+  const when = first ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(first) : null;
+  const one = times.length === 1;
+  return `${one ? 'Something' : `${times.length} things`} you sent to Sovran Central from your phone${when ? ` (${one ? '' : 'the first '}on ${when})` : ''} arrived damaged. `
+    + `Sovran Central couldn’t read ${one ? 'it' : 'them'}, so ${one ? 'it isn’t' : 'they aren’t'} in your Inbox or your Journal. `
+    + `${one ? 'It' : 'Each'} may have been a note, a journal entry, a highlight, a Done tick or a chat you asked your AI to keep. If you remember what ${one ? 'it was' : 'they were'}, please do ${one ? 'it' : 'them'} again. `
+    + 'You didn’t do anything wrong, and there’s nothing you need to change. '
+    + 'If you see this message again, make a new phone link: in Settings › go Sovran, press A new link and scan it with your phone.';
+}
+
+// The items of one round that could not be opened: each is noted once (its receipt), and the Inbox gets one line
+// for all of them. → true when a line was written.
+function noteUnread(db, box, unread) {
+  if (!unread.length) return false;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const fresh = unread.filter((n) => db.prepare('INSERT INTO phone_drop_receipts (box, note_id) VALUES (?, ?) ON CONFLICT DO NOTHING').run(box, String(n.id)).changes);
+    if (fresh.length) createCapture(db, { body: unreadLine(fresh.map((n) => n.created_at)) });
+    db.exec('COMMIT');
+    return fresh.length > 0;
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* SQLite may already have rolled back after a write failure. */ }
+    throw err;
+  }
+}
+
 // Collect what waits, then tell the drop box which items it can delete. Returns how many new notes came in.
 export async function collect(db, { fetcher = fetch, onNew = () => {} } = {}) {
   if (!readBox(db)) return 0;
@@ -244,15 +274,23 @@ export async function collect(db, { fetcher = fetch, onNew = () => {} } = {}) {
       if (!notes?.length) break;
 
       const done = [];
+      const unread = [];
       let saveFailed = false;
       for (const n of notes) {
         const note = await openIncomingNote(box, n.sealed);
+        if (!note || typeof note !== 'object') { unread.push(n); continue; }
         try {
           if (keepIncomingNote(db, box.box, n.id, note)) total++;
           done.push(n.id);
         } catch {
           saveFailed = true;
         }
+      }
+      try {
+        if (noteUnread(db, box.box, unread)) total++;
+        done.push(...unread.map((n) => n.id));
+      } catch {
+        saveFailed = true;
       }
       if (done.length) await call(fetcher, { action: 'done', box: box.box, pull: box.pull, ids: done });
       if (saveFailed) throw fail(500, 'This computer couldn’t save some items. They’re still waiting in the drop box. Try checking again.');

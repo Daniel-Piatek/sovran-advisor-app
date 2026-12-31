@@ -305,11 +305,12 @@ test('the hand undo stops on a mismatch and its SQLite copy includes the WAL', (
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(path.join(dir, 'data/backups'), { recursive: true });
   const live = new DatabaseSync(path.join(dir, 'data/app.db'));
-  t.after(() => live.close());
-  live.exec('PRAGMA journal_mode=WAL; CREATE TABLE notes(id); INSERT INTO notes VALUES(42)');
-  execFileSync(process.execPath, ['-e', code], { cwd: dir });
-  const saved = new DatabaseSync(path.join(dir, 'data/backups/before-undo.db'), { readOnly: true });
-  assert.equal(saved.prepare('SELECT id FROM notes').get().id, 42);
-  saved.close();
-  assert.throws(() => execFileSync(process.execPath, ['-e', code], { cwd: dir, stdio: 'pipe' }));
+  try { // closed here, before the folder is removed: Windows cannot remove a database that is still open
+    live.exec('PRAGMA journal_mode=WAL; CREATE TABLE notes(id); INSERT INTO notes VALUES(42)');
+    execFileSync(process.execPath, ['-e', code], { cwd: dir });
+    const saved = new DatabaseSync(path.join(dir, 'data/backups/before-undo.db'), { readOnly: true });
+    assert.equal(saved.prepare('SELECT id FROM notes').get().id, 42);
+    saved.close();
+    assert.throws(() => execFileSync(process.execPath, ['-e', code], { cwd: dir, stdio: 'pipe' }));
+  } finally { live.close(); }
 });

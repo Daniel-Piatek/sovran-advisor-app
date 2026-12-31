@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { openDatabase } from '../../db.js';
 import { seal, unseal, randomB64, readLinkPart } from '../../phone/seal.js';
 import { setProvider } from '../../ai.js';
-import { linkPhone, unlinkPhone, collect, phoneDropState, DROP_URL, PAGE_URL } from '../../phone-drop.js';
+import { linkPhone, unlinkPhone, collect, phoneDropState, unreadLine, DROP_URL, PAGE_URL } from '../../phone-drop.js';
 import { waitingCaptures } from '../../captures.js';
 import { entriesOfDay, generalJournal, localDay } from '../../entries.js';
 import { SCHEMA_VERSION } from '../../db.js';
@@ -49,18 +49,36 @@ test('the phone link carries box, drop token and key after "#", and the cloud ge
   db.close();
 });
 
-test('what the phone leaves comes into the Inbox and is deleted from the box; a foreign note is dropped', async (t) => {
+test('what the phone leaves comes into the Inbox and is deleted from the box; one that cannot be opened is dropped, and the Inbox says so once', async (t) => {
   const db = openDatabase(temp(t));
   const box = fakeBox();
   const link = readLinkPart((await linkPhone(db, { fetcher: box.fetcher })).link.split('#')[1]);
   await box.phoneDrops(link, { body: 'Ask Sam about the venue', world: 'inner' });
   await box.phoneDrops(link, { body: 'From Ana: call back', world: 'outer' });
   await box.phoneDrops({ ...link, key: randomB64(32) }, { body: 'not ours', world: 'inner' });
-  assert.equal(await collect(db, { fetcher: box.fetcher }), 2);
-  assert.deepEqual(waitingCaptures(db).map((c) => [c.world, c.body]).sort(), [['inner', 'Ask Sam about the venue'], ['outer', 'From Ana: call back']]);
+  assert.equal(await collect(db, { fetcher: box.fetcher }), 3);
+  const damaged = (c) => c.body.includes('arrived damaged');
+  const said = waitingCaptures(db).filter(damaged);
+  assert.equal(said.length, 1);
+  assert.match(said[0].body, /^Something you sent to Sovran Central from your phone/);
+  assert.match(said[0].body, /please do it again\./);
+  assert.match(said[0].body, /nothing you need to change/);
+  assert.ok(!said[0].body.includes('not ours'));
+  assert.deepEqual(waitingCaptures(db).filter((c) => !damaged(c)).map((c) => [c.world, c.body]).sort(), [['inner', 'Ask Sam about the venue'], ['outer', 'From Ana: call back']]);
   assert.equal(box.boxes.get(link.box).notes.length, 0);
   assert.equal(phoneDropState(db).collected, 2);
+  // The drop box hands the same item over again (its "done" was lost on the way): no second line.
+  box.boxes.get(link.box).notes.push({ id: 3, sealed: 'AAAA' });
+  assert.equal(await collect(db, { fetcher: box.fetcher }), 0);
+  assert.equal(waitingCaptures(db).filter(damaged).length, 1);
+  assert.equal(box.boxes.get(link.box).notes.length, 0);
   db.close();
+});
+
+test('the line for what could not be opened: one thing or several, with the time when the drop box gave one', () => {
+  assert.match(unreadLine(['2026-12-31T05:12:00Z']), /^Something you sent to Sovran Central from your phone \(on \d+ Dec, \d\d:\d\d\) arrived damaged\. Sovran Central couldn’t read it, so it isn’t in your Inbox or your Journal\./);
+  assert.match(unreadLine(['2026-12-31T05:12:00Z', '2026-12-28T05:12:00Z', null]), /^3 things you sent to Sovran Central from your phone \(the first on 28 Dec, \d\d:\d\d\) arrived damaged\. Sovran Central couldn’t read them, so they aren’t/);
+  assert.match(unreadLine([undefined]), /^Something you sent to Sovran Central from your phone arrived damaged\./);
 });
 
 for (const [kind, table] of [['thought', 'captures'], ['journal', 'journal_entries']]) {
