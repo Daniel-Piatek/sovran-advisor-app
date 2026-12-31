@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS group_feed.posts (
   CHECK (deleted_at IS NOT NULL OR length(btrim(body)) > 0 OR cardinality(pictures) > 0)
 );
 CREATE INDEX IF NOT EXISTS posts_group_tab ON group_feed.posts (group_code, tab, id DESC);
+-- What is new since a moment (group-alerts.sql) is found by date, not by reading every post (the 300-student test, 2026-12-31).
+CREATE INDEX IF NOT EXISTS posts_created ON group_feed.posts (created_at);
 
 CREATE TABLE IF NOT EXISTS group_feed.comments (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -87,6 +89,10 @@ CREATE TABLE IF NOT EXISTS group_feed.comments (
 -- Replies (2026-11-22, the owner's wish): a reply tucked under the comment it answers. Added to a live table here.
 ALTER TABLE group_feed.comments ADD COLUMN IF NOT EXISTS reply_to bigint REFERENCES group_feed.comments (id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS comments_post ON group_feed.comments (post_id, id);
+-- The alert check and the comments-a-day limit look by date and by writer: without these they read every comment ever
+-- written, which gets slow as the history grows (the 300-student test, 2026-12-31).
+CREATE INDEX IF NOT EXISTS comments_created ON group_feed.comments (created_at);
+CREATE INDEX IF NOT EXISTS comments_student_created ON group_feed.comments (student_id, created_at);
 
 CREATE TABLE IF NOT EXISTS group_feed.likes (
   post_id    bigint NOT NULL REFERENCES group_feed.posts (id) ON DELETE CASCADE,

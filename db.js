@@ -4,7 +4,7 @@
 // newest version, keeping every row.
 
 import fs from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { syncAllLinks } from './links.js';
 import { syncAllTasks } from './tasks.js';
 import path from 'node:path';
@@ -15,8 +15,9 @@ const schema = fs.readFileSync(fileURLToPath(new URL('./schema.sql', import.meta
 
 export const SCHEMA_VERSION = 89;
 
-// Each step moves the database from version N-1 to N.
-const steps = {
+// Each step moves the database from version N-1 to N. From 90 on, the publisher adds each new fingerprint to db-steps.json.
+// Give every step a distinct description INSIDE its braces, even when schema.sql does all the work.
+export const steps = {
   // 1: the first notes table called the origin column "source", and had no search.
   1(db) {
     const columns = db.prepare("SELECT name FROM pragma_table_info('notes')").all().map((c) => c.name);
@@ -468,6 +469,37 @@ const steps = {
   },
 };
 
+// Through 89 only the number was kept. Record later steps in the same transaction as user_version.
+// A new database starts with the whole schema, so it gets the same identities as an upgraded one.
+export const FIRST_RECORDED_STEP = 90;
+export function stepFingerprint(method) {
+  return createHash('sha256').update(method.toString().replace(/\s+/g, ' ')).digest('hex');
+}
+
+function recordSteps(db, version) {
+  for (let n = Math.max(version + 1, FIRST_RECORDED_STEP); n <= SCHEMA_VERSION; n++) {
+    if (!steps[n]) continue; // a gap in a custom copy stays unverified
+    const now = new Date().toISOString();
+    db.prepare('INSERT INTO settings (id, created_at, updated_at, key, value) VALUES (?, ?, ?, ?, ?) ON CONFLICT(key) DO NOTHING')
+      .run(randomUUID(), now, now, 'db.step.' + n, JSON.stringify(stepFingerprint(steps[n])));
+  }
+}
+
+// Only a number used by both sides can clash. Earlier shipped versions still count.
+export function unverifiedStep(db, published) {
+  const version = db.prepare('PRAGMA user_version').get().user_version;
+  if (version < FIRST_RECORDED_STEP) return null;
+  const saved = db.prepare('SELECT value FROM settings WHERE key = ? AND deleted_at IS NULL');
+  // Integer keys come in ascending order, even when a student chose a much higher number.
+  for (const [key, hashes] of Object.entries(published)) {
+    const n = Number(key);
+    if (!Number.isInteger(n) || n < FIRST_RECORDED_STEP || n > version) continue;
+    const row = saved.get('db.step.' + n);
+    if (!row || !hashes.some((hash) => JSON.stringify(hash) === row.value)) return n;
+  }
+  return null;
+}
+
 // board_items as schema.sql has it now, every row kept. No table points at it.
 function remakeBoardItems(db) {
   const table = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'board_items'").get();
@@ -575,8 +607,8 @@ export function prepareDatabase(db, { file } = {}) {
   const version = db.prepare('PRAGMA user_version').get().user_version;
   const hasTables = db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table'").get().n > 0;
 
-  if (version < SCHEMA_VERSION && hasTables) {
-    if (file) {
+  if (version < SCHEMA_VERSION) {
+    if (hasTables && file) {
       const prefix = file + '.before-v' + SCHEMA_VERSION;
       // A retry or an undo can leave a copy from this very step. Keep it.
       const base = path.basename(prefix);
@@ -592,15 +624,16 @@ export function prepareDatabase(db, { file } = {}) {
     }
     // Step 68 makes life_items again, which other tables point at: foreign keys are off for the move and checked before it commits
     // (a reference that was already broken before is not blamed on the move).
-    const keysOff = version < 68;
+    const keysOff = hasTables && version < 68;
     const broken = () => db.prepare('PRAGMA foreign_key_check').all().length;
     if (keysOff) db.exec('PRAGMA foreign_keys = OFF');
     const brokenBefore = keysOff ? broken() : 0;
     db.exec('BEGIN');
     try {
-      for (let v = version + 1; v <= SCHEMA_VERSION; v++) steps[v](db);
+      if (hasTables) for (let v = version + 1; v <= SCHEMA_VERSION; v++) steps[v](db);
       db.exec(schema);
       if (keysOff && broken() > brokenBefore) throw new Error('The move broke a reference between tables: nothing was changed.');
+      recordSteps(db, version);
       db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
       db.exec('COMMIT');
     } catch (err) {
@@ -609,10 +642,9 @@ export function prepareDatabase(db, { file } = {}) {
     } finally {
       db.exec('PRAGMA foreign_keys = ON');
     }
-    if (file) pruneUpgradeCopies(path.dirname(file), path.basename(file));
+    if (hasTables && file) pruneUpgradeCopies(path.dirname(file), path.basename(file));
   } else {
     db.exec(schema);
-    if (version < SCHEMA_VERSION) db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   }
   ensureSourceIndexes(db);
   ensureGeneralJournal(db);

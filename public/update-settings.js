@@ -132,6 +132,10 @@ export function updatesSection() {
         if (r.kind === 'clash') {
           box.append(el('p', {}, `Where: ${r.files.join(', ')}. Nothing is lost. Claude Code or Codex can combine your change with the new version, asking you first. ${OPEN_AI}`),
             pasteLine(s.update_line));
+        } else if (r.kind === 'database_step') {
+          // A step of the person's own and a new one under the same number (db.js, unverifiedStep): their AI gets the number.
+          box.append(el('p', {}, `A change you made to the app yourself and the new version both change how your notes are stored, and the app can’t put the two together by itself. Claude Code or Codex can, and shows you both before it changes anything. ${OPEN_AI}`),
+            pasteLine(`Sovran Central stopped its update at database step ${r.step}. Follow “If an update stops at a database step” in docs/agents/database.md. Show me both changes before you change anything.`));
         } else if (r.kind === 'offline') {
           box.append(el('p', {}, 'Check the internet connection, then try again.'));
         } else if (r.kind === 'stuck') {

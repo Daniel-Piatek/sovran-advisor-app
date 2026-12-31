@@ -21,6 +21,8 @@ If your computer switches off in the middle of an update, or while going back, t
 
 **Installed from a zip?** The button works for you too: the first time it looks, it makes your copy able to update itself, without changing any of your files.
 
+**If it says it stopped at a database step.** This only happens when you, or your AI, changed how the app stores your notes, and the new version changes that too. The app can't put those two together by itself, so it stops before it changes anything, and you can keep using your app as it is. Press **Copy** beside the line it shows and paste it into Claude Code, or into Codex on your own computer. It shows you both changes and asks you before it does anything.
+
 **If the button can't do it** (for example the update clashes with a change you made to the app yourself, or git is not on your computer), it puts everything back as it was and shows this one line. Open **Claude Code**, start a new chat, paste it and press Enter. With ChatGPT, Codex must run on your own computer, not in the cloud (in the cloud it cannot find the app): open **Terminal**, type `cd ~/"Sovran Advisor"; codex`, press Enter, then paste the line:
 
 > Update Sovran Central by following https://github.com/Daniel-Piatek/sovran-advisor-app/blob/main/INSTALL.md
@@ -30,5 +32,7 @@ Claude Code (or Codex) then does the update with you and asks before combining y
 **Mac and Windows.** The button is made for both. It has not been tried on Windows yet, so if anything looks wrong there, use the Claude Code line above.
 
 ## How it works
+
+From step 90 on, `db.js` saves a fingerprint of each database step it runs (in `settings`, as `db.step.N`). Before the new version comes in, the app looks at the numbers your database and the new version have both used, and stops if your database ran a different step under one of them. The new version's own steps are listed in `db-steps.json`.
 
 Settings › Updates is `public/update-settings.js`; the steps are `app-update.js`, the same as the section "For Claude or Codex: updating it" in `INSTALL.md`. The copy of your notes is `data/backups/before-update-<time>.db` (the newest three are kept), your own changes are saved as their own git step, the mark is a tag `before-update-<day>`, and the new version comes in with `git merge` (a clash is undone with `git merge --abort`). `npm install` runs only when what the app needs changed. The daily look (`git fetch`) is listed under Settings › Background jobs. What it knows is kept in a small file, update.json, in the data folder. Your data lives in the `data/` folder, which an update never touches.

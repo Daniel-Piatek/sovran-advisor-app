@@ -16,6 +16,7 @@
     "seed": "node scripts/seed.js",
     "demo": "node scripts/demo.js",
     "demo:start": "PORT=3310 DATA_DIR=demo-data READ_CALENDARS=off node server.js",
+    "db-steps": "node scripts/db-steps.js",
     "help-check": "node scripts/help-check.js",
     "vendor": "node scripts/vendor.js",
     "postinstall": "node scripts/vendor.js",
