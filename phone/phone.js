@@ -17,7 +17,6 @@ import { cloudSource, checkOpen } from './read-source.js';
 
 export const DROP_URL = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/phone-drop';
 const LINK = 'sovran.phone.link';
-const REFUSED = 'sovran.phone.refused';
 const WAITING = 'sovran.phone.waiting';
 const SEEN_SETUP = 'sovran.phone.setup-seen';
 const AI = 'sovran.phone.ai';
@@ -71,11 +70,7 @@ if (!ios) {
 }
 
 const waiting = () => { try { return JSON.parse(store.get(WAITING) ?? '[]'); } catch { return []; } };
-function keepWaiting(list, key = WAITING) {
-  const words = JSON.stringify(list);
-  store.set(key, words);
-  return store.get(key) === words;
-}
+const keepWaiting = (list) => store.set(WAITING, JSON.stringify(list));
 const say = (words) => { $('status').textContent = words; };
 const waits = (n) => `${n} ${n === 1 ? 'waits' : 'wait'} on this phone for signal.`;
 
@@ -97,44 +92,18 @@ async function call(body, wait = 10000) {
   } catch { throw new Error('No connection.'); }
   if (res.ok) return res.json().catch(() => ({}));
   const error = (await res.json().catch(() => ({}))).error ?? 'Not kept.';
-  throw Object.assign(new Error(error), { status: res.status, refused: res.status === 404 || res.status === 400, full: res.status === 429 });
+  throw Object.assign(new Error(error), { refused: res.status === 404 || res.status === 400, full: res.status === 429 });
 }
 const send = async (item) => { await call({ action: 'drop', box: link.box, drop: link.drop, sealed: await seal(link.key, item) }); };
 
-let sending = null;
-let notice = '';
-function flush() {
-  // Coming online and returning to the page can happen together.
-  if (!sending) sending = sendWaiting().finally(() => { sending = null; });
-  return sending;
-}
-
-async function sendWaiting() {
-  let sent = 0;
-  let setAside = false;
-  notice = '';
-  for (;;) {
-    const item = waiting()[0];
-    if (!item) break;
-    try {
-      await send(item);
-      sent++;
-    } catch (err) {
-      if (err.status === 404) notice = 'Link this phone again from your computer. Your words are waiting here.';
-      if (err.status !== 400) break;
-      // Only remove it from the queue once the phone has kept it separately.
-      try {
-        const refused = JSON.parse(store.get(REFUSED) ?? '[]');
-        if (!keepWaiting([...refused, item], REFUSED)) break;
-      } catch { break; }
-      setAside = true;
-    }
-    // A save made while we waited belongs to the new list.
-    const list = waiting();
-    if (JSON.stringify(list[0]) !== JSON.stringify(item) || !keepWaiting(list.slice(1))) break;
+async function flush() {
+  let list = waiting();
+  while (list.length) {
+    try { await send(list[0]); } catch (err) { if (!err.refused) break; }
+    list = list.slice(1);
+    keepWaiting(list);
   }
-  if (setAside) notice += (notice ? ' ' : '') + 'A note wasn’t accepted. It’s kept on this phone.';
-  return { left: waiting().length, sent };
+  return list.length;
 }
 
 function start() {
@@ -165,7 +134,7 @@ function start() {
   };
   const choose = () => {
     const left = waiting().length;
-    $('waiting-line').textContent = notice || (left ? waits(left) : '');
+    $('waiting-line').textContent = left ? waits(left) : '';
     show('choose');
     fit();
   };
@@ -252,12 +221,12 @@ function start() {
     say('');
     try {
       await send(item);
-      const { left } = await flush();
-      done(k.done, notice || `It will be in your ${k.place} when your computer is on.${left ? ` ${left} more ${left === 1 ? 'waits' : 'wait'} on this phone.` : ''}`);
+      const left = await flush();
+      done(k.done, `It will be in your ${k.place} when your computer is on.${left ? ` ${left} more ${left === 1 ? 'waits' : 'wait'} on this phone.` : ''}`);
     } catch (err) {
       if (err.refused) say(err.message); // the words stay in the box
-      else if (!keepWaiting([...waiting(), item])) say('This phone couldn’t save your words. Copy them before you leave.');
       else {
+        keepWaiting([...waiting(), item]);
         done('Saved', err.full ? err.message : 'No connection. Saved on this phone; it goes as soon as there is signal.');
       }
     }
@@ -266,11 +235,12 @@ function start() {
   });
 
   const retry = async () => {
-    if (!waiting().length) return;
-    const { left, sent } = await flush();
-    const line = notice || (sent
-      ? (left ? `${sent} sent; ${left} still ${left === 1 ? 'waits' : 'wait'} on this phone.` : `${sent} saved earlier ${sent === 1 ? 'is' : 'are'} sent.`)
-      : waits(left));
+    const before = waiting().length;
+    if (!before) return;
+    const left = await flush();
+    const line = left < before
+      ? (left ? `${before - left} sent; ${left} still ${left === 1 ? 'waits' : 'wait'} on this phone.` : `${before} saved earlier ${before === 1 ? 'is' : 'are'} sent.`)
+      : waits(left);
     $('waiting-line').textContent = line;
   };
   addEventListener('online', retry);
