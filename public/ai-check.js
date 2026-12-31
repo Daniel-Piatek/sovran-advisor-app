@@ -131,7 +131,8 @@ function codexWindowsSteps(state, k) {
 // shows, and when the sign-in has worked, presses Check again by itself. The Terminal steps stay, folded, for when the
 // button can’t help.
 const SIGN_IN_POLL_MS = 2000;
-export function signInPart(state, { recheck = () => {} } = {}) {
+// `done` says what follows a sign-in that worked: by default, Check again (Settings); the chat offers to ask again.
+export function signInPart(state, { recheck = () => {}, done = null } = {}) {
   const claude = state.provider === 'claude';
   const name = claude ? 'Claude' : 'ChatGPT';
   const label = claude ? 'Sign in to Claude' : 'Sign in to ChatGPT'; // whole words, so the help check finds them
@@ -171,6 +172,7 @@ export function signInPart(state, { recheck = () => {} } = {}) {
     button.disabled = false;
     if (now.state === 'done') {
       button.hidden = true;
+      if (done) { live.replaceChildren(...done(name)); return; }
       live.replaceChildren(el('p', { class: 'ai-check-title' }, `✓ You’re signed in to ${name}. Checking that Sovran Advisor answers…`));
       recheck();
       return;
@@ -181,7 +183,7 @@ export function signInPart(state, { recheck = () => {} } = {}) {
         : now.detail === 'stopped' ? 'It was stopped.'
         : now.detail === 'missing' ? `${state.program} couldn’t be started.`
         : now.detail ? `It said: “${now.detail}”` : '';
-      live.replaceChildren(el('p', {}, `The sign-in didn’t finish. ${why} Press the button to try once more, or use the other way below.`));
+      live.replaceChildren(el('p', {}, `The sign-in didn’t finish. ${why} Press the button to try once more, or use the other ways in Settings › Sovran Advisor’s AI.`));
     }
   };
 

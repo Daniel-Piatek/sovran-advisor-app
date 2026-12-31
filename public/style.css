@@ -5755,3 +5755,6 @@ mark.qd-hl.qd-hl-note::after { content: "✎"; font-size: var(--text-xs); margin
 .ai-signin-code { flex: 1 1 16rem; min-width: 0; padding: var(--space-1) var(--space-2); border: var(--line); border-radius: var(--radius-sm); background: var(--color-bg); font-family: var(--font-mono); font-size: var(--text-sm); }
 .ai-check-byhand { margin: 0 0 var(--space-3); padding-top: var(--space-3); border-top: var(--line); }
 .ai-check-byhand > summary { cursor: pointer; font-weight: var(--weight-bold); margin: 0 0 var(--space-2); }
+/* The Sign in button under an answer that couldn't come because the sign-in ran out (assistant.js signInHere). */
+.chat-signin { margin-top: var(--space-3); padding-top: var(--space-3); border-top: var(--line); }
+.chat-signin .ai-signin { margin: 0; }
