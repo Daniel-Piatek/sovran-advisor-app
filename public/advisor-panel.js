@@ -22,6 +22,8 @@ function makePanel() {
   const root = document.documentElement;
   const page = document.getElementById('app');
   const thread = el('div', { class: 'ask-panel-thread', role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversation' });
+  // Ask again, after signing in under an answer that couldn't come (assistant.js signInHere).
+  thread.addEventListener('sovran-ask-again', (e) => { ask(e.detail.text, { path: location.pathname, title: document.title }); });
   const problem = el('p', { class: 'ask-panel-problem', role: 'alert' });
   const input = el('textarea', { rows: 1, 'aria-label': 'Write to your Advisor', placeholder: 'Write to your Advisor', maxlength: 20000,
     onkeydown: (event) => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); write(); } } });

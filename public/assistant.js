@@ -11,6 +11,7 @@
 // not ask for in so many words waits for Apply or Dismiss (then Undo). The Ask your
 // Advisor box at the top of every page (public/shell.js) asks from that page, and its answer opens beside it (advisor-panel.js).
 
+import { signInPart } from './ai-check.js';
 import markdownit from '/vendor/markdown-it/index.mjs';
 import { el, icon, request, undoBar, clockTime, showPicked } from './ui.js';
 import { AI_NAMES, aiLabel } from './ai-names.js';
@@ -215,14 +216,38 @@ function callMarkNodes(mark) {
 }
 
 // A bubble: yours on the right, the assistant's on the left with its label.
+// A sign-in that ran out (2026-12-31, the owner: "Sovran Central should lead, do as much of the work as possible for
+// the student, and then tell them exactly what they need to do"): the answer that says so carries the Sign in button
+// itself (ai-check.js), so no one goes looking in Settings; once signed in, Ask again sends the same question. Only
+// under the newest answer of a chat (drawThread takes it off older ones).
+const SIGNED_OUT = /^Sovran Advisor couldn['’]t answer: (Claude|ChatGPT) needs you to sign in again\./;
+const SETTINGS_WAY = / Open Settings › Sovran Advisor’s AI, press Check, then press Sign in to (Claude|ChatGPT)\./;
+function signInHere(message, question) {
+  const said = message.state === 'failed' && String(message.text ?? '').match(SIGNED_OUT);
+  if (!said) return [];
+  const provider = said[1] === 'ChatGPT' ? 'codex' : 'claude';
+  const part = signInPart({ provider, program: provider === 'codex' ? 'Codex' : 'Claude Code' }, {
+    done: (name) => [
+      el('p', { class: 'ai-check-title' }, `✓ You’re signed in to ${name}.`),
+      ...(question ? [el('button', { type: 'button', class: 'button', onclick: (e) => {
+        e.currentTarget.disabled = true;
+        e.currentTarget.dispatchEvent(new CustomEvent('sovran-ask-again', { bubbles: true, detail: { text: question } }));
+      } }, 'Ask again')] : [el('p', {}, 'Ask your question again.')]),
+    ],
+  });
+  return [el('div', { class: 'chat-signin' }, part)];
+}
+
 export function bubble(message, changed = () => {}, mark = null, question = '') {
   if (message.role === 'user') {
     return el('div', { class: 'chat-bubble is-user', 'data-role': 'user' }, el('p', { class: 'chat-text' }, message.text),
       ...(message.context ? [el('a', { class: 'chat-context', href: message.context.path }, 'Asked on: ', message.context.title || message.context.path)] : []),
       ...callMarkNodes(mark));
   }
+  const signIn = signInHere(message, question);
   const body = el('div', { class: 'chat-text' });
-  body.innerHTML = markdown.render(message.text);
+  // With the button right here, the way through Settings needn't be read.
+  body.innerHTML = markdown.render(signIn.length ? message.text.replace(SETTINGS_WAY, '') : message.text);
   // Short table cells keep their words on one line ("4. Reconnect", 2026-11-11, the owner's wish).
   for (const cell of body.querySelectorAll('td')) if (cell.textContent.trim().length <= 24) cell.classList.add('is-short');
   const node = el('div', { class: 'chat-bubble is-assistant', 'data-role': 'assistant', 'data-state': message.state },
@@ -232,6 +257,7 @@ export function bubble(message, changed = () => {}, mark = null, question = '') 
     body,
     ...(message.state === 'answering' ? [el('span', { class: 'chat-working', 'aria-label': 'Answering' }, '…')] : []),
     ...(message.state === 'stopped' ? [el('p', { class: 'chat-note' }, 'Stopped.')] : []),
+    ...signIn,
     ...(message.state === 'answering' || !message.text?.trim() ? [] : [keepButtons(message, body, question)]),
     ...callMarkNodes(mark),
     citations(message.sources),
@@ -287,6 +313,8 @@ export async function showAssistant(id) {
   // unless you have scrolled up to read.
   let atEnd = true;
   thread.addEventListener('scroll', () => { atEnd = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 40; });
+  // Ask again, after signing in under an answer that couldn't come (signInHere): the same question, sent for them.
+  thread.addEventListener('sovran-ask-again', (e) => { send(e.detail.text); });
   const roomChanged = new ResizeObserver(() => { if (atEnd) thread.scrollTop = thread.scrollHeight; });
   roomChanged.observe(thread);
   onLeave(() => roomChanged.disconnect());
@@ -485,6 +513,9 @@ export async function showAssistant(id) {
         nodes.push(writtenLine(w));
       }
     }
+    // The Sign in button stands only under the newest answer: an older one's moment has passed.
+    const bubbles = nodes.filter((n) => n.dataset?.role === 'assistant');
+    for (const b of bubbles.slice(0, -1)) b.querySelector('.chat-signin')?.remove();
     thread.replaceChildren(...nodes);
     thread.hidden = !nodes.length;
     thread.scrollTop = thread.scrollHeight;

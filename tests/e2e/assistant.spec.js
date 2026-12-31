@@ -137,3 +137,30 @@ test('wide view: the conversation opens in a large window over the page; Esc and
   await page.getByRole('button', { name: 'Close wide view' }).click();
   await expect(page.getByRole('region', { name: 'Chat' })).not.toHaveClass(/is-wide/);
 });
+
+// A sign-in that ran out (2026-12-31): the answer says so and carries the Sign in button; after Authorize in the
+// browser, Ask again sends the same question, which now gets its answer.
+test('sign-in ran out: Sign in to Claude under the answer, then Ask again answers', async ({ page, app }, info) => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  fs.writeFileSync(path.join(app.dataDir, 'fake-claude-auth.json'), JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'pro',
+    fails: 'Failed to authenticate: this login reached its time limit and cannot be renewed. Run claude auth login to sign in again' }));
+  await openAssistant(page, app, info);
+  await page.getByRole('textbox', { name: 'Message' }).fill('hello there');
+  await page.getByRole('textbox', { name: 'Message' }).press('Enter');
+  const answer = bubbles(page, 'assistant').last();
+  await expect(answer).toHaveAttribute('data-state', 'failed');
+  await expect(answer).toContainText('Claude needs you to sign in again');
+  await answer.getByRole('button', { name: 'Sign in to Claude' }).click();
+  await expect(answer).toContainText('Waiting for you in your web browser');
+  await page.screenshot({ path: info.outputPath('chat-signin-waiting.png') });
+  fs.writeFileSync(path.join(app.dataDir, 'fake-claude-authorize'), '');
+  await expect(answer).toContainText('You’re signed in to Claude', { timeout: 15_000 });
+  await answer.getByRole('button', { name: 'Ask again' }).click();
+  await expect(bubbles(page, 'user')).toHaveText(['hello there', 'hello there']);
+  await expect(bubbles(page, 'assistant').last()).toHaveAttribute('data-state', 'done');
+  await expect(bubbles(page, 'assistant').last()).toContainText('You said:');
+  // The older answer no longer offers to sign in.
+  await expect(page.locator('.chat-signin')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('chat-signin-done.png') });
+});
