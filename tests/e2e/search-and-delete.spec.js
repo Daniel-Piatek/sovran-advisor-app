@@ -76,6 +76,7 @@ test('a deleted note is not found by search', async ({ page, app }) => {
   const note = await app.createNote({ title: 'Harbour walk' });
   await page.goto(`${app.url}/notes/${note.id}`);
   await deleteOpen(page);
+  await expect(page).toHaveURL(`${app.url}/?list=all`); // the list has to be back first: typed sooner, the word is lost when the page changes
   await page.getByLabel('Search notes').fill('harbour');
   await expect(page.getByText('No notes with “harbour”')).toBeVisible();
 });
