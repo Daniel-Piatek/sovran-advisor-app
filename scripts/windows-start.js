@@ -24,7 +24,8 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export async function health(address, { fetcher = fetch } = {}) {
   try {
     const res = await fetcher(`${address}/api/health`, { signal: AbortSignal.timeout(1000) });
-    return res.ok ? await res.json() : { ok: false };
+    if (!res.ok) return { ok: false };
+    try { return (await res.json()) ?? { ok: false }; } catch { return { ok: false }; }
   } catch { return null; }
 }
 
@@ -39,6 +40,7 @@ export async function waitUntilUp(address, { tries = 240, every = 250, fetcher =
 
 // Ask a copy running without a window to stop, and wait until its address is free.
 export async function stopOther(address, { fetcher = fetch, tries = 80, every = 250 } = {}) {
+  if ((await health(address, { fetcher }))?.ok !== true) return false;
   try { await fetcher(`${address}/api/quit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000) }); } catch { /* it may be on its way out */ }
   for (let i = 0; i < tries; i++) {
     if (!(await health(address, { fetcher }))) return true;
@@ -50,7 +52,8 @@ export async function stopOther(address, { fetcher = fetch, tries = 80, every = 
 // What to do when the shortcut is opened: 'open' (it already runs in its window), 'replace' (a copy without a
 // window runs: stop it, then start), or 'start'.
 export function firstStep(state) {
-  if (!state) return 'start';
+  if (state === null) return 'start';
+  if (state?.ok !== true) return 'taken';
   return state.launcher === LAUNCHER ? 'open' : 'replace';
 }
 
@@ -105,6 +108,10 @@ async function main() {
   const quiet = process.env.SOVRAN_NO_BROWSER === '1'; // started again after an update: the page is already open
   const state = await health(address);
   const step = firstStep(state);
+  if (step === 'taken') {
+    console.log('Sovran Central could not start. Its address is already in use.');
+    return 1;
+  }
   if (step === 'open') {
     console.log('Sovran Central is already running in its other black window. Opening it in your browser.');
     openBrowser(address);

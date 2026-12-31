@@ -108,12 +108,19 @@ export function backUp(db, dataDir, { day = localDay(), keep = KEEP } = {}) {
   const dir = backupsDir(dataDir);
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `app-${day}.db`);
-  if (!fs.existsSync(file)) {
-    db.exec(`VACUUM INTO '${file.replaceAll("'", "''")}'`);
-    // Counted in the same step as the copy (nothing else runs in between), then the copy is checked against it.
-    checkBackup(file, rowCounts(db));
+  if (!fs.existsSync(file) || !readCheck(file)?.ok || !checkBackup(file).ok) {
+    const passing = file + '.part.db';
+    fs.rmSync(passing, { force: true });
+    db.exec(`VACUUM INTO '${passing.replaceAll("'", "''")}'`);
+    const check = checkBackup(passing, rowCounts(db));
+    if (!check.ok) throw new Error(check.problem);
+    fs.renameSync(passing, file);
+    fs.renameSync(checkFileOf(passing), checkFileOf(file));
   }
-  for (const old of listBackups(dataDir).slice(keep)) { fs.rmSync(old.file, { force: true }); fs.rmSync(checkFileOf(old.file), { force: true }); }
+  for (const old of listBackups(dataDir).filter((b) => b.check?.ok).slice(keep)) {
+    fs.rmSync(old.file, { force: true });
+    fs.rmSync(checkFileOf(old.file), { force: true });
+  }
   return file;
 }
 

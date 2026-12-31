@@ -177,3 +177,19 @@ test('in Daniel’s app: a new report, a flag and a comment on his post', async 
     ]);
   } finally { useGroup({ keyOf: libraryKey, guideApp: false }); }
 });
+
+test('two checks at once share the answer and leave one Inbox line', async () => {
+  const { db, cloud } = setup();
+  const lines = [];
+  const check = () => takeAlerts(db, { addToInbox: (line) => lines.push(line) });
+  await check();
+  await tick();
+  cloud.state.tells.push({ id: 9, student_id: ME, kind: 'question', status: 'digging', created_at: at(-60),
+    messages: [{ id: 1, from_daniel: true, body: 'Here it is.', created_at: justNow() }] });
+  await tick();
+  const [first, second] = await Promise.all([check(), check()]);
+  assert.equal(lines.length, 1);
+  assert.equal(first, second);
+  assert.deepEqual((await check()).items, []);
+  db.close();
+});

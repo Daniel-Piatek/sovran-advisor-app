@@ -57,17 +57,16 @@ export async function libraryGuide({ key, dataDir, fetchGuide = fetch, url = pro
     const kept = readBackup(dataDir);
     return kept ? { kind: 'backup', changed: kept.changed, guide: kept.guide } : builtIn;
   };
-  let res;
+  let body;
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), waitMs);
   try {
-    res = await fetchGuide(`${url}/guide`, { headers: { Authorization: `Bearer ${key}` }, signal: stop.signal });
-  } catch { return backup(); } finally { clearTimeout(timer); } // not reached: no network, too slow
-  if (res.status === 401) return builtIn; // the key is wrong or switched off: no readings either
-  if (res.status === 404) return readBackup(dataDir) ? backup() : { kind: 'none', changed: '', guide: '' }; // a Library with no guide yet
-  if (!res.ok) return backup();
-  let body;
-  try { body = await res.json(); } catch { return backup(); }
+    const res = await fetchGuide(`${url}/guide`, { headers: { Authorization: `Bearer ${key}` }, signal: stop.signal });
+    if (res.status === 401) return builtIn; // the key is wrong or switched off: no readings either
+    if (res.status === 404) return readBackup(dataDir) ? backup() : { kind: 'none', changed: '', guide: '' }; // a Library with no guide yet
+    if (!res.ok) return backup();
+    body = await res.json();
+  } catch { return backup(); } finally { clearTimeout(timer); }
   if (typeof body?.guide !== 'string' || !body.guide.trim() || body.guide.length > MAX_GUIDE || !DAY.test(body?.changed)) return backup();
   const copy = { kind: 'fresh', changed: body.changed, guide: body.guide.trim() };
   try { keepBackup(dataDir, copy); } catch { /* the answer still gets it */ }

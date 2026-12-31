@@ -72,6 +72,22 @@ function takeLock(dataDir) {
   return () => fs.rmSync(file, { force: true });
 }
 
+// The server has closed SQLite. Replace the early snapshot with the last saved work.
+// If interrupted, the ready file remains until all three names have moved.
+export function finishUndo(dataDir, kept) {
+  const ready = path.join(dataDir, 'app.db.undo-ready');
+  if (!fs.existsSync(ready)) return;
+  const file = path.join(dataDir, 'app.db');
+  const dir = path.join(dataDir, 'backups');
+  fs.mkdirSync(dir, { recursive: true });
+  const target = path.join(dir, path.basename(kept));
+  fs.rmSync(target.replace(/\.db$/, '.check.json'), { force: true });
+  for (const suffix of ['', '-wal', '-shm']) {
+    if (fs.existsSync(file + suffix)) fs.renameSync(file + suffix, target + suffix);
+  }
+  fs.renameSync(ready, file);
+}
+
 // → null when nothing was cut off (or another start is already putting it back); else { ok, kind, message }.
 export function recoverUpdate({ appDir, dataDir, gitPath, npm } = {}) {
   const busy = readBusy(dataDir);
@@ -88,12 +104,10 @@ export function recoverUpdate({ appDir, dataDir, gitPath, npm } = {}) {
 
     // Going back had finished; only the notes from before the update were still to be put in place.
     if (busy.kind === 'undo' && busy.stage === 'swap') {
-      const file = path.join(dataDir, 'app.db');
-      const ready = path.join(dataDir, 'app.db.undo-ready');
-      if (fs.existsSync(ready)) {
-        for (const extra of ['-wal', '-shm']) fs.rmSync(`${file}${extra}`, { force: true });
-        fs.renameSync(ready, file);
-      }
+      const { last_undo = {} } = JSON.parse(fs.readFileSync(stateFile(dataDir), 'utf8'));
+      const kept = last_undo.kept ?? `before-undo-${Date.now()}.db`;
+      if (!last_undo.kept) writeState(dataDir, { last_undo: { ...last_undo, kept } });
+      finishUndo(dataDir, kept);
       return done(true, 'Going back to the version before was cut off just before the end. It has now been finished: your notes are as they were just before the update, and what you wrote since is kept in a copy in your backups folder.');
     }
 
@@ -114,9 +128,9 @@ export function recoverUpdate({ appDir, dataDir, gitPath, npm } = {}) {
       writeState(dataDir, { stuck: { at, kind: busy.kind, before_tag: busy.tag ?? busy.before_tag ?? null, before_commit: busy.before_commit ?? null, after_commit: busy.after_commit ?? null } });
       return done(false, 'An update was cut off half way and could not be put back fully by itself, so the app may not open. Your notes are safe. Ask Claude or Codex to "put Sovran Central back after an update that was cut off".');
     }
-    return done(true, busy.kind === 'undo'
+    return { restart: true, ...done(true, busy.kind === 'undo'
       ? 'Going back to the version before was cut off half way, so the app was kept on the update, as it was. Your notes were not changed. You can try going back again.'
-      : 'An update was cut off half way, so the app was put back as it was before. Your notes were not changed. You can try the update again.');
+      : 'An update was cut off half way, so the app was put back as it was before. Your notes were not changed. You can try the update again.') };
   } finally {
     release();
   }

@@ -167,3 +167,14 @@ test('Windows window: an install cut off half way is finished before the app sta
   assert.equal(installAgain(root, { command: ['npm'], run: () => ({ status: 1 }) }), false, 'a failed install says so');
   assert.match(fs.readFileSync(path.join(root, 'scripts', 'windows-start.js'), 'utf8'), /if \(missingParts\(\)\.length\)/, 'the window checks before it starts the app');
 });
+
+test('Windows leaves another program alone when it holds the address', async () => {
+  for (const body of ['not JSON', '{}', '{"ok":false}', '{"ok":1,"launcher":"windows"}']) {
+    const calls = [];
+    const fetcher = async (url) => { calls.push(url); return new Response(body); };
+    assert.equal(firstStep(await health('http://other.test', { fetcher })), 'taken');
+    const { stopOther } = await import('../../scripts/windows-start.js');
+    assert.equal(await stopOther('http://other.test', { fetcher, tries: 1, every: 0 }), false);
+    assert.ok(calls.every((url) => url.endsWith('/api/health')));
+  }
+});

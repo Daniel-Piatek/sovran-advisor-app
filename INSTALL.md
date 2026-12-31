@@ -245,16 +245,24 @@ said yes to losing that exact change.
 puts the app's files back as they were before that update, and, if the update moved the database
 forward, their notes too, to how they were just before it (what they wrote since is kept in a copy).
 The button in Settings › Updates does all of this by itself; these are the same steps by hand.
-1. Stop the app (`npm run stop`). Read `data/update.json`: `last_update` names the tag (`before_tag`),
-   the copy of the notes made just before the update (`backup`, in `data/backups/`), and the database
-   version before and after (`schema_before`, `schema_after`).
-2. `git reset --hard <before_tag>`, then `npm install --omit=dev` (`npm.cmd` in Windows PowerShell),
-   so the older files get the packages they were made with. Never stop after the reset alone.
-3. Only if `schema_after` is bigger than `schema_before`: the older version cannot open the newer
-   database (since 2 Dec 2026 it refuses to, and says so). Keep the database as it is now, then put
-   the copy from before the update in its place: copy `data/app.db` to `data/backups/before-undo-<today>.db`,
-   delete `data/app.db-wal` and `data/app.db-shm` if they are there, and copy
-   `data/backups/<backup>` to `data/app.db`.
+1. Stop the app (`npm run stop`) and confirm it has stopped. Stop here if `data/update.json` or
+   `last_update` is missing, incomplete, or for a different update. Check the date and the update
+   the owner meant. Stop unless `git rev-parse HEAD` matches `after_commit` and
+   `git rev-parse <before_tag>^{commit}` matches `before_commit` in that record.
+2. Save later changes first. Check `git status` for private files and keep those out of git.
+   Save changed app files with `git stash push -u -- <app file paths>` and check the stash and
+   working tree before going on. Leave the stash for the owner. If anything is uncertain, stop.
+   If `schema_after` is greater than `schema_before`, check `data/backups/<backup>` from that
+   record with SQLite's `PRAGMA integrity_check` and confirm its `user_version` is `schema_before`.
+   Keep the current notes too. Use a fresh name if this one exists. Stop on any error.
+
+   `node -e "const db=new (require('node:sqlite').DatabaseSync)('data/app.db',{readOnly:true}); db.prepare('VACUUM INTO ?').run('data/backups/before-undo.db'); db.close()"`
+
+   Run `git reset --hard <before_tag>`, then `npm install --omit=dev` (`npm.cmd` in Windows PowerShell).
+3. Only if the database moved forward, with the app still stopped and all SQLite handles closed,
+   move `data/app.db` and any `app.db-wal` and `app.db-shm` together into a fresh folder under
+   `data/backups/`. Put the checked copy from before the update in place as `data/app.db`.
+   Keep the originals and both backups.
 4. Start it again and check it opens with their notes.
 
 **If an update stopped half way** (Settings › Updates said it "could not be put back fully", and

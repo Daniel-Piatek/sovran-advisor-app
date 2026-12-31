@@ -17,6 +17,7 @@ import { Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA_VERSION } from './db.js';
+import { restoreFile } from './backup.js';
 import { filesDir } from './files.js';
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -81,6 +82,12 @@ export async function writeMoveFile(db, dataDir, out) {
   const copy = path.join(dataDir, `move-out-${stamp()}-${process.pid}.db`);
   db.exec(`VACUUM INTO '${copy.replaceAll("'", "''")}'`);
   try {
+    // Only the export changes. The Dictation key and device secrets already live outside SQLite.
+    const moving = new DatabaseSync(copy);
+    try {
+      moving.exec("PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON; DELETE FROM settings WHERE key='phone.drop'; DELETE FROM capture_devices;");
+    } finally { moving.close(); }
+    for (const { sha256 } of db.prepare('SELECT sha256 FROM files').iterate()) restoreFile(dataDir, sha256);
     const dir = filesDir(dataDir);
     const kept = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^[0-9a-f]{64}$/.test(f)) : [];
     const about = { app: 'sovran-advisor', made_at: new Date().toISOString(), schema: SCHEMA_VERSION, counts: countsOf(db), files: kept.length };
@@ -224,13 +231,6 @@ export function confirmMove(dataDir) {
 export function applyPendingMove(dataDir) {
   const dir = pendingDir(dataDir);
   if (!fs.existsSync(path.join(dir, 'confirmed')) || !fs.existsSync(path.join(dir, 'app.db'))) return null;
-  const keptAt = path.join(dataDir, `before-move-${stamp()}`);
-  fs.mkdirSync(keptAt, { recursive: true });
-  for (const name of ['app.db', 'app.db-wal', 'app.db-shm']) {
-    const file = path.join(dataDir, name);
-    if (fs.existsSync(file)) fs.renameSync(file, path.join(keptAt, name));
-  }
-  fs.renameSync(path.join(dir, 'app.db'), path.join(dataDir, 'app.db'));
   const incoming = path.join(dir, 'files');
   if (fs.existsSync(incoming)) {
     const target = filesDir(dataDir);
@@ -241,6 +241,29 @@ export function applyPendingMove(dataDir) {
       else fs.renameSync(path.join(incoming, f), to);
     }
   }
+  // Undo belongs to the old database. Clear it before the swap, even on a retry.
+  const state = path.join(dataDir, 'update.json');
+  if (fs.existsSync(state)) {
+    const update = JSON.parse(fs.readFileSync(state, 'utf8'));
+    if (update.last_update) {
+      delete update.last_update;
+      fs.writeFileSync(state + '.move', JSON.stringify(update, null, 2));
+      fs.renameSync(state + '.move', state);
+    }
+  }
+  // Keep the same destination across a restart between moving the database and its WAL.
+  const record = path.join(dir, 'kept-at');
+  if (!fs.existsSync(record)) {
+    const kept = fs.mkdtempSync(path.join(dataDir, `before-move-${stamp()}-`));
+    fs.writeFileSync(record + '.tmp', path.basename(kept));
+    fs.renameSync(record + '.tmp', record);
+  }
+  const keptAt = path.join(dataDir, fs.readFileSync(record, 'utf8'));
+  for (const name of ['app.db', 'app.db-wal', 'app.db-shm']) {
+    const file = path.join(dataDir, name);
+    if (fs.existsSync(file)) fs.renameSync(file, path.join(keptAt, name));
+  }
+  fs.renameSync(path.join(dir, 'app.db'), path.join(dataDir, 'app.db'));
   let summary = {};
   try { summary = JSON.parse(fs.readFileSync(path.join(dir, 'summary.json'), 'utf8')); } catch { /* the move is done all the same */ }
   const last = { at: new Date().toISOString(), made_at: summary.made_at ?? null, kept_at: path.basename(keptAt) };

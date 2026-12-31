@@ -157,8 +157,26 @@ const contentTypes = {
 
 const MAX_REQUEST_BYTES = 4 * 1024 * 1024;
 
-export function startServer({
-  port = 3000, dataDir = path.join(appDir, 'data'), hosts = [], fetchGuide = fetch, readCalendarsEvery = READ_EVERY_MS, assistantCommand = DEFAULT_COMMAND, codexCommand = null,
+// Keep the address from the first check until close. A separate probe could lose it to another start.
+function reserveAddress(port) {
+  const server = http.createServer();
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => {
+      server.off('error', reject);
+      resolve(server);
+    });
+  });
+}
+
+export async function startServer(options = {}, reserved) {
+  const server = reserved ?? await reserveAddress(options.port ?? 3000);
+  try { return openServer(server, options); }
+  catch (err) { server.close(); throw err; }
+}
+
+function openServer(server, {
+  dataDir = path.join(appDir, 'data'), hosts = [], fetchGuide = fetch, readCalendarsEvery = READ_EVERY_MS, assistantCommand = DEFAULT_COMMAND, codexCommand = null,
   readCaptures = true, writeTitles = true, linkFetcher = fetchTitle, google = {}, mailSyncEvery = 20_000, googleCalendarEvery = 60_000, googleCalendarSendEvery = 2000, backupEvery = 60 * 60 * 1000, onQuit = null, onRestart = null,
   agent = null, // the Mac's login agent that started this app (scripts/login-agent.js); the Dock icon asks for it
   launcher = null, // 'windows' when the Windows window started it (scripts/windows-start.js); the shortcut asks for it
@@ -168,7 +186,7 @@ export function startServer({
 } = {}) {
   // A moving file you said yes to (Settings › Backups and moving) takes the place of what is here, before the
   // database is opened; what was here is kept in data/before-move-<time>/ (move.js).
-  try { applyPendingMove(dataDir); } catch (err) { console.error(`The moving file could not be brought in: ${err.message}`); }
+  try { applyPendingMove(dataDir); } catch (err) { throw new Error(`The moving file could not be brought in: ${err.message}`); }
   const db = openDatabase(dataDir);
   group.useGroup({ dir: path.join(dataDir, 'group-pictures') }); // Group Circle (group-feed.js): each picture kept here once fetched
   // The Sovran Quest (quest.js): the weeks Daniel published for your group, from the Quest shelf in the Sovran cloud
@@ -2693,7 +2711,7 @@ export function startServer({
     return sendJson(res, 404, { error: 'Not found' });
   }
 
-  const server = http.createServer(async (req, res) => {
+  server.on('request', async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
 
     // Only pages from this app may use it: not another website open in the same browser.
@@ -2795,52 +2813,47 @@ export function startServer({
     });
   });
 
-  return new Promise((resolve) => {
-    // 127.0.0.1 only: the app answers this computer, nobody else on the network.
-    server.listen(port, '127.0.0.1', () => {
-      const actualPort = server.address().port;
-      ownHosts = [`127.0.0.1:${actualPort}`, `localhost:${actualPort}`, ...hosts];
-      const url = `http://127.0.0.1:${actualPort}`;
-      googleRedirect = `${url}/api/google/callback`;
-      mcpUrl = `${url}/api/mcp`;
-      mailSender = startMailSender(db, keyStore, { env: googleEnv, fetcher: googleFetch, every: mailSyncEvery ? 2000 : 0 }); // what is due goes, every two seconds
-      mailSync = startMailSync(db, keyStore, { dataDir, env: googleEnv, fetcher: googleFetch, every: mailSyncEvery }); // Live with Gmail, for accounts switched to it
-      googleCalendar = startGoogleCalendarRead(db, keyStore, { env: googleEnv, fetcher: googleFetch, every: googleCalendarEvery }); // each account with “Read your calendar” on, every minute
-      googleCalendarSend = startGoogleCalendarSend(db, keyStore, { env: googleEnv, fetcher: googleFetch, every: googleCalendarSendEvery }); // what waits goes, with its etag
-      backups = startBackups(db, dataDir, { every: backupEvery }); // a whole copy of the database each day (backup.js)
-      // The daily look for a new version (the owner's choice, 2026-11-14): two minutes after the start, then each hour it
-      // looks only when the last look is a day old. It only looks; installing waits for a press in Settings › Updates.
-      if (updateCheckEvery) {
-        const due = () => { const at = readUpdateState(dataDir).check?.checked_at; return !at || Date.now() - Date.parse(at) >= updateCheckEvery; };
-        const look = () => { if (due() && !updater.running()) lookForUpdate().catch(() => { /* offline or not a git copy: the next hour tries again */ }); };
-        updateTimer = setTimeout(function again() { look(); updateTimer = setTimeout(again, Math.min(updateCheckEvery, 60 * 60 * 1000)); }, 2 * 60 * 1000);
-        updateTimer.unref?.();
-      }
-      reader.catchUp(); // what waits and was never read (the assistant was away, or the app stopped)
-      titler.catchUp();
-      tidier.catchUp(); // phone notes that came in before the app last stopped
-      // Your other calendars are read now and every ten minutes, while the app runs.
-      const reading = readCalendarsEvery ? setInterval(() => readAllCalendars(db).catch(() => {}), readCalendarsEvery) : null;
-      if (readCalendarsEvery) readAllCalendars(db).catch(() => {});
-      const close = async () => {
-        clearInterval(reading);
-        mailSync?.stop();
-        googleCalendar?.stop();
-        googleCalendarSend?.stop();
-        mailSender?.stop();
-        backups?.stop();
-        phoneDrop.stop();
-        clearTimeout(updateTimer);
-        reader.stop();
-        titler.stop();
-        tidier.stop();
-        stopSignIn();
-        await stopAll();
-        await new Promise((done) => { server.close(() => { db.close(); done(); }); server.closeAllConnections(); }); // a kept-open connection must not hold the app up
-      };
-      resolve({ url, close });
-    });
-  });
+  const actualPort = server.address().port;
+  ownHosts = [`127.0.0.1:${actualPort}`, `localhost:${actualPort}`, ...hosts];
+  const url = `http://127.0.0.1:${actualPort}`;
+  googleRedirect = `${url}/api/google/callback`;
+  mcpUrl = `${url}/api/mcp`;
+  mailSender = startMailSender(db, keyStore, { env: googleEnv, fetcher: googleFetch, every: mailSyncEvery ? 2000 : 0 }); // what is due goes, every two seconds
+  mailSync = startMailSync(db, keyStore, { dataDir, env: googleEnv, fetcher: googleFetch, every: mailSyncEvery }); // Live with Gmail, for accounts switched to it
+  googleCalendar = startGoogleCalendarRead(db, keyStore, { env: googleEnv, fetcher: googleFetch, every: googleCalendarEvery }); // each account with “Read your calendar” on, every minute
+  googleCalendarSend = startGoogleCalendarSend(db, keyStore, { env: googleEnv, fetcher: googleFetch, every: googleCalendarSendEvery }); // what waits goes, with its etag
+  backups = startBackups(db, dataDir, { every: backupEvery }); // a whole copy of the database each day (backup.js)
+  // The daily look for a new version (the owner's choice, 2026-11-14): two minutes after the start, then each hour it
+  // looks only when the last look is a day old. It only looks; installing waits for a press in Settings › Updates.
+  if (updateCheckEvery) {
+    const due = () => { const at = readUpdateState(dataDir).check?.checked_at; return !at || Date.now() - Date.parse(at) >= updateCheckEvery; };
+    const look = () => { if (due() && !updater.running()) lookForUpdate().catch(() => { /* offline or not a git copy: the next hour tries again */ }); };
+    updateTimer = setTimeout(function again() { look(); updateTimer = setTimeout(again, Math.min(updateCheckEvery, 60 * 60 * 1000)); }, 2 * 60 * 1000);
+    updateTimer.unref?.();
+  }
+  reader.catchUp(); // what waits and was never read (the assistant was away, or the app stopped)
+  titler.catchUp();
+  tidier.catchUp(); // phone notes that came in before the app last stopped
+  // Your other calendars are read now and every ten minutes, while the app runs.
+  const reading = readCalendarsEvery ? setInterval(() => readAllCalendars(db).catch(() => {}), readCalendarsEvery) : null;
+  if (readCalendarsEvery) readAllCalendars(db).catch(() => {});
+  const close = async () => {
+    clearInterval(reading);
+    mailSync?.stop();
+    googleCalendar?.stop();
+    googleCalendarSend?.stop();
+    mailSender?.stop();
+    backups?.stop();
+    phoneDrop.stop();
+    clearTimeout(updateTimer);
+    reader.stop();
+    titler.stop();
+    tidier.stop();
+    stopSignIn();
+    await stopAll();
+    await new Promise((done) => { server.close(() => { db.close(); done(); }); server.closeAllConnections(); }); // a kept-open connection must not hold the app up
+  };
+  return { url, close };
 }
 
 // Reads a JSON request. It must say it is JSON: a browser can't send that from another
@@ -2933,13 +2946,24 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       } catch (err) { console.error(`Could not open the Sovran Central window: ${err.message}`); }
     }
   }
+  const reserved = await reserveAddress(ownPort).catch((err) => {
+    console.error(err.code === 'EADDRINUSE' ? 'Sovran Central could not start. Its address is already in use.' : err.message);
+    process.exit(1);
+  });
   // An update or a going back that was cut off (the computer switched off half way) is put back before the notes are
   // opened (update-recover.js); Settings › Updates says what was done.
   try {
     const root = path.dirname(fileURLToPath(import.meta.url));
     const recovered = recoverUpdate({ appDir: root, dataDir: process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(root, 'data') });
     if (recovered) console.log(recovered.message);
-  } catch (err) { console.error(`An update that was cut off could not be put back: ${err.message}`); }
+    // This process still has the modules it read before recovery put the earlier files back.
+    if (recovered?.restart) {
+      if (agent || launcher) process.exit(RESTART_CODE);
+      spawn(process.execPath, process.argv.slice(1), { cwd: process.cwd(), env: { ...process.env, RESTART_WAIT: '1' },
+        detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      process.exit(0);
+    }
+  } catch (err) { console.error(`An update that was cut off could not be put back: ${err.message}`); process.exit(1); }
   let app = null; // set once started: going back from an update closes it before the version before starts
   // Ends the app with the database closed. Never hangs on the way out: what is saved is saved.
   const stop = async (code) => {
@@ -2986,7 +3010,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       await stop(0);
     },
     updateCheckEvery: process.env.UPDATE_CHECK === 'off' ? 0 : CHECK_EVERY_MS, // Settings › Updates: the daily look
-  });
+  }, reserved);
   app = { close };
   console.log(`Listening on ${url}`);
   // SIGHUP: on Windows, the black window closing.

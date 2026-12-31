@@ -541,10 +541,13 @@ function ensureGeneralJournal(db) {
 // after a move has gone through. Copies with any other name (before-restart, before-mail-restore…) are left alone.
 export const UPGRADE_COPIES_KEPT = 3;
 export function pruneUpgradeCopies(dir, base = 'app.db', keep = UPGRADE_COPIES_KEPT) {
-  const pattern = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.before-v(\\d+)\\.bak$`);
+  const pattern = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.before-v(\\d+)(?:-(\\d+))?\\.bak$`);
   let names;
   try { names = fs.readdirSync(dir); } catch { return []; }
-  const copies = names.map((name) => ({ name, n: Number(name.match(pattern)?.[1]) })).filter((c) => Number.isInteger(c.n)).sort((a, b) => b.n - a.n);
+  const copies = names.flatMap((name) => {
+    const match = name.match(pattern);
+    return match ? [{ name, n: Number(match[1]), attempt: Number(match[2] ?? 1) }] : [];
+  }).sort((a, b) => b.n - a.n || b.attempt - a.attempt);
   const removed = [];
   for (const c of copies.slice(keep)) { fs.rmSync(path.join(dir, c.name), { force: true }); removed.push(c.name); }
   return removed;
@@ -573,7 +576,20 @@ export function prepareDatabase(db, { file } = {}) {
   const hasTables = db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table'").get().n > 0;
 
   if (version < SCHEMA_VERSION && hasTables) {
-    if (file) db.exec(`VACUUM INTO '${`${file}.before-v${SCHEMA_VERSION}.bak`.replaceAll("'", "''")}'`);
+    if (file) {
+      const prefix = file + '.before-v' + SCHEMA_VERSION;
+      // A retry or an undo can leave a copy from this very step. Keep it.
+      const base = path.basename(prefix);
+      let attempt = 1;
+      for (const name of fs.readdirSync(path.dirname(file))) {
+        if (name === base + '.bak') attempt = Math.max(attempt, 2);
+        if (!name.startsWith(base + '-')) continue;
+        const suffix = name.slice(base.length).match(/^-(\d+)\.bak$/);
+        if (suffix) attempt = Math.max(attempt, Number(suffix[1]) + 1);
+      }
+      const copy = prefix + (attempt > 1 ? '-' + attempt : '') + '.bak';
+      db.exec(`VACUUM INTO '${copy.replaceAll("'", "''")}'`);
+    }
     // Step 68 makes life_items again, which other tables point at: foreign keys are off for the move and checked before it commits
     // (a reference that was already broken before is not blamed on the move).
     const keysOff = version < 68;
