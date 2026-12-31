@@ -418,7 +418,7 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
         const signedOut = sortProblem(reason, provider) === 'signed_out';
         const ai = provider === 'codex' ? 'ChatGPT' : 'Claude';
         const plain = signedOut
-          ? `${ai} needs you to sign in again. Open Settings › Sovran Advisor’s AI and press Check: it shows each step.\n\n(${ai} said: ${reason})`
+          ? `${ai} needs you to sign in again. Open Settings › Sovran Advisor’s AI, press Check, then press Sign in to ${ai}.\n\n(${ai} said: ${reason})`
           : reason;
         answer = answer ? `${answer}\n\n${signedOut ? plain : `(${reason})`}` : `Sovran Advisor couldn't answer: ${plain}`;
       }

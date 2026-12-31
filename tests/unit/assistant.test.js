@@ -77,7 +77,7 @@ test('Stop ends the answer and keeps what came; one answer at a time; a failure 
   const failed = await sendMessage(db, conversation.id, 'fail', { dataDir, command: fake });
   assert.equal(failed.state, 'failed');
   assert.match(failed.text, /Not logged in/);
-  assert.match(failed.text, /Claude needs you to sign in again\. Open Settings › Sovran Advisor’s AI and press Check/);
+  assert.match(failed.text, /Claude needs you to sign in again\. Open Settings › Sovran Advisor’s AI, press Check, then press Sign in to Claude\./);
   const missing = await sendMessage(db, conversation.id, 'hello', { dataDir, command: ['/nowhere/claude'] });
   assert.equal(missing.state, 'failed');
   assert.match(missing.text, /not installed/);
