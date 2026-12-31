@@ -97,6 +97,9 @@ Paste this into Claude Code on your computer (or, if you use ChatGPT, into OpenA
 It does the rest and tells you when it needs you. To get a newer version later, tell it:
 "update Sovran Central".
 
+You can also use Settings › Updates. If your database and the publisher used the same step number
+and the app can’t confirm a match, it stops before merging the update and gives you a line to paste into Claude Code or Codex.
+
 ## Make it your own
 
 Ask Claude to change your copy the way you like it. `CUSTOMISING.md` explains how, and how

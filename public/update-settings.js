@@ -125,8 +125,15 @@ export function updatesSection() {
     }
 
     if (progress?.running || progress?.result) {
-      parts.push(stepList(progress.steps));
       const r = progress.result;
+      if (r?.kind === 'database_step') {
+        body.replaceChildren(el('div', { class: 'ai-check-result', 'data-result': r.kind, role: 'alert' },
+          el('p', { class: 'ai-check-title' }, r.message),
+          el('p', {}, 'Paste this line into Claude Code or Codex on this computer.'),
+          pasteLine(`Sovran Central stopped at database step ${r.step}. Compare the change my database already has with the new version. Show me both before changing anything.`)));
+        return;
+      }
+      parts.push(stepList(progress.steps));
       if (r && !r.ok) {
         const box = el('div', { class: 'ai-check-result', 'data-result': r.kind, role: 'alert' }, el('p', { class: 'ai-check-title' }, r.message));
         if (r.kind === 'clash') {

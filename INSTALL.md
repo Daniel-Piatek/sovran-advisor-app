@@ -229,6 +229,7 @@ said yes to losing that exact change.
      Offer: keep mine, take the new one (then make their change again on top, if they want),
      combine them (show the result before saving), or not now (`git merge --abort`, which puts
      everything back as it was). Wait for their answer, then finish with `git commit`.
+   - Before starting the app, run `npm run db-steps`. If it names a step, stop and show the person both changes. Follow `docs/agents/database.md`.
 5. On a Mac, run `npm run desktop:install` (step 4 above) if the update notes say so, or if the icon
    says it could not open after Node.js was upgraded or moved (icons built before 2 Dec 2026
    remember where Node.js was and do not start without it; newer ones find it again by themselves).

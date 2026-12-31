@@ -22,6 +22,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { execFile } from 'node:child_process';
+import { FIRST_RECORDED_STEP, unverifiedStep } from './db.js';
 import { finishUndo } from './update-recover.js';
 import { checkBackup, rowCounts, backupsDir } from './backup.js';
 
@@ -339,7 +340,22 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
       doing('bring');
       const fetched = await g(['fetch', '--quiet', REMOTE, BRANCH], { timeout: 90_000 });
       if (fetched.code !== 0) throw fail('offline', 'The newest version could not be reached. Is this computer online? Nothing was changed.');
-      const upstream = `${REMOTE}/${BRANCH}`;
+      let upstream = `${REMOTE}/${BRANCH}`;
+      if (db.prepare('PRAGMA user_version').get().user_version >= FIRST_RECORDED_STEP) {
+        // Merge exactly the commit we checked, even if another fetch moves origin/main.
+        const commit = await g(['rev-parse', '--verify', upstream]);
+        if (commit.code !== 0) throw fail('problem', 'Could not read the new version.');
+        upstream = commit.stdout.trim();
+        const file = await g(['show', `${upstream}:db-steps.json`]);
+        if (file.code !== 0) {
+          // A version from before the list existed is fine. A failed read is different.
+          const entry = await g(['ls-tree', '--name-only', upstream, '--', 'db-steps.json']);
+          if (entry.code !== 0 || entry.stdout) throw fail('problem', 'Could not read the database steps.');
+        } else {
+          const step = unverifiedStep(db, JSON.parse(file.stdout));
+          if (step) throw fail('database_step', `Update stopped. We couldn’t match database step ${step} with the new version. You can keep using your app.`, { step });
+        }
+      }
       const news = (await g(['log', '--no-merges', '--format=%s', '-n', '30', `HEAD..${upstream}`])).stdout.split('\n')
         .map((line) => line.replace(/\s*\(#\d+\)\s*$/, '').trim()).filter(Boolean);
       if (!news.length && Number((await g(['rev-list', '--count', `HEAD..${upstream}`])).stdout.trim() || 0) === 0) {
@@ -399,7 +415,7 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
         // Not all put back: the mark stays, and data/update.json says where things stand, for Claude, Codex or a person.
         writeState(dataDir, { stuck: { at: new Date().toISOString(), kind: 'update', before_tag: tag, before_commit: err.before, after_commit: err.after } });
       } else if (tag && g) await g(['tag', '-d', tag]); // nothing changed (or it was all put back): no mark needed
-      finish({ ok: false, kind: err.kind ?? 'problem', message: err.kind ? err.message : `Something went wrong: ${err.message}`, ...(err.files ? { files: err.files } : {}), ...(err.detail ? { detail: err.detail } : {}) });
+      finish({ ok: false, kind: err.kind ?? 'problem', message: err.kind ? err.message : `Something went wrong: ${err.message}`, ...(err.step ? { step: err.step } : {}), ...(err.files ? { files: err.files } : {}), ...(err.detail ? { detail: err.detail } : {}) });
     } finally {
       try { keepNewest(dataDir, 'before-update-'); } catch { /* try again next update */ }
     }
