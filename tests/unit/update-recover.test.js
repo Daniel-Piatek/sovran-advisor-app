@@ -262,7 +262,9 @@ test('recovery restarts before opening the notes, then the restored server start
   write(root, 'db.js', original.replace(/SCHEMA_VERSION = (\d+)/, (_, n) => 'SCHEMA_VERSION = ' + (+n + 1)));
   const first = await startOnce(root, data);
   assert.equal(first.code, 75, first.output);
-  assert.equal(read(root, 'db.js'), original);
+  // Git for Windows may write the file back with Windows line ends: the words are what must match.
+  const lines = (text) => text.replaceAll('\r\n', '\n');
+  assert.equal(lines(read(root, 'db.js')), lines(original));
   assert.equal(readBusy(data), null);
   assert.ok(!fs.existsSync(path.join(data, 'app.db')));
   assert.match((await startOnce(root, data)).output, /Listening on/);

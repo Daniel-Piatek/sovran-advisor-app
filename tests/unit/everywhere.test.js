@@ -124,20 +124,21 @@ test('the module is off in a new install: its addresses say so; the old Capture 
 test('daily copies recover from damage and only verified days count toward retention', (t) => {
   const dir = temp(t, 'daily-');
   const db = openDatabase(dir);
-  t.after(() => db.close());
-  const first = backUp(db, dir, { day: '2026-01-01' });
-  const today = () => backUp(db, dir, { day: '2026-01-02', keep: 2 });
-  const file = today();
-  for (const bad of ['', 'broken']) {
-    fs.writeFileSync(file, bad);
-    assert.equal(checkBackup(today()).ok, true);
-  }
-  note(db, 'n', 'Later');
-  checkBackup(file, { notes: 99 });
-  assert.equal(checkBackup(today(), { notes: 1 }).ok, true);
-  fs.writeFileSync(path.join(dir, 'backups', 'app-2026-01-03.db'), '');
-  today();
-  assert.ok(fs.existsSync(first));
+  try { // closed here, before the folder is removed: Windows cannot remove a database that is still open
+    const first = backUp(db, dir, { day: '2026-01-01' });
+    const today = () => backUp(db, dir, { day: '2026-01-02', keep: 2 });
+    const file = today();
+    for (const bad of ['', 'broken']) {
+      fs.writeFileSync(file, bad);
+      assert.equal(checkBackup(today()).ok, true);
+    }
+    note(db, 'n', 'Later');
+    checkBackup(file, { notes: 99 });
+    assert.equal(checkBackup(today(), { notes: 1 }).ok, true);
+    fs.writeFileSync(path.join(dir, 'backups', 'app-2026-01-03.db'), '');
+    today();
+    assert.ok(fs.existsSync(first));
+  } finally { db.close(); }
 });
 
 test('a move interrupted at a kept file resumes before replacing the database', (t) => {
@@ -177,22 +178,23 @@ test('packing a move recovers a missing attachment from the spare copy', async (
 test('only the moving copy loses phone and capture setup, and the Library setting travels', async (t) => {
   const dir = temp(t, 'connections-');
   const db = openDatabase(dir);
-  t.after(() => db.close());
-  for (const key of ['phone.drop', 'library.key']) {
-    db.prepare("INSERT INTO settings(id,created_at,updated_at,key,value) VALUES(?,'a','a',?,'null')").run(key, key);
-  }
-  db.exec("INSERT INTO capture_devices(id,created_at,updated_at,name) VALUES('d','a','a','test')");
-  const file = path.join(dir, 'move.gz');
-  await writeMoveFile(db, dir, fs.createWriteStream(file));
-  await receiveMoveFile(dir, fs.createReadStream(file));
-  const copy = new DatabaseSync(path.join(dir, 'move-pending', 'app.db'), { readOnly: true });
-  t.after(() => copy.close());
-  for (const base of [db, copy]) {
-    const count = (sql) => base.prepare('SELECT count(*) AS n FROM ' + sql).get().n;
-    assert.equal(count("settings WHERE key='library.key'"), 1);
-    assert.equal(count("settings WHERE key='phone.drop'"), base === db ? 1 : 0);
-    assert.equal(count('capture_devices'), base === db ? 1 : 0);
-  }
+  let copy = null;
+  try { // both closed here, before the folder is removed: Windows cannot remove a database that is still open
+    for (const key of ['phone.drop', 'library.key']) {
+      db.prepare("INSERT INTO settings(id,created_at,updated_at,key,value) VALUES(?,'a','a',?,'null')").run(key, key);
+    }
+    db.exec("INSERT INTO capture_devices(id,created_at,updated_at,name) VALUES('d','a','a','test')");
+    const file = path.join(dir, 'move.gz');
+    await writeMoveFile(db, dir, fs.createWriteStream(file));
+    await receiveMoveFile(dir, fs.createReadStream(file));
+    copy = new DatabaseSync(path.join(dir, 'move-pending', 'app.db'), { readOnly: true });
+    for (const base of [db, copy]) {
+      const count = (sql) => base.prepare('SELECT count(*) AS n FROM ' + sql).get().n;
+      assert.equal(count("settings WHERE key='library.key'"), 1);
+      assert.equal(count("settings WHERE key='phone.drop'"), base === db ? 1 : 0);
+      assert.equal(count('capture_devices'), base === db ? 1 : 0);
+    }
+  } finally { copy?.close(); db.close(); }
 });
 
 test('a confirmed move clears only the earlier database’s undo record', (t) => {

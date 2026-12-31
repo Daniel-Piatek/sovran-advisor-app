@@ -112,9 +112,11 @@ jobs:
       - name: Unit tests
         id: unit
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 30
         shell: bash
-        run: node --test --test-timeout=60000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=unit.xml "tests/unit/**/*.test.js"
+        # 4 minutes for a test, and so for a whole file: on Windows the update tests need more than one minute together,
+        # and a file cut off at one minute left its later tests unrun (31 Dec 2026).
+        run: node --test --test-timeout=240000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=unit.xml "tests/unit/**/*.test.js"
       - run: npx playwright install chromium --only-shell
       - name: Browser tests (computer screen)
         id: e2e
