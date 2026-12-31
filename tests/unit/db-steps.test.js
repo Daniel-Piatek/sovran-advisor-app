@@ -281,10 +281,25 @@ test('the manual command names the first clash, accepts a known step and never w
   }
 });
 
-test('Settings gives the student the specific line to copy instead of an update confirmation', async (t) => {
+test('the manual command reads the folder the app uses, and passes when there is no database yet', async (t) => {
+  const w = await world(t, version(mine));
+  w.db.close();
+  fs.writeFileSync(path.join(w.appDir, 'db-steps.json'), JSON.stringify(history(theirs)));
+  const elsewhere = path.join(w.appDir, 'notes elsewhere');
+  fs.renameSync(w.dataDir, elsewhere);
+  const run = (env) => spawnSync(process.execPath, ['scripts/db-steps.js'], { cwd: w.appDir, encoding: 'utf8', env: { ...process.env, ...env } });
+  const none = run({});
+  assert.equal(none.status, 0, none.stderr);
+  assert.equal(none.stdout.trim(), 'Database steps are OK.');
+  const found = run({ DATA_DIR: elsewhere });
+  assert.equal(found.status, 1, found.stderr);
+  assert.equal(found.stdout.trim(), `Stopped at database step ${first}.`);
+});
+
+test('Settings shows the stop like any other, with the line for the student’s AI that names the step', async (t) => {
   const { updatesSection } = await import('../../public/update-settings.js');
-  const result = { kind: 'database_step', step: first, ok: false, message: 'Update stopped.' };
-  const state = { can: true, progress: { steps: [], result }, last: { at: new Date().toISOString(), news: [] } };
+  const result = { kind: 'database_step', step: first, ok: false, message: 'The update stopped before it changed anything, and you can keep using your app as it is.' };
+  const state = { can: true, update_line: 'Update Sovran Central', progress: { steps: [], result }, last: { at: new Date().toISOString(), news: [] } };
   t.mock.method(globalThis, 'fetch', async () => Response.json(state));
   globalThis.document = { createElement: (tag) => ({
     tag, children: [], setAttribute() {}, addEventListener() {},
@@ -296,8 +311,10 @@ test('Settings gives the student the specific line to copy instead of an update 
   await new Promise((resolve) => setImmediate(resolve));
   const words = (node) => typeof node === 'string' ? node : node.children.map(words).join(' ');
   const shown = words(section);
-  assert.match(shown, /Claude Code or Codex on this computer/);
-  assert.ok(shown.includes(`database step ${first}`));
-  assert.match(shown, /Show me both before changing anything\. Copy/);
-  assert.doesNotMatch(shown, /Updated/);
+  assert.match(shown, /The update stopped before it changed anything, and you can keep using your app as it is\./);
+  assert.match(shown, /both change how your notes are stored/);
+  assert.match(shown, /use Codex on this computer, not in the cloud/);
+  assert.ok(shown.includes(`stopped its update at database step ${first}. Follow “If an update stops at a database step” in docs/agents/database.md.`));
+  assert.match(shown, /Show me both changes before you change anything\. Copy/);
+  assert.doesNotMatch(shown, /Update Sovran Central/); // the general line would send their AI to the ordinary update steps
 });

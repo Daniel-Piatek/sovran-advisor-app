@@ -353,7 +353,7 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
           if (entry.code !== 0 || entry.stdout) throw fail('problem', 'Could not read the database steps.');
         } else {
           const step = unverifiedStep(db, JSON.parse(file.stdout));
-          if (step) throw fail('database_step', `Update stopped. We couldn’t match database step ${step} with the new version. You can keep using your app.`, { step });
+          if (step) throw fail('database_step', 'The update stopped before it changed anything, and you can keep using your app as it is.', { step });
         }
       }
       const news = (await g(['log', '--no-merges', '--format=%s', '-n', '30', `HEAD..${upstream}`])).stdout.split('\n')

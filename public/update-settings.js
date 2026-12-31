@@ -125,20 +125,17 @@ export function updatesSection() {
     }
 
     if (progress?.running || progress?.result) {
-      const r = progress.result;
-      if (r?.kind === 'database_step') {
-        body.replaceChildren(el('div', { class: 'ai-check-result', 'data-result': r.kind, role: 'alert' },
-          el('p', { class: 'ai-check-title' }, r.message),
-          el('p', {}, 'Paste this line into Claude Code or Codex on this computer.'),
-          pasteLine(`Sovran Central stopped at database step ${r.step}. Compare the change my database already has with the new version. Show me both before changing anything.`)));
-        return;
-      }
       parts.push(stepList(progress.steps));
+      const r = progress.result;
       if (r && !r.ok) {
         const box = el('div', { class: 'ai-check-result', 'data-result': r.kind, role: 'alert' }, el('p', { class: 'ai-check-title' }, r.message));
         if (r.kind === 'clash') {
           box.append(el('p', {}, `Where: ${r.files.join(', ')}. Nothing is lost. Claude Code or Codex can combine your change with the new version, asking you first. ${OPEN_AI}`),
             pasteLine(s.update_line));
+        } else if (r.kind === 'database_step') {
+          // A step of the person's own and a new one under the same number (db.js, unverifiedStep): their AI gets the number.
+          box.append(el('p', {}, `A change you made to the app yourself and the new version both change how your notes are stored, and the app can’t put the two together by itself. Claude Code or Codex can, and shows you both before it changes anything. ${OPEN_AI}`),
+            pasteLine(`Sovran Central stopped its update at database step ${r.step}. Follow “If an update stops at a database step” in docs/agents/database.md. Show me both changes before you change anything.`));
         } else if (r.kind === 'offline') {
           box.append(el('p', {}, 'Check the internet connection, then try again.'));
         } else if (r.kind === 'stuck') {
