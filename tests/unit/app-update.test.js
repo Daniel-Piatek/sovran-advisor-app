@@ -265,3 +265,20 @@ test('a copy from a zip that cannot reach GitHub: the .git folder it made is tak
   assert.equal(fs.existsSync(path.join(w.app, '.git')), false);
   assert.equal((await whereAmI({ appDir: w.app })).zip, true, 'as it was');
 });
+
+test('pruning protects the last update and nothing new leaves no extra copy', async (t) => {
+  const w = world(t);
+  const dir = path.join(w.dataDir, 'backups');
+  fs.mkdirSync(dir);
+  const backup = 'before-update-2025-01-01.db';
+  write(w.dataDir, 'update.json', JSON.stringify({ last_update: { backup } }));
+  for (const f of [backup, 'before-update-2025-01-02.db', 'before-update-2025-01-03.db']) write(dir, f, 'kept');
+  const updater = makeUpdater({ appDir: w.app, dataDir: w.dataDir, db: w.db });
+  updater.start();
+  assert.equal((await wait(updater)).result.kind, 'up_to_date');
+  assert.equal(read(dir, backup), 'kept');
+  assert.equal(fs.readdirSync(dir).length, 3);
+  const { copyDatabase } = await import('../../app-update.js');
+  copyDatabase(w.db, w.dataDir, 'before-update-');
+  assert.equal(read(dir, backup), 'kept');
+});

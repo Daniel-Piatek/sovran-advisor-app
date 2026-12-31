@@ -214,3 +214,77 @@ test('the app puts back a cut-off update before it opens the notes, and so does 
   const own = fs.readFileSync(new URL('../../update-recover.js', import.meta.url), 'utf8');
   assert.deepEqual([...own.matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]).filter((from) => !from.startsWith('node:')), [], 'only Node’s own modules');
 });
+
+test('recovery keeps the database and its WAL under the same backup name', (t) => {
+  const w = world(t);
+  const kept = 'before-undo-test.db';
+  write(w.dataDir, 'backups/' + kept, 'early');
+  write(w.dataDir, 'app.db', 'late');
+  write(w.dataDir, 'app.db-wal', 'last writes');
+  write(w.dataDir, 'app.db.undo-ready', 'original');
+  w.state({ busy: { kind: 'undo', stage: 'swap' }, last_undo: { kept, restored_db: true } });
+  recoverUpdate({ appDir: w.app, dataDir: w.dataDir });
+  const name = readState(w.dataDir).last_undo.kept;
+  assert.equal(read(w.dataDir, 'backups/' + name), 'late');
+  assert.equal(read(w.dataDir, 'backups/' + name + '-wal'), 'last writes');
+  assert.equal(read(w.dataDir, 'app.db'), 'original');
+});
+
+async function startOnce(root, dataDir, port = 0, agent = 'test') {
+  const { spawn } = await import('node:child_process');
+  const child = spawn(process.execPath, ['server.js'], { cwd: root, windowsHide: true,
+    env: { ...process.env, DATA_DIR: dataDir, PORT: String(port), UPDATE_CHECK: 'off', READ_CALENDARS: 'off',
+      SOVRAN_AGENT: agent, SOVRAN_LAUNCHER: '', RESTART_WAIT: '' } });
+  let output = '';
+  const timer = setTimeout(() => child.kill(), 15_000);
+  child.stderr.on('data', (s) => { output += s; });
+  child.stdout.on('data', (s) => { output += s; if (output.includes('Listening on')) child.kill(); });
+  const code = await new Promise((resolve) => child.on('close', resolve));
+  clearTimeout(timer);
+  return { code, output };
+}
+
+test('recovery restarts before opening the notes, then the restored server starts once', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'two-starts-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const here = path.resolve(import.meta.dirname, '../..');
+  for (const name of fs.readdirSync(here).filter((n) => n.endsWith('.js')).concat(
+    'schema.sql', 'package.json', 'scripts', 'phone/seal.js', 'cloud/library-save/sealing.js', 'public')) {
+    fs.cpSync(path.join(here, name), path.join(root, name), { recursive: true });
+  }
+  fs.symlinkSync(path.join(here, 'node_modules'), path.join(root, 'node_modules'), 'junction');
+  git(root, 'init', '-q');
+  git(root, 'add', 'db.js');
+  git(root, 'commit', '-qm', 'Earlier version');
+  const data = path.join(root, 'data');
+  write(data, 'update.json', JSON.stringify({ busy: { kind: 'update', pid: gone(), before_commit: git(root, 'rev-parse', 'HEAD') } }));
+  const original = read(root, 'db.js');
+  write(root, 'db.js', original.replace(/SCHEMA_VERSION = (\d+)/, (_, n) => 'SCHEMA_VERSION = ' + (+n + 1)));
+  const first = await startOnce(root, data);
+  assert.equal(first.code, 75, first.output);
+  // Git for Windows may write the file back with Windows line ends: the words are what must match.
+  const lines = (text) => text.replaceAll('\r\n', '\n');
+  assert.equal(lines(read(root, 'db.js')), lines(original));
+  assert.equal(readBusy(data), null);
+  assert.ok(!fs.existsSync(path.join(data, 'app.db')));
+  assert.match((await startOnce(root, data)).output, /Listening on/);
+  openDatabase(data).close();
+});
+
+test('an occupied address leaves even a confirmed move alone', async (t) => {
+  const { createServer } = await import('node:http');
+  const other = createServer((req, res) => res.end());
+  await new Promise((resolve) => other.listen(0, '127.0.0.1', resolve));
+  t.after(() => other.close());
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'busy-port-'));
+  t.after(() => fs.rmSync(data, { recursive: true, force: true }));
+  const pending = path.join(data, 'move-pending');
+  fs.mkdirSync(pending);
+  openDatabase(pending).close();
+  write(pending, 'confirmed', 'yes');
+  const result = await startOnce(path.resolve(import.meta.dirname, '../..'), data, other.address().port, '');
+  assert.deepEqual(fs.readdirSync(data), ['move-pending']);
+  assert.ok(fs.existsSync(path.join(pending, 'app.db')));
+  assert.equal(result.code, 1);
+  assert.match(result.output, /address is already in use/);
+});

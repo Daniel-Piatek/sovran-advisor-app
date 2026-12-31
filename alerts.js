@@ -114,7 +114,13 @@ export function alertWords(item, { today, tomorrow }) {
 // said once. Nothing while Group Circle is off or can't be reached (it is asked again next time).
 // addToInbox(text): the app's own (captures.js createCapture). A reply from Daniel also leaves a line in the student's
 // Inbox (2026-11-24), whatever the alert switch says, so it is there after the alert has gone.
-export async function takeAlerts(db, { now = new Date(), addToInbox = null } = {}) {
+const checking = new WeakMap();
+export function takeAlerts(db, options) {
+  if (!checking.has(db)) checking.set(db, checkAlerts(db, options).finally(() => checking.delete(db)));
+  return checking.get(db);
+}
+
+async function checkAlerts(db, { now = new Date(), addToInbox = null } = {}) {
   if (!groupOn(db)) return { items: [] };
   const since = readSetting(db, SINCE, null);
   let answer;

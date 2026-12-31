@@ -120,3 +120,142 @@ test('the module is off in a new install: its addresses say so; the old Capture 
   assert.match(status.last.kept_at, /^before-move-/);
   assert.ok(fs.existsSync(path.join(dataDir, status.last.kept_at, 'app.db')));
 });
+
+test('daily copies recover from damage and only verified days count toward retention', (t) => {
+  const dir = temp(t, 'daily-');
+  const db = openDatabase(dir);
+  try { // closed here, before the folder is removed: Windows cannot remove a database that is still open
+    const first = backUp(db, dir, { day: '2026-01-01' });
+    const today = () => backUp(db, dir, { day: '2026-01-02', keep: 2 });
+    const file = today();
+    for (const bad of ['', 'broken']) {
+      fs.writeFileSync(file, bad);
+      assert.equal(checkBackup(today()).ok, true);
+    }
+    note(db, 'n', 'Later');
+    checkBackup(file, { notes: 99 });
+    assert.equal(checkBackup(today(), { notes: 1 }).ok, true);
+    fs.writeFileSync(path.join(dir, 'backups', 'app-2026-01-03.db'), '');
+    today();
+    assert.ok(fs.existsSync(first));
+  } finally { db.close(); }
+});
+
+test('a move interrupted at a kept file resumes before replacing the database', (t) => {
+  const dir = temp(t, 'resume-');
+  const pending = path.join(dir, 'move-pending');
+  const incoming = path.join(pending, 'files');
+  fs.mkdirSync(incoming, { recursive: true });
+  for (const f of ['confirmed', 'app.db']) fs.writeFileSync(path.join(pending, f), 'new');
+  fs.writeFileSync(path.join(incoming, 'a'), 'picture');
+  fs.writeFileSync(path.join(dir, 'files'), 'blocking file');
+  const file = path.join(dir, 'app.db');
+  fs.writeFileSync(file, 'original');
+  assert.throws(() => applyPendingMove(dir));
+  assert.equal(fs.readFileSync(file, 'utf8'), 'original');
+  fs.unlinkSync(path.join(dir, 'files'));
+  const last = applyPendingMove(dir);
+  assert.equal(fs.readFileSync(path.join(dir, 'files', 'a'), 'utf8'), 'picture');
+  assert.equal(fs.readFileSync(path.join(dir, last.kept_at, 'app.db'), 'utf8'), 'original');
+  assert.equal(fs.readFileSync(file, 'utf8'), 'new');
+  assert.equal(applyPendingMove(dir), null);
+});
+
+test('packing a move recovers a missing attachment from the spare copy', async (t) => {
+  const dir = temp(t, 'pack-');
+  const db = openDatabase(dir);
+  const sha = 'b'.repeat(64);
+  db.prepare("INSERT INTO files(id,created_at,updated_at,sha256,name,type,size) VALUES('f','a','a',?,'a.txt','text/plain',4)").run(sha);
+  fs.mkdirSync(path.join(dir, 'backups', 'files'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'backups', 'files', sha), 'kept');
+  const file = path.join(dir, 'move.gz');
+  await writeMoveFile(db, dir, fs.createWriteStream(file));
+  db.close();
+  await receiveMoveFile(dir, fs.createReadStream(file));
+  assert.equal(fs.readFileSync(path.join(dir, 'move-pending', 'files', sha), 'utf8'), 'kept');
+});
+
+test('only the moving copy loses phone and capture setup, and the Library setting travels', async (t) => {
+  const dir = temp(t, 'connections-');
+  const db = openDatabase(dir);
+  let copy = null;
+  try { // both closed here, before the folder is removed: Windows cannot remove a database that is still open
+    for (const key of ['phone.drop', 'library.key']) {
+      db.prepare("INSERT INTO settings(id,created_at,updated_at,key,value) VALUES(?,'a','a',?,'null')").run(key, key);
+    }
+    db.exec("INSERT INTO capture_devices(id,created_at,updated_at,name) VALUES('d','a','a','test')");
+    const file = path.join(dir, 'move.gz');
+    await writeMoveFile(db, dir, fs.createWriteStream(file));
+    await receiveMoveFile(dir, fs.createReadStream(file));
+    copy = new DatabaseSync(path.join(dir, 'move-pending', 'app.db'), { readOnly: true });
+    for (const base of [db, copy]) {
+      const count = (sql) => base.prepare('SELECT count(*) AS n FROM ' + sql).get().n;
+      assert.equal(count("settings WHERE key='library.key'"), 1);
+      assert.equal(count("settings WHERE key='phone.drop'"), base === db ? 1 : 0);
+      assert.equal(count('capture_devices'), base === db ? 1 : 0);
+    }
+  } finally { copy?.close(); db.close(); }
+});
+
+test('a confirmed move clears only the earlier database’s undo record', (t) => {
+  const dir = temp(t, 'old-undo-');
+  const pending = path.join(dir, 'move-pending');
+  fs.mkdirSync(pending);
+  for (const f of ['confirmed', 'app.db']) fs.writeFileSync(path.join(pending, f), 'new');
+  const state = path.join(dir, 'update.json');
+  fs.writeFileSync(state, JSON.stringify({ last_update: { backup: 'old.db' }, check: { behind: 1 } }));
+  applyPendingMove(dir);
+  assert.deepEqual(JSON.parse(fs.readFileSync(state)), { check: { behind: 1 } });
+});
+
+test('a move goes on when the update record cannot be read', (t) => {
+  const dir = temp(t, 'bad-record-');
+  const pending = path.join(dir, 'move-pending');
+  fs.mkdirSync(pending);
+  for (const f of ['confirmed', 'app.db']) fs.writeFileSync(path.join(pending, f), 'new');
+  fs.writeFileSync(path.join(dir, 'update.json'), '{ cut off');
+  applyPendingMove(dir);
+  assert.equal(fs.readFileSync(path.join(dir, 'app.db'), 'utf8'), 'new');
+});
+
+test('a move never writes over notes it has already kept', (t) => {
+  const dir = temp(t, 'kept-twice-');
+  const pending = path.join(dir, 'move-pending');
+  const kept = path.join(dir, 'before-move-earlier');
+  for (const d of [pending, kept]) fs.mkdirSync(d);
+  for (const f of ['confirmed', 'app.db']) fs.writeFileSync(path.join(pending, f), 'new');
+  fs.writeFileSync(path.join(pending, 'kept-at'), 'before-move-earlier');
+  fs.writeFileSync(path.join(kept, 'app.db'), 'original');
+  fs.writeFileSync(path.join(dir, 'app.db'), 'made in between');
+  applyPendingMove(dir);
+  assert.equal(fs.readFileSync(path.join(kept, 'app.db'), 'utf8'), 'original');
+  assert.equal(fs.readFileSync(path.join(kept, 'app.db.2'), 'utf8'), 'made in between');
+  assert.equal(fs.readFileSync(path.join(dir, 'app.db'), 'utf8'), 'new');
+});
+
+test('a move that fails before the swap leaves the app open on its own notes; one cut off in the swap stops the start', async (t) => {
+  const dir = temp(t, 'move-fails-');
+  const db = openDatabase(dir);
+  note(db, 'n1', 'Mine');
+  db.close();
+  const pending = path.join(dir, 'move-pending');
+  // A kept file that cannot be brought in: the same name is a folder in the moving file and a file here.
+  fs.mkdirSync(path.join(pending, 'files', 'a'), { recursive: true });
+  fs.writeFileSync(path.join(pending, 'files', 'a', 'inside'), 'x');
+  fs.mkdirSync(path.join(dir, 'files'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'files', 'a'), 'here already');
+  for (const f of ['confirmed', 'app.db']) fs.writeFileSync(path.join(pending, f), 'new');
+  const app = await startServer({ ...quiet, dataDir: dir });
+  try {
+    const notes = await (await fetch(`${app.url}/api/notes`)).json();
+    assert.ok(JSON.stringify(notes).includes('Mine'));
+    assert.ok(fs.existsSync(path.join(pending, 'app.db')), 'the move still waits');
+  } finally { await app.close(); }
+  // The swap had begun: the record names where the notes were being kept, and that place cannot be written.
+  fs.rmSync(path.join(pending, 'files'), { recursive: true });
+  fs.writeFileSync(path.join(pending, 'kept-at'), 'before-move-gone');
+  await assert.rejects(startServer({ ...quiet, dataDir: dir }), /could not be brought in/);
+  const mine = new DatabaseSync(path.join(dir, 'app.db'), { readOnly: true });
+  assert.equal(mine.prepare("SELECT title FROM notes WHERE id = 'n1'").get().title, 'Mine');
+  mine.close();
+});

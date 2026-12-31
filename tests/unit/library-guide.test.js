@@ -78,3 +78,15 @@ test('a day in words', () => {
   assert.equal(dayWords('2026-12-12'), '12 December');
   assert.equal(dayWords('2027-01-03'), '3 January');
 });
+
+test('the wait ends even if the body stalls after the headers', async (t) => {
+  const dataDir = scratch();
+  t.after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
+  const kept = { guide: 'Already here', changed: '2026-12-10' };
+  fs.writeFileSync(path.join(dataDir, BACKUP_FILE), JSON.stringify(kept));
+  const fetchGuide = async (_, { signal }) => ({ ok: true, status: 200, json: () => new Promise((resolve, reject) => {
+    const late = setTimeout(() => resolve({ ...kept, guide: 'Too late' }), 150);
+    signal.addEventListener('abort', () => { clearTimeout(late); reject(signal.reason); }, { once: true });
+  }) });
+  assert.deepEqual(await libraryGuide({ key: KEY, dataDir, fetchGuide, waitMs: 10 }), { kind: 'backup', ...kept });
+});

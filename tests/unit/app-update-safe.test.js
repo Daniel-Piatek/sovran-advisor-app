@@ -254,3 +254,62 @@ test('the real trial start says no, in plain words, to notes a newer version mad
   assert.equal(answer.ok, false);
   assert.match(answer.problem, /newer version of Sovran Central/);
 });
+
+test('undo keeps the last save after the first copy and before close', async (t) => {
+  const w = world(t);
+  w.publish('db.js', 'export const SCHEMA_VERSION = 71;\n', 'New version');
+  let swap;
+  const updater = makeUpdater({ appDir: w.app, dataDir: w.dataDir, db: w.db, onRestart: (fn) => { swap = fn; } });
+  updater.start();
+  assert.equal((await wait(updater)).result.kind, 'updated');
+  await settle();
+  const copy = new DatabaseSync(path.join(w.dataDir, 'backups', readState(w.dataDir).last_update.backup));
+  copy.exec('PRAGMA user_version=70');
+  copy.close();
+  updater.startUndo();
+  assert.equal((await wait(updater)).result.kind, 'undone');
+  await settle();
+  w.db.exec("INSERT INTO notes(id,created_at,updated_at,title) VALUES('late','a','a','Late')");
+  w.db.close();
+  swap();
+  const kept = new DatabaseSync(path.join(w.dataDir, 'backups', readState(w.dataDir).last_undo.kept), { readOnly: true });
+  try { assert.equal(kept.prepare("SELECT count(*) n FROM notes WHERE id='late'").get().n, 1); }
+  finally { kept.close(); }
+});
+
+for (const missing of ['/missing.css', '/missing.js', '/nested/missing.js']) {
+  test('the trial stops at a missing page file ' + missing, async (t) => {
+    const { trialStart: run } = await import('../../scripts/trial-start.js');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trial-page-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const request = fetch;
+    t.mock.method(globalThis, 'fetch', async (url, opts) => {
+      const file = new URL(url).pathname;
+      if (file === '/') return new Response('<html>' + (missing.endsWith('css')
+        ? '<link href="/missing.css" rel="stylesheet">'
+        : '<script src="' + (missing.includes('nested') ? '/nested/start.js' : missing) + '"></script>'));
+      if (file === '/nested/start.js') return new Response("import { thing } from './missing.js';");
+      return request(url, opts); // the real trial server gives the 404
+    });
+    await assert.rejects(run(dir), (err) => err.message.includes(missing));
+  });
+}
+
+test('the hand undo stops on a mismatch and its SQLite copy includes the WAL', (t) => {
+  const section = fs.readFileSync(path.join(appRoot, 'INSTALL.md'), 'utf8').split('**To undo an update**')[1].split('**If an update stopped')[0];
+  assert.match(section, /Stop.*last_update[^.]*missing/is);
+  assert.match(section, /HEAD[^.]*after_commit/);
+  assert.ok(section.includes('git stash') && section.indexOf('git stash') < section.indexOf('git reset --hard'));
+  const code = section.match(/node -e "([^"]+)"/)[1];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hand-undo-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, 'data/backups'), { recursive: true });
+  const live = new DatabaseSync(path.join(dir, 'data/app.db'));
+  t.after(() => live.close());
+  live.exec('PRAGMA journal_mode=WAL; CREATE TABLE notes(id); INSERT INTO notes VALUES(42)');
+  execFileSync(process.execPath, ['-e', code], { cwd: dir });
+  const saved = new DatabaseSync(path.join(dir, 'data/backups/before-undo.db'), { readOnly: true });
+  assert.equal(saved.prepare('SELECT id FROM notes').get().id, 42);
+  saved.close();
+  assert.throws(() => execFileSync(process.execPath, ['-e', code], { cwd: dir, stdio: 'pipe' }));
+});

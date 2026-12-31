@@ -22,6 +22,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { execFile } from 'node:child_process';
+import { finishUndo } from './update-recover.js';
 import { checkBackup, rowCounts, backupsDir } from './backup.js';
 
 export const REMOTE = 'origin';
@@ -217,21 +218,23 @@ export async function updateStatus({ appDir, dataDir, gitPath, canRestart }) {
 function keepNewest(dataDir, prefix) {
   const dir = backupsDir(dataDir);
   const copies = fs.readdirSync(dir).filter((f) => f.startsWith(prefix) && f.endsWith('.db')).sort().reverse();
+  const protectedCopy = readState(dataDir).last_update?.backup;
   for (const old of copies.slice(KEEP_COPIES)) {
-    fs.rmSync(path.join(dir, old), { force: true });
+    if (old === protectedCopy) continue;
+    for (const suffix of ['', '-wal', '-shm']) fs.rmSync(path.join(dir, old + suffix), { force: true });
     fs.rmSync(path.join(dir, old.replace(/\.db$/, '.check.json')), { force: true });
   }
 }
 
 // A whole copy of the database, checked against the app's own counts. Answers its file.
-export function copyDatabase(db, dataDir, prefix) {
+export function copyDatabase(db, dataDir, prefix, prune = true) {
   const dir = backupsDir(dataDir);
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${prefix}${stamp()}.db`);
   db.exec(`VACUUM INTO '${file.replaceAll("'", "''")}'`);
   const check = checkBackup(file, rowCounts(db));
   if (!check.ok) throw fail('backup', `The copy of your notes did not check out (${check.problem}). Nothing was changed.`);
-  keepNewest(dataDir, prefix);
+  if (prune) keepNewest(dataDir, prefix);
   return file;
 }
 
@@ -309,7 +312,7 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
       // off), update-recover.js puts things back at the next start.
       writeState(dataDir, { busy: { kind: 'update', pid: process.pid, at: new Date().toISOString() } });
       if (!where.can && !where.zip) throw fail(where.why, where.message);
-      const backup = copyDatabase(db, dataDir, 'before-update-');
+      const backup = copyDatabase(db, dataDir, 'before-update-', false);
       set('backup', 'done');
 
       doing('own');
@@ -340,6 +343,8 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
       const news = (await g(['log', '--no-merges', '--format=%s', '-n', '30', `HEAD..${upstream}`])).stdout.split('\n')
         .map((line) => line.replace(/\s*\(#\d+\)\s*$/, '').trim()).filter(Boolean);
       if (!news.length && Number((await g(['rev-list', '--count', `HEAD..${upstream}`])).stdout.trim() || 0) === 0) {
+        fs.rmSync(backup, { force: true });
+        fs.rmSync(backup.replace(/\.db$/, '.check.json'), { force: true });
         await g(['tag', '-d', tag]); tag = null;
         for (const s of progress.steps) if (s.state === 'waiting') s.state = 'skipped';
         set('bring', 'done');
@@ -395,6 +400,8 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
         writeState(dataDir, { stuck: { at: new Date().toISOString(), kind: 'update', before_tag: tag, before_commit: err.before, after_commit: err.after } });
       } else if (tag && g) await g(['tag', '-d', tag]); // nothing changed (or it was all put back): no mark needed
       finish({ ok: false, kind: err.kind ?? 'problem', message: err.kind ? err.message : `Something went wrong: ${err.message}`, ...(err.files ? { files: err.files } : {}), ...(err.detail ? { detail: err.detail } : {}) });
+    } finally {
+      try { keepNewest(dataDir, 'before-update-'); } catch { /* try again next update */ }
     }
   }
 
@@ -470,9 +477,7 @@ export function makeUpdater({ appDir, dataDir, db, gitPath, npm, onRestart, remo
       // The database is swapped only once this app has let go of it, just before the version before starts: the checked
       // copy made ready above takes its place in one move.
       const swap = restoreDb ? () => {
-        const file = path.join(dataDir, 'app.db');
-        for (const extra of ['-wal', '-shm']) fs.rmSync(`${file}${extra}`, { force: true });
-        fs.renameSync(ready, file);
+        finishUndo(dataDir, path.basename(kept));
         writeState(dataDir, { busy: null });
       } : null;
       setTimeout(() => onRestart(swap), 300);
