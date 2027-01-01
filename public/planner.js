@@ -47,7 +47,7 @@ import { startTiming } from './timings.js';
 import { flagChip, starButton } from './quick-add.js';
 import { eventLine, eventFill, gMark } from './calendar.js';
 import { openShutdown, closedBar, shutdownApi } from './shutdown.js';
-import { cardNode } from './assistant.js';
+import { cardNode, applyAllButton } from './assistant.js';
 import { dayColumn as columnOf, orderView, hourGrid, lensControls, templateChip } from './day-hours.js';
 import { openTaskModal } from './task-modal.js';
 import { weekBoard, planningPanel, reviewPanel } from './planning.js';
@@ -981,6 +981,7 @@ export async function showPlanner(dayParam) {
     suggestPlace.replaceChildren(...(plans.length ? [
       el('h2', { class: 'plan-suggestions-title' }, icon('assistant'), 'Sovran Advisor suggests'),
       ...plans.map((card) => cardNode(card, () => load())),
+      ...[applyAllButton(plans, () => load())].filter(Boolean),
     ] : []));
     layout.classList.toggle('is-quarter', inQuarter);
     tray.hidden = inQuarter;

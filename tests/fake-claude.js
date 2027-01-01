@@ -213,6 +213,9 @@ if (tagsAlone) {
       ?? week.days.filter((d) => d.day !== over.day).sort((a, b) => a.planned_minutes - b.planned_minutes)[0];
     const task = over.tasks.filter((t) => !t.done && !t.weekly_goal).at(-1) ?? over.tasks.filter((t) => !t.done).at(-1);
     await tool('propose_plan', { move: 'move', task_id: task.id, day: lightest.day, reason: `${over.day} is over budget by ${over.over_by_minutes} min; ${lightest.day} has room` });
+    // "… in full": a second move too, so that several cards wait at once.
+    const other = over.tasks.find((t) => !t.done && t.id !== task.id);
+    if (/in full/i.test(prompt) && other) await tool('propose_plan', { move: 'highlight', task_id: other.id, day: over.day, reason: 'It is the one that matters most that day' });
     answer = `${over.day} holds too much, over by ${over.over_by_minutes} minutes. I proposed moving “${task.text}”: it waits on the card.`;
   } else answer = 'The week fits as it is.';
 } else if (/shut down the day/i.test(prompt)) {

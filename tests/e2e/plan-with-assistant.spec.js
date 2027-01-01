@@ -34,6 +34,26 @@ test('plan my week with me: a card with its reason on the board; Apply moves the
   expect((await tasks(app)).find((t) => t.text === 'Sort the attic').due).toBe(today);
 });
 
+test('a plan of several moves: Dismiss takes one off, and one button applies all that are left', async ({ page, app }) => {
+  const today = localDay();
+  await post(app, '/api/tasks', { text: 'Write the offer', due: today, estimate: 400 });
+  await post(app, '/api/tasks', { text: 'Sort the attic', due: today, estimate: 120 });
+  await post(app, '/api/tasks', { text: 'Call the bank', due: today, estimate: 10 });
+  await page.goto(`${app.url}/assistant`);
+  await say(page, 'Plan my week with me in full');
+  await expect(bubbles(page, 'assistant').last().locator('.action-card')).toHaveCount(2);
+  await say(page, 'Plan my week with me in full');
+  await expect(bubbles(page, 'assistant').last().locator('.action-card')).toHaveCount(2);
+  await page.goto(`${app.url}/planner?view=week`);
+  const board = page.getByRole('region', { name: 'Sovran Advisor suggests' });
+  await expect(board.locator('.action-card')).toHaveCount(4);
+  await expect(board.getByRole('button', { name: 'Apply all 4' })).toBeVisible();
+  await board.locator('.action-card').first().getByRole('button', { name: 'Dismiss' }).click();
+  await board.getByRole('button', { name: 'Apply all 3' }).click();
+  await expect(board.locator('.action-card[data-state="proposed"]')).toHaveCount(0);
+  await expect(board.locator('.action-card[data-state="applied"]')).toHaveCount(3);
+});
+
 test('let’s shut down the day: Sovran Advisor suggests a line, and nothing is saved until you say yes', async ({ page, app }) => {
   const today = localDay();
   const offer = await post(app, '/api/tasks', { text: 'Write the offer', due: today });
