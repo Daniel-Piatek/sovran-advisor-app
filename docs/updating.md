@@ -6,7 +6,7 @@ To get the newest version of Sovran Central (an update, an upgrade, a new versio
 
 ## How you use it
 
-1. Open **Settings** and find **Updates** near the top. When a new version is out, a small red **Update** stands under **Settings** in your sidebar, and here it says **Update ready** beside the title. The app looks once a day by itself; it never installs anything without you.
+1. Open **Settings** and find **Updates** near the top. When a new version is out, a small red **Update** stands under **Settings** in your sidebar, and here it says **Update ready** beside the title. The app looks every hour by itself; it never installs anything without you.
 2. To look now, press **Check for updates**. You see what is new, in a short list.
 3. Press **Update now**. Each step gets a tick as it goes: a whole copy of your notes, your own changes to the app kept, a mark to come back to, the new version, what it needs, a check that the new version starts, and starting again. It takes a minute or two.
 4. The app restarts and the page comes back by itself, showing what came in.
@@ -35,4 +35,4 @@ Claude Code (or Codex) then does the update with you and asks before combining y
 
 From step 90 on, `db.js` saves a fingerprint of each database step it runs (in `settings`, as `db.step.N`). Before the new version comes in, the app looks at the numbers your database and the new version have both used, and stops if your database ran a different step under one of them. The new version's own steps are listed in `db-steps.json`.
 
-Settings › Updates is `public/update-settings.js`; the steps are `app-update.js`, the same as the section "For Claude or Codex: updating it" in `INSTALL.md`. The copy of your notes is `data/backups/before-update-<time>.db` (the newest three are kept), your own changes are saved as their own git step, the mark is a tag `before-update-<day>`, and the new version comes in with `git merge` (a clash is undone with `git merge --abort`). `npm install` runs only when what the app needs changed. The daily look (`git fetch`) is listed under Settings › Background jobs. What it knows is kept in a small file, update.json, in the data folder. Your data lives in the `data/` folder, which an update never touches.
+Settings › Updates is `public/update-settings.js`; the steps are `app-update.js`, the same as the section "For Claude or Codex: updating it" in `INSTALL.md`. The copy of your notes is `data/backups/before-update-<time>.db` (the newest three are kept), your own changes are saved as their own git step, the mark is a tag `before-update-<day>`, and the new version comes in with `git merge` (a clash is undone with `git merge --abort`). `npm install` runs only when what the app needs changed. The hourly look (`git fetch`) is listed under Settings › Background jobs. What it knows is kept in a small file, update.json, in the data folder. Your data lives in the `data/` folder, which an update never touches.

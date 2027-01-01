@@ -1,4 +1,4 @@
-// The update nudge (2026-11-15, the owner's wish): when the app's daily look has found a new version, the student sees it
+// The update nudge (2026-11-15, the owner's wish): when the app's hourly look has found a new version, the student sees it
 // without opening Settings. Two things, both from GET /api/update (app-update.js), never installing anything by themselves:
 //   the badge    "Update" beside Settings in the sidebar, there while a new version waits
 //   the notice   once per new version, at the foot of the window in the Notice's look: "A new version of Sovran Central
@@ -9,7 +9,7 @@ import { el, request } from './ui.js';
 import { navigate } from './shell.js';
 import { sayUpdateAlert } from './alerts.js';
 
-const LOOK_EVERY_MS = 6 * 60 * 60 * 1000; // the server looks once a day; the page asks it a few times a day
+const LOOK_EVERY_MS = 15 * 60 * 1000; // the server looks every hour; the page asks it every quarter hour, so a new version shows soon
 const SEEN_KEY = 'update-nudge:seen';
 
 const badge = el('span', { class: 'update-ready sidebar-update', hidden: true, title: 'A new version is ready: Settings › Updates' }, 'Update');

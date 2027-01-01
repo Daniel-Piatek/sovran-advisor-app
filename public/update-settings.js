@@ -1,5 +1,5 @@
 // Settings › Updates (app-update.js, 2026-11-14, the owner's wish): get the newest version with one press. It shows whether
-// a new version is ready (the app looks once a day by itself and never installs by itself), what is new in plain words,
+// a new version is ready (the app looks every hour by itself and never installs by itself), what is new in plain words,
 // each step with a tick while it updates, and after it, what came in and a way back to the version before.
 // A copy from a zip becomes a git copy at its first look (app-update.js adoptZipCopy). One that cannot update itself (no
 // git, its own branch) gets the one line to paste into Claude Code or Codex, run on this computer.
@@ -167,8 +167,8 @@ export function updatesSection() {
         parts.push(el('div', { class: 'library-key' }, button('Update now', () => begin('/api/update'), 'button-primary'), lookButton));
         parts.push(el('p', { class: 'empty' }, 'It takes a minute or two. The app restarts at the end and this page comes back by itself.'));
       } else {
-        if (s.check) parts.push(say(`You have the newest version. Last looked ${when(s.check.checked_at)}; it looks again by itself once a day.`));
-        else parts.push(say('Press Check for updates to see if there is a new version. The app also looks by itself once a day; it never installs one without you.'));
+        if (s.check) parts.push(say(`You have the newest version. Last looked ${when(s.check.checked_at)}; it looks again by itself every hour.`));
+        else parts.push(say('Press Check for updates to see if there is a new version. The app also looks by itself every hour; it never installs one without you.'));
         parts.push(el('div', { class: 'library-key' }, lookButton));
       }
 
