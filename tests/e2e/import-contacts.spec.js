@@ -21,7 +21,7 @@ test('Import in People: choose a vCard, see what it would do, import; run again 
   await expect(box.getByRole('button', { name: 'Import' })).toBeDisabled();
   await choose(page, 'phone.vcf', VCF);
   await expect(box.getByRole('status')).toHaveText('3 contacts read · 3 new · 0 here already · 2 companies to make');
-  await expect(box).toContainText('New: Lena Fischer, Jonas Weber, Marta Kowalska');
+  await expect(box.getByLabel('People to add').locator('.kept-chip-name')).toContainText(['Lena Fischer', 'Jonas Weber', 'Marta Kowalska']);
   expect(await send(app, 'GET', '/api/people')).toEqual([]); // a preview changes nothing
   await box.getByRole('button', { name: 'Import' }).click();
   await expect(box.getByRole('status')).toHaveText('Added 3 people and 2 companies. 0 were here already.');
@@ -79,4 +79,18 @@ test('a Google CSV is read too; a file that is not contacts says so; with People
   await expect(page.locator('[data-module="people-plus"]').getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true'); // saved before the page is left
   await page.goto(`${app.url}/people`);
   await expect(page.getByRole('button', { name: 'Import' })).toHaveCount(0);
+});
+
+test('Import in People: take off who you don’t want with the ×, and Import adds who is left', async ({ page, app }) => {
+  await page.goto(`${app.url}/people`);
+  await page.getByRole('button', { name: 'Import' }).click();
+  const box = page.getByRole('dialog', { name: 'Import contacts' });
+  await choose(page, 'phone.vcf', VCF);
+  await expect(box.getByRole('button', { name: 'Import 3 people' })).toBeEnabled();
+  await box.getByRole('button', { name: 'Leave out Jonas Weber' }).click();
+  await expect(box.getByLabel('People to add').locator('.kept-chip')).toHaveCount(2);
+  await box.getByRole('button', { name: 'Import 2 people' }).click();
+  await expect(box.getByRole('status')).toContainText('Added 2 people');
+  await expect(box.getByRole('status')).toContainText('1 left out.');
+  expect((await send(app, 'GET', '/api/people')).map((p) => p.name).sort()).toEqual(['Lena Fischer', 'Marta Kowalska']);
 });

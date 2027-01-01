@@ -1503,7 +1503,7 @@ function openServer(server, {
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
       const input = await readJson(req);
       if (typeof input !== 'object' || input === null || typeof input.text !== 'string') return sendJson(res, 400, { error: 'Send { text, filename? } with the file’s text.' });
-      return sendJson(res, 200, importContacts(db, { text: input.text, filename: String(input.filename ?? ''), dryRun: input.dry_run === true }));
+      return sendJson(res, 200, importContacts(db, { text: input.text, filename: String(input.filename ?? ''), dryRun: input.dry_run === true, skip: input.skip }));
     }
     // GET /api/reconnect                       who has a rhythm, the most overdue first (advanced/people/5)
     // POST /api/people/:id/remind              "Reconnect with <first name>" as a task for tomorrow

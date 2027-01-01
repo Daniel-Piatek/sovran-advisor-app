@@ -10,6 +10,7 @@
 import { randomUUID } from 'node:crypto';
 
 export const MAX_CONTACTS = 20_000;
+const MAX_LISTED = 500; // how many of those to add are listed by name, each to be left out or kept
 export const MAX_FILE_CHARS = 3_500_000;
 
 const now = () => new Date().toISOString();
@@ -119,13 +120,15 @@ const emailsOf = (stored) => String(stored).split(/\r?\n/).map((e) => e.trim().t
 
 // Reads the contacts in `text` into people and companies, in one step: all or nothing. With
 // dryRun nothing is kept: it says what the import would do.
-// Report: { read, added, matched, skipped, companies_made, names (those added, the first 20) }.
-export function importContacts(db, { text, filename = '', dryRun = false }) {
+// Report: { read, added, matched, skipped, left_out, companies_made, names (those added, the first 20), people (those added,
+// each { key, name, company }, the first 500) }. skip: keys (from a dry run's people) to leave out of this import.
+export function importContacts(db, { text, filename = '', dryRun = false, skip = [] }) {
+  const leaveOut = new Set(Array.isArray(skip) ? skip.filter((k) => typeof k === 'string') : []);
   if (typeof text !== 'string' || !text.trim()) throw fail(400, 'The file is empty.');
   if (text.length > MAX_FILE_CHARS) throw fail(413, 'That file is too large to import in one go.');
   const cards = parseContacts(text, filename);
   if (cards.length > MAX_CONTACTS) throw fail(400, `That file has more than ${MAX_CONTACTS} contacts.`);
-  const report = { read: cards.length, added: 0, matched: 0, skipped: 0, companies_made: 0, names: [] };
+  const report = { read: cards.length, added: 0, matched: 0, skipped: 0, left_out: 0, companies_made: 0, names: [], people: [] };
 
   // Everyone here, deleted too (a person you deleted stays deleted): by key and by email.
   const byKey = new Set();
@@ -144,6 +147,7 @@ export function importContacts(db, { text, filename = '', dryRun = false }) {
       if (!card.name) { report.skipped++; continue; }
       const key = keyOf(card);
       if (byKey.has(key) || card.emails.some((e) => byEmail.has(e.toLowerCase()))) { report.matched++; continue; }
+      if (leaveOut.has(key)) { report.left_out++; continue; }
       let companyId = null;
       if (card.org) {
         companyId = companies.get(card.org.toLowerCase()) ?? null;
@@ -161,6 +165,7 @@ export function importContacts(db, { text, filename = '', dryRun = false }) {
       for (const e of card.emails) byEmail.add(e.toLowerCase());
       report.added++;
       if (report.names.length < 20) report.names.push(card.name);
+      if (report.people.length < MAX_LISTED) report.people.push({ key, name: card.name, company: card.org || '' });
     }
     db.exec(dryRun ? 'ROLLBACK' : 'COMMIT');
   } catch (err) {

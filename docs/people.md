@@ -11,7 +11,7 @@ Your address book with a memory: the people and companies that matter to you, wi
 - **Emails**: one address on each line. Type a new one under the last and press **Enter**. Give an address a label, such as Work or Personal, in the small list beside it.
 - With two or more addresses, one is marked **Main**. Group emails and calendar invitations go to it. **Make main** beside another address makes that one the main one. **×** takes an address away.
 - The page also lists your **mail** with them, their **events**, documents and files. **Timeline**, beside **Page**, shows all of it by date.
-- **Import** (at the top) brings in your contacts, and helps you join two entries for the same person.
+- **Import** (at the top) brings in your contacts, and helps you join two entries for the same person. Before anything is added, it lists who would come in, each with a red **×**: take off anyone you don’t want, then **Import** adds who is left.
 - A person has initials in a circle; a company has a letter in a square.
 - With **People in depth** on (Settings › Modules):
   - Type **@** in any text to name a person, or **@@** for a company. Their page lists every place you named them.

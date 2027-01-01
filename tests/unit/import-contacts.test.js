@@ -52,7 +52,13 @@ test('an import adds people and finds or makes their companies, and the report c
   const db = emptyDb();
   createCompany(db, { name: 'elbkontor' }); // found by name, whatever the case
   const report = importContacts(db, { text: VCARDS, filename: 'phone.vcf' });
-  assert.deepEqual({ ...report, names: undefined }, { read: 4, added: 3, matched: 0, skipped: 1, companies_made: 2, names: undefined });
+  assert.deepEqual({ ...report, names: undefined, people: undefined }, { read: 4, added: 3, matched: 0, skipped: 1, left_out: 0, companies_made: 2, names: undefined, people: undefined });
+  assert.deepEqual(report.people.map((p) => p.name), ['Lena Fischer', 'Jonas Berg', 'Marta Ko,walska']);
+  // Leaving someone out: a dry run names who would be added, each with a key; skip leaves those out.
+  const other = emptyDb();
+  const preview = importContacts(other, { text: VCARDS, filename: 'phone.vcf', dryRun: true });
+  const less = importContacts(other, { text: VCARDS, filename: 'phone.vcf', skip: [preview.people[1].key] });
+  assert.deepEqual([less.added, less.left_out, less.names], [2, 1, ['Lena Fischer', 'Marta Ko,walska']]);
   assert.deepEqual(report.names, ['Lena Fischer', 'Jonas Berg', 'Marta Ko,walska']);
   const people = listPeople(db);
   assert.equal(people.length, 3);

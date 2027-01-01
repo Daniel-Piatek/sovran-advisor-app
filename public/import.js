@@ -27,9 +27,23 @@ export function openImport({ onDone = () => {} } = {}) {
   let text = '';
   let filename = '';
   let imported = false;
+  let leftOut = new Set(); // the people taken off with their ×, by key
+  let found = null;        // what the file would add
   const problem = el('p', { class: 'capture-problem', role: 'alert' });
   const report = el('p', { class: 'import-report', role: 'status' });
   const names = el('p', { class: 'capture-hint' });
+  // Who would be added: each a chip with a red ×. Take off who you don't want; Import adds who is left.
+  const list = el('div', { class: 'kept-list import-people', 'aria-label': 'People to add' });
+  function drawPeople() {
+    const people = (found?.people ?? []).filter((p) => !leftOut.has(p.key));
+    list.replaceChildren(...people.map((p) => el('span', { class: 'kept-chip' }, el('span', { class: 'kept-chip-name' }, p.company ? `${p.name} · ${p.company}` : p.name),
+      el('button', { type: 'button', class: 'kept-chip-remove', 'aria-label': `Leave out ${p.name}`, title: `Leave out ${p.name}`, onclick: () => { leftOut.add(p.key); drawPeople(); } }, icon('close')))));
+    if (!found) { run.textContent = 'Import'; return; }
+    const count = found.added - leftOut.size;
+    run.textContent = count > 0 ? `Import ${plural(count, 'person', 'people')}` : 'Import';
+    run.disabled = count <= 0;
+    names.textContent = found.people.length ? `Take off anyone you don’t want with the ×.${found.added > found.people.length ? ` Showing the first ${found.people.length}.` : ''}` : '';
+  }
   const run = el('button', { type: 'button', class: 'button button-primary', disabled: true, onclick: () => go() }, 'Import');
   const close = () => { dialog.close(); if (imported) onDone(); };
   const file = el('input', {
@@ -41,14 +55,17 @@ export function openImport({ onDone = () => {} } = {}) {
       names.textContent = '';
       run.disabled = true;
       imported = false;
+      leftOut = new Set();
+      found = null;
+      list.replaceChildren();
       if (!chosen) return;
       filename = chosen.name;
       text = withoutPhotos(await chosen.text());
       try {
         const r = await request('POST', '/api/import/contacts', { filename, text, dry_run: true });
         report.textContent = r.added || r.matched ? previewWords(r) : 'Nobody to read in that file.';
-        names.textContent = r.names.length ? `New: ${r.names.join(', ')}${r.added > r.names.length ? '…' : ''}` : '';
-        run.disabled = r.added === 0;
+        found = r;
+        drawPeople();
         if (r.added === 0 && r.matched) report.textContent += ' · nothing new to add.';
       } catch (err) { problem.textContent = err.message; }
     },
@@ -57,8 +74,11 @@ export function openImport({ onDone = () => {} } = {}) {
   async function go() {
     run.disabled = true;
     try {
-      const r = await request('POST', '/api/import/contacts', { filename, text });
-      report.textContent = doneWords(r);
+      const r = await request('POST', '/api/import/contacts', { filename, text, skip: [...leftOut] });
+      report.textContent = doneWords(r) + (r.left_out ? ` ${r.left_out} left out.` : '');
+      found = null;
+      list.replaceChildren();
+      run.textContent = 'Import';
       names.textContent = 'Run it again any time: nobody is added twice.';
       imported = r.added > 0;
       file.value = '';
@@ -70,7 +90,7 @@ export function openImport({ onDone = () => {} } = {}) {
     el('h2', { class: 'settings-title' }, 'Import contacts'),
     el('p', { class: 'capture-hint' }, 'A .vcf from your phone or a .csv from Google Contacts. Your file is read, never changed; whoever is here already stays as you wrote them.'),
     el('label', { class: 'button import-choose' }, icon('plus'), 'Choose a file', file),
-    report, names, problem,
+    report, list, names, problem,
     el('div', { class: 'capture-foot' }, run, el('button', { type: 'button', class: 'button button-quiet', onclick: close }, 'Close')));
   dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
   dialog.addEventListener('mousedown', (event) => { if (event.target === dialog) close(); });
