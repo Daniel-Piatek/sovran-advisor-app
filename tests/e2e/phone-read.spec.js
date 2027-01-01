@@ -237,8 +237,8 @@ test('in the dark the screens keep the dark page and nothing runs off the side',
   const { page, context, errors } = await phone(browser, testInfo, { scheme: 'dark' });
   await page.locator('#notes-tile').click();
   await expect(page.locator('#notes-list strong')).toHaveCount(3);
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(31, 29, 29)');
-  await expect(page.locator('.read-copied')).toHaveCSS('color', 'rgb(140, 136, 136)');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(48, 49, 51)'); // LS Black, the dark page of brand guide v4 (1 Jan 2027)
+  await expect(page.locator('.read-copied')).toHaveCSS('color', 'rgb(161, 158, 151)'); // the dark theme's quiet grey since 1 Jan 2027
   await page.locator('[data-note="n2"]').click();
   await expect(page.locator('.read-title')).toHaveText('Ideas for the Monday call');
   expect(await fitsTheScreen(page)).toBe(true);

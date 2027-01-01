@@ -843,3 +843,56 @@ body.in-qn .page { padding-bottom: 0; }
   .qn-lesson .qn-video { width: 100%; height: 100vh; height: 100dvh; aspect-ratio: auto; object-fit: contain; border-radius: 0; background: #000; }
   .qn-lesson.qn-lesson-reading .qn-videobox { position: static; padding-top: 0; margin-top: 0; }
 }
+
+
+/* ---- go Sovran in brand guide v4 (1 January 2027, the owner's choice: look 5, "open page with warm panels") ----
+   What every screen gets: the Sovran Quest's own colours (violet, gold, red; orange is Phoenix's), one small Back arrow on
+   every screen, straight colour stripes on homework boxes, the brand's letter spacing, and a dark theme on LS Black.
+   The first screen is an open page: no edges anywhere, rows parted by thin lines (W6). The two places that matter most,
+   the writing space and the Sovran Quest, sit on soft warm panels (W4). Group Circle's two tabs are words with a line
+   under the chosen one. Preview of every look the owner was shown: https://claude.ai/artifact/UbuqoUvj9xFvUH8ji9LQre */
+.page { letter-spacing: 0.013em; }
+.qn-eyebrow { color: var(--violet); font-family: var(--label); letter-spacing: 0.06em; }
+.top .back { width: 30px; height: 44px; padding: 0 0 4px; border-radius: 0; background: none; color: var(--text); font-size: 2.125rem; font-weight: 300; justify-content: start; }
+.qn-card.qn-kind { box-shadow: none; border-left: 4px solid var(--k); padding-left: 14px; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #303133; --text: #f3f0e8; --muted: #c9c6bf; --faint: #a19e97; --border: #55565a; --card: #3b3c3f; --card-line: #55565a; --chip: #46474b; --soft: #46474b;
+          --home-card: #3b3c3f; --home-edge: #55565a; --home-chip: #46474b; --home-chip-edge: #55565a;
+          --qn-panel: #3b3c3f; --qn-soft: #303133; --qn-tab: #303133; --qn-line: #55565a; --qn-on: #f3f0e8; --qn-heading: #f3f0e8; --qn-quiet: #f3f0e8; }
+  .qn-eyebrow { color: #b79be8; }
+  .home-box .disc-ask circle:first-child { fill: #26272a; }
+}
+@media (prefers-color-scheme: dark) { .g-post .g-write { background: var(--bg); color: var(--text); border-color: var(--border); } }
+.choose { gap: 16px; }
+.choose .card { border: 0; border-radius: 20px; background: #f3f0e8; }
+.choose .chip { background: #fefdfb; border-color: #fefdfb; }
+.choose .chip[aria-checked="true"] { background: #fefdfb; border-color: #303133; }
+.home-box { border: 0; border-radius: 0; background: none; border-top: 1px solid #d7d4cc; border-bottom: 1px solid #d7d4cc; }
+.home-box > .choice { padding-left: 2px; padding-right: 2px; }
+.home-box > .choice:not([hidden]) ~ .choice:not([hidden]) { border-top: 1px solid #d7d4cc; }
+/* The owner's own phone: Notes and Journal side by side, parted by the same thin lines. (Lines on this open first screen are
+   1 px, as in the look the owner chose on 1 Jan 2027; --line stays 2 px everywhere else, the owner, 4 Dec 2026.) */
+.home-pair > .choice + .choice { border-left: 1px solid #d7d4cc; }
+.home-pair:not([hidden]) ~ .choice:not([hidden]) { border-top: 1px solid #d7d4cc; }
+.home-box.home-quest { border: 0; border-radius: 20px; background: #f3f0e8; border-left: 4px solid var(--violet); }
+.home-quest > .choice { padding-left: 14px; padding-right: 14px; }
+.home-quest > .choice:not([hidden]) ~ .choice:not([hidden]) { border-top: 2px solid var(--bg); }
+.choose .text::placeholder { font-size: 1.5rem; color: var(--faint); }
+.choose .choice-words strong.home-quest-name { font-size: 1.375rem; }
+.home-quest-picture { width: 48px; height: 48px; }
+.g-tabs { background: none; border-radius: 0; padding: 0; border-bottom: 1px solid #d7d4cc; }
+.g-tabs button { border-radius: 0; }
+.g-tabs button[aria-pressed="true"] { background: none; color: #303133; box-shadow: inset 0 -3px 0 #303133; }
+.qn-card { border: 0; }
+.qn-tab { border: 0; background: #f3f0e8; }
+.qn-tab[aria-selected="true"] { background: var(--qn-panel); }
+@media (prefers-color-scheme: dark) {
+  .choose .card, .home-box.home-quest { background: #3b3c3f; }
+  .choose .chip, .choose .chip[aria-checked="false"] { background: #303133; border-color: #303133; }
+  .choose .chip[aria-checked="true"] { background: #303133; border-color: #f3f0e8; }
+  .home-box, .home-box > .choice:not([hidden]) ~ .choice:not([hidden]), .home-pair > .choice + .choice, .home-pair:not([hidden]) ~ .choice:not([hidden]) { border-color: #55565a; }
+  .home-quest > .choice:not([hidden]) ~ .choice:not([hidden]) { border-top-color: #303133; }
+  .g-tabs { border-color: #55565a; }
+  .g-tabs button[aria-pressed="true"] { color: #f3f0e8; box-shadow: inset 0 -3px 0 #f3f0e8; }
+  .qn-tab { background: #303133; }
+}
