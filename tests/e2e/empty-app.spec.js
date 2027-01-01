@@ -4,7 +4,7 @@ import { test, expect } from './fixtures.js';
 test('opens the empty app', async ({ page, app }) => {
   await page.goto(app.url);
 
-  await expect(page).toHaveTitle('Notes');
+  await expect(page).toHaveTitle('Sovran Central'); // the tab always says Sovran Central (the owner, 1 Jan 2027)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Notes');
   await expect(page.getByText('No notes yet.')).toBeVisible();
 

@@ -18,7 +18,8 @@ test('what you type is saved, and the list shows it at the top', async ({ page, 
   await expect(page.getByLabel('Text')).toBeFocused();
   await page.keyboard.type('Three tiers felt like too many.');
   await expect(page.getByRole('status')).toHaveText('Saved');
-  await expect(page).toHaveTitle('Pricing for the workshop');
+  await expect(page).toHaveTitle('Sovran Central'); // the tab stays Sovran Central on a note too
+  expect(await page.evaluate(() => document.title)).toBe('Pricing for the workshop'); // the app still knows the page's name
 
   await page.goto(app.url);
   await expect(page.locator('.notes-title')).toHaveText(['Pricing for the workshop', 'Older note']);
