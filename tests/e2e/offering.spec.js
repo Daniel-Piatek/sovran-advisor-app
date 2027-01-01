@@ -669,6 +669,18 @@ test('a step with “Your Turn” shows what to do and the red note, and keeps t
   await expect(page.locator('.of-read .of-hd').first()).toHaveText('What this step is');
 });
 
+test('the whole Quest’s mission is one click away from a step: on top of the steps, and under the archer', async ({ page, app }) => {
+  await app.begin();
+  await page.goto(`${app.url}/destiny-quest/step-1`);
+  await page.locator('.of-peek').click();
+  await expect(page.locator('.of-fold-out .of-whole')).toBeVisible();
+  await page.locator('.of-rail > .of-whole:visible, .of-fold-out .of-whole:visible').first().click();
+  await expect(page).toHaveURL(/\/destiny-quest\/mission$/);
+  await expect(page.locator('.of-m-eb')).toContainText('the whole Quest');
+  await page.getByRole('button', { name: 'Back to step 1' }).click();
+  await expect(page).toHaveURL(/step-1$/);
+});
+
 test.describe('not open yet', () => {
   test.use({ options: { open: 0 } });
   test('nothing of it shows anywhere', async ({ page, app }) => {
