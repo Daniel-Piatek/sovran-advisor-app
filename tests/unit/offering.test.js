@@ -124,6 +124,22 @@ test('the next stage opens when every step before it is decided or left out, and
   assert.equal(o.openStep(db, 4).n, 4);
 });
 
+test('a step named by the cloud opens early, while a step before it that takes days is still undecided', async () => {
+  const { db, state } = setup({ open: 2 });
+  state.page = { ...state.page, early: { steps: [4], waits: [3] } };
+  await o.offeringPage(db);
+  o.saveChoice(db, 1, { text: 'x' });
+  assert.throws(() => o.openStep(db, 4), /isn’t open yet/, 'step 2 is not one that may wait');
+  o.saveChoice(db, 2, { text: 'x' });
+  const page = await o.offeringPage(db);
+  assert.deepEqual(page.early, [4]);
+  assert.deepEqual(page.stages.map((s) => s.open), [true, false, false, false], 'the stage itself opens only when step 3 is decided');
+  assert.equal(o.openStep(db, 4).n, 4);
+  assert.throws(() => o.openStep(db, 5), /isn’t open yet/);
+  state.open[ME] = 1;
+  assert.deepEqual((await o.offeringPage(db)).early, [], 'never in a stage Daniel hasn’t opened');
+});
+
 test('offline, a choice waits and goes up later; only the newest of a step', async () => {
   const { db, net, state } = setup();
   await o.offeringPage(db);

@@ -144,6 +144,33 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
 
+// The four parts of a step stand under its name, A to D; help with the words is one gold button at the box; what was set
+// aside opens from a small link; and once the choice is made, the next step is the main button (the owner's yes, 1 Jan 2027).
+test('the parts of a step, help at My choice, and the way on after a choice', async ({ page, app }) => {
+  await app.begin();
+  await page.goto(`${app.url}/destiny-quest`);
+  const path = page.locator('#of-path');
+  await expect(path.locator('.of-ring')).toHaveText(['A', 'B', 'C', 'D']);
+  await expect(path).toContainText('My choice');
+  await expect(page.locator('#of-aside')).toHaveCount(0);
+  await page.getByRole('button', { name: '+ What I set aside, and why' }).click();
+  await expect(page.locator('#of-aside')).toBeFocused();
+  await page.getByRole('button', { name: 'Help me find the words' }).click();
+  await expect(page.getByLabel('Write to your Advisor')).toBeFocused();
+  await page.getByLabel('Write to your Advisor').fill('What could be enough?');
+  await page.getByLabel('Write to your Advisor').press('Enter');
+  await expect(path.locator('[data-path="talk"]')).toHaveClass(/is-done/);
+  await page.locator('#of-choice').fill('My words');
+  await save(page).click();
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await expect(path.locator('[data-path="choice"] .of-ring')).toHaveText('✓');
+  await expect(page.locator('.of-nextrow')).toContainText('Step 2');
+  await expect(page.locator('.of-made [data-do="next"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Go to step 2' }).click();
+  await expect(page).toHaveURL(/step-2$/);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+});
+
 // "What this step is": the first paragraph, then each part with its short title on the left; Read on shows the rest (D, 28 Dec 2026).
 test('the step’s words have short titles on the left, and Read on shows all of them', async ({ page, app }) => {
   await app.begin();

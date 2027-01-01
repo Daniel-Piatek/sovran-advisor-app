@@ -68,7 +68,8 @@ const waits = (n) => fresh(n) || Boolean(threadOf(n).at(-1)?.from_daniel && thre
 const count = () => Object.keys(P.choices).length;
 const toLookAt = () => all().filter((n) => mine(n).look).length;
 const before = (n) => all().filter((m) => m < n && list(word(m).touches).includes(n) && has(m));
-const nextStep = () => all().find((n) => !choice(n) && stageOf(n).open);
+const openAt = (n) => stageOf(n).open || list(P.early).includes(n); // a few steps open before their stage does (offering.js, earlySteps)
+const nextStep = () => all().find((n) => !choice(n) && openAt(n));
 
 // ---- Kept as it is typed ----
 let dirty = {};
@@ -285,7 +286,7 @@ function railView() {
       const d = choice(m);
       const isNext = m === next && !l;
       const tip = l ? 'Look again' : isNext ? 'Next' : '';
-      return `<button type="button" class="of-step" data-go="/step-${m}"${s.open ? '' : ' disabled'}${m === V.at ? ' aria-current="step"' : ''}><span class="of-o ${l ? 'is-look' : d ? 'is-done' : isNext ? 'is-next' : ''}"${tip ? ` title="${tip}"` : ''}>${l ? '!' : d ? '✓' : isNext ? rightArrow : m}</span><span>${e(nameOf(m))}${tip || d ? `<span class="of-vh">. ${tip || 'Decided'}</span>` : ''}</span>${waits(m) ? wrote : ''}</button>`;
+      return `<button type="button" class="of-step" data-go="/step-${m}"${openAt(m) ? '' : ' disabled'}${m === V.at ? ' aria-current="step"' : ''}><span class="of-o ${l ? 'is-look' : d ? 'is-done' : isNext ? 'is-next' : ''}"${tip ? ` title="${tip}"` : ''}>${l ? '!' : d ? '✓' : isNext ? rightArrow : m}</span><span>${e(nameOf(m))}${tip || d ? `<span class="of-vh">. ${tip || 'Decided'}</span>` : ''}</span>${waits(m) ? wrote : ''}</button>`;
     }).join('')}</div>`;
   }).join('')}</nav>`;
 }
@@ -948,7 +949,7 @@ function goNext() {
   const n = all().find((m) => m > V.at);
   if (!n) return;
   const s = stageOf(n);
-  if (s.open) { navigate(`${HOME}/step-${n}`); return; }
+  if (openAt(n)) { navigate(`${HOME}/step-${n}`); return; }
   V.note = { n: V.at, html: s.here ? `“${e(s.title)}” opens when you’ve made a choice for every step in “${e(P.stages[s.number - 2].title)}”, or left the step out.` : `“${e(s.title)}” isn’t open yet. You’ll find it here as soon as it is.` };
   draw();
   root.querySelector('.of-note')?.scrollIntoView({ block: 'nearest' });
@@ -1201,9 +1202,9 @@ export async function showOffering(sub = '') {
   else if (asked === 'finished' && count() === total) V.view = 'finished';
   else if (/^stage-/.test(asked) && P.stages[number - 1] && stepsOf(P.stages[number - 1]).every(choice)) { V.view = 'stage'; V.stage = number; }
   else {
-    const goOn = nextStep() ?? all().filter((n) => stageOf(n).open).at(-1);
+    const goOn = nextStep() ?? all().filter(openAt).at(-1);
     const want = /^step-/.test(asked) && all().includes(number) ? number : goOn;
-    const n = stageOf(want).open ? want : goOn;
+    const n = openAt(want) ? want : goOn;
     const was = stageOf(V.at);
     V.view = missionDue(stageOf(n).number) ? 'mission' : P.me.told ? 'step' : 'begin';
     V.mission = stageOf(n).number;
