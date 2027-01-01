@@ -99,31 +99,21 @@ export const stagesOf = (kept) => {
 };
 const stageOf = (kept, n) => stagesOf(kept).find((s) => n >= s.from && n <= s.to);
 const settled = (db, n) => Boolean(currentChoice(db, n));
-// A stage is open once the cloud opened it and every step before it is decided or left out.
+// Steps that take days, like talking with people, never hold the next stage closed (the owner, 1 Jan 2027: "I want to make it
+// so that stage 2 does not require step 10 to be completed, but 1 through 9, yes"). The cloud's page names them: waits: [10].
+const waits = (kept) => list(kept.page.waits);
+// A stage is open once the cloud opened it and every step before it is decided or left out, but for those that may wait.
 export function stageOpen(db, kept, number) {
   if (number > kept.open) return false;
-  return stagesOf(kept).filter((s) => s.number < number).every((s) => stepsIn(s).every((n) => settled(db, n)));
+  return stagesOf(kept).filter((s) => s.number < number).every((s) => stepsIn(s).every((n) => waits(kept).includes(n) || settled(db, n)));
 }
 const stepsIn = (s) => Array.from({ length: s.to - s.from + 1 }, (_, i) => s.from + i);
-// A few steps of the next stage may open early, while a step that takes days is still under way (the owner's yes, 1 Jan 2027).
-// The cloud's page names them: early { steps: the ones that open, waits: the ones that may still be undecided }. They open
-// once every earlier step but those in `waits` is decided or left out, and only in a stage the cloud has opened.
-export function earlySteps(db, kept) {
-  const numbers = (value) => list(value).map(Number).filter(Number.isInteger);
-  const [early, waits] = [numbers(kept.page.early?.steps), numbers(kept.page.early?.waits)];
-  if (!early.length || !waits.length) return [];
-  return early.filter((n) => {
-    const stage = stageOf(kept, n);
-    return Boolean(stage) && stage.number <= kept.open && stagesOf(kept).filter((s) => s.number < stage.number).every((s) => stepsIn(s).every((m) => waits.includes(m) || settled(db, m)));
-  });
-}
-export const stepOpen = (db, kept, n) => stageOpen(db, kept, stageOf(kept, n)?.number ?? 99) || earlySteps(db, kept).includes(n);
 export function openStep(db, value) {
   const n = Number(value);
   const kept = keptPage(db);
   const step = kept.steps.find((s) => s.n === n);
   if (!step) throw fail(404, 'There is no such step.');
-  if (!stepOpen(db, kept, n)) throw fail(409, 'This step isn’t open yet.', 'closed');
+  if (!stageOpen(db, kept, stageOf(kept, n)?.number ?? 99)) throw fail(409, 'This step isn’t open yet.', 'closed');
   return { n, step, kept };
 }
 // A step's words as this student gets them: whether they want to be paid (yes, no, not sure yet) changes a few.
@@ -202,7 +192,7 @@ export function setStep(db, value, input) {
 
 // Saving a choice. A choice replaced stays in the history, and each later step that builds on it (the step's own list,
 // from the cloud) is marked to look at again, with the words before and after. Nothing in those steps is changed.
-// → { first, marked: [step numbers], finished: the stage this finished, or null }
+// → { first, marked: [step numbers], finished: the stage this finished (the last one when nothing is left anywhere), or null }
 export function saveChoice(db, value, input) {
   const { n, step, kept } = openStep(db, value);
   const leftOut = input?.left_out === true;
@@ -231,7 +221,9 @@ export function saveChoice(db, value, input) {
   } catch (err) { db.exec('ROLLBACK'); throw err; }
   waitFor(db, choiceUp(db, n));
   send(db).catch(() => {});
-  return { first: !was, marked, finished: !was && stage && stepsIn(stage).every((m) => settled(db, m)) ? stage.number : null };
+  const all = stagesOf(kept);
+  const whole = (s) => stepsIn(s).every((m) => settled(db, m));
+  return { first: !was, marked, finished: was || !stage || !whole(stage) ? null : all.every(whole) ? all.length : stage.number };
 }
 export function stillFits(db, value) {
   const { n } = openStep(db, value);
@@ -562,7 +554,7 @@ export function keptOffering(db, { offline = false } = {}) {
   // The Advisor's guides, the reading sheet with its words and each reading's job are for the AI, never for the page.
   const { sheet, check, never, shared, ...page } = kept.page;
   return {
-    open: kept.open, send: kept.send, offline, page, stages: stagesOf(kept).map((s) => ({ ...s, open: stageOpen(db, kept, s.number), here: s.number <= kept.open })), early: earlySteps(db, kept), words: kept.steps.map(({ guide, job, ...s }) => s),
+    open: kept.open, send: kept.send, offline, page, stages: stagesOf(kept).map((s) => ({ ...s, open: stageOpen(db, kept, s.number), here: s.number <= kept.open })), words: kept.steps.map(({ guide, job, ...s }) => s),
     choices: allChoices(db), steps, me: aboutMe(db), messages: kept.messages, waiting: stillWaiting(db),
   };
 }
@@ -580,7 +572,8 @@ function howFar(db, kept) {
   if (!kept.open) return {};
   const choices = allChoices(db);
   const steps = kept.steps.map((s) => s.n);
-  const next = steps.find((n) => !choices[n] && stepOpen(db, kept, n));
+  const open = steps.filter((n) => !choices[n] && stageOpen(db, kept, stageOf(kept, n)?.number));
+  const next = open.find((n) => !waits(kept).includes(n) || !steps.some((m) => m > n && choices[m])) ?? open[0]; // as nextStep on the page
   const at = stageOf(kept, next ?? steps.find((n) => !choices[n]) ?? steps.at(-1));
   return { decided: steps.filter((n) => choices[n]).length, total: steps.length, next: next ?? 0, stage_title: at?.title ?? '' };
 }

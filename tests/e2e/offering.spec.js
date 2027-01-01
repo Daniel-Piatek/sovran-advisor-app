@@ -624,6 +624,30 @@ test.describe('every stage open', () => {
   });
 });
 
+test.describe('a step that may wait', () => {
+  test.use({ options: { open: 4 } });
+  test('the next stage opens without it, the page says so, and it comes last', async ({ page, app }) => {
+    app.offering.page = { ...app.offering.page, waits: [3] };
+    await app.begin();
+    await app.save(1, 'Made up 1');
+    await page.goto(`${app.url}/destiny-quest/step-3`);
+    await expect(page.locator('#of-foot')).not.toContainText('in the meantime'); // step 2 may not wait
+    await app.save(2, 'Made up 2');
+    await page.goto(`${app.url}/destiny-quest`);
+    await expect(title(page)).toContainText('Who It’s For'); // still the next one
+    await expect(page.locator('#of-foot')).toContainText('You can go on with “Shape it” in the meantime');
+    await page.getByRole('button', { name: 'Go to step 4' }).click();
+    await expect(title(page)).toContainText('How We Do It');
+    for (const n of [4, 5]) await app.save(n, `Made up ${n}`);
+    await page.goto(`${app.url}/destiny-quest`); // the student has gone on: step 3 isn't shown first any more
+    await expect(title(page)).toContainText('The First Version');
+    await app.save(3, 'Made up 3');
+    await page.goto(`${app.url}/destiny-quest/stage-1`);
+    await expect(page.locator('.of-next')).toContainText('Next is “Build it”'); // where the student is, not the stage behind them
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+});
+
 test.describe('not open yet', () => {
   test.use({ options: { open: 0 } });
   test('nothing of it shows anywhere', async ({ page, app }) => {

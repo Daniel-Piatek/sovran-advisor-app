@@ -36,6 +36,8 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-hd { font: var(--weight-button) var(--text-sm)/var(--line-height-short) var(--font-label); letter-spacing: .03em; text-transform: uppercase; color: var(--of-sc); }
 .of-root :is(h2, h3).of-hd { margin-bottom: 7px; font-weight: var(--weight-button); }
 .of-quiet { font-size: 14.5px; line-height: var(--line-height-short); color: var(--color-text-muted); }
+.of-meanwhile { margin-top: 18px; } /* on a step that may wait: the way on to the next stage */
+.of-meanwhile p { margin: 0 0 8px; }
 .of-offline { padding: 0 var(--space-3); font-size: var(--text-sm); line-height: var(--line-height-short); color: var(--color-text-muted); }
 
 /* ---- The top row: the badge and the Quest's name; how far you are, with the small arrow that opens the way to your target;
