@@ -68,7 +68,9 @@ const waits = (n) => fresh(n) || Boolean(threadOf(n).at(-1)?.from_daniel && thre
 const count = () => Object.keys(P.choices).length;
 const toLookAt = () => all().filter((n) => mine(n).look).length;
 const before = (n) => all().filter((m) => m < n && list(word(m).touches).includes(n) && has(m));
-const nextStep = () => all().find((n) => !choice(n) && stageOf(n).open);
+// A step that may wait (offering.js, waits) is next until the student has gone on past it; then it comes last.
+const mayWait = (n) => list(P.page.waits).includes(n);
+const nextStep = () => { const open = all().filter((n) => !choice(n) && stageOf(n).open); return open.find((n) => !mayWait(n) || !all().some((m) => m > n && choice(m))) ?? open[0]; };
 
 // ---- Kept as it is typed ----
 let dirty = {};
@@ -420,6 +422,11 @@ function madeView(n) {
   return `${where}<button type="button" class="of-lk" data-do="change">Change my choice</button>${goButton(n)}`;
 }
 const topLine = (n) => `<div class="of-choice-top"><h3 class="of-hd">${e(word(n).label ?? 'My choice')}</h3><div id="of-made" class="of-made">${madeView(n)}</div></div>`;
+// On a step that may wait: the way on to the next stage, for the days in between.
+function meanwhile(n) {
+  const on = mayWait(n) && !choice(n) && all().find((m) => m > n && !choice(m) && stageOf(m).open && stageOf(m) !== stageOf(n));
+  return on ? `<div class="of-meanwhile"><p>This step can take a few days. You can go on with “${e(stageOf(on).title)}” in the meantime, and come back here when you’re ready.</p><button type="button" class="of-lk" data-go="/step-${on}">Go to step ${on}</button></div>` : '';
+}
 // Under the words: what there is to do next.
 function footView(n) {
   const s = word(n);
@@ -427,7 +434,7 @@ function footView(n) {
   if (made(n)) return note;
   if (s.agree) return `${has(n) ? `<div class="of-row">${goButton(n)}</div>` : ''}${note}`;
   const pick = `<button type="button" class="of-btn of-go" data-do="save">${e(s.save_label ?? 'This is my choice')}</button>`;
-  if (!has(n)) return `<div class="of-row">${pick}${choice(n) ? goButton(n) : '<button type="button" class="of-lk" data-do="skip">Not for me, leave this step out</button>'}</div>${choice(n) ? '<p class="of-quiet">You left this step out. Make a choice any time to bring it back.</p>' : ''}${note}`;
+  if (!has(n)) return `<div class="of-row">${pick}${choice(n) ? goButton(n) : '<button type="button" class="of-lk" data-do="skip">Not for me, leave this step out</button>'}</div>${choice(n) ? '<p class="of-quiet">You left this step out. Make a choice any time to bring it back.</p>' : ''}${meanwhile(n)}${note}`;
   if (changing(n) || wordsNow(n) !== choice(n).text) return `<div class="of-row">${pick}</div>${note}`;
   return `<div class="of-send-ask" role="group" aria-labelledby="of-send-q"><h4 id="of-send-q">Send it to Daniel?</h4><div class="of-row"><button type="button" class="of-btn of-go" data-do="share">Yes, send it</button><button type="button" class="of-btn" data-do="keep">Not now</button></div></div>${note}`;
 }
@@ -680,10 +687,11 @@ function shortView(stage) {
 
 function offeringView() {
   const done = V.view === 'stage' ? P.stages[V.stage - 1] : null;
-  const next = done && P.stages[V.stage];
+  const to = nextStep(); // a step that waited can finish its stage late: then the way on is to where the student is
+  const next = done && (to && stageOf(to).number > V.stage ? stageOf(to) : P.stages[V.stage]);
   const again = done && P.page.mission_again === done.number;
   const pause = !done ? '' : `<div class="of-pause"><h3 class="of-hd" data-stage="${done.number}">“${e(done.title)}” is finished</h3><div id="of-shorttext">${shortView(done.number)}</div>
-${next ? `<div class="of-next" data-stage="${next.number}"><h3 class="of-hd">Next is “${e(next.title)}”</h3>${next.open ? '' : '<p>This stage isn’t open yet. You’ll find it here as soon as it is.</p>'}</div>${next.open ? `<div class="of-row"><button type="button" class="of-btn of-go" data-go="/step-${next.from}">${next.mission && missionDue(next.number) ? 'See your next mission' : `Go on to “${e(next.title)}”`}</button></div>` : ''}` : ''}
+${next ? `<div class="of-next" data-stage="${next.number}"><h3 class="of-hd">Next is “${e(next.title)}”</h3>${next.open ? '' : '<p>This stage isn’t open yet. You’ll find it here as soon as it is.</p>'}</div>${next.open ? `<div class="of-row"><button type="button" class="of-btn of-go" data-go="/step-${stageOf(to ?? 0) === next ? to : next.from}">${next.mission && missionDue(next.number) ? 'See your next mission' : `Go on to “${e(next.title)}”`}</button></div>` : ''}` : ''}
 ${again ? `<div class="of-again"><p class="of-again-words">${e(missionOf(mission()).at(-1))}</p><p>You’ve finished more than half of the steps. Is this still your mission?</p>${V.ownMission ? `<textarea id="of-mine" rows="2" maxlength="600" aria-label="My mission in my own words">${e(P.me.mission === P.page.mission ? '' : P.me.mission)}</textarea>` : ''}<div class="of-row"><button type="button" class="of-btn" data-do="keepmission" aria-pressed="${P.me.mission === P.page.mission}">${P.me.mission === P.page.mission ? '✓ Kept' : 'Keep it'}</button><button type="button" class="of-btn" data-do="ownmission">Say it in my own words</button></div></div>` : ''}</div>`;
   const sets = P.stages.map((s) => {
     const ids = stepsOf(s);
@@ -890,7 +898,8 @@ function goNext() {
   if (!n) return;
   const s = stageOf(n);
   if (s.open) { navigate(`${HOME}/step-${n}`); return; }
-  V.note = { n: V.at, html: s.here ? `“${e(s.title)}” opens when you’ve made a choice for every step in “${e(P.stages[s.number - 2].title)}”, or left the step out.` : `“${e(s.title)}” isn’t open yet. You’ll find it here as soon as it is.` };
+  const can = all().filter((m) => mayWait(m) && !choice(m) && stageOf(m).number < s.number);
+  V.note = { n: V.at, html: s.here ? `“${e(s.title)}” opens when you’ve made a choice for every step in “${e(P.stages[s.number - 2].title)}”, or left the step out.${can.length ? ` Only step ${can.join(' and ')} can wait.` : ''}` : `“${e(s.title)}” isn’t open yet. You’ll find it here as soon as it is.` };
   draw();
   root.querySelector('.of-note')?.scrollIntoView({ block: 'nearest' });
 }

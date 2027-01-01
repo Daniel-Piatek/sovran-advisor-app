@@ -124,6 +124,27 @@ test('the next stage opens when every step before it is decided or left out, and
   assert.equal(o.openStep(db, 4).n, 4);
 });
 
+test('a step that may wait holds no later stage closed, comes last, and finishes the whole Quest when it is the last one', async () => {
+  const { db, state } = setup({ open: 4 });
+  state.page = { ...state.page, waits: [3] };
+  await o.offeringPage(db);
+  const open = async () => (await o.offeringPage(db)).stages.map((s) => s.open);
+  const next = async () => (await o.offeringState(db)).next;
+  o.saveChoice(db, 1, { text: 'x' });
+  assert.throws(() => o.openStep(db, 4), /isn’t open yet/, 'step 2 may not wait');
+  assert.equal(o.saveChoice(db, 2, { text: 'x' }).finished, null, 'the first stage isn’t finished');
+  assert.deepEqual(await open(), [true, true, false, false]);
+  assert.equal(await next(), 3, 'it is still the next one');
+  o.saveChoice(db, 4, { text: 'x' });
+  assert.equal(await next(), 5, 'until the student has gone on');
+  assert.equal(o.saveChoice(db, 5, { text: 'x' }).finished, 2);
+  assert.deepEqual(await open(), [true, true, true, false], 'nor does it hold the third stage');
+  for (const n of [6, 7, 8]) o.saveChoice(db, n, { text: 'x' });
+  assert.equal(await next(), 3);
+  assert.equal(o.saveChoice(db, 3, { text: 'x' }).finished, 4, 'nothing is left: the closing screen');
+  await o.send(db); // nothing of this test goes up during the next one
+});
+
 test('offline, a choice waits and goes up later; only the newest of a step', async () => {
   const { db, net, state } = setup();
   await o.offeringPage(db);

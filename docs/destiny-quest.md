@@ -23,7 +23,7 @@ The Destiny Quest is where you make **Your Targeted Offering**: 33 steps, one de
 - Changed your mind? Change the words and save again. Nothing is lost: **Earlier versions** keeps every one, and later steps you may want to look at again get the orange **!**.
 - **Messages** is where you write to Daniel about this step and read what he writes to you. A blue dot there means there's something from him to read or answer. **All messages**, right above the box you write in, shows them all.
 - **My offering**, at the top, shows everything you've decided on one page. You can **Print** it or **Copy** it.
-- A stage is finished when every step in it has a choice or is left out. The next stage then opens, once Daniel has opened it for the group.
+- A stage is finished when every step in it has a choice or is left out. The next stage then opens, once Daniel has opened it for the group. Step 10 can wait, because talking with people may take you a few days: the second stage opens as soon as you've decided steps 1 to 9, and you come back to step 10 when you're ready.
 
 ## What Daniel can see
 
