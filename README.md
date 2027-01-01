@@ -109,6 +109,8 @@ your changes stay safe when you update.
   out, and starts again if it ever stops (`scripts/login-agent.js`, set up by the app icon). An app
   left running after a log-out can't see your Claude sign-in, so this keeps the assistant working.
   `npm run login-agent -- --remove` switches it off; the icon then starts the app the old way.
+- The Mac's Sovran Central icon takes the app's current picture by itself when the app starts after an
+  update (`scripts/icon-refresh.js`); the Dock blinks once while it draws the new one.
 - Tests: `npm install`, `npm run test:setup` once, then `npm test`.
 - How the app is built and the rules Claude follows when changing it: `AGENTS.md`.
 

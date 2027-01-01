@@ -1,15 +1,19 @@
 // The app icon, from its one source: design/icon.svg, containing the owner's supplied
 // logo unchanged. Tokens supply the tile surround. scripts/build-icons.js
 // writes the files. Two shapes come out of the one source:
-//   round  the icon as drawn, with see-through corners (browser tab, desktop, Android)
+//   round  the icon as drawn, with see-through corners (desktop, Dock, Android)
 //   tile   the icon on a full square of the ring colour, for systems that cut their own
 //          shape out of the picture (iPhone home screen, Android "maskable")
+// The browser tab has its own picture (2027-01-01, the owner: "just the crown, so that the crown
+// is bigger without the circles around it"): design/favicon.svg, the brand's own v4 favicon
+// (Live Sovran Brand v4/04-Web/favicon.svg), copied unchanged.
 
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 export const sourceFile = `${root}design/icon.svg`;
+export const tabFile = `${root}design/favicon.svg`;
 export const tokensFile = `${root}public/tokens.css`;
 export const outDir = `${root}public/icons/`;
 export const appName = 'Sovran Central';
@@ -49,11 +53,14 @@ export function tileSvg(source = fs.readFileSync(sourceFile, 'utf8'), tokens = r
     `<g transform="translate(30 30) scale(0.8)">\n${drawing(source)}\n</g>`);
 }
 
+// The browser tab's picture, as supplied.
+export const tabSvg = (source = fs.readFileSync(tabFile, 'utf8')) => source;
+
 // Every picture to make: file name, size in pixels, and which shape.
 export const pngs = [
-  { file: 'favicon-16.png', size: 16, shape: 'round' },
-  { file: 'favicon-32.png', size: 32, shape: 'round' },
-  { file: 'favicon-48.png', size: 48, shape: 'round' },
+  { file: 'favicon-16.png', size: 16, shape: 'tab' },
+  { file: 'favicon-32.png', size: 32, shape: 'tab' },
+  { file: 'favicon-48.png', size: 48, shape: 'tab' },
   { file: 'apple-touch-icon.png', size: 180, shape: 'tile' },
   { file: 'icon-192.png', size: 192, shape: 'round' },
   { file: 'icon-512.png', size: 512, shape: 'round' },

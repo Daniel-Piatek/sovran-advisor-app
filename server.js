@@ -3018,6 +3018,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }, reserved);
   app = { close };
   console.log(`Listening on ${url}`);
+  // The Mac's icon for this copy shows the app's current icon (scripts/icon-refresh.js): the personal copy only.
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  if (process.platform === 'darwin' && (!process.env.DATA_DIR || path.resolve(process.env.DATA_DIR) === path.join(here, 'data'))) {
+    import('./scripts/icon-refresh.js')
+      .then(({ refreshIcons }) => refreshIcons({ root: here }))
+      .then((changed) => { if (changed.length) console.log(`The Mac's icon now shows the current picture: ${changed.join(', ')}`); })
+      .catch((err) => console.error(`The Mac's icon could not be brought up to date: ${err.message}`));
+  }
   // SIGHUP: on Windows, the black window closing.
   for (const signal of ['SIGINT', 'SIGTERM', ...(process.platform === 'win32' ? ['SIGHUP'] : [])]) process.on(signal, () => stop(0));
 }
