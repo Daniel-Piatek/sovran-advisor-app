@@ -215,9 +215,14 @@
 .quests-box h2 { margin-bottom: 7px; font: var(--weight-section) 29px/1.15 var(--font-section); letter-spacing: -0.02em; }
 .quests-box b { margin-bottom: 2px; font: var(--weight-bold) 12.5px/var(--line-height-short) var(--font-label); letter-spacing: .07em; text-transform: uppercase; }
 .quests-box-line { font: var(--weight-medium) var(--text-base)/var(--line-height-short) var(--font-body); }
-.quests-box-go { margin-top: 10px !important; font: var(--weight-button) 15px/var(--line-height-short) var(--font-ui); }
-.quests-box[data-quest="sovran"] :is(h2, .quests-box-go) { color: var(--x-quest-name); }
-.quests-box[data-quest="destiny"] :is(h2, .quests-box-go) { color: var(--of-dq-name); }
+.quests-box-facts { display: flex !important; align-items: center; gap: 18px; }
+.quests-box-facts > span:first-child > * { display: block; }
+.quests-box-go { flex: none; margin-top: -4px; font: 400 34px/1 var(--font-section); opacity: .7; }
+.quests-box-logo { line-height: 0 !important; }
+.quests-box-logo img { display: block; width: auto; height: 50px; margin-bottom: 4px; }
+.quests-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.quests-box[data-quest="sovran"] .quests-box-go { color: var(--x-quest-name); }
+.quests-box[data-quest="destiny"] .quests-box-go { color: var(--of-dq-name); }
 .quests-box > .new-dot { position: absolute; top: 18px; right: 18px; }
 
 /* ---- From one place to the others: the way back and four small icons in the top row; with the mouse on them, a bar with the
@@ -269,7 +274,7 @@
   .quests-box { grid-template-columns: 58px minmax(0, 1fr); gap: 16px; min-height: 0; padding: 16px 18px; border-radius: 12px; }
   .quests-box-picture .icon-picture { width: 58px; height: 58px; }
   .quests-box h2 { margin-bottom: 4px; font-size: 24px; }
-  .quests-box-go { margin-top: 6px !important; }
+  .quests-box-logo img { height: 40px; }
   #app .quests-switch { width: auto; max-width: none; height: 50px; margin: 0 0 10px; align-self: stretch; }
   .quests-icons { flex: 1; justify-content: space-around; }
   .quests-icon { width: 42px; height: 42px; }

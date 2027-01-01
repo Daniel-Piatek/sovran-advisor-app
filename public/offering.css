@@ -48,6 +48,8 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-top-two { display: flex; align-items: center; gap: 10px; }
 .of-root .of-top-two .of-btn { min-height: 38px; padding: 6px 16px; font-size: var(--text-sm); }
 .of-top-left img { flex: none; width: 46px; height: 46px; }
+.of-top .of-logo { margin: 0; line-height: 0; }
+.of-top .of-logo img { width: auto; height: 46px; } /* the Destiny Quest logo, its bullseye no wider than the column below reaches (the owner, 1 Jan 2027) */
 .of-top h1 { flex: none; font: var(--weight-section) 30px/1.1 var(--font-section); color: var(--of-dq-name); white-space: nowrap; letter-spacing: -0.02em; }
 .of-top-mid { width: 100%; }
 .of-root [data-fly] { display: block; width: 100%; }
@@ -324,18 +326,11 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-root .of-closed { margin-bottom: var(--space-4); color: var(--of-dq); }
 .of-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .is-open .of-in { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; max-width: 760px; min-height: 100%; }
-.of-badge { width: 104px; margin-bottom: 26px; }
-.of-root .of-mission, .of-root .of-serve { font: var(--weight-section) 34px/1.26 var(--font-section); letter-spacing: -0.02em; }
-.of-mission span { display: block; }
-.of-mission span:first-child:not(:last-child) { margin-bottom: 16px; color: var(--of-dq); }
 .of-root .is-open .of-lk { color: var(--color-text-muted); }
 .is-open[data-stage] { border-color: var(--of-sc); background: var(--of-wash); }
-.is-open[data-stage] .of-mission { margin: 14px 0 34px; }
-.is-open[data-stage] .of-mission span:first-child:not(:last-child) { color: var(--of-sc); }
-.of-serve { display: flex; align-items: flex-start; gap: 18px; color: var(--of-dq); }
-.of-root .of-serve { margin: 26px 0 36px; }
-.of-serve img { flex: none; width: 104px; margin-top: 7px; }
 .of-root .is-open .of-go { padding: 11px 26px; font-size: var(--text-base); }
+
+/* A mission's own screen: public/brand/mission/mission.css (the painting, its shadows and its colours). */
 .of-flight { margin-top: 20px; }
 .of-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
 .of-stages div { font-size: 13px; line-height: var(--line-height-short); color: var(--color-text-muted); }
@@ -418,10 +413,6 @@ html[data-section] .page.offer-page { border-top: 0; }
   .of-one { overflow: visible; }
   .of-in { padding: 20px 16px 28px; }
   .is-open .of-in { justify-content: flex-start; }
-  .of-root .of-mission, .of-root .of-serve { font-size: 27px; }
-  .of-serve { gap: 13px; text-wrap: balance; }
-  .of-serve br { display: none; }
-  .of-serve img { width: 62px; margin-top: 8px; }
   .of-stages { grid-template-columns: 1fr 1fr; }
   .of-card { padding: 4px 16px; }
   .of-card > div, .of-pickrow, .of-arrived { grid-template-columns: minmax(0, 1fr); }

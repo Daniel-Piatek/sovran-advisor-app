@@ -371,6 +371,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     return el('button', { type: 'button', class: `qn-gc${live && live.kind !== 'later' ? ' qn-gc-live' : ''}`, onclick: () => go({ s: 'calls' }) }, 'Group Calls ›');
   };
   const eyebrow = (words) => el('p', { class: 'qn-eyebrow' }, words);
+  const questLogo = () => { const pic = document.createElement('picture'); pic.innerHTML = '<source srcset="brand/logo-sovran-dark.svg" media="(prefers-color-scheme: dark)"><img src="brand/logo-sovran.svg" alt="" height="50">'; return pic; };
   const heading = (words, cls = '') => el('h1', { class: `qn-title ${cls}` }, words);
   const part = (label, line) => el('div', { class: 'qn-ph' }, label ? el('b', {}, label) : null, line ? el('span', {}, line) : null);
   const due = (line) => el('div', { class: 'qn-ph qn-by' }, el('span', {}, line)); // by when, in red so it's seen first (the owner, 28 Dec 2026)
@@ -392,9 +393,10 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
     const call = callOf();
     return [
       top(back('go Sovran'), crumb('go Sovran')),
-      // The Sovran Quest's own picture before its name (the owner, 30 Nov 2026), the same one as on go Sovran's square.
-      el('div', { class: 'qn-home-head' }, el('img', { class: 'qn-home-icon', src: 'brand/sovran-quest.png', alt: '', width: 56, height: 56 }),
-        el('div', {}, heading('Sovran Quest', 'qn-quest'),
+      // The Sovran Quest logo of brand v4, badge and lettering, in place of the picture and the name (the owner, 1 Jan 2027);
+      // white letters when the phone is dark.
+      el('div', { class: 'qn-home-head' },
+        el('div', {}, el('h1', { class: 'qn-title qn-quest qn-logo' }, el('span', { class: 'qn-vh' }, 'Sovran Quest'), questLogo()),
           first?.call_on ? eyebrow(`${first.group === 'SAMPLE' ? 'SQ01' : first.group} · FROM ${titleCase(dateOf(first.call_on).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))}`) : null)),
       sampleNote(),
       panel(

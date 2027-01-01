@@ -5757,3 +5757,8 @@ mark.qd-hl.qd-hl-note::after { content: "✎"; font-size: var(--text-xs); margin
 /* The Sign in button under an answer that couldn't come because the sign-in ran out (assistant.js signInHere). */
 .chat-signin { margin-top: var(--space-3); padding-top: var(--space-3); border-top: var(--line); }
 .chat-signin .ai-signin { margin: 0; }
+
+/* A Quest logo in two files, with charcoal letters or with white ones; each theme shows its own (brand v4, 1 Jan 2027). */
+.logo-dark { display: none !important; }
+[data-theme="dark"] .logo-light { display: none !important; }
+[data-theme="dark"] .logo-dark { display: inline-block !important; }
