@@ -96,6 +96,7 @@
   --of-gap: 14px;                          /* between the Destiny Quest's columns */
   --ask-top: 0; --ask-left: 0; --ask-width: 372px; --ask-height: 60vh; /* where the answer beside the page stands (set in advisor-panel.js) */
   --of-ok: #04752a; --of-look: #f07a21;    /* more aligned, all done; look again (always with a sign and words) */
+  --of-stop: var(--fc-crimson); --of-stop-wash: var(--hl-crimson);    /* the note “Your flashing red light” in a step */
   --of-raise: #fefdfb;                     /* a writing box, a card on the page */
   --of-link: #aaa79f; --of-link-strong: #6c6a65; /* a small link that opens or closes something: quiet (the owner, 2026-12-25) */
   --of-fly: #733bc4;                       /* the arrow, the purple of the Destiny Quest badge */

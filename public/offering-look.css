@@ -69,7 +69,7 @@
 [data-theme="dark"] .of-panel { border-color: transparent; }
 [data-theme="dark"] .of-mid > :is(.of-box, .of-box.of-main, .of-told, .of-warn) { border-color: transparent; background: var(--x-paper); }
 [data-theme="dark"] .of-mid { --color-border: color-mix(in srgb, var(--x-ink) 16%, transparent); --x-field-edge: color-mix(in srgb, var(--x-ink) 30%, transparent); }
-[data-theme="dark"] .of-root .of-btn:not(.of-go, .of-mine) { border-color: transparent; background: color-mix(in srgb, var(--x-ink) 13%, transparent); }
+[data-theme="dark"] .of-root .of-btn:not(.of-go, .of-mine, .of-adv) { border-color: transparent; background: color-mix(in srgb, var(--x-ink) 13%, transparent); }
 [data-theme="dark"] .of-root .of-btn.of-go { border-color: var(--of-go); background: var(--of-go); color: var(--of-on-bar); }
 [data-theme="dark"] .of-root .of-mid .of-chips button { background: none; }
 [data-theme="dark"] .of-root .of-mid .of-chips button[aria-pressed="true"] { background: var(--color-text); color: var(--x-ground); }
@@ -115,7 +115,7 @@
 .of-root .of-main .of-row { align-items: center; }
 .of-choice-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: 14px; }
 #app .of-choice-top > .of-hd { margin: 0; }
-.of-made:empty { display: none; }
+.of-root .of-made:empty { display: none; } /* also on a phone, where it took a whole empty line (the owner, 1 Jan 2027: "a needless amount of space") */
 .of-root .of-made { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 16px; min-height: 38px; margin-left: auto; font: 400 14px/1.36 var(--font-ui); }
 .of-made span { color: var(--x-ink-2); }
 .of-root .of-main .of-title { padding: 4px 0 16px; font-size: 26px; }
@@ -126,7 +126,7 @@
 .of-send-ask { padding: 16px 18px; border: 1px solid var(--x-edge); border-radius: 10px; background: var(--x-paper); }
 .of-root .of-send-ask h4 { margin: 0 0 12px; font: 300 22px/1.2 var(--font-heading); }
 .of-send-ask .of-row { margin: 0; }
-[data-theme="light"] .of-main :is(textarea, .of-btn:not(.of-go)), :root:not([data-theme]) .of-main :is(textarea, .of-btn:not(.of-go)) { background: var(--x-paper); }
+[data-theme="light"] .of-main :is(textarea, .of-btn:not(.of-go, .of-adv)), :root:not([data-theme]) .of-main :is(textarea, .of-btn:not(.of-go, .of-adv)) { background: var(--x-paper); }
 @media (max-width: 600px) {
   .of-sheet { padding: 18px 12px 6px; }
   .of-root .of-made { flex-basis: 100%; justify-content: flex-start; }
@@ -181,3 +181,20 @@
 }
 /* With both side columns closed, the step keeps a width that is still easy to read, in the middle (D, 28 Dec 2026). */
 #app .of-cols.no-left.no-right > .of-mid > * { width: 100%; max-width: 1000px; margin-inline: auto; }
+
+/* A thin edge around the film, so that a light cover doesn't run into the step's name above it (the owner, 1 Jan 2027). */
+.of-root:not(.is-cinema) .of-screen > .of-video { border: var(--border-width) solid var(--color-border-strong); }
+.of-root:not(.is-cinema) .of-film { margin-top: var(--space-3); }
+
+/* "Your Turn": where the step stands, what to do, and the note "Your flashing red light" in its own quiet colour. */
+.of-root .of-turn p.of-where { max-width: 38.5rem; margin: 2px 0 12px; font-family: var(--font-body); }
+.of-todo { max-width: 38.5rem; margin: 0 0 12px; padding-left: 1.5em; font-family: var(--font-body); }
+.of-todo li { margin: 0 0 8px; padding-left: 4px; }
+.of-todo li::marker { font: 700 14px/1 var(--font-ui); color: var(--of-sc); }
+.of-root .of-turn p.of-turn-note { max-width: 38.5rem; margin: 0 0 12px; font-family: var(--font-body); color: var(--x-ink-2); }
+.of-stopnote { max-width: 38.5rem; margin: 14px 0 6px; padding: 12px 16px 13px; border-left: 3px solid var(--of-stop); border-radius: 0 10px 10px 0; background: var(--of-stop-wash); }
+.of-root .of-stopnote h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 5px; font: var(--weight-section) 16px/1.3 var(--font-section); color: var(--of-stop); }
+.of-stopnote h4 span { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--of-stop); }
+.of-root .of-stopnote p { max-width: none; margin: 0; font: var(--weight-regular) 15px/1.44 var(--font-body); color: var(--x-ink); }
+.of-inwriting { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--x-line); }
+.of-begin .of-stopnote { max-width: none; margin: 14px 0 18px; }

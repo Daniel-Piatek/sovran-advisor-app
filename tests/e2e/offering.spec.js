@@ -24,7 +24,7 @@ const test = base.extend({
 });
 const notesTab = (page) => page.locator('.of-tabs').getByRole('button', { name: 'My own notes' });
 const title = (page) => page.locator('.of-title');
-const save = (page) => page.getByRole('button', { name: 'This is my choice' });
+const save = (page) => page.getByRole('button', { name: 'Register my choice' });
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
 test.describe('readings that were renewed', () => {
@@ -52,45 +52,54 @@ const openSteps = async (page) => { const stage = page.locator('.of-stage[data-h
 
 test('from the mission to the first choice, with the Advisor’s words, and on to a finished stage', async ({ page, app }) => {
   await page.goto(`${app.url}/destiny-quest`);
-  // The mission of the whole Quest comes first, then the first stage's own; that one stays on the left, and opens again.
+  // The mission of the whole Quest comes first, with one "I accept". The first stage's mission follows on a screen of its
+  // own, only to be read ("Go on"); it stays on the left, and opens again.
   await expect(page.locator('.of-mission')).toContainText('By the spring, to have made one thing of your own.');
   await page.getByRole('button', { name: 'I accept' }).click();
-  await expect(page.locator('.of-in')).toContainText('Find it');
-  await expect(page.locator('.of-mission')).toContainText('Your mission, should you choose to accept it:');
   await expect(page.locator('.of-mission')).toContainText('By January 17, to know who it is for.');
+  await expect(page.getByRole('button', { name: 'I accept' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Go on' }).click();
+  // "Before you begin" comes once, before step 1: how a step works, and what Daniel can see. The charts wait for it.
+  await expect(page.locator('.of-begin h2')).toHaveText('Before you begin');
+  await expect(page.locator('.of-how b')).toHaveText(['Watch the film', 'Your charts', 'Talk it through', 'My choice']);
+  await expect(page.locator('.of-told')).toContainText('What Daniel can’t seeYour own notesYour journal');
+  expect(app.offering.readings).toHaveLength(0);
   await page.reload();
-  await page.getByRole('button', { name: 'I accept' }).click();
-  await expect(title(page)).toContainText('What is enough');
+  await expect(page.getByRole('button', { name: 'Begin step 1' })).toBeDisabled(); // the first question comes before the first step
+  await page.locator('.of-begin [data-money]').first().click();
+  await page.getByRole('button', { name: 'Begin step 1' }).click();
+  await expect(title(page)).toContainText('What Is Enough');
+  await expect(page.locator('.of-begin')).toHaveCount(0);
+  await expect(page.locator('#of-path')).toContainText('Talk it through');
   await openSteps(page);
   await page.getByRole('button', { name: 'Your mission By January 17' }).click();
   await expect(page).toHaveURL(/\/mission-1$/);
   await page.getByRole('button', { name: 'See the mission for the whole Destiny Quest' }).click();
   await expect(page.locator('.of-mission')).toContainText('By the spring');
   await page.getByRole('button', { name: 'Back to step 1' }).click();
-  await expect(title(page)).toContainText('What is enough');
-  // What Daniel can see comes first; the charts wait for it.
-  await expect(page.locator('.of-told')).toContainText('What Daniel can’t seeYour own notesYour journal');
-  await page.getByRole('button', { name: 'I’ve read this' }).click();
-  await expect(page.locator('.of-told')).toHaveCount(0);
+  await expect(title(page)).toContainText('What Is Enough');
   await expect(page.locator('.of-more')).toContainText('More Aligned');
   await page.getByRole('button', { name: 'Go deeper' }).click();
   await page.locator('.of-q button').first().click();
   await expect(page.locator('.of-q p')).toContainText('The fuller picture');
   expect(app.offering.readings).toHaveLength(1);
 
-  // One answer about being paid changes the words of this step, so that question comes before them.
-  await expect(page.locator('.of-mid .of-hd').first()).toHaveText('First, one question');
+  // One answer about being paid changes the words of this step. That question and the others about them are on "Before
+  // you begin", which opens again from step 1: words of their own, or one to tap; both are still there after a reload.
+  await page.getByRole('button', { name: 'My answers from “Before you begin”' }).click();
+  await expect(page).toHaveURL(/\/begin$/);
   await page.locator('[data-money="n"]').click();
-  await expect(title(page)).toContainText('What it gives you');
-  await page.locator('[data-money="y"]').click();
-  await expect(title(page)).toContainText('What is enough');
-
-  // The other questions about them: words of their own, or one to tap; both are still there after a reload.
   await page.getByLabel('What do you do now?').fill('I teach');
   await page.getByRole('button', { name: 'An hour' }).click();
   await expect(page.getByRole('button', { name: 'An hour' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('What do you do now?')).toHaveValue('I teach');
   await expect.poll(async () => (await (await page.request.get(`${app.url}/api/offering`)).json()).me.answers).toEqual({ does: 'I teach', time: 'An hour' });
+  await page.getByRole('button', { name: 'Back to step 1' }).click();
+  await expect(title(page)).toContainText('What It Gives You');
+  await page.getByRole('button', { name: 'My answers from “Before you begin”' }).click();
+  await page.locator('[data-money="y"]').click();
+  await page.getByRole('button', { name: 'Back to step 1' }).click();
+  await expect(title(page)).toContainText('What Is Enough');
 
   // The Advisor opens with its question, and offers words to use.
   await expect(page.locator('.of-log')).toContainText('What would make this worth doing?');
@@ -109,7 +118,6 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   // The archer waits folded away; it opens by itself for a moment after a choice, and with its button (26 Dec 2026).
   const fold = page.locator('.of-fold-out');
   await expect(fold).toBeVisible();
-  await expect(fold).toContainText('Your Targeted Offering');
   await expect(fold).toBeHidden();
   await page.locator('.of-peek').click();
   await expect(fold).toBeVisible();
@@ -133,6 +141,33 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await page.getByRole('button', { name: 'Keep these words' }).click();
   await expect(page.locator('.of-big')).toHaveText('My own words for it.');
   await expect(page.locator('.of-card')).toContainText('Parents.');
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+});
+
+// The four parts of a step stand under its name, A to D; help with the words is one gold button at the box; what was set
+// aside opens from a small link; and once the choice is made, the next step is the main button (the owner's yes, 1 Jan 2027).
+test('the parts of a step, help at My choice, and the way on after a choice', async ({ page, app }) => {
+  await app.begin();
+  await page.goto(`${app.url}/destiny-quest`);
+  const path = page.locator('#of-path');
+  await expect(path.locator('.of-ring')).toHaveText(['A', 'B', 'C', 'D']);
+  await expect(path).toContainText('My choice');
+  await expect(page.locator('#of-aside')).toHaveCount(0);
+  await page.getByRole('button', { name: '+ What I set aside, and why' }).click();
+  await expect(page.locator('#of-aside')).toBeFocused();
+  await page.getByRole('button', { name: 'Help me find the words' }).click();
+  await expect(page.getByLabel('Write to your Advisor')).toBeFocused();
+  await page.getByLabel('Write to your Advisor').fill('What could be enough?');
+  await page.getByLabel('Write to your Advisor').press('Enter');
+  await expect(path.locator('[data-path="talk"]')).toHaveClass(/is-done/);
+  await page.locator('#of-choice').fill('My words');
+  await save(page).click();
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await expect(path.locator('[data-path="choice"] .of-ring')).toHaveText('✓');
+  await expect(page.locator('.of-nextrow')).toContainText('Step 2');
+  await expect(page.locator('.of-made [data-do="next"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Go to step 2' }).click();
+  await expect(page).toHaveURL(/step-2$/);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
 
@@ -160,7 +195,7 @@ test('what is typed is kept without saving, on this computer only', async ({ pag
   await page.locator('#of-choice').fill('Half a choice');
   await openSteps(page);
   await page.locator('[data-go="/step-3"]').click(); // away at once, before it would save by itself
-  await expect(title(page)).toContainText('Who it’s for');
+  await expect(title(page)).toContainText('Who It’s For');
   await page.reload();
   await openSteps(page);
   await page.locator('[data-go="/step-1"]').click();
@@ -178,7 +213,7 @@ test('a changed choice marks the later steps it touches, and every version is ke
   await page.locator('#of-choice').fill('Second words');
   await save(page).click();
   await page.getByRole('button', { name: 'Not now' }).click();
-  await expect(page.locator('.of-note')).toContainText('Because of this change, you may want to look at a later step again: 3. Who it’s for');
+  await expect(page.locator('.of-note')).toContainText('Because of this change, you may want to look at a later step again: 3. Who It’s For');
   await page.getByRole('button', { name: 'Earlier versions (1)' }).click();
   await expect(page.locator('.of-history')).toContainText('First words');
   await expect(page.locator('.of-name')).toContainText('1 to look at again');
@@ -216,7 +251,7 @@ test('the right column: my own notes, Sovran Advisor and the messages, one at a 
   await page.locator('#of-notes').fill('From step one');
   await openSteps(page);
   await page.locator('[data-go="/step-2"]').click();
-  await expect(title(page)).toContainText('Start simple');
+  await expect(title(page)).toContainText('Start Simple');
   await expect(page.locator('#of-notes')).toHaveValue(''); // the notes of this step
   await openSteps(page);
   await page.locator('[data-go="/step-1"]').click();
@@ -351,7 +386,7 @@ test.describe('a film', () => {
     await expect(video).toHaveCount(0);
     expect(await page.evaluate(() => window.films.at(-1))).toBe('stopped');
     await page.goto(`${app.url}/destiny-quest/step-2`); // a step without a film begins with the writing
-    await expect(title(page)).toContainText('Start simple');
+    await expect(title(page)).toContainText('Start Simple');
     await expect(video).toHaveCount(0);
     await expect(page.locator('.of-film')).toHaveCount(0);
   });
@@ -536,7 +571,7 @@ test('messages with Daniel: an alert, the thread on the step, and all of them to
   await page.evaluate(() => import('/alerts.js').then((m) => m.askForAlerts()));
   await expect(page.locator('.alert-notice')).toContainText('Daniel wrote to you on step 2');
   await page.locator('.alert-notice').getByRole('button', { name: 'Read and answer' }).click();
-  await expect(title(page)).toContainText('Start simple');
+  await expect(title(page)).toContainText('Start Simple');
   await expect(page.locator('.of-thread')).toContainText('What would small look like?');
   await page.getByLabel('Write to Daniel').fill('One afternoon.');
   await page.locator('.is-daniel .of-send').click();
@@ -570,7 +605,7 @@ test.describe('every stage open', () => {
     await app.begin();
     for (let n = 1; n <= 7; n++) await app.save(n, n === 5 ? 'A Week of My Own' : `Made up ${n}`);
     await page.goto(`${app.url}/destiny-quest/finished`); // not yet: it opens the step to go on with
-    await expect(title(page)).toContainText('The first invitation');
+    await expect(title(page)).toContainText('The First Invitation');
     await page.locator('#of-choice').fill('Come along on Tuesday.');
     await save(page).click();
     await page.getByRole('button', { name: 'Not now' }).click();
@@ -599,18 +634,33 @@ test.describe('a step that may wait', () => {
     await expect(page.locator('#of-foot')).not.toContainText('in the meantime'); // step 2 may not wait
     await app.save(2, 'Made up 2');
     await page.goto(`${app.url}/destiny-quest`);
-    await expect(title(page)).toContainText('Who it’s for'); // still the next one
+    await expect(title(page)).toContainText('Who It’s For'); // still the next one
     await expect(page.locator('#of-foot')).toContainText('You can go on with “Shape it” in the meantime');
     await page.getByRole('button', { name: 'Go to step 4' }).click();
-    await expect(title(page)).toContainText('How we do it');
+    await expect(title(page)).toContainText('How We Do It');
     for (const n of [4, 5]) await app.save(n, `Made up ${n}`);
     await page.goto(`${app.url}/destiny-quest`); // the student has gone on: step 3 isn't shown first any more
-    await expect(title(page)).toContainText('The first version');
+    await expect(title(page)).toContainText('The First Version');
     await app.save(3, 'Made up 3');
     await page.goto(`${app.url}/destiny-quest/stage-1`);
     await expect(page.locator('.of-next')).toContainText('Next is “Build it”'); // where the student is, not the stage behind them
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
+});
+
+test('a step with “Your Turn” shows what to do and the red note, and keeps the film in writing one click away', async ({ page, app }) => {
+  await app.begin();
+  await page.goto(`${app.url}/destiny-quest/step-2`);
+  const turn = page.locator('.of-turn');
+  await expect(turn.locator('.of-hd')).toHaveText('Your Turn');
+  await expect(turn.locator('.of-todo li')).toHaveCount(2);
+  await expect(turn.locator('.of-todo u')).toHaveText('this one time');
+  await expect(turn.locator('.of-stopnote')).toContainText('Your flashing red light');
+  await expect(turn).not.toContainText('A small start is a real start.');
+  await turn.getByRole('button', { name: 'The film in writing' }).click();
+  await expect(turn).toContainText('A small start is a real start.');
+  await page.goto(`${app.url}/destiny-quest/step-3`);
+  await expect(page.locator('.of-read .of-hd').first()).toHaveText('What this step is');
 });
 
 test.describe('not open yet', () => {
