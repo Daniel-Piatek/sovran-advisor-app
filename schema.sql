@@ -1146,6 +1146,20 @@ CREATE TABLE IF NOT EXISTS mail_groups (
   people TEXT NOT NULL DEFAULT '[]'
 );
 
+-- An email to a whole group written in your own Gmail or mail app from the group's page (schema 93, 2027-01-02, D's answer to
+-- question 178): the group's page lists it. The app only opens the email; you send it there, so × takes one off that was not sent.
+CREATE TABLE IF NOT EXISTS mail_group_writes (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  origin TEXT NOT NULL DEFAULT 'typed' CHECK (origin IN ('typed', 'captured', 'imported', 'assistant')),
+  group_id TEXT NOT NULL REFERENCES mail_groups (id),
+  subject TEXT NOT NULL DEFAULT '',
+  via TEXT NOT NULL DEFAULT 'gmail' CHECK (via IN ('gmail', 'mail-app'))
+);
+CREATE INDEX IF NOT EXISTS mail_group_writes_by_group ON mail_group_writes (group_id, created_at);
+
 -- Read confirmations (Mail 9, mail-confirm.js): every fetch of the one-pixel picture of a mail you sent. Only what is counted is an open ("Opened"
 -- is all it can know, never "Read"); a scanner, a privacy proxy or a fetch within thirty seconds of sending is listed and not counted.
 --   kind  opened, scanner, proxy or early

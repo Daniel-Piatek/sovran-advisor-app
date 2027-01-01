@@ -40,6 +40,7 @@ import { showBoard } from './board-screen.js';
 import { showBoards } from './boards-list.js';
 import { showTags } from './tags-screen.js';
 import { showPeople, showContact } from './people.js';
+import { showGroup as showEmailGroup } from './people-groups.js';
 import { showLife } from './life.js';
 import { showTasks } from './tasks.js';
 import { showCalendar, showCalendarEvent } from './calendar.js';
@@ -99,6 +100,8 @@ startRouter([
   { path: /^\/timeline$/, show: showTimeline },
   { path: /^\/people$/, show: () => showPeople('person') },
   { path: /^\/companies$/, show: () => showPeople('company') },
+  { path: /^\/people\/groups$/, show: () => showPeople('group') },
+  { path: /^\/people\/groups\/([0-9a-f-]{36})$/, show: (id) => showEmailGroup(id) },
   { path: /^\/people\/([0-9a-f-]{36})$/, show: (id) => showContact('person', id) },
   { path: /^\/companies\/([0-9a-f-]{36})$/, show: (id) => showContact('company', id) },
   { path: /^\/life(?:\/([0-9a-f-]{36}))?$/, show: showLife },
