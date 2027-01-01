@@ -716,6 +716,13 @@ CREATE TABLE IF NOT EXISTS chat_save_chats (
   turns TEXT NOT NULL DEFAULT '[]'
 );
 
+-- The card saved from inside Sovran Advisor and how far through the conversation it goes (schema 92).
+CREATE TABLE IF NOT EXISTS advisor_inbox_saves (
+  conversation_id TEXT PRIMARY KEY REFERENCES conversations (id),
+  capture_id TEXT NOT NULL UNIQUE REFERENCES captures (id),
+  last_message_id TEXT NOT NULL REFERENCES chat_messages (id)
+);
+
 CREATE TABLE IF NOT EXISTS capture_suggestions (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL,

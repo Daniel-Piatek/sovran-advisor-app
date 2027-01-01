@@ -11,7 +11,7 @@ notes, and an AI assistant that knows them, all on your own computer.
   when you ask. The **Check** button there tests that it is installed, signed in and answering,
   and if not, gives every step to put it right. When a sign-in has run out, **Sign in to Claude**
   (or **Sign in to ChatGPT**) there opens the sign-in page in your browser: no Terminal needed.
-  **Send to Inbox** and **Share to Group Circle** sit in their own row beneath a reply, above the source links.
+  **Save chat to Inbox** (the whole chat as one Inbox card, added to each time) and **Share to Group Circle** sit in their own row beneath a reply, above the source links.
   The Inbox button and navigation use the same white tray inside a red circle, and Group Circle uses the same purple three-circle icon as the sidebar.
 - **The Sovran Library.** Paste the key you were given in Settings, and Sovran Advisor can also
   search the Sovran teaching and, if you have them, your own decodes. At the start of every chat it

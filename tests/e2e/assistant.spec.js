@@ -105,18 +105,74 @@ test('a chat can be renamed; the top bar stays "Assistant" and the chosen chat i
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sovran Advisor');
 });
 
-test('a reply can be sent to the Inbox with one click', async ({ page, app }) => {
+test('save a chat through a reply, then add later turns to the same Inbox card', async ({ page, app }) => {
   await page.goto(`${app.url}/assistant`);
   const input = page.getByRole('textbox', { name: 'Message' });
-  await input.fill('What is in this folder?');
-  await input.press('Enter');
-  await expect(bubbles(page, 'assistant')).toHaveAttribute('data-state', 'done');
   const reply = bubbles(page, 'assistant');
-  await expect(reply.getByRole('button', { name: 'Save as Note' })).toHaveCount(0);
-  await reply.getByRole('button', { name: 'Send to Inbox' }).click();
-  await expect(reply.getByRole('status')).toContainText('Sent to the Inbox.');
-  const waiting = await fetch(`${app.url}/api/captures`).then((r) => r.json());
-  expect(waiting.map((c) => c.body)).toEqual([expect.stringContaining('This folder is empty')]);
+  const waiting = () => fetch(`${app.url}/api/captures`).then((response) => response.json());
+  const ask = async (words) => {
+    await input.fill(words);
+    await input.press('Enter');
+    await expect(reply.last()).toHaveAttribute('data-state', 'done');
+  };
+  await ask('First question');
+  const chatUrl = page.url();
+  await ask('Second question');
+  await reply.first().getByRole('button', { name: 'Save chat to Inbox' }).click();
+  await expect(reply.first().getByRole('status')).toContainText('Saved chat to Inbox.');
+  const firstSave = await waiting();
+  expect(firstSave).toHaveLength(1);
+  const [card] = firstSave;
+  expect(card.body).toContain('You said: First question');
+  expect(card.body).not.toContain('Second question');
+
+  await page.reload();
+  await reply.last().getByRole('button', { name: 'Save chat to Inbox' }).click();
+  await expect(reply.last().getByRole('status')).toContainText('Updated the existing Inbox card.');
+  const updated = await waiting();
+  expect(updated.map((capture) => capture.id)).toEqual([card.id]);
+  expect(updated[0].body).toContain('**You**\n\nSecond question');
+  expect(updated[0].body).toContain('You said: Second question');
+
+  await reply.first().getByRole('button', { name: 'Save chat to Inbox' }).click();
+  await expect(page).toHaveURL(`${app.url}/inbox?c=${card.id}`);
+  await expect(page.getByRole('link', { name: 'Open chat in Sovran Advisor' })).toBeVisible();
+  expect((await waiting())[0].body).toEqual(updated[0].body);
+  await page.getByRole('link', { name: 'Open chat in Sovran Advisor' }).click();
+  await expect(page).toHaveURL(chatUrl);
+});
+
+test('saving from the chat can reopen a filed card and keep the note', async ({ page, app }) => {
+  await page.goto(`${app.url}/assistant`);
+  const input = page.getByRole('textbox', { name: 'Message' });
+  const reply = bubbles(page, 'assistant');
+  await input.fill('Work I want to keep');
+  await input.press('Enter');
+  await expect(reply.last()).toHaveAttribute('data-state', 'done');
+  await reply.last().getByRole('button', { name: 'Save chat to Inbox' }).click();
+  await expect(reply.last().getByRole('status')).toContainText('Saved chat to Inbox.');
+  const waiting = () => fetch(`${app.url}/api/captures`).then((response) => response.json());
+  const [card] = await waiting();
+  const response = await fetch(`${app.url}/api/captures/${card.id}/sort`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: 'note' }),
+  });
+  expect(response.ok).toBe(true);
+  const { made: note } = await response.json();
+
+  await input.fill('A new turn after filing');
+  await input.press('Enter');
+  await expect(reply.last()).toHaveAttribute('data-state', 'done');
+  await reply.last().getByRole('button', { name: 'Save chat to Inbox' }).click();
+  await expect(reply.last().getByRole('status')).toContainText('was filed as a note');
+  await expect(reply.last().getByRole('link', { name: 'Open filed item' })).toHaveAttribute('href', `/notes/${note.id}`);
+  expect(await waiting()).toEqual([]);
+  await reply.last().getByRole('button', { name: 'Return card to Inbox and save' }).click();
+  await expect(reply.last().getByRole('status')).toContainText('Updated the existing Inbox card.');
+  const reopened = await waiting();
+  expect(reopened.map((capture) => capture.id)).toEqual([card.id]);
+  expect(reopened[0].body).toContain('You said: A new turn after filing');
+  const filed = await fetch(`${app.url}/api/notes/${note.id}`).then((result) => result.json());
+  expect(filed.body).toEqual(note.body);
 });
 
 test('wide view: the conversation opens in a large window over the page; Esc and the button close it', async ({ page, app }, testInfo) => {

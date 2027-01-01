@@ -33,6 +33,7 @@ import { readLink, fetchTitle } from './link-titles.js';
 import { linkedFrom, linkTarget, suggestLinks, unlinkedNames } from './links.js';
 import { chatPages, pagesNamed } from './chat-pages.js';
 import { listModules, checkModuleInput, setModule, moduleOn } from './modules.js';
+import { saveAdvisorChat } from './chat-saves.js';
 import { startMacAlerts } from './mac-alerts.js';
 import { listTags, ensureTag, itemsWithTags, tagOverview, updateTag, deleteTag, restoreTag, joinTags, createGroup, updateGroup, deleteGroup, restoreGroup, checkItem, tagsOf, addItemTag, removeItemTag, tagMany, starterState, addStarterTags, addFirstTags, carryChatTags } from './tags.js';
 import { sovranPicture } from './tag-pictures.js';
@@ -1180,6 +1181,7 @@ function openServer(server, {
     //   DELETE /api/conversations/:id,  POST /api/conversations/:id/restore
     //   POST   /api/conversations/:id/messages    { text }: the answer streams back as lines of JSON
     //   POST   /api/conversations/:id/stop        end the answer under way
+    //   POST   /api/conversations/:id/inbox       { message_id, reopen? }: the chat through that reply, to its one Inbox card (chat-saves.js)
     if (url.pathname === '/api/conversations') {
       if (req.method === 'GET') return sendJson(res, 200, listConversations(db).map((c) => ({ ...c, links: linksOf(db, 'chat', c.id), tags: moduleOn(db, 'tags') ? tagsOf(db, 'chat', c.id) : [] })));
       if (req.method === 'POST') {
@@ -1279,7 +1281,7 @@ function openServer(server, {
       const moved = moveChat(db, chatMoveMatch[1], folderId);
       return moved ? sendJson(res, 200, moved) : sendJson(res, 404, { error: 'Not found' });
     }
-    const conversationMatch = url.pathname.match(/^\/api\/conversations\/([0-9a-f-]{36})(?:\/(messages|stop|restore))?$/);
+    const conversationMatch = url.pathname.match(/^\/api\/conversations\/([0-9a-f-]{36})(?:\/(messages|stop|restore|inbox))?$/);
     if (conversationMatch) {
       const [, id, part] = conversationMatch;
       if (!part) {
@@ -1306,6 +1308,14 @@ function openServer(server, {
         return restored ? sendJson(res, 200, restored) : sendJson(res, 404, { error: 'Not found' });
       }
       if (part === 'stop') return sendJson(res, 200, { stopped: stopAnswer(id) });
+      if (part === 'inbox') {
+        if (typeof input?.message_id !== 'string' || (input.reopen !== undefined && typeof input.reopen !== 'boolean')) {
+          return sendJson(res, 400, { error: 'Choose a finished reply to save.' });
+        }
+        const saved = saveAdvisorChat(db, id, input);
+        if (saved.status === 'saved') reader.read(saved.capture_id);
+        return sendJson(res, saved.status === 'saved' ? 201 : 200, saved);
+      }
       const problem = checkMessageInput(input);
       if (problem) return sendJson(res, 400, { error: problem });
       const line = (event) => { if (!res.writableEnded) res.write(`${JSON.stringify(event)}\n`); };

@@ -132,7 +132,7 @@ test('save and share stand apart from a group of journal sources', async ({ page
   await page.goto(`${app.url}/assistant`);
   const answer = await ask(page, `These entries mark the stages of the project.\n\n${links}`);
   const actions = answer.getByRole('group', { name: 'Reply actions' });
-  const save = actions.getByRole('button', { name: 'Send to Inbox' });
+  const save = actions.getByRole('button', { name: 'Save chat to Inbox' });
   const share = actions.getByRole('button', { name: 'Share to Group Circle' });
   const sources = answer.locator('.citations');
   await expect(sources.getByRole('link')).toHaveCount(titles.length);

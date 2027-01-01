@@ -265,3 +265,10 @@ export function undoCapture(db, id) {
 export function listDeletedCaptures(db) {
   return plain(db.prepare(`SELECT ${COLUMNS} FROM captures WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC, rowid DESC`).all());
 }
+
+// Return the capture itself to the Inbox. Anything it was filed as stays where it is.
+export function reopenCapture(db, id) {
+  db.prepare(`UPDATE captures SET state = 'waiting', deleted_at = NULL, sorted_at = NULL, sorted_into = NULL,
+    sorted_id = NULL, sorted_note_body = NULL, snoozed_until = NULL, updated_at = ? WHERE id = ?`).run(now(), id);
+  return getCapture(db, id);
+}

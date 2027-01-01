@@ -9,7 +9,9 @@
 
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { createCapture } from './captures.js';
+import { createCapture, getCapture, reopenCapture, updateCapture } from './captures.js';
+import { MAX_BODY_LENGTH } from './notes.js';
+import { carryChatTags } from './tags.js';
 
 export const MAX_CHAT_ITEM = 200_000; // one Inbox item; a longer chat goes on in a "(continued)" item
 const MAX_TURN = 60_000;
@@ -112,5 +114,58 @@ export function saveChatPart(db, note) {
   } catch (err) {
     try { db.exec('ROLLBACK TO save_chat_part; RELEASE save_chat_part'); } catch { /* SQLite may already have rolled back. */ }
     throw err;
+  }
+}
+
+// The Inbox button inside Sovran Advisor saves through the chosen reply. Its cursor follows the
+// saved messages, so retrying or clicking an older reply leaves the card where it was.
+export function saveAdvisorChat(db, conversationId, { message_id: messageId, reopen = false }) {
+  const fail = (status, message) => Object.assign(new Error(message), { status });
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const chat = db.prepare('SELECT title FROM conversations WHERE id = ? AND deleted_at IS NULL').get(conversationId);
+    if (!chat) throw fail(404, 'There is no such chat.');
+    const messages = db.prepare(`SELECT id, role, text, state FROM chat_messages
+      WHERE conversation_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid`).all(conversationId);
+    const last = messages.findIndex((message) => message.id === messageId && message.role === 'assistant'
+      && message.state !== 'answering' && message.text.trim());
+    if (last < 0) throw fail(404, 'There is no finished reply to save here.');
+
+    const saved = db.prepare('SELECT capture_id, last_message_id FROM advisor_inbox_saves WHERE conversation_id = ?').get(conversationId);
+    let capture = saved ? getCapture(db, saved.capture_id, { deleted: true }) : null;
+    const through = saved ? messages.findIndex((message) => message.id === saved.last_message_id) : -1;
+    const inactive = capture && (capture.deleted_at ? 'trash' : capture.state !== 'waiting' ? capture.state : '');
+    if (inactive && !reopen) {
+      db.exec('COMMIT');
+      return { status: inactive, capture_id: capture.id, sorted_into: capture.sorted_into, sorted_id: capture.sorted_id };
+    }
+
+    const fresh = messages.slice(through + 1, last + 1).filter((message) => message.text.trim());
+    const words = fresh.map((message) => `**${message.role === 'user' ? 'You' : 'Sovran Advisor'}**\n\n${message.text}`);
+    const heading = `${chat.title || 'Sovran Advisor chat'}\n\n[Open chat in Sovran Advisor](/assistant/${conversationId})`;
+    const body = [capture ? capture.body : heading, ...words].filter(Boolean).join('\n\n');
+    if (words.length && body.length > MAX_BODY_LENGTH) throw fail(400, 'This chat is too long to add to one Inbox card.');
+
+    let status = 'already_saved';
+    if (!capture) {
+      capture = createCapture(db, { body });
+      db.prepare('INSERT INTO advisor_inbox_saves (conversation_id, capture_id, last_message_id) VALUES (?, ?, ?)')
+        .run(conversationId, capture.id, messageId);
+      status = 'saved';
+    } else {
+      if (inactive) capture = reopenCapture(db, capture.id);
+      if (words.length) {
+        capture = updateCapture(db, capture.id, { body });
+        db.prepare('UPDATE advisor_inbox_saves SET last_message_id = ? WHERE conversation_id = ?').run(messageId, conversationId);
+      }
+      if (inactive || words.length) status = 'updated';
+    }
+
+    if (status !== 'already_saved') carryChatTags(db, conversationId, 'capture', capture.id);
+    db.exec('COMMIT');
+    return { status, capture_id: capture.id, snoozed: Boolean(capture.snoozed_until && capture.snoozed_until > now()) };
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
   }
 }

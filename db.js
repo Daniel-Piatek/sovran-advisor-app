@@ -14,7 +14,7 @@ import { linkGroupsToPeople } from './mail-groups.js';
 
 const schema = fs.readFileSync(fileURLToPath(new URL('./schema.sql', import.meta.url)), 'utf8');
 
-export const SCHEMA_VERSION = 91;
+export const SCHEMA_VERSION = 92;
 
 // Each step moves the database from version N-1 to N. From 90 on, the publisher adds each new fingerprint to db-steps.json.
 // Give every step a distinct description INSIDE its braces, even when schema.sql does all the work.
@@ -494,6 +494,10 @@ export const steps = {
     const columns = db.prepare("SELECT name FROM pragma_table_info('people')").all().map((c) => c.name);
     if (columns.length && !columns.includes('email_labels')) db.exec("ALTER TABLE people ADD COLUMN email_labels TEXT NOT NULL DEFAULT '{}'");
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mail_groups'").get()) linkGroupsToPeople(db);
+  },
+  // 92 (APP Daniel's 89, D's answer to question 160 A10): one Inbox card per Sovran Advisor chat.
+  92() {
+    // 92: advisor_inbox_saves is new (made from schema.sql): which Inbox card a chat was saved to, and through which reply.
   },
 };
 
