@@ -56,17 +56,29 @@ test.describe('switched on', () => {
     await expect(page.locator('.notes-line')).toHaveCount(3);
   });
 
-  test('Sovran Advisor offers tags on a capture; nothing goes on until you tap one', async ({ page, app }) => {
-    await app.createNote({ title: 'Venues', body: 'For the #retreat' });
-    const capture = await send(app, 'POST', '/api/captures', { body: 'Book the hall for the retreat suggest-tag:venues' });
+  test('Sovran Advisor suggests tags on a capture: Accept puts on your own that are left, a new one is made when you tap it', async ({ page, app }) => {
+    await app.createNote({ title: 'Venues', body: 'For the #retreat and #money' });
+    const capture = await send(app, 'POST', '/api/captures', { body: 'Book the hall for the retreat with money suggest-tag:venues suggest-tag:halls' });
     await page.goto(`${app.url}/inbox?c=${capture.id}`);
-    const offer = page.locator('.suggestion-tags');
-    await expect(offer.locator('.tag-offer')).toHaveText(['retreat', 'venuesnew']);
+    const offer = page.getByLabel('Tags Sovran Advisor suggests', { exact: true });
+    const ideas = page.getByLabel('New tags Sovran Advisor suggests');
+    await expect(offer).toContainText('With these tags:');
+    await expect(offer.locator('.kept-chip-name')).toHaveText(['money', 'retreat']);
+    await expect(ideas.getByRole('button')).toHaveText(['venues', 'halls']);
+    // Nothing is on until Accept.
     await expect(page.locator('.tag-row .tag-chip')).toHaveCount(0);
-    await offer.getByRole('button', { name: /venues/ }).click();
-    await expect(page.locator('.tag-row .tag-chip')).toHaveText(['venues']);
-    await expect(offer.locator('.tag-offer')).toHaveText(['retreat']);
+    await offer.getByRole('button', { name: 'Leave out money' }).click();
+    await expect(offer.locator('.kept-chip-name')).toHaveText(['retreat']);
+    await ideas.getByRole('button', { name: 'Make the tag venues' }).click();
+    await expect(page.locator('.tag-row .tag-chip')).toHaveCount(1);
+    await expect(ideas.getByRole('button')).toHaveText(['halls']);
+    await page.getByRole('region', { name: 'Sovran Advisor suggestion' }).getByRole('button', { name: 'Accept' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Made a task.' })).toBeVisible();
+    const [task] = await send(app, 'GET', '/api/tasks');
+    expect((await send(app, 'GET', `/api/item-tags?kind=task&id=${task.id}`)).map((t) => t.name).sort()).toEqual(['retreat', 'venues']);
+    expect((await send(app, 'GET', '/api/tags')).tags.map((t) => t.name)).not.toContain('halls');
   });
+
 
   test('Settings › Tags: a group of any size, and removing a tag can be undone', async ({ page, app }) => {
     await app.createNote({ title: 'Venues', body: 'For the #retreat' });
@@ -134,4 +146,61 @@ test.describe('without a Sovran key', () => {
     // No Sovran key in a test: the picture can't be had, so the tag shape stands in.
     await expect(part.locator('[data-tag-id] .tag-mark').first()).toBeVisible();
   });
+});
+
+test('many notes at once: Select, tick some (Shift-click for a run), Tag these, then Undo; Take a tag off', async ({ page, app }) => {
+  const made = [];
+  for (const n of [1, 2, 3, 4, 5]) made.push(await app.createNote({ title: `Idea ${n}`, body: 'words' }));
+  await app.createNote({ title: 'Tagged already', body: '#old' });
+  await page.goto(`${app.url}/?list=none`);
+  const list = page.locator('.notes-list');
+  await expect(list.locator('.notes-line')).toHaveCount(5);
+  await list.getByRole('button', { name: 'Select' }).click();
+  const box = (title) => list.getByRole('checkbox', { name: title });
+  await box('Idea 5').click();
+  await box('Idea 3').click({ modifiers: ['Shift'] });
+  await box('Idea 1').click();
+  await expect(list.locator('.notes-head small')).toHaveText('4 of 5 ticked');
+  await list.getByRole('button', { name: 'Tag these' }).click();
+  await page.getByLabel('Find or make a tag').fill('Gremlin');
+  await page.getByRole('option', { name: /Make tag “Gremlin”/ }).click();
+  await expect(list.locator('.notes-select-said')).toContainText('Put “Gremlin” on 4 notes.');
+  await expect(list.locator('.notes-line b')).toHaveText(['Idea 2']); // the tagged ones have left "No tag yet"
+  const { tags } = await send(app, 'GET', '/api/tags');
+  expect(tags.find((t) => t.name === 'Gremlin').counts.note).toBe(4);
+
+  await list.getByRole('button', { name: 'Undo' }).click();
+  await expect(list.locator('.notes-line')).toHaveCount(5);
+  expect((await send(app, 'GET', '/api/tags')).tags.find((t) => t.name === 'Gremlin').counts?.note ?? 0).toBe(0);
+
+  // Tick all, tag, then take it off two of them.
+  await list.getByRole('button', { name: 'Tick all 5' }).click();
+  await list.getByRole('button', { name: 'Tag these' }).click();
+  await page.getByLabel('Find or make a tag').fill('Gremlin');
+  await page.getByRole('option', { name: 'Gremlin' }).first().click();
+  await expect(list.locator('.notes-line')).toHaveCount(0);
+  await page.goto(`${app.url}/?tags=${tags.find((t) => t.name === 'Gremlin').id}`);
+  await list.getByRole('button', { name: 'Select' }).click();
+  await box(made[0].title).click();
+  await box(made[1].title).click();
+  await list.getByRole('button', { name: 'Take a tag off' }).click();
+  await page.getByRole('option', { name: /Gremlin/ }).click();
+  await expect(list.locator('.notes-select-said')).toContainText('Took “Gremlin” off 2 notes.');
+  await expect(list.locator('.notes-line')).toHaveCount(3);
+  await list.getByRole('button', { name: 'Done' }).click();
+  await expect(list.locator('a.notes-line')).toHaveCount(3);
+});
+
+test('tagging many at once: only real notes, at most 2000, and Undo touches only what changed', async ({ app }) => {
+  const a = await app.createNote({ title: 'A', body: '#gremlin' });
+  const b = await app.createNote({ title: 'B', body: '' });
+  const did = await send(app, 'POST', '/api/item-tags/many', { kind: 'note', ids: [a.id, b.id], what: 'add', name: 'gremlin' });
+  expect(did.changed).toEqual([b.id]); // A had it from its #word already
+  const look = await send(app, 'POST', '/api/item-tags/many', { kind: 'note', ids: [a.id, b.id], what: 'look' });
+  expect(look.tags.map((t) => [t.name, t.items])).toEqual([['gremlin', 2]]);
+  await send(app, 'POST', '/api/item-tags/many', { kind: 'note', ids: did.changed, what: 'remove', tag_id: did.tag.id });
+  expect((await send(app, 'GET', `/api/item-tags?kind=note&id=${a.id}`)).map((t) => t.name)).toEqual(['gremlin']);
+  expect(await send(app, 'GET', `/api/item-tags?kind=note&id=${b.id}`)).toEqual([]);
+  const bad = await fetch(`${app.url}/api/item-tags/many`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'note', ids: ['nope'], what: 'add', name: 'x' }) });
+  expect(bad.status).toBe(400);
 });

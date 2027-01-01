@@ -131,3 +131,30 @@
   .notes-open .note-title.is-long { font-size: 20px; }
   .notes-open .note-info dl { grid-template-columns: max-content 1fr; }
 }
+
+/* ---- Ticking many notes to tag them at once (2026-12-29, D's wish) ---- */
+.notes-head-end { display: flex; flex: none; align-items: baseline; gap: 12px; }
+.notes-select-toggle { padding: 0; border: 0; background: none; font: var(--weight-button) 13px/var(--line-height-short) var(--font-ui); color: var(--x-ink-2); cursor: pointer; }
+.notes-select-toggle:hover { color: var(--x-ink); text-decoration: underline; text-underline-offset: 3px; }
+.notes-select-toggle[aria-pressed="true"] { color: var(--x-ink); }
+.notes-select-bar { position: relative; display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 6px 10px; padding: 0 2px 10px; border-bottom: 1px solid var(--x-line); }
+.notes-select-bar[hidden] { display: none; }
+.notes-select-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.notes-select-actions .button { min-height: 0; margin: 0; padding: 5px 10px; font-size: 13px; }
+.notes-select-actions .button:disabled { opacity: .45; cursor: default; }
+.notes-select-actions .icon svg { width: 12px; height: 12px; }
+.notes-select-all { padding: 0; border: 0; background: none; font: var(--weight-medium) 13px/var(--line-height-short) var(--font-ui); color: var(--x-ink-2); cursor: pointer; }
+.notes-select-all:hover { color: var(--x-ink); text-decoration: underline; text-underline-offset: 3px; }
+.notes-select-said { flex-basis: 100%; }
+.notes-select-said:empty { display: none; }
+.notes-select-said > span { font: var(--weight-medium) 13px/var(--line-height-short) var(--font-ui); color: var(--x-ink-2); }
+.notes-select-said .undo-bar { position: static; margin: 0; padding: 6px 10px; font: var(--weight-medium) 13px/var(--line-height-short) var(--font-ui); }
+.notes-select-said .undo-bar .button { min-height: 0; padding: 2px 10px; font-size: 13px; }
+.notes-line.is-tick { grid-template-columns: auto minmax(0, 1fr) auto; width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.notes-line.is-tick:hover { background: var(--x-soft); }
+.notes-line.is-tick[aria-checked="true"] { background: var(--x-soft); }
+.notes-line.is-tick span.notes-tick { grid-column: auto; display: grid; place-items: center; box-sizing: border-box; width: 16px; height: 16px; border: 1.5px solid var(--x-ink-2); border-radius: 4px; color: transparent; }
+.notes-line.is-tick span.notes-tick svg { display: block; width: 12px; height: 12px; stroke: var(--x-paper); stroke-width: 2.2; visibility: hidden; }
+.notes-line.is-tick[aria-checked="true"] span.notes-tick svg { visibility: visible; }
+.notes-line.is-tick[aria-checked="true"] span.notes-tick { border-color: var(--x-ink); background: var(--x-ink); color: var(--x-paper); }
+.notes-line.is-tick span.notes-tick:empty { display: grid; }

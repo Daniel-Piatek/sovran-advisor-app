@@ -21,6 +21,8 @@ Your own mail, kept in the app, live with Gmail.
 
 - **New email** opens a large window over Mail. Type a name, an address or a group into **To**.
 - **Make a group once, then use its name.** Paste all the addresses into **To**. Right under it, press **Keep these … as a group**, type a name, such as Family, and press it again. From then on you type the name. Click the group’s name in **To** to see who is in it, add someone or take someone out.
+- A group follows your contacts. Someone in People gets group emails at their main address, so when you change it on their page, the group changes with it.
+- If a group has an address that is not their main one, the group's box says so under their name. **Use their main** sends to the main address from now on. **Make this their main** makes the group's address the main one on their page.
 - With more than one person **nobody sees the others**: they go in Bcc and your own address stands in To. “Let them see each other” changes that.
 - **From** is there when Gmail lets you send from more than one address (Gmail › Settings › Accounts › Send mail as). A new email starts from the address you used last; an answer leaves from the address the email came to.
 - Paste from Gmail, a document or a web page: lists, bold, links, colours, fonts and sizes come along. On the dark theme the colours look a little lighter here, so you can read them; the email goes out with the real ones, and **See it as they will** shows them. Select words to change how they look, or use the small tools at the foot.

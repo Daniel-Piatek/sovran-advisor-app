@@ -12,7 +12,7 @@ import { plainText } from './editor.js';
 import { app, screen, navigate, onLeave, takeFlash, focusAsk } from './shell.js';
 import { entryRow } from './journal.js';
 import { moduleOn } from './modules.js';
-import { loadTags, tagNamed, tagsOn } from './tags.js';
+import { loadTags, tagNamed, tagsOn, tagMenu, forgetTags } from './tags.js';
 
 const SEARCH_AFTER_MS = 120;
 const OPEN_AFTER_MS = 350; // the first note found opens once the typing rests
@@ -164,13 +164,97 @@ function makeList(first) {
   const back = el('a', { class: 'notes-back', href: '/' });
   const heading = el('h1', { class: 'notes-name' });
   const count = el('small', {});
-  const head = el('header', { class: 'notes-head' }, heading, count);
+  const head = el('header', { class: 'notes-head' }, heading, el('span', { class: 'notes-head-end' }, count));
   const search = searchBox({
     oninput: () => { clearTimeout(timer); timer = setTimeout(() => look(search.input.value), SEARCH_AFTER_MS); },
     onkeydown: (event) => { if (event.key === 'Escape' && search.input.value) { event.preventDefault(); search.input.value = ''; clearTimeout(timer); void look(''); } },
   });
   const lines = el('div', { class: 'notes-lines' });
-  const element = el('aside', { class: 'notes-list', 'aria-label': 'Notes' }, back, head, search.element, lines);
+
+  // Choosing many notes to tag at once (2026-12-29, D: "assign the same tag to a bunch of notes at the same time"). Select
+  // turns the lines into tick boxes (Shift-click ticks a run of them); Tag these puts one tag on every ticked note, Take a
+  // tag off takes one off them, each with Undo. Done (or Escape) goes back to opening notes.
+  let choosing = false;
+  const chosen = new Set();
+  let lastTicked = null;
+  const selectButton = el('button', { type: 'button', class: 'notes-select-toggle', onclick: () => setChoosing(!choosing) }, 'Select');
+  const tagButton = el('button', { type: 'button', class: 'button notes-select-tag', 'aria-haspopup': 'listbox', 'aria-expanded': 'false' }, icon('tag'), 'Tag these');
+  const offButton = el('button', { type: 'button', class: 'button button-quiet notes-select-off', 'aria-haspopup': 'listbox', 'aria-expanded': 'false' }, 'Take a tag off');
+  const allButton = el('button', { type: 'button', class: 'notes-select-all' });
+  const said = el('div', { class: 'notes-select-said', role: 'status' });
+  const bar = el('div', { class: 'notes-select-bar', hidden: true }, el('div', { class: 'notes-select-actions' }, tagButton, offButton), allButton, said);
+  let menu = null;
+  const closeMenu = () => { menu?.close({ focus: false }); menu = null; };
+  function setChoosing(on) {
+    choosing = on;
+    chosen.clear();
+    lastTicked = null;
+    closeMenu();
+    said.replaceChildren();
+    bar.hidden = !on;
+    selectButton.textContent = on ? 'Done' : 'Select';
+    selectButton.setAttribute('aria-pressed', String(on));
+    element.classList.toggle('is-choosing', on);
+    draw();
+  }
+  const tick = (id, event) => {
+    if (event?.shiftKey && lastTicked) {
+      const a = notes.findIndex((n) => n.id === lastTicked);
+      const b = notes.findIndex((n) => n.id === id);
+      const on = !chosen.has(id);
+      if (a >= 0 && b >= 0) for (const n of notes.slice(Math.min(a, b), Math.max(a, b) + 1)) { if (on) chosen.add(n.id); else chosen.delete(n.id); }
+    } else if (chosen.has(id)) chosen.delete(id); else chosen.add(id);
+    lastTicked = id;
+    draw();
+  };
+  allButton.addEventListener('click', () => {
+    if (notes.length && notes.every((n) => chosen.has(n.id))) chosen.clear(); else notes.forEach((n) => chosen.add(n.id));
+    draw();
+  });
+  // Puts the tag on (or takes it off) every ticked note, then offers Undo for exactly the notes that changed.
+  async function apply(what, tag) {
+    const ids = [...chosen];
+    const did = await request('POST', '/api/item-tags/many', { kind: 'note', ids, what, ...(tag.id ? { tag_id: tag.id } : { name: tag.name }) });
+    forgetTags();
+    const n = did.changed.length;
+    const words = what === 'add'
+      ? (n ? `Put “${did.tag.name}” on ${many(n)}.` : `They all had “${did.tag.name}” already.`)
+      : (n ? `Took “${did.tag.name}” off ${many(n)}.` : `None of them had “${did.tag.name}”.`);
+    chosen.clear();
+    lastTicked = null;
+    window.dispatchEvent(new CustomEvent('notes-tagged', { detail: { ids: did.changed } }));
+    said.replaceChildren(n ? undoBar(words, async () => {
+      await request('POST', '/api/item-tags/many', { kind: 'note', ids: did.changed, what: what === 'add' ? 'remove' : 'add', tag_id: did.tag.id });
+      forgetTags();
+      window.dispatchEvent(new CustomEvent('notes-tagged', { detail: { ids: did.changed } }));
+      said.replaceChildren();
+      await load();
+    }) : el('span', {}, words));
+    await load();
+  }
+  const failed = (words) => said.replaceChildren(el('span', {}, words));
+  tagButton.addEventListener('click', () => {
+    if (menu) { closeMenu(); return; }
+    if (!chosen.size) return;
+    menu = tagMenu(bar, tagButton, { allowNew: true, placeholder: 'Find or make a tag', counts: 'note', choose: async (tag) => {
+      menu = null;
+      try { await apply('add', tag); } catch { failed("The tag couldn't be put on. Is the app still running?"); }
+    } });
+  });
+  offButton.addEventListener('click', async () => {
+    if (menu) { closeMenu(); return; }
+    if (!chosen.size) return;
+    let carried;
+    try { carried = (await request('POST', '/api/item-tags/many', { kind: 'note', ids: [...chosen], what: 'look' })).tags; } catch { failed("Their tags couldn't be read. Is the app still running?"); return; }
+    if (!carried.length) { failed('None of these notes has a tag.'); return; }
+    menu = tagMenu(bar, offButton, { only: carried, placeholder: 'Which tag?', choose: async (tag) => {
+      menu = null;
+      try { await apply('remove', tag); } catch { failed("The tag couldn't be taken off. Is the app still running?"); }
+    } });
+  });
+
+  const element = el('aside', { class: 'notes-list', 'aria-label': 'Notes' }, back, head, search.element, bar, lines);
+  element.addEventListener('keydown', (event) => { if (event.key === 'Escape' && choosing && !menu && event.target !== search.input) { event.preventDefault(); setChoosing(false); } });
 
   // Typing goes on looking in this same list: a tag's notes, or all of them. "#garden" goes to that tag.
   async function look(text) {
@@ -204,20 +288,26 @@ function makeList(first) {
     const words = list.q.trim();
     back.textContent = !words && name() === 'All notes' ? '‹ Notes' : '‹ All notes';
     heading.textContent = name();
-    count.textContent = words ? '' : many(notes.length);
-    head.hidden = Boolean(words) && name() === 'All notes';
+    for (const id of chosen) if (!notes.some((n) => n.id === id)) chosen.delete(id); // a ticked note no longer in this list
+    count.textContent = choosing ? `${chosen.size} of ${notes.length} ticked` : words ? '' : many(notes.length);
+    if (tagsOn() && (notes.length || choosing)) count.parentElement.append(selectButton); else selectButton.remove();
+    allButton.textContent = notes.length && notes.every((n) => chosen.has(n.id)) ? 'Untick all' : `Tick all ${notes.length}`;
+    tagButton.disabled = offButton.disabled = !chosen.size;
+    head.hidden = Boolean(words) && name() === 'All notes' && !choosing;
     search.input.placeholder = name() === 'All notes' ? 'Search notes' : `Search in ${name()}`;
     const at = notes.findIndex((n) => n.id === current);
     if (at >= shown) shown = at + 1;
     const here = (note) => (note.id === current ? { 'aria-current': 'page' } : {});
     const title = (note) => el('b', { class: note.title.trim() ? '' : 'untitled' }, titleOf(note));
     const href = (note) => `/notes/${note.id}${listAddress(list)}`;
-    const line = (note) => el('a', { class: 'notes-line', href: href(note), 'data-note-id': note.id, ...here(note) }, title(note), el('small', {}, shortDay(note.updated_at)));
+    const tickLine = (note) => el('button', { type: 'button', class: 'notes-line is-tick', role: 'checkbox', 'aria-checked': String(chosen.has(note.id)), 'data-note-id': note.id,
+      onclick: (event) => tick(note.id, event) }, el('span', { class: 'notes-tick', 'aria-hidden': 'true' }, icon('check')), title(note), el('small', {}, shortDay(note.updated_at)));
+    const line = (note) => (choosing ? tickLine(note) : el('a', { class: 'notes-line', href: href(note), 'data-note-id': note.id, ...here(note) }, title(note), el('small', {}, shortDay(note.updated_at))));
     const foundLine = (note) => el('a', { class: 'notes-line is-found', href: href(note), 'data-note-id': note.id, ...here(note) }, title(note),
       el('small', {}, list.tags.length ? shortDay(note.updated_at) : note.tag || ''), el('span', {}, ...foundWords(note.found)));
     lines.replaceChildren(
       ...(words ? [el('p', { class: 'notes-found' }, `${notes.length ? many(notes.length) : 'No notes'} with “${words}”`)] : notes.length ? [] : [el('p', { class: 'empty' }, 'No notes here.')]),
-      ...notes.slice(0, shown).map(words ? foundLine : line),
+      ...notes.slice(0, shown).map(words && !choosing ? foundLine : line),
       ...(notes.length > shown ? [el('button', { type: 'button', class: 'notes-more', onclick: () => { shown += 50; draw(); } }, `Show ${Math.min(50, notes.length - shown)} more`)] : []),
       ...(entries.length ? [el('section', { class: 'search-journal', 'aria-label': 'Journal results' }, el('h2', {}, 'Journal'),
         ...entries.map((entry) => entryRow(entry, { when: dateOf(entry.day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), href: `/journal/${entry.day}` })))] : []),

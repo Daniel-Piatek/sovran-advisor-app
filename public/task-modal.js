@@ -1,6 +1,7 @@
 // A task in a pop-up: the one place a task is opened, made or changed, wherever it shows (the Tasks page, the
-// Planner). Title, Details (its own words, apart from the title), a date, a flag, its home, Delete and Close, and for a
-// task that already exists its Files box (task-files.js: files kept on this computer, on the task).
+// Planner). Title, Details (its own words, apart from the title), a start day and a finish day (due), a flag, its home,
+// Delete and Close, and for a task that already exists its Files box (task-files.js: files kept on this computer, on the
+// task). A web address in the title or the details shows under the details as a link you can click (2027-01-01).
 // Opened on a task it saves what changed when it closes (Close, Escape, Enter in the title, a click beside it);
 // opened on nothing it makes a new task with Add task, and Escape or a click beside it makes nothing.
 import { api, el, icon, undoBar } from './ui.js';
@@ -10,8 +11,10 @@ import { mentionField } from './mentions.js';
 import { moduleOn } from './modules.js';
 import { taskFilesSection } from './task-files.js';
 import { tagRow } from './tags.js';
+import { addressesIn } from './task-links.js';
 
 const isDay = (due) => /^\d{4}-\d{2}-\d{2}$/.test(due ?? '');
+
 
 // The mail a task came from: a link that opens its conversation in Mail (only while Mail is on).
 function mailLink(mail) {
@@ -29,6 +32,7 @@ export function openTaskModal({ task = null, defaults = {}, onChanged = () => {}
   const own = making || task.source?.kind === 'own';
   let home = making ? (defaults.home ?? null) : task.home;
   let due = making ? (defaults.due ?? '') : task.due;
+  const startAt = making ? (defaults.start_day ?? '') : (task.start_day ?? '');
   let closing = false;
   let dueByHand = false; // a date chosen here wins over one said in the title; the Tasks page's own default does not
 
@@ -43,9 +47,23 @@ export function openTaskModal({ task = null, defaults = {}, onChanged = () => {}
     class: 'detail-input task-edit-details', 'aria-label': 'Details', rows: 7, maxlength: 20000, placeholder: 'Details, if the title needs more words.',
   }, making ? (defaults.details ?? '') : (task.details ?? ''));
   const dateBox = el('input', {
-    type: 'date', class: 'detail-input task-edit-date', 'aria-label': 'Date', value: isDay(due) ? due : '',
+    type: 'date', class: 'detail-input task-edit-date', 'aria-label': 'Finish day', value: isDay(due) ? due : '',
     onchange: () => { dueByHand = true; due = dateBox.value || (due === 'someday' ? 'someday' : ''); drawSomeday(); },
   });
+  // The day to start it. The finish day above is the task's date everywhere (Tasks, Planner); this one is its own.
+  const startBox = el('input', { type: 'date', class: 'detail-input task-edit-start', 'aria-label': 'Start day', value: startAt });
+  // The links in its title and details, as you type.
+  const linksRow = el('p', { class: 'task-links', 'aria-label': 'Links' });
+  const drawLinks = () => {
+    const found = addressesIn(`${words.value ?? ''}\n${detailsBox.value}`);
+    linksRow.replaceChildren(...found.map(({ shown, href }) => el('a', {
+      class: 'task-link', href, target: '_blank', rel: 'noopener noreferrer', title: `Open ${shown}`,
+    }, icon('link'), ' ', shown)));
+    linksRow.hidden = !found.length;
+  };
+  detailsBox.addEventListener('input', drawLinks);
+  words.addEventListener?.('input', drawLinks);
+  drawLinks();
   const somedayButton = el('button', {
     type: 'button', class: 'chip', onclick: () => {
       dueByHand = true;
@@ -81,6 +99,7 @@ export function openTaskModal({ task = null, defaults = {}, onChanged = () => {}
     if (own && typed && typed !== task.text) { found.text = typed; found.mentions = mention.mentions(); }
     if (detailsBox.value !== (task.details ?? '')) found.details = detailsBox.value;
     if (due !== task.due) found.due = due;
+    if (startBox.value !== (task.start_day ?? '')) found.start_day = startBox.value;
     if (flagBox.value !== (task.flag ?? '')) found.flag = flagBox.value;
     if ((home?.id ?? null) !== (task.home?.id ?? null)) found.home_id = home?.id ?? null;
     return found;
@@ -89,6 +108,12 @@ export function openTaskModal({ task = null, defaults = {}, onChanged = () => {}
   async function close({ save = true } = {}) {
     if (closing) return;
     closing = true;
+    if (save && startBox.value && isDay(due) && startBox.value > due) {
+      problem.textContent = 'The start day is after the finish day.';
+      closing = false;
+      startBox.focus();
+      return;
+    }
     try {
       if (making) {
         if (save) {
@@ -103,6 +128,7 @@ export function openTaskModal({ task = null, defaults = {}, onChanged = () => {}
           const flag = flagBox.value || read.flag || '';
           const made = await api.createTask({
             text: title, ...(detailsBox.value ? { details: detailsBox.value } : {}), ...(when ? { due: when } : {}),
+            ...(startBox.value ? { start_day: startBox.value } : {}),
             ...(flag ? { flag } : {}), ...(home ? { home_id: home.id } : {}), mentions: mention.mentions(),
             ...(read.estimate ? { estimate: read.estimate } : {}), ...(read.repeat ? { repeat: read.repeat } : {}),
             ...(read.time ? { remind_time: read.time } : {}),
@@ -163,8 +189,10 @@ export function openTaskModal({ task = null, defaults = {}, onChanged = () => {}
   },
   el('label', { class: 'task-modal-label' }, 'Title', words),
   el('label', { class: 'task-modal-label' }, 'Details', detailsBox),
+  linksRow,
   el('div', { class: 'task-modal-row' },
-    el('label', { class: 'task-modal-label' }, 'Date', el('span', { class: 'task-modal-date' }, dateBox, todayButton, somedayButton)),
+    el('label', { class: 'task-modal-label' }, 'Start', startBox),
+    el('label', { class: 'task-modal-label' }, 'Finish', el('span', { class: 'task-modal-date' }, dateBox, todayButton, somedayButton)),
     el('label', { class: 'task-modal-label' }, 'Flag', flagBox)),
   tagsRow ? el('div', { class: 'task-modal-label' }, 'Tags', tagsRow.element) : null,
   el('div', { class: 'task-modal-foot' }, homePick.element, remove,

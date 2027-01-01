@@ -158,3 +158,21 @@ test('something from the Outer World is never suggested as a task of the ownerâ€
   setModule(db, 'tasks-plus', false);
   assert.equal(readAnswer(db, answer, { world: 'outer' }).kind, 'task', 'with the module off, nothing is changed');
 });
+
+test('a capture read before tags were always suggested has them asked for when it is opened; the rest of its suggestion stays', async (t) => {
+  const { app, send, read, dataDir } = await server(t);
+  t.after(() => app.close());
+  const { id } = (await send('POST', '/api/captures', { body: 'An idea for the garden suggest-tag:garden' })).body;
+  assert.equal((await read(id)).tags_asked, true);
+  assert.equal((await send('POST', `/api/captures/${id}/tags`, {})).body.asking, false);
+  // As if it was read before: no tags, and a day earlier.
+  const db = new DatabaseSync(path.join(dataDir, 'app.db'));
+  db.prepare("UPDATE capture_suggestions SET tags = '[]', read_at = '2026-12-01T08:00:00.000Z', why = 'As it was.' WHERE capture_id = ?").run(id);
+  db.close();
+  const suggestion = async () => (await send('GET', `/api/captures/${id}`)).body.suggestion;
+  assert.equal((await suggestion()).tags_asked, false);
+  assert.equal((await send('POST', `/api/captures/${id}/tags`, {})).body.asking, true);
+  for (let i = 0; i < 200 && !(await suggestion()).tags_asked; i++) await new Promise((done) => setTimeout(done, 25));
+  const after = await suggestion();
+  assert.deepEqual([after.state, after.kind, after.why, after.tags], ['ready', 'note', 'As it was.', ['garden']]);
+});

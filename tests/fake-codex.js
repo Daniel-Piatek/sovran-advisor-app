@@ -108,6 +108,10 @@ if (prompt.trim() === 'fail') {
 if (titleFor) {
   const first = titleFor[1].trim().split(/\s+/).slice(0, 3).join(' ');
   say(first[0].toUpperCase() + first.slice(1));
+} else if (/^Export sample as (txt|md|pdf)( to Downloads)?$/.test(words)) {
+  const [, format, destination] = /^Export sample as (txt|md|pdf)( to Downloads)?$/.exec(words);
+  const result = await tool('export_chat_file', { name: 'Work map', format, content: '# Work map\n\nΓεια σου κόσμε.\n\n- One step\n- Another step', to_downloads: Boolean(destination) });
+  say(result?.file ? 'Your file is ready.' : 'The export failed.');
 } else if (/what did I ask/i.test(words)) {
   say(`You asked: ${asked.at(-1)?.trim().split('\n').at(-1) ?? 'nothing yet'}`);
 } else if (/folder/i.test(words)) {

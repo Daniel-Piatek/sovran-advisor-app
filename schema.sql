@@ -212,14 +212,15 @@ CREATE TABLE IF NOT EXISTS people (
   name TEXT NOT NULL,
   company_id TEXT REFERENCES companies (id),
   role TEXT NOT NULL DEFAULT '',
-  emails TEXT NOT NULL DEFAULT '',
+  emails TEXT NOT NULL DEFAULT '', -- one address per line; the first is the main one (group emails, invitations)
   phones TEXT NOT NULL DEFAULT '',
   how_met TEXT NOT NULL DEFAULT '',
   body TEXT NOT NULL DEFAULT '',
   cadence_days INTEGER CHECK (cadence_days IS NULL OR cadence_days IN (7, 14, 21, 30, 90)), -- how often to be in touch (People in depth, reconnect.js)
   source_key TEXT, -- where an imported person came from: vcard:<uid, email or name> or csv:<email or name> (import-contacts.js)
   merged_into TEXT REFERENCES people (id), -- a person merged into another (merge-people.js): deleted, and what moved is in merge_record
-  merge_record TEXT -- JSON: what a merge moved, so Restore can put it back
+  merge_record TEXT, -- JSON: what a merge moved, so Restore can put it back
+  email_labels TEXT NOT NULL DEFAULT '{}' -- JSON { address: label }, such as Work or Personal (schema 91)
 );
 
 CREATE INDEX IF NOT EXISTS people_by_company ON people (company_id);
@@ -313,6 +314,7 @@ CREATE INDEX IF NOT EXISTS life_serves_by_goal ON life_serves (goal_id);
 --   plan_at      its time in its day, HH:MM, once placed in the Planner's hours ('' none yet)
 --   details      the task's own free words, apart from its title (text); shown in its pop-up only
 --   short_text   a few words for a long task, written by the assistant (short-titles.js); '' none
+--   start_day    the day to start it, YYYY-MM-DD, or '' none (2027-01-01, D): due is then its finish day
 CREATE TABLE IF NOT EXISTS tasks (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL,
@@ -343,7 +345,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   goal_week TEXT NOT NULL DEFAULT '' CHECK (goal_week = '' OR goal_week GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
   pin_at TEXT NOT NULL DEFAULT '' CHECK (pin_at = '' OR pin_at GLOB '[0-2][0-9]:[0-5][0-9]'),
   pin_minutes INTEGER CHECK (pin_minutes IS NULL OR pin_minutes > 0),
-  template_id TEXT                       -- the routine (event_templates) this task was made from: drawn dotted (Calendar in depth)
+  template_id TEXT,                      -- the routine (event_templates) this task was made from: drawn dotted (Calendar in depth)
+  start_day TEXT NOT NULL DEFAULT '' CHECK (start_day = '' OR start_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
 );
 
 CREATE INDEX IF NOT EXISTS tasks_by_source ON tasks (source_kind, source_id);
@@ -352,6 +355,7 @@ CREATE INDEX IF NOT EXISTS tasks_by_source ON tasks (source_kind, source_id);
 --   at             when, as YYYY-MM-DDTHH:MM in the owner's own time zone
 --   state          waiting, or done (shown and dealt with, or its task was finished)
 --   snoozed_until  a later time it shows again, after Snooze
+--   told_at        the time (at or snoozed_until) the Mac was last told of it (mac-alerts.js), so each comes once
 CREATE TABLE IF NOT EXISTS reminders (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL,
@@ -361,7 +365,8 @@ CREATE TABLE IF NOT EXISTS reminders (
   task_id TEXT NOT NULL REFERENCES tasks (id),
   at TEXT NOT NULL CHECK (at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]'),
   state TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'done')),
-  snoozed_until TEXT
+  snoozed_until TEXT,
+  told_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS reminders_waiting ON reminders (state, at);
@@ -709,6 +714,13 @@ CREATE TABLE IF NOT EXISTS chat_save_chats (
   updated_at TEXT NOT NULL,
   conversation_id TEXT NOT NULL REFERENCES conversations (id),
   turns TEXT NOT NULL DEFAULT '[]'
+);
+
+-- The card saved from inside Sovran Advisor and how far through the conversation it goes (schema 92).
+CREATE TABLE IF NOT EXISTS advisor_inbox_saves (
+  conversation_id TEXT PRIMARY KEY REFERENCES conversations (id),
+  capture_id TEXT NOT NULL UNIQUE REFERENCES captures (id),
+  last_message_id TEXT NOT NULL REFERENCES chat_messages (id)
 );
 
 CREATE TABLE IF NOT EXISTS capture_suggestions (
@@ -1120,7 +1132,10 @@ CREATE TABLE IF NOT EXISTS mail_drafts (
 CREATE INDEX IF NOT EXISTS mail_drafts_by_thread ON mail_drafts (thread_id, updated_at);
 
 -- Mail groups (schema 87, mail-groups.js): several people you write to under one name, such as a class. Only in this database.
---   people  JSON: [{ "name": "", "email": "" }, …]
+--   people  JSON: [{ "name": "", "email": "", "person_id": "", "keep": false }, …]
+--           person_id: the person in People; the group then uses their main address, so it changes with the contact.
+--           keep: true when the group uses this address and not their main one (schema 91: an address that differed
+--           stays as it was until you choose).
 CREATE TABLE IF NOT EXISTS mail_groups (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL,

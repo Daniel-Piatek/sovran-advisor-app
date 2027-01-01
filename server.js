@@ -9,6 +9,7 @@
 //             The same names may sit in data/hosts.txt, one a line (hostsFile).
 
 import { chatsLinkedTo, linksOf, linkTo, unlinkFrom, createChatFolder, deleteChatFolder, folderForNewChat, foldersLinkedTo, linkChatFolder, linkTargets, listChatFolders, unlinkChatFolder, moveChat, orderChatFolders, restoreChatFolder, updateChatFolder } from './chat-folders.js';
+import { exportSettings, setExportSettings, readChatExport } from './assistant-exports.js';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { openDatabase } from './db.js';
 import {
   checkNoteInput, createNote, getNote, notesOverview, pinNote, listNotes, listDeletedNotes, searchNotes, updateNote, deleteNote, restoreNote,
-  notesAtHome,
+  notesAtHome, MAX_BODY_LENGTH,
 } from './notes.js';
 import {
   localDay, isDay, listJournals, createJournal, deleteJournal, checkEntryInput, createEntry, getEntry,
@@ -30,10 +31,12 @@ import {
   undoCapture, listDeletedCaptures, checkCaptureChange, homeOf, snoozeCapture, setWorld, snoozedCaptures, doneCaptures, captureCounts,
 } from './captures.js';
 import { readLink, fetchTitle } from './link-titles.js';
-import { linkedFrom, linkTarget, suggestLinks } from './links.js';
+import { linkedFrom, linkTarget, suggestLinks, unlinkedNames } from './links.js';
 import { chatPages, pagesNamed } from './chat-pages.js';
 import { listModules, checkModuleInput, setModule, moduleOn } from './modules.js';
-import { listTags, ensureTag, itemsWithTags, tagOverview, updateTag, deleteTag, restoreTag, joinTags, createGroup, updateGroup, deleteGroup, restoreGroup, checkItem, tagsOf, addItemTag, removeItemTag, starterState, addStarterTags, addFirstTags, carryChatTags } from './tags.js';
+import { saveAdvisorChat } from './chat-saves.js';
+import { startMacAlerts } from './mac-alerts.js';
+import { listTags, ensureTag, itemsWithTags, tagOverview, updateTag, deleteTag, restoreTag, joinTags, createGroup, updateGroup, deleteGroup, restoreGroup, checkItem, tagsOf, addItemTag, removeItemTag, tagMany, starterState, addStarterTags, addFirstTags, carryChatTags } from './tags.js';
 import { sovranPicture } from './tag-pictures.js';
 import { createGoogleEvent, answerGoogleEvent, changeGoogleEvent, sendDue as sendGoogleCalendar, resolveClash as resolveGoogleClash, retryChange, listOutbox as listGoogleOutbox, getGuards, setGuards, startGoogleCalendarSend } from './gcal-write.js';
 import { readGoogleCalendar, startGoogleCalendarRead, writableCalendars, googleCalendarState, googleCalendarJob, googleCalendarSendJob } from './gcal.js';
@@ -121,7 +124,7 @@ import { takeAlerts, alertSwitches, setAlertSwitch } from './alerts.js';
 import { tellDaniel, listTells, markTell, tellOn, appVersion, replyOnTell, myTells, unreadTells, seenTell, askClaude } from './tell-daniel.js';
 import { listMarksWithAsks, addMark, changeMark, removeMark, restoreMark, getMark, setMarkConversation, askNote } from './report-marks.js';
 import { getPermissions, setPermission, recentActivity, allowedRules, removeRule } from './permissions.js';
-import { startReader, suggestionOf, acceptSuggestion, READER } from './suggestions.js';
+import { startReader, suggestionOf, acceptSuggestion, keepConnection, READER } from './suggestions.js';
 import { startTitler } from './short-titles.js';
 import { sayMail } from './mail-say.js';
 import { phoneDropState, linkPhone, unlinkPhone, startPhoneDrop } from './phone-drop.js';
@@ -182,7 +185,10 @@ function openServer(server, {
   agent = null, // the Mac's login agent that started this app (scripts/login-agent.js); the Dock icon asks for it
   launcher = null, // 'windows' when the Windows window started it (scripts/windows-start.js); the shortcut asks for it
   updateCheckEvery = 0, updateGit = undefined, updateNpm = undefined, updateAppDir = appDir,
+  downloadsDirectory = null, // Sovran Advisor's copies to Downloads (assistant-exports.js): null is the computer's own Downloads
   phoneDropEvery = 60_000, phoneDropFetch = fetch, tidyNotes = true,
+  macAlertsEvery = 0, // reminders on the Mac itself (mac-alerts.js): off unless the real app turns it on (below, port 3300 on a Mac)
+  macNotify = undefined, // tests: a stand-in for telling macOS
   questEvery = 60_000, // how often the Quest shelf in the Sovran cloud is asked again (0 in tests: every time)
 } = {}) {
   // A moving file you said yes to (Settings › Backups and moving) takes the place of what is here, before the
@@ -219,7 +225,7 @@ function openServer(server, {
   // Your assistant reads each capture in the background and suggests where it goes.
   const reader = readCaptures
     ? startReader({ db, dataDir, ai, mcp: () => ({ url: mcpUrl, secret: mcpSecret }) })
-    : { read: () => {}, catchUp: () => {}, stop: () => {} };
+    : { read: () => {}, readTags: () => false, catchUp: () => {}, stop: () => {} };
   // A long task gets a few words from your assistant, in the background (short-titles.js).
   const titler = writeTitles ? startTitler({ db, dataDir, ai }) : { catchUp: () => {}, soon: () => {}, stop: () => {} };
   // Phone capture (phone-drop.js): what the phone left in the Sovran drop box comes into the Inbox, about once a minute.
@@ -490,6 +496,7 @@ function openServer(server, {
     //   POST   /api/tag-groups                 { name }; PATCH / DELETE /api/tag-groups/:id; POST /api/tag-groups/:id/restore
     //   GET    /api/item-tags?kind=&id=        an item's tags; POST /api/item-tags { kind, id, tag_id | name } puts one on;
     //   POST   /api/item-tags/remove           { kind, id, tag_id } takes one off
+    //   POST   /api/item-tags/many             { kind, ids, what: add|remove|look, tag_id | name }: many items at once; answers { tag, changed } (look: { tags })
     const tagPicture = url.pathname.match(/^\/api\/tag-pictures\/([a-z]{2,20})$/);
     if (tagPicture && req.method === 'GET') {
       const sha = moduleOn(db, 'tags') ? await sovranPicture(db, dataDir, tagPicture[1]) : null;
@@ -497,7 +504,7 @@ function openServer(server, {
       res.writeHead(302, { location: `/files/${sha}`, 'cache-control': 'no-store' });
       return res.end();
     }
-    const tagsPath = url.pathname.match(/^\/api\/(tags|tag-groups|item-tags)(?:\/([0-9a-f-]{36}|items|remove|starter))?(?:\/(restore|join))?$/);
+    const tagsPath = url.pathname.match(/^\/api\/(tags|tag-groups|item-tags)(?:\/([0-9a-f-]{36}|items|remove|many|starter))?(?:\/(restore|join))?$/);
     if (tagsPath) {
       const [, area, which, action] = tagsPath;
       const off = () => sendJson(res, 409, { error: 'Tags is switched off (Settings › Modules).' });
@@ -552,6 +559,7 @@ function openServer(server, {
           if (req.method === 'POST') {
             const input = (await readJson(req)) ?? {};
             if (which === 'remove') return sendJson(res, 200, removeItemTag(db, input.kind, input.id, input.tag_id));
+            if (which === 'many') return sendJson(res, 200, tagMany(db, input.kind, input.ids, { what: input.what, tag_id: input.tag_id, name: input.name }));
             if (!which) return sendJson(res, 200, addItemTag(db, input.kind, input.id, { tag_id: input.tag_id, name: input.name }));
           }
         }
@@ -732,7 +740,9 @@ function openServer(server, {
     }
 
     //   POST   /api/captures/:id/accept     take your assistant's suggestion
-    const capture = url.pathname.match(/^\/api\/captures\/([0-9a-f-]{36})(?:\/(sort|undo|accept))?$/);
+    //   POST   /api/captures/:id/tags       ask your assistant for tags, for a capture read before it always suggested some
+    //   POST   /api/captures/:id/connections { page_id }: keep a page your assistant found, as a link at the end of its words
+    const capture = url.pathname.match(/^\/api\/captures\/([0-9a-f-]{36})(?:\/(sort|undo|accept|connections|tags))?$/);
     if (capture) {
       const [, id, action] = capture;
       if (action) {
@@ -740,6 +750,11 @@ function openServer(server, {
         const input = await readJson(req);
         if (action === 'undo') return sendJson(res, 200, undoCapture(db, id));
         if (action === 'accept') return sendJson(res, 200, acceptSuggestion(db, id));
+        if (action === 'tags') return sendJson(res, 200, { asking: reader.readTags(id) });
+        if (action === 'connections') {
+          const kept = keepConnection(db, id, String(input.page_id ?? ''));
+          return sendJson(res, 200, { ...kept, home: homeOf(db, kept), suggestion: suggestionOf(db, id) });
+        }
         if (input.to === 'task') {
           const problem = checkTaskInput(input.task ?? null, { creating: true });
           if (problem) return sendJson(res, 400, { error: problem });
@@ -777,6 +792,13 @@ function openServer(server, {
     //   GET /api/links/to?kind=&id=           "Linked from": the pages that link to this one
     //   GET /api/links/target?kind=&id=       what a link shows: the page's current name
     // kind is note, entry, day (with id YYYY-MM-DD), person, company or life.
+    //   POST /api/links/unlinked { kind, id, body }   names in these words that are not links yet, and the owner's tags named in them: only offered
+    if (url.pathname === '/api/links/unlinked') {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const input = await readJson(req);
+      if (typeof input.body !== 'string' || input.body.length > MAX_BODY_LENGTH) return sendJson(res, 400, { error: 'body is the text of the page.' });
+      return sendJson(res, 200, unlinkedNames(db, { kind: String(input.kind ?? ''), id: String(input.id ?? ''), body: input.body, tagsOn: moduleOn(db, 'tags') }));
+    }
     if (url.pathname.startsWith('/api/links/')) {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
       const kind = url.searchParams.get('kind');
@@ -1123,6 +1145,24 @@ function openServer(server, {
         run: (id) => (id === READER ? { conversationId: READER, readOnly: true } : toolsFor(id)),
       });
     }
+    if (url.pathname === '/api/assistant/downloads') {
+      if (req.method === 'GET') return sendJson(res, 200, exportSettings(db));
+      if (req.method === 'PUT') return sendJson(res, 200, setExportSettings(db, (await readJson(req))?.enabled));
+      return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+    const exportMatch = /^\/api\/assistant\/files\/([0-9a-f-]{36})\/(\d+)$/.exec(url.pathname);
+    if (exportMatch && req.method === 'GET') {
+      const file = readChatExport(db, dataDir, exportMatch[1], Number(exportMatch[2]));
+      if (!file) return sendJson(res, 404, { error: 'This file is unavailable.' });
+      res.writeHead(200, {
+        'Content-Type': file.type,
+        'Content-Length': file.bytes.length,
+        'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(file.name).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16)),
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return res.end(file.bytes);
+    }
     // What the assistant may do alone (assistant/4):
     //   GET /api/assistant/permissions   the switches and the activity log
     //   PUT /api/assistant/permissions   { key, mode: alone | ask }
@@ -1162,6 +1202,7 @@ function openServer(server, {
     //   DELETE /api/conversations/:id,  POST /api/conversations/:id/restore
     //   POST   /api/conversations/:id/messages    { text }: the answer streams back as lines of JSON
     //   POST   /api/conversations/:id/stop        end the answer under way
+    //   POST   /api/conversations/:id/inbox       { message_id, reopen? }: the chat through that reply, to its one Inbox card (chat-saves.js)
     if (url.pathname === '/api/conversations') {
       if (req.method === 'GET') return sendJson(res, 200, listConversations(db).map((c) => ({ ...c, links: linksOf(db, 'chat', c.id), tags: moduleOn(db, 'tags') ? tagsOf(db, 'chat', c.id) : [] })));
       if (req.method === 'POST') {
@@ -1261,7 +1302,7 @@ function openServer(server, {
       const moved = moveChat(db, chatMoveMatch[1], folderId);
       return moved ? sendJson(res, 200, moved) : sendJson(res, 404, { error: 'Not found' });
     }
-    const conversationMatch = url.pathname.match(/^\/api\/conversations\/([0-9a-f-]{36})(?:\/(messages|stop|restore))?$/);
+    const conversationMatch = url.pathname.match(/^\/api\/conversations\/([0-9a-f-]{36})(?:\/(messages|stop|restore|inbox))?$/);
     if (conversationMatch) {
       const [, id, part] = conversationMatch;
       if (!part) {
@@ -1288,12 +1329,20 @@ function openServer(server, {
         return restored ? sendJson(res, 200, restored) : sendJson(res, 404, { error: 'Not found' });
       }
       if (part === 'stop') return sendJson(res, 200, { stopped: stopAnswer(id) });
+      if (part === 'inbox') {
+        if (typeof input?.message_id !== 'string' || (input.reopen !== undefined && typeof input.reopen !== 'boolean')) {
+          return sendJson(res, 400, { error: 'Choose a finished reply to save.' });
+        }
+        const saved = saveAdvisorChat(db, id, input);
+        if (saved.status === 'saved') reader.read(saved.capture_id);
+        return sendJson(res, saved.status === 'saved' ? 201 : 200, saved);
+      }
       const problem = checkMessageInput(input);
       if (problem) return sendJson(res, 400, { error: problem });
       const line = (event) => { if (!res.writableEnded) res.write(`${JSON.stringify(event)}\n`); };
       const guideNow = await libraryGuide({ key: libraryKey(db), dataDir, fetchGuide }); // the Sovran guide, fresh, kept or built in
       const answered = sendMessage(db, id, input.text, {
-        dataDir, ...ai(), send: line, mcp: { url: mcpUrl, secret: mcpSecret }, context: input.context ?? null, library: libraryServer(db), libraryGuide: guideNow,
+        dataDir, downloadsDirectory, ...ai(), send: line, mcp: { url: mcpUrl, secret: mcpSecret }, context: input.context ?? null, library: libraryServer(db), libraryGuide: guideNow,
         // which side won a clash since it last heard (Writing 5), and the pages named with [[ ]] (chat-pages.js)
         notes: [...takeClashNotes(db), ...pagesNamed(db, input.text, input.pages ?? [])],
         offer: stepContext(db, id), // a chat that began in a step of Your Offering Unfolds stays in that step's hands here too
@@ -1485,7 +1534,7 @@ function openServer(server, {
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
       const input = await readJson(req);
       if (typeof input !== 'object' || input === null || typeof input.text !== 'string') return sendJson(res, 400, { error: 'Send { text, filename? } with the file’s text.' });
-      return sendJson(res, 200, importContacts(db, { text: input.text, filename: String(input.filename ?? ''), dryRun: input.dry_run === true }));
+      return sendJson(res, 200, importContacts(db, { text: input.text, filename: String(input.filename ?? ''), dryRun: input.dry_run === true, skip: input.skip }));
     }
     // GET /api/reconnect                       who has a rhythm, the most overdue first (advanced/people/5)
     // POST /api/people/:id/remind              "Reconnect with <first name>" as a task for tomorrow
@@ -2841,11 +2890,13 @@ function openServer(server, {
   reader.catchUp(); // what waits and was never read (the assistant was away, or the app stopped)
   titler.catchUp();
   tidier.catchUp(); // phone notes that came in before the app last stopped
+  const macAlerts = startMacAlerts(db, { every: macAlertsEvery, isOn: () => moduleOn(db, 'tasks-plus'), ...(macNotify ? { notify: macNotify } : {}) });
   // Your other calendars are read now and every ten minutes, while the app runs.
   const reading = readCalendarsEvery ? setInterval(() => readAllCalendars(db).catch(() => {}), readCalendarsEvery) : null;
   if (readCalendarsEvery) readAllCalendars(db).catch(() => {});
   const close = async () => {
     clearInterval(reading);
+    macAlerts.stop();
     mailSync?.stop();
     googleCalendar?.stop();
     googleCalendarSend?.stop();
@@ -2991,6 +3042,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     ...(process.env.CODEX_COMMAND ? { codexCommand: JSON.parse(process.env.CODEX_COMMAND) } : {}),
     // READ_CALENDARS=off: keep other calendars as they were last read (the demo copy).
     ...(process.env.READ_CALENDARS === 'off' ? { readCalendarsEvery: 0 } : {}),
+    // Reminders on the Mac itself, even with no page of the app open: only for the real app (port 3300) on a Mac,
+    // never a test copy. MAC_ALERTS=off switches them off.
+    ...(process.platform === 'darwin' && Number(process.env.PORT ?? 3300) === 3300 && process.env.MAC_ALERTS !== 'off' ? { macAlertsEvery: 30_000 } : {}),
     agent,
     launcher,
     // npm run stop (scripts/stop.js): closes the database, then ends; the Mac, and the Windows window, leave it stopped.

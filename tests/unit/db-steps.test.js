@@ -49,6 +49,7 @@ async function world(t, local, { fresh = false, base = source, ran = local, zip 
   write('package.json', fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   write('links.js', 'export function syncAllLinks() {}');
   write('tasks.js', 'export function syncAllTasks() {}');
+  write('mail-groups.js', 'export function linkGroupsToPeople() {}');
   write('db.js', base);
   write('.gitignore', 'data/\n');
   write('.gitattributes', 'db.js text eol=crlf\n');

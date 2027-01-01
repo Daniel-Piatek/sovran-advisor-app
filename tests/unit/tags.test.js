@@ -151,12 +151,12 @@ test('imports keep their tags: Obsidian front matter and Day One', () => {
   assert.deepEqual(names(tags).sort(), ['Medusa', 'lakeside', 'retreat', 'venues']);
 });
 
-test('your assistant only suggests tags: three at most, spelled as your own, and none while Tags is off', () => {
+test('your assistant only suggests tags: three of your own at most, spelled as yours, three new ones, and none while Tags is off', () => {
   const db = emptyDb();
   ensureTag(db, 'Retreat');
   const capture = createCapture(db, { body: 'Book the hall' });
-  const read = readAnswer(db, '{"kind": "task", "tags": ["#retreat", "Venues", "retreat", "  money  ", "fourth", 7]}');
-  assert.deepEqual(JSON.parse(read.tags), ['Retreat', 'Venues', 'money']);
+  const read = readAnswer(db, '{"kind": "task", "tags": ["#retreat", "Venues", "retreat", "  money  ", "fourth", "fifth", 7]}');
+  assert.deepEqual(JSON.parse(read.tags), ['Retreat', 'Venues', 'money', 'fourth']);
   assert.deepEqual(tagsOf(db, 'capture', capture.id), [], 'nothing is put on by itself');
   assert.equal(listTags(db).tags.length, 1, 'no new tag is made by a suggestion');
   setModule(db, 'tags', false);

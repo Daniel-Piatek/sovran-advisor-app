@@ -211,3 +211,28 @@ test('the journal suggestion, accepted with the button', async ({ page, app }) =
   await page.goto(`${app.url}/journal`);
   await expect(page.locator('.entry-row')).toContainText('Slept badly, a short walk helped');
 });
+
+test('the pages Sovran Advisor found stand under its suggestion; take off what you don’t want, and Accept links what is left', async ({ page, app }) => {
+  const plan = await send(app, 'POST', '/api/notes', { title: 'Lisbon retreat [plan]', body: 'Where the Throne story happened.' });
+  const other = await send(app, 'POST', '/api/notes', { title: 'Students list', body: 'Who came.' });
+  const made = await capture(app, 'Lisbon is where students finally got it');
+  await page.goto(`${app.url}/inbox`);
+  await showFirst(page);
+  await expect(suggestion(page)).toContainText('Sovran Advisor suggests a note');
+  const offered = suggestion(page).getByLabel('Links Sovran Advisor suggests');
+  await expect(offered).toContainText('With these links:');
+  await expect(offered.locator('.kept-chip-name')).toHaveText(['Lisbon retreat [plan]', 'Students list']);
+  // Nothing is linked until Accept.
+  expect((await send(app, 'GET', `/api/links/to?kind=note&id=${plan.id}`)).length).toBe(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/inbox-links-${test.info().project.name}.png` });
+  await offered.getByRole('button', { name: 'Leave out Students list' }).click();
+  await expect(offered.locator('.kept-chip-name')).toHaveText(['Lisbon retreat [plan]']);
+  // A page it did not find can't be added this way.
+  const stray = await send(app, 'POST', '/api/notes', { title: 'Something else', body: 'x' });
+  expect((await send(app, 'POST', `/api/captures/${made.id}/connections`, { page_id: stray.id })).error).toMatch(/not one Sovran Advisor found/);
+  // One click: the note is made, with the link that was left and not the one taken off.
+  await suggestion(page).getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Made a new note.' })).toBeVisible();
+  expect((await send(app, 'GET', `/api/links/to?kind=note&id=${plan.id}`)).map((l) => l.from_kind)).toEqual(['note']);
+  expect((await send(app, 'GET', `/api/links/to?kind=note&id=${other.id}`)).length).toBe(0);
+});

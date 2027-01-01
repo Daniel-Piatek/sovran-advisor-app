@@ -4,6 +4,7 @@
 // Under the switches, the floor no switch moves, and the activity log: every switch you
 // changed and every step it took, asked for or was refused.
 
+import { exportsSettings } from './assistant-exports.js';
 import { tagsSection } from './tags-settings.js';
 import { alertsSection } from './alerts-settings.js';
 import { el, icon, request, clockTime, shortDate, undoBar } from './ui.js';
@@ -494,6 +495,7 @@ export async function showSettings() {
     el('header', { class: 'top-bar' }, el('h1', { class: 'top-bar-title' }, 'Settings')),
     aiSection(),
     updatesSection(),
+    exportsSettings(),
     librarySection(),
     ...(moduleOn('course') ? [courseSection()] : []),
     el('section', { class: 'settings-part', 'aria-label': 'Sovran Advisor' },

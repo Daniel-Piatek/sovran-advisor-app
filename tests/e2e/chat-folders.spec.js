@@ -115,14 +115,14 @@ test('drag a chat onto a folder, and back out to Not in a folder', async ({ page
 });
 
 // Tags on chats (2026-12-27, the owner's wish): put on above the open chat; found by typing the tag or with the Tags button.
-test('a chat gets a tag, is found by it, and what you send from it to the Inbox has it too', async ({ page, app }) => {
+test('a chat gets a tag, is found by it, and saved to the Inbox its card has it too', async ({ page, app }) => {
   await askInNewChat(page, app, 'Who could I help');
   await page.locator('.chat-tags').getByRole('button', { name: 'Tag', exact: true }).click();
   await page.getByRole('textbox', { name: 'Find or make a tag' }).fill('offer');
   await page.getByRole('option', { name: /Offer One/ }).click();
   await expect(page.locator('.chat-tags .tag-chip')).toHaveText(['Offer One']);
-  await page.getByRole('button', { name: 'Send to Inbox' }).click();
-  await expect(page.getByText('Sent to the Inbox.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save chat to Inbox' }).click();
+  await expect(page.getByText('Saved chat to Inbox.')).toBeVisible();
   await askInNewChat(page, app, 'Something else');
   const other = chats(page).getByRole('link', { name: 'Something else' });
   await expect(other).toBeVisible();

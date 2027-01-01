@@ -21,6 +21,7 @@ import { app, screen, navigate, setFlash } from './shell.js';
 import { showNotes, listAddress } from './notes-home.js';
 import { homeChip } from './home.js';
 import { tagRow, tagsOn } from './tags.js';
+import { suggestBox } from './suggest-links.js';
 
 // ---- The tabs over the notes list: All notes and Boards (2026-11-15, the owner's wish; while Boards and Writing and thinking are on) ----
 
@@ -172,6 +173,7 @@ async function drawNote(place, id, { list = {}, listName = 'Notes', onTitle = ()
   };
   const clashes = outlineOn ? clashPane({ noteId: id, onResolved: () => navigate(`/notes/${id}?c=${Date.now()}`) }) : null;
   const pane = outlineOn ? commentsPane({ noteId: id, setThreads: (threads) => setComments(editor, threads) }) : null;
+  let suggested = null; // the box of suggested links and tags (public/suggest-links.js)
   const editor = createEditor(bodyPlace, note.body, {
     boards: outlineOn ? { create: () => request('POST', '/api/boards', { note_id: id, title: 'Board' }) } : null,
     comments: pane ? { onSelect: (info) => pane.select(info), onClick: (commentId) => pane.show(commentId) } : null,
@@ -187,7 +189,7 @@ async function drawNote(place, id, { list = {}, listName = 'Notes', onTitle = ()
         } catch { /* the fold stays on the page; it is not kept */ }
       },
     } : null,
-    onChange: (markdown, text) => { words.textContent = wordsLabel(text); saver.change('body', markdown); },
+    onChange: (markdown, text) => { words.textContent = wordsLabel(text); saver.change('body', markdown); suggested?.changed(); },
     onFileProblem: (message) => { status.textContent = message; },
     // A blank new note takes a PDF's or picture's words itself, and the file's name (public/editor.js, D 14 Dec 2026).
     fillPage: {
@@ -201,10 +203,15 @@ async function drawNote(place, id, { list = {}, listName = 'Notes', onTitle = ()
   const home = homeChip(note.home, (chosen) => saver.change('home_id', chosen?.id ?? null));
   // Its tags (module tags): under the home, with + Tag.
   const tagsRow = tagRow('note', note.id);
+  // Ticked in the list and tagged with others at once (public/notes-home.js): its row shows the change.
+  const onTagged = (event) => { if (event.detail?.ids?.includes(note.id)) void tagsRow.refresh(); };
+  window.addEventListener('notes-tagged', onTagged);
+  // Names in its words that are not links yet, and tags named in them: offered in one box under the words.
+  suggested = suggestBox({ kind: 'note', id: note.id, editor, tagsRow });
   const outside = (event) => { if (more.open && !more.contains(event.target)) more.open = false; };
   document.addEventListener('pointerdown', outside);
   const close = async () => {
-    pane?.destroy(); home.close(); tagsRow.close();
+    suggested.close(); pane?.destroy(); home.close(); tagsRow.close(); window.removeEventListener('notes-tagged', onTagged);
     await saver.close();
     clearInterval(clock); stopDrops(); editor.destroy();
     document.removeEventListener('pointerdown', outside);
@@ -226,6 +233,7 @@ async function drawNote(place, id, { list = {}, listName = 'Notes', onTitle = ()
     ...(moduleOn('life') || note.home ? [home.element] : []),
     zoomPath,
     bodyPlace,
+    suggested.element,
     ...(clashes ? [clashes.element] : []),
     ...(pane ? [pane.element] : []),
     el('section', { class: 'note-info', 'aria-label': 'Info' },
@@ -240,6 +248,7 @@ async function drawNote(place, id, { list = {}, listName = 'Notes', onTitle = ()
   );
   title.grow();
   showTaskAt(editor);
+  void suggested.look();
   if (pane) pane.refresh();
   clashes?.refresh();
   if (outlineOn) {

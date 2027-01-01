@@ -190,3 +190,62 @@ test('with more than one address in Gmail, From is there with the usual one, and
   await page.getByRole('button', { name: 'New email' }).click();
   await expect(composerOf(page).getByLabel('From').locator('option:checked')).toHaveText('work@mypractice.com');
 });
+
+test('Bullets from the foot go on the line the cursor is on, also inside lines joined by a line break', async ({ page, app, isMobile }) => {
+  test.skip(isMobile, 'the foot buttons are for the computer');
+  await writer(app, { send: true });
+  const form = await newEmail(page, app);
+  await words(page).click();
+  await page.keyboard.type('CALENDAR');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('We meet on Monday.');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('We have a new link.');
+  // On the empty line: the bullet goes there, not on the heading above it.
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('End');
+  await form.getByRole('button', { name: 'Bullets' }).click();
+  await expect(words(page).locator('li')).toHaveCount(1);
+  await expect(words(page).locator('li')).toHaveText('');
+  await expect(words(page).locator('p').first()).toHaveText('CALENDAR');
+  await form.getByRole('button', { name: 'Bullets' }).click();
+  await expect(words(page).locator('li')).toHaveCount(0);
+  // On the last of two lines: only that line becomes a bullet.
+  await words(page).getByText('We have a new link.').click();
+  await form.getByRole('button', { name: 'Bullets' }).click();
+  await expect(words(page).locator('li')).toHaveText(['We have a new link.']);
+  await expect(words(page).locator('p', { hasText: 'We meet on Monday.' })).not.toHaveText(/new link/);
+});
+
+test('a group uses each contact’s main address; where it had another, its box offers Use their main and Make this their main', async ({ page, app }) => {
+  await writer(app, { send: true });
+  const post = async (p, body) => (await fetch(app.url + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+  const ana = await post('/api/people', { name: 'Ana Ruiz', emails: 'ana@work.example\nana@home.example' });
+  await post('/api/mail/groups', { name: 'Walkers', people: [{ email: 'ana@home.example' }, { email: 'tom@example.com' }] });
+  const form = await newEmail(page, app);
+  await form.getByLabel('To', { exact: true }).fill('Walk');
+  await page.keyboard.press('Enter');
+  await form.locator('.l-chip-name').click();
+  const box = form.locator('.l-group');
+  await expect(box.locator('.l-group-choose')).toContainText('Their main address is ana@work.example');
+  await box.getByRole('button', { name: 'Make this their main' }).click();
+  await expect(box.locator('.l-group-choose')).toHaveCount(0);
+  await expect(box.locator('li').first()).toContainText('ana@home.example');
+  const person = await (await fetch(`${app.url}/api/people/${ana.id}`)).json();
+  expect(person.emails).toBe('ana@home.example\nana@work.example');
+
+  // On the contact's page: Main on the first, Make main on the other, and a label.
+  await page.goto(`${app.url}/people/${ana.id}`);
+  const rows = page.locator('.email-row');
+  await expect(rows.first().locator('.email-main')).toHaveText('Main');
+  await rows.nth(1).getByLabel('Label for ana@work.example').selectOption('Work');
+  await rows.nth(1).getByRole('button', { name: 'Make main' }).click();
+  await expect(rows.first().getByLabel('Main address')).toHaveValue('ana@work.example');
+  await expect.poll(async () => (await (await fetch(`${app.url}/api/people/${ana.id}`)).json()).emails).toBe('ana@work.example\nana@home.example');
+  const groups = await (await fetch(`${app.url}/api/mail/groups`)).json();
+  expect(groups[0].people[0].email).toBe('ana@work.example'); // the group followed the contact
+  expect(JSON.parse(person.email_labels ?? '{}')).toEqual({});
+  await expect.poll(async () => JSON.parse((await (await fetch(`${app.url}/api/people/${ana.id}`)).json()).email_labels)).toEqual({ 'ana@work.example': 'Work' });
+});

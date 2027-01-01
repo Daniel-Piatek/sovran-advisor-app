@@ -38,10 +38,14 @@ test('a person can belong to a company, made on the spot; the company lists its 
   await expect(page.locator('.person-row-name')).toHaveText(['Lena Fischer']);
 });
 
-test('your notes about a person save as you type, with several emails, one per line', async ({ page, app }) => {
+test('your notes about a person save as you type, with several emails, one on each row', async ({ page, app }) => {
   const jonas = await send(app, 'POST', '/api/people', { name: 'Jonas Berg' });
   await page.goto(`${app.url}/people/${jonas.id}`);
-  await page.getByLabel('Emails').fill('jonas@a.example\njonas@b.example');
+  const add = page.getByLabel('Add an address');
+  await add.fill('jonas@a.example');
+  await add.press('Enter');
+  await add.fill('jonas@b.example');
+  await add.press('Enter');
   await page.getByRole('textbox', { name: 'Notes about them' }).click();
   await page.keyboard.type('Knows a room by the **harbour**.');
   await expect(page.getByRole('status')).toHaveText('Saved');

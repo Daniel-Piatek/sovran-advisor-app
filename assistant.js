@@ -11,6 +11,7 @@
 // a change it was not asked for comes as a card to apply. An answer keeps its sources (the
 // pages it read or linked) and its cards. A question asked from a page carries that page.
 
+import { explicitlyRequestsDownloads, writeChatExport } from './assistant-exports.js';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -44,6 +45,7 @@ export const guide = () => [
   `Today is ${new Date().toLocaleDateString('en-GB', { weekday: 'long' })}, ${localDay()}.`,
   'Answer in plain, warm words, and as fully as the question deserves: a quick question gets a short answer; a question about the Sovran teaching, their decodes or reports, their life or a choice they face gets a full, considered answer that explains the why, gives an example when it helps, and does not stop at a summary. Do not pad or repeat yourself. If the owner asks for shorter or longer answers, do that for the rest of the chat. Your own files go in this conversation’s folder.',
   'The app’s tools (mcp__app__…) reach the owner’s data: search_notes and read_note to find and read, read_journal for what they wrote on a day, in a week or over a longer time (search_notes finds at most 10 journal entries, so for a timeline or the whole journal page through read_journal and say how much you read), list_tasks for tasks.',
+  'When the owner asks for a TXT, Markdown or PDF, use export_chat_file with the complete document. Set to_downloads when they explicitly ask for a copy in Downloads. The app supplies the attachment. Report the result from the tool and leave local filesystem paths out of the reply.',
   'add_task, add_note and append_to_journal only when the owner asked for that in so many words. Their settings decide whether it is done at once or waits for their approval on a card: the tool’s answer says which, and you say the same.',
   'log_interaction logs what happened with a person outside the app (a call, a coffee, a message) in one sentence, only when the owner asked; it too is done at once or waits on a card, as their settings say.',
   'reconnect_list answers who the owner should be in touch with (people with a rhythm that are due or overdue, from their logged calls and messages); read it for “who should I reconnect with?” and say who is most overdue first.',
@@ -242,7 +244,7 @@ function handoffHistory(conversation) {
 // answer. mcp: { url, secret } of the app's tools; context: { path, title } of the page
 // the question was asked on. offer: { step, sources } when the chat belongs to a step of Your Offering Unfolds
 // (offering-advisor.js): it gets that step's guide and the choices so far, may only read, and send() also gets { type: 'words' }.
-export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, provider = 'claude', send = () => {}, mcp = null, context = null, notes = [], library = null, images = [], pick = null, libraryGuide = null, offer = null }) {
+export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, provider = 'claude', send = () => {}, mcp = null, context = null, notes = [], library = null, images = [], pick = null, libraryGuide = null, offer = null, downloadsDirectory = null }) {
   let conversation = getConversation(db, id);
   if (!conversation) throw fail(404, 'There is no such conversation.');
   if (running.has(id)) throw fail(409, 'Sovran Advisor is still answering here. Stop it first.');
@@ -333,6 +335,17 @@ export function sendMessage(db, id, text, { dataDir, command = DEFAULT_COMMAND, 
         conversationId: id,
         messageId: answerId,
         folder: folderReal,
+        requestedDownloads: !context?.from && explicitlyRequestsDownloads(words),
+        downloadsDirectory,
+        recordExport: (artifact, bytes) => {
+          if (run.stopped || running.get(id) !== run) throw fail(409, 'This reply has stopped.');
+          writeChatExport(dataDir, artifact, bytes);
+        },
+        finishExport: (artifact) => {
+          steps.push({ id: artifact.id, tool: 'export_chat_file', file: artifact.file, detail: artifact.file,
+            export: artifact, state: 'done', after: answer.length });
+          save('answering');
+        },
         read: (page) => {
           read.set(page.id, page);
           // The step that read it names the page, not its id.

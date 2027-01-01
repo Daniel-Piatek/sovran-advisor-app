@@ -16,7 +16,34 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
 const plain = (rows) => rows.map((row) => ({ ...row }));
 
 export const MAX_NAME_LENGTH = 200;
-const PERSON_FIELDS = ['name', 'company_id', 'role', 'emails', 'phones', 'how_met', 'body'];
+const PERSON_FIELDS = ['name', 'company_id', 'role', 'emails', 'phones', 'how_met', 'body', 'email_labels'];
+
+// A person's addresses (schema 91, 2027-01-01, D's answer to question 140: "agree"): one per line in people.emails, and the
+// first is their MAIN address, the one group emails and calendar invitations use. email_labels is JSON, { address: label },
+// such as { "ana@example.com": "Work" }; only addresses still on the page keep a label.
+const ADDRESS = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
+export const addressesOf = (text) => [...new Set(String(text ?? '').toLowerCase().split(/[\s,;<>]+/).filter((e) => ADDRESS.test(e)))];
+export const mainAddressOf = (text) => addressesOf(text)[0] ?? '';
+export const EMAIL_LABELS = ['Work', 'Personal', 'School', 'Other'];
+export function cleanEmailLabels(labels, emails) {
+  let given = labels;
+  if (typeof given === 'string') { try { given = JSON.parse(given || '{}'); } catch { given = {}; } }
+  const have = addressesOf(emails);
+  const kept = {};
+  for (const [address, label] of Object.entries(given && typeof given === 'object' && !Array.isArray(given) ? given : {})) {
+    const a = String(address).trim().toLowerCase();
+    const l = String(label ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    if (l && have.includes(a)) kept[a] = l;
+  }
+  return JSON.stringify(kept);
+}
+// The address moves to the first line, so it is their main one. Nothing else changes.
+export function withMainFirst(emails, address) {
+  const lines = String(emails ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const at = lines.findIndex((l) => l.toLowerCase() === String(address).trim().toLowerCase());
+  if (at < 0) throw fail(400, `${address} is not one of their addresses.`);
+  return [lines[at], ...lines.filter((_, i) => i !== at)].join('\n');
+}
 const COMPANY_FIELDS = ['name', 'website', 'body'];
 
 // Checks what the page sent. Returns what is wrong, or null.
@@ -100,13 +127,13 @@ export function updateCompany(db, id, changes) {
 
 // ---- People ----
 
-export function createPerson(db, { name, company_id = null, role = '', emails = '', phones = '', how_met = '', body = '' }) {
+export function createPerson(db, { name, company_id = null, role = '', emails = '', phones = '', how_met = '', body = '', email_labels = '{}' }) {
   if (!name?.trim()) throw fail(400, 'A name is needed.');
   if (company_id && !activeCompany(db, company_id)) throw fail(400, 'There is no such company.');
   const id = randomUUID();
   const time = now();
-  db.prepare(`INSERT INTO people (id, created_at, updated_at, name, company_id, role, emails, phones, how_met, body)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, time, time, name.trim(), company_id, role, emails, phones, how_met, body);
+  db.prepare(`INSERT INTO people (id, created_at, updated_at, name, company_id, role, emails, phones, how_met, body, email_labels)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, time, time, name.trim(), company_id, role, emails, phones, how_met, body, cleanEmailLabels(email_labels, emails));
   syncLinks(db, 'person', id, body);
   syncTextTags(db, 'person', id, body);
   syncTasks(db, 'person', id, body);
@@ -114,7 +141,7 @@ export function createPerson(db, { name, company_id = null, role = '', emails = 
 }
 
 export function getPerson(db, id, { deleted = false } = {}) {
-  const person = db.prepare(`SELECT p.id, p.name, p.company_id, c.name AS company_name, p.role, p.emails, p.phones,
+  const person = db.prepare(`SELECT p.id, p.name, p.company_id, c.name AS company_name, p.role, p.emails, p.email_labels, p.phones,
       p.how_met, p.body, p.origin, p.created_at, p.updated_at, p.deleted_at, p.cadence_days,
       ${mentions('person').replace('%ID%', 'p.id')} AS mention_count
     FROM people p LEFT JOIN companies c ON c.id = p.company_id AND c.deleted_at IS NULL
@@ -123,7 +150,7 @@ export function getPerson(db, id, { deleted = false } = {}) {
 }
 
 export function listPeople(db, { q = '' } = {}) {
-  return plain(db.prepare(`SELECT p.id, p.name, p.company_id, c.name AS company_name, p.role, p.emails, p.updated_at,
+  return plain(db.prepare(`SELECT p.id, p.name, p.company_id, c.name AS company_name, p.role, p.emails, p.email_labels, p.updated_at,
       ${mentions('person').replace('%ID%', 'p.id')} AS mention_count
     FROM people p LEFT JOIN companies c ON c.id = p.company_id AND c.deleted_at IS NULL
     WHERE p.deleted_at IS NULL AND (p.name LIKE ?1 ESCAPE '\\' OR c.name LIKE ?1 ESCAPE '\\' OR p.role LIKE ?1 ESCAPE '\\')
@@ -142,10 +169,11 @@ export function updatePerson(db, id, changes) {
     throw fail(400, 'There is no such company.');
   }
   const next = Object.fromEntries(PERSON_FIELDS.map((f) => [f, f in changes ? changes[f] : person[f]]));
+  next.email_labels = cleanEmailLabels(next.email_labels, next.emails);
   if (PERSON_FIELDS.every((f) => next[f] === person[f])) return person;
-  db.prepare(`UPDATE people SET name = ?, company_id = ?, role = ?, emails = ?, phones = ?, how_met = ?, body = ?, updated_at = ?
+  db.prepare(`UPDATE people SET name = ?, company_id = ?, role = ?, emails = ?, phones = ?, how_met = ?, body = ?, email_labels = ?, updated_at = ?
     WHERE id = ?`).run(next.name.trim() || person.name, next.company_id || null, next.role, next.emails, next.phones,
-    next.how_met, next.body, now(), id);
+    next.how_met, next.body, next.email_labels, now(), id);
   if (next.body !== person.body) {
     syncLinks(db, 'person', id, next.body);
     syncTextTags(db, 'person', id, next.body);

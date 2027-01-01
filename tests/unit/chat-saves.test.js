@@ -9,11 +9,11 @@ import path from 'node:path';
 import { openDatabase, SCHEMA_VERSION } from '../../db.js';
 import { readLinkPart } from '../../phone/seal.js';
 import { linkPhone, collect } from '../../phone-drop.js';
-import { waitingCaptures, updateCapture, letGo, getCapture } from '../../captures.js';
+import { waitingCaptures, updateCapture, letGo, getCapture, snoozeCapture, sortCapture } from '../../captures.js';
 import { setLibraryKey } from '../../sovran-library.js';
 import { makeSaveKeys, sealTo, openSealed, PUBLIC_KEY } from '../../cloud/library-save/sealing.js';
 import { SAVE_TOOL, SAVE_INSTRUCTIONS, saveToAdvisor, redactSave, MAX_SAVE_CHARS } from '../../cloud/library-save/save.js';
-import { renderChat, aiOf } from '../../chat-saves.js';
+import { renderChat, aiOf, saveAdvisorChat, saveChatPart } from '../../chat-saves.js';
 import { listConversations, getConversation, deleteConversation } from '../../assistant.js';
 import { startServer } from '../../server.js';
 import { fakeBox } from '../fake-drop-box.js';
@@ -287,4 +287,54 @@ test('the Inbox is told which item is a saved chat', async (t) => {
   const waiting = await (await api('GET', '/api/captures')).json();
   assert.equal(JSON.parse(waiting[0].chat).assistant, 'Claude');
   assert.equal(renderChat('T', [{ n: 1, asked: '', answer: 'Only an answer' }]), 'T\n\n---\n\nOnly an answer');
+});
+
+test('Advisor Inbox saves preserve edits, keep snoozes, and require a decision to return a trashed or done card', (t) => {
+  const db = openDatabase(temp(t));
+  t.after(() => db.close());
+  saveChatPart(db, { chat_id: 'historytest1', title: 'The chat', turns: [
+    { n: 1, asked: 'First question', answer: 'First reply' },
+    { n: 2, asked: 'Second question', answer: 'Second reply' },
+    { n: 3, asked: 'Third question', answer: 'Third reply' },
+  ] });
+  const [chat] = listConversations(db);
+  const [, first, , second, , third] = getConversation(db, chat.id).messages;
+  const save = (message, reopen = false) => saveAdvisorChat(db, chat.id, { message_id: message.id, reopen });
+  const { capture_id: id } = save(first);
+  updateCapture(db, id, { body: 'My edited card' });
+  snoozeCapture(db, id, '2099-12-01T10:00');
+  assert.deepEqual(save(second), { status: 'updated', capture_id: id, snoozed: true });
+  assert.match(getCapture(db, id).body, /^My edited card/);
+  assert.match(getCapture(db, id).body, /Second question[\s\S]*Second reply/);
+  assert.deepEqual(save(first), { status: 'already_saved', capture_id: id, snoozed: true });
+  assert.doesNotMatch(getCapture(db, id).body, /First reply/);
+
+  letGo(db, id);
+  assert.equal(save(third).status, 'trash');
+  assert.doesNotMatch(getCapture(db, id, { deleted: true }).body, /Third reply/);
+  assert.equal(save(third, true).status, 'updated');
+  assert.match(getCapture(db, id).body, /Third reply/);
+  sortCapture(db, id, { to: 'done' });
+  assert.equal(save(third).status, 'done');
+  assert.equal(save(third, true).status, 'updated');
+  assert.deepEqual(waitingCaptures(db).filter((capture) => capture.world === 'inner').map((capture) => capture.id), [id]);
+});
+
+test('an oversized Advisor chat never changes its saved card or its place in the conversation', (t) => {
+  const db = openDatabase(temp(t));
+  t.after(() => db.close());
+  saveChatPart(db, { chat_id: 'historytest1', title: 'Long chat', turns: [
+    { n: 1, asked: 'First question', answer: 'First reply' },
+    { n: 2, asked: 'Second question', answer: 'Second reply' },
+  ] });
+  const [chat] = listConversations(db);
+  const [, first, , second] = getConversation(db, chat.id).messages;
+  const { capture_id: id } = saveAdvisorChat(db, chat.id, { message_id: first.id });
+  const before = getCapture(db, id).body;
+  db.prepare('UPDATE chat_messages SET text = ? WHERE id = ?').run('x'.repeat(1_000_000), second.id);
+  assert.throws(() => saveAdvisorChat(db, chat.id, { message_id: second.id }), { status: 400 });
+  assert.equal(getCapture(db, id).body, before);
+  db.prepare('UPDATE chat_messages SET text = ? WHERE id = ?').run(second.text, second.id);
+  assert.equal(saveAdvisorChat(db, chat.id, { message_id: second.id }).status, 'updated');
+  assert.match(getCapture(db, id).body, /Second reply/);
 });

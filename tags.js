@@ -369,6 +369,46 @@ export function removeItemTag(db, kind, id, tagId) {
   return tagsOf(db, kind, id);
 }
 
+// Many items at once (2026-12-29, D: "assign the same tag to a bunch of notes at the same time"): what = 'add' puts one tag
+// on every item ({ tag_id } or { name }, a new name makes the tag); 'remove' takes it off every item; 'look' answers the
+// tags the items carry between them (for "Take a tag off"). Answers { tag, changed }: changed is the items that really
+// changed, so Undo does the opposite to exactly those. At most MAX_MANY items in one go; all or nothing.
+export const MAX_MANY = 2000;
+export function tagMany(db, kind, ids, { what = 'add', tag_id: tagId, name, origin = 'typed' } = {}) {
+  if (!TAG_KINDS[kind]) throw fail(400, checkItem(kind, ''));
+  if (!Array.isArray(ids) || !ids.length || ids.length > MAX_MANY || ids.some((id) => checkItem(kind, id))) throw fail(400, `ids is a list of 1 to ${MAX_MANY} item ids.`);
+  const unique = [...new Set(ids)];
+  if (what === 'look') {
+    const seen = new Map();
+    for (const id of unique) for (const tag of tagsOf(db, kind, id)) {
+      const known = seen.get(tag.id) ?? { ...tag, items: 0 };
+      known.items += 1;
+      seen.set(tag.id, known);
+    }
+    return { tags: [...seen.values()].sort((a, b) => b.items - a.items || a.name.localeCompare(b.name)) };
+  }
+  if (what !== 'add' && what !== 'remove') throw fail(400, 'what is add, remove or look.');
+  const has = db.prepare('SELECT 1 FROM item_tags WHERE tag_id = ? AND item_kind = ? AND item_id = ? AND deleted_at IS NULL');
+  db.exec('BEGIN');
+  try {
+    const tag = tagId ? getTag(db, tagId) : what === 'add' ? ensureTag(db, name, { origin }) : null;
+    if (!tag) throw fail(404, 'No such tag');
+    const changed = [];
+    const time = now();
+    for (const id of unique) {
+      if (!itemExists(db, kind, id)) continue;
+      const on = Boolean(has.get(tag.id, kind, id));
+      if (what === 'add' && !on) { putOn(db, tag.id, kind, id, { origin }); changed.push(id); }
+      if (what === 'remove' && on) {
+        db.prepare('UPDATE item_tags SET deleted_at = ?, updated_at = ? WHERE tag_id = ? AND item_kind = ? AND item_id = ? AND deleted_at IS NULL').run(time, time, tag.id, kind, id);
+        changed.push(id);
+      }
+    }
+    db.exec('COMMIT');
+    return { tag: shown(db, getTag(db, tag.id)), changed };
+  } catch (err) { db.exec('ROLLBACK'); throw err; }
+}
+
 // Makes an item's #word tags match its words: a #word typed puts its tag on (making the tag if it is new); a #word taken
 // out takes off the tag it put on. A tag put on from the tag row is never taken off here. Nothing happens while Tags is off.
 export function syncTextTags(db, kind, id, markdown) {

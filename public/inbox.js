@@ -17,7 +17,7 @@
 // Enter accepts it; nothing moves until you do, and the keys above still decide by hand.
 
 import { tagRow, tagFilter, tagsOn, loadTags, tagMark } from './tags.js';
-import { createEditor, plainText, addFiles, catchPageDrops, focusAtEnd } from './editor.js';
+import { createEditor, plainText, addFiles, catchPageDrops, focusAtEnd, setMarkdown } from './editor.js';
 import { api, el, icon, makeSaver, undoBar, clockTime, weekdayName, dayOf, titleOf, isLongTitle } from './ui.js';
 import { app, screen, onLeave, refreshInboxCount, onCaptured } from './shell.js';
 import { isCaptureOpen, openCapture } from './capture.js';
@@ -59,7 +59,8 @@ const deleteDecision = decisions.find((d) => d.to === 'let-go');
 export async function showInbox() {
   document.title = 'Inbox';
   let captures = [];
-  let currentId = new URLSearchParams(location.search).get('c');
+  const asked = new URLSearchParams(location.search);
+  let currentId = asked.get('c');
   let editor = null;
   let stopDrops = null;
   let saver = null;
@@ -80,9 +81,10 @@ export async function showInbox() {
   }, icon(`world_${name}`), name === 'inner' ? 'Inner' : 'Outer'));
   const filters = el('div', { class: 'inbox-worlds', role: 'group', 'aria-label': 'Show one world' }, ...filterButtons);
   // Tasks in depth 8: four views of the Inbox, each with its count (Sort, Snoozed, Done, Trash).
-  let shownView = 'sort';
+  let shownView = asked.get('view') === 'snoozed' ? 'snoozed' : 'sort';
   let counts = { waiting: 0, snoozed: 0, done: 0, trash: 0 };
-  // Sort and Snoozed are words; Done is a check mark and Trash a bin (the name stays as its label), so all four sit on one line.
+  // 2026-11-12: Sort and Snoozed in words, Done and Trash as a check and a bin (named for screen readers), all on one line.
+  // 2026-12-26: their numbers show on hover, so the four still fit on one line beside a long list's scroll bar.
   const VIEWS = [['sort', 'Sort', 'waiting'], ['snoozed', 'Snoozed', 'snoozed'], ['done', 'Done', 'done', 'check'], ['trash', 'Trash', 'trash', 'trash']];
   const viewTabs = el('div', { class: 'tabs inbox-views', role: 'tablist', 'aria-label': 'Inbox views' });
   const drawViewTabs = () => {
@@ -294,8 +296,7 @@ export async function showInbox() {
         tagsRow.element,
         place,
         ...(capture.shared_from ? [el('p', { class: 'capture-hint inbox-shared' }, icon('link'), ` Shared from ${capture.shared_from}`)] : []),
-
-        // A phone note tidied (Phone capture, tidy.js): the words as they were said, one click away.
+        // A phone note tidied (tidy.js, as in Sovran Central): the words as they were said, one click away.
         ...(capture.spoken && capture.spoken !== capture.body ? [el('details', { class: 'capture-hint inbox-spoken' },
           el('summary', {}, 'From your phone, tidied. As you said it'), el('p', {}, capture.spoken))] : []),
         ...(capture.link_title ? [el('div', { class: 'citations' }, el('a', {
@@ -319,6 +320,7 @@ export async function showInbox() {
   }
   let capturedTags = null; // the open capture's tag row
   let offeredTags = null;  // the tags Sovran Advisor suggests for it, and where they show
+  let offeredLinks = null; // the pages it found for it, and where they show
   let homeControl = null; // the Home in the top bar
   let barHome = null;     // the same value, in the suggestion bar
   let arrow = null;       // the top bar's → that opens it
@@ -384,35 +386,104 @@ export async function showInbox() {
     ...(s.why ? [why] : []),
     el('button', { type: 'button', class: 'suggestion-accept', 'aria-keyshortcuts': 'Enter', title: 'Accept (Enter)', onclick: () => accept() },
       icon('check'), 'Accept'),
-    offerTags(capture, s)));
+    ...offerTags(capture, s),
+    offerLinks(capture, s)));
   }
 
-  // The tags it suggests (module tags): each one only offered, put on when you tap it. Accept never puts them on.
-  function offerTags(capture, s) {
-    const line = el('p', { class: 'suggestion-tags', 'aria-label': 'Tags Sovran Advisor suggests' });
-    offeredTags = tagsOn() && s.tags?.length ? { names: s.tags, line } : null;
-    drawOfferedTags();
+  // What goes with the suggestion (2026-11-22, the owner's wish): the pages Sovran Advisor found and the tags it suggests
+  // stand under its sentence as solid chips, each with a red ×. Take off the ones you don't want; Accept then does what is
+  // left: each link is written at the end of the capture's words (so it goes along into the note or entry it becomes), each
+  // tag is put on. One decision, one click. Every capture gets tags suggested (2026-12-26, the owner's wish): Accept puts on
+  // only your own tags; a new one is made when you tap its +, so your tags don't grow by themselves. A task keeps plain words, so no links are offered for one; nothing is offered
+  // for a capture to let go. What was taken off is remembered while the Inbox is open.
+  const leftOut = new Map(); // capture id → what was taken off ("link:<id>", "tag:<name>")
+  const outOf = (capture) => { if (!leftOut.has(capture.id)) leftOut.set(capture.id, new Set()); return leftOut.get(capture.id); };
+  const linksLeft = (capture, s) => (['note', 'journal'].includes(s.kind) ? s.connects ?? [] : [])
+    .filter((c) => !outOf(capture).has(`link:${c.id}`) && !capture.body.includes(`](${c.path})`));
+  function tagsLeft(capture, s) {
+    if (!tagsOn() || s.kind === 'let_go') return [];
+    const carried = new Set((capturedTags?.tags() ?? []).map((t) => t.name.toLowerCase()));
+    return (s.tags ?? []).filter((name) => !outOf(capture).has(`tag:${name.toLowerCase()}`) && !carried.has(name.toLowerCase()));
+  }
+  const keptChip = (mark, name, key, capture, extra = []) => el('span', { class: 'kept-chip' }, mark, el('span', { class: 'kept-chip-name' }, name), ...extra,
+    el('button', { type: 'button', class: 'kept-chip-remove', 'aria-label': `Leave out ${name}`, title: `Leave out ${name}`,
+      onclick: () => { outOf(capture).add(key); drawOfferedTags(); } }, icon('close')));
+
+  function offerLinks(capture, s) {
+    const line = el('p', { class: 'suggestion-links', 'aria-label': 'Links Sovran Advisor suggests' });
+    offeredLinks = { capture, s, line };
     return line;
   }
+  function offerTags(capture, s) {
+    const line = el('p', { class: 'suggestion-tags', 'aria-label': 'Tags Sovran Advisor suggests' });
+    const ideas = el('p', { class: 'suggestion-tags suggestion-new-tags', 'aria-label': 'New tags Sovran Advisor suggests', hidden: true });
+    offeredTags = { capture, s, line, ideas };
+    queueMicrotask(() => { void drawOfferedTags(); void askForTags(capture); }); // once the links' line is there too
+    return [line, ideas];
+  }
   async function drawOfferedTags() {
+    if (offeredLinks) {
+      const { capture, s, line } = offeredLinks;
+      const links = linksLeft(capture, s);
+      line.hidden = !links.length;
+      line.replaceChildren(...(links.length ? [el('span', { class: 'suggestion-tags-label' }, links.length === 1 ? 'With this link:' : 'With these links:')] : []),
+        ...links.map((c) => keptChip(icon('link'), c.title, `link:${c.id}`, capture)));
+    }
     if (!offeredTags) return;
-    const { names, line } = offeredTags;
-    const carried = new Set((capturedTags?.tags() ?? []).map((t) => t.name.toLowerCase()));
-    const left = names.filter((name) => !carried.has(name.toLowerCase()));
-    line.hidden = !left.length;
-    if (!left.length) { line.replaceChildren(); return; }
+    const { capture, s, line, ideas } = offeredTags;
+    const { own, fresh } = await tagsSplit(capture, s);
+    line.hidden = !own.length;
+    line.replaceChildren(...(own.length ? [el('span', { class: 'suggestion-tags-label' }, own.length === 1 ? 'With this tag:' : 'With these tags:'),
+      ...own.map((name) => keptChip(tagMark(), name, `tag:${name.toLowerCase()}`, capture))] : []));
+    const asking = askingTags === capture.id;
+    ideas.hidden = !fresh.length && !asking;
+    ideas.replaceChildren(...(asking ? [el('span', { class: 'suggestion-tags-label', role: 'status' }, 'Looking for tags…')]
+      : fresh.length ? [el('span', { class: 'suggestion-tags-label' }, fresh.length === 1 ? 'A new tag, if you like it:' : 'New tags, if you like one:'),
+        ...fresh.map((name) => el('button', { type: 'button', class: 'tag-offer', 'aria-label': `Make the tag ${name}`, title: 'Make this tag and put it on',
+          onclick: async (event) => {
+            event.currentTarget.disabled = true;
+            try { await capturedTags.put({ name }); } catch { status.textContent = "That tag couldn't be made."; await drawOfferedTags(); }
+          } }, icon('plus'), name))] : []));
+  }
+  // Your own tags among those suggested, and the new ones. If your tags can't be read, all count as new: none goes on by itself.
+  async function tagsSplit(capture, s) {
+    const names = tagsLeft(capture, s);
+    if (!names.length) return { own: [], fresh: [] };
     let known = [];
-    try { known = (await loadTags()).tags; } catch { /* each one shows as it is */ }
-    line.replaceChildren(el('span', { class: 'suggestion-tags-label' }, 'Tap to add a tag:'), ...left.map((name) => {
-      const own = known.find((t) => t.name.toLowerCase() === name.toLowerCase());
-      return el('button', { type: 'button', class: 'tag-offer', title: own ? `Put on ${name}` : `Make the tag ${name} and put it on`,
-        onclick: async (event) => {
-          event.currentTarget.disabled = true;
-          try { await capturedTags.put(own ? { id: own.id } : { name }); } catch (err) { status.textContent = err.message || "That tag couldn't be put on."; drawOfferedTags(); }
-        } },
-      icon('plus'), ...(own ? [tagMark()] : []), name,
-      ...(own ? [] : [el('span', { class: 'tag-offer-new' }, 'new')]));
-    }));
+    try { known = (await loadTags()).tags; } catch { /* all count as new */ }
+    const mine = (name) => known.find((t) => t.name.toLowerCase() === name.toLowerCase());
+    return { own: names.filter(mine), fresh: names.filter((name) => !mine(name)), mine };
+  }
+  // A capture read before 26 December 2026 has its tags asked for now, while the rest of its suggestion stands.
+  let askingTags = null; // the capture whose tags are on their way
+  async function askForTags(capture) {
+    if (askingTags === capture.id || !tagsOn() || capture.suggestion?.tags_asked !== false) return;
+    if (!(await api.askTags(capture.id).catch(() => null))?.asking) return;
+    askingTags = capture.id;
+    const showing = () => !left && currentId === capture.id && askingTags === capture.id;
+    if (showing()) await drawOfferedTags();
+    for (let i = 0; i < 90 && showing(); i += 1) {
+      await new Promise((done) => setTimeout(done, 2000));
+      const fresh = showing() ? await api.getCapture(capture.id).catch(() => null) : null;
+      if (!fresh?.suggestion?.tags_asked) continue;
+      capture.suggestion.tags = fresh.suggestion.tags;
+      capture.suggestion.tags_asked = true;
+      break;
+    }
+    if (askingTags === capture.id) askingTags = null;
+    if (!left && currentId === capture.id) await drawOfferedTags();
+  }
+  // Accept does what is left under the suggestion: the links into the words, the tags onto the capture.
+  async function addWhatIsLeft(capture) {
+    const s = capture.suggestion;
+    const links = linksLeft(capture, s);
+    if (links.length) {
+      if (!(await saver.settled())) throw new Error('not saved');
+      for (const c of links) capture.body = (await api.keepConnection(capture.id, c.id)).body;
+      if (editor) setMarkdown(editor, capture.body);
+    }
+    const { own, mine } = await tagsSplit(capture, s);
+    for (const name of own) await capturedTags.put({ id: mine(name).id });
   }
 
   // While it is being read: look again every two seconds, redrawing only the suggestion.
@@ -449,9 +520,15 @@ export async function showInbox() {
     const capture = captures.find((c) => c.id === currentId);
     if (!capture || busy || capture.suggestion?.state !== 'ready') return;
     // A journal entry asks for its day first (today, unless you change it).
-    if (capture.suggestion.kind === 'journal') { openJournalBar(); return; }
+    if (capture.suggestion.kind === 'journal') {
+      busy = true;
+      try { await addWhatIsLeft(capture); } catch { status.textContent = "That didn't work. Is the app still running?"; return; } finally { busy = false; }
+      openJournalBar();
+      return;
+    }
     busy = true;
     try {
+      await addWhatIsLeft(capture);
       if (!(await saver.settled())) throw new Error('not saved');
       const { made, kind } = await api.acceptCapture(capture.id);
       afterDecision(capture, ACCEPTED[kind](made));

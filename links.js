@@ -204,3 +204,78 @@ export function suggestLinks(db, text, { today, only } = {}) {
   for (const entry of entries) found.push({ kind: 'entry', id: entry.id, label: entryLabel(entry), day: entry.day });
   return found;
 }
+
+// ---- Suggested links (2026-11-22, the owner's wish): names in a page's words that are not links yet ----
+
+const MAX_OFFERED = 6;
+const MAX_OFFERED_TAGS = 3;
+const esc = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// The name as a whole word or words: nothing of a word before it or after it.
+const asWord = (name, flags) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(name)}(?![\\p{L}\\p{N}])`, `u${flags}`);
+
+// The people, companies, My Life items and notes whose name stands in these words as plain words: each is only offered
+// ({ kind, id, label, words }), nothing is linked until the owner taps it. `words` is the name as it is written here.
+//   - A page already linked in the text, and the page itself, are left out.
+//   - A name of several words is found in any letter case; a name of one word only as it is written (a note called
+//     "Ideas" is not offered for every "ideas"), and one-word names shorter than four letters never.
+//   - A first name alone finds its person when only one person has it, and it is written with its capital.
+//   - Where two names overlap ("Sovran Self" and "Sovran"), the longer one wins.
+// With the tags module on, `tags` are the owner's own tags whose name stands in the words and that are not on the page yet.
+export function unlinkedNames(db, { kind = '', id = '', body = '', tagsOn = false } = {}) {
+  const linked = new Set(extractLinks(body).map((link) => `${link.to_kind}:${link.to_id}`));
+  // The words outside links, code and pictures (a link's own words are already a link).
+  const text = plainWords(body
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`\n]*`/g, ' ')
+    .replace(/!?\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, ' ')
+    .replace(/(^|\s)#[\p{L}\p{N}_/-]+/gu, '$1 '));
+  if (!text.trim()) return { links: [], tags: [] };
+  const lower = text.toLowerCase();
+  const pages = [];
+  const people = db.prepare('SELECT id, name FROM people WHERE deleted_at IS NULL').all();
+  const firsts = new Map();
+  for (const p of people) {
+    const first = p.name.trim().split(/\s+/)[0] ?? '';
+    firsts.set(first, firsts.has(first) ? null : p);
+    pages.push({ kind: 'person', id: p.id, label: p.name.trim(), name: p.name.trim() });
+  }
+  for (const [first, p] of firsts) {
+    if (p && first.length >= 3 && first !== p.name.trim() && /^\p{Lu}/u.test(first)) pages.push({ kind: 'person', id: p.id, label: p.name.trim(), name: first, exact: true });
+  }
+  for (const c of db.prepare('SELECT id, name FROM companies WHERE deleted_at IS NULL').all()) pages.push({ kind: 'company', id: c.id, label: c.name.trim(), name: c.name.trim() });
+  for (const item of db.prepare("SELECT id, title, kind FROM life_items WHERE deleted_at IS NULL AND state = 'active'").all()) {
+    pages.push({ kind: 'life', id: item.id, label: item.title.trim(), name: item.title.trim(), life_kind: item.kind });
+  }
+  for (const note of db.prepare('SELECT id, title FROM notes WHERE deleted_at IS NULL').all()) pages.push({ kind: 'note', id: note.id, label: note.title.trim(), name: note.title.trim() });
+
+  const found = [];
+  for (const page of pages) {
+    const { name } = page;
+    if (name.length < 4 && !page.exact) continue;
+    if (name === 'Untitled') continue;
+    // The page itself and a page linked already are never offered, but their names still hold their place in the words.
+    const not = (page.kind === kind && page.id === id) || linked.has(`${page.kind}:${page.id}`);
+    if (!lower.includes(name.toLowerCase())) continue;
+    const oneWord = page.exact || !/\s/.test(name);
+    const match = asWord(name, oneWord ? '' : 'i').exec(text);
+    if (match) found.push({ ...page, not, at: match.index, end: match.index + match[0].length, words: match[0] });
+  }
+  found.sort((a, b) => (b.end - b.at) - (a.end - a.at) || a.at - b.at);
+  const kept = [];
+  for (const one of found) {
+    if (kept.some((k) => (k.kind === one.kind && k.id === one.id) || (one.at < k.end && k.at < one.end))) continue;
+    kept.push(one);
+  }
+  kept.sort((a, b) => a.at - b.at);
+  const links = kept.filter((one) => !one.not).slice(0, MAX_OFFERED).map(({ kind: k, id: i, label, words, life_kind: lifeKind }) => ({ kind: k, id: i, label, words, ...(lifeKind ? { life_kind: lifeKind } : {}) }));
+
+  let tags = [];
+  if (tagsOn) {
+    const table = { note: 1, entry: 1, person: 1, company: 1, task: 1, capture: 1 }[kind] && id;
+    const on = new Set(table ? db.prepare('SELECT tag_id FROM item_tags WHERE item_kind = ? AND item_id = ? AND deleted_at IS NULL').all(kind, id).map((r) => r.tag_id) : []);
+    tags = db.prepare('SELECT id, name FROM tags WHERE deleted_at IS NULL').all()
+      .filter((tag) => !on.has(tag.id) && tag.name.length >= 3 && lower.includes(tag.name.toLowerCase()) && asWord(tag.name, 'i').test(text))
+      .slice(0, MAX_OFFERED_TAGS).map((tag) => ({ id: tag.id, name: tag.name }));
+  }
+  return { links, tags };
+}

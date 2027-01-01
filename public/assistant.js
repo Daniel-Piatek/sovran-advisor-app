@@ -12,10 +12,11 @@
 // Advisor box at the top of every page (public/shell.js) asks from that page, and its answer opens beside it (advisor-panel.js).
 
 import { signInPart } from './ai-check.js';
+import { exportLinks } from './assistant-exports.js';
 import markdownit from '/vendor/markdown-it/index.mjs';
 import { el, icon, request, undoBar, clockTime, showPicked } from './ui.js';
 import { AI_NAMES, aiLabel } from './ai-names.js';
-import { app, screen, onLeave, takeQuestion, takeDraft } from './shell.js';
+import { app, screen, onLeave, takeQuestion, takeDraft, navigate, refreshInboxCount } from './shell.js';
 import { startGroupDraft } from './group.js';
 import { tellDanielButton } from './tell-daniel.js';
 import { moduleOn } from './modules.js';
@@ -38,6 +39,7 @@ markdown.renderer.rules.link_open = (tokens, i, options, env, self) => {
 };
 
 export const assistantApi = {
+  saveToInbox: (message, reopen) => request('POST', `/api/conversations/${message.conversation_id}/inbox`, { message_id: message.id, reopen }),
   list: () => request('GET', '/api/conversations'),
   create: (folderId = null) => request('POST', '/api/conversations', folderId ? { chat_folder_id: folderId } : {}),
   get: (id) => request('GET', `/api/conversations/${id}`),
@@ -176,14 +178,49 @@ function wholeChat(body) {
   return { key: 'chat', label: 'The whole chat', ask: 'Add the whole chat', hint: `All ${upTo.length} messages, so Daniel sees how it got here.`, value: text, extra: true };
 }
 
-// Under a finished reply: send it to the Inbox to be sorted later. A selected part is kept alone.
+const FILED_IN = {
+  note: { name: 'a note', path: (id) => `/notes/${id}` },
+  journal: { name: 'a journal entry', path: (id) => `/journal/entries/${id}` },
+  task: { name: 'a task', path: (id) => `/tasks?open=${id}` },
+};
+
+// Under a finished reply: the chat through this reply goes to one Inbox card (made once, added to after), to be sorted later.
 function keepButtons(message, body, question = '') {
   const result = el('span', { class: 'chat-keep-result', role: 'status' });
-  const done = (text, href) => result.replaceChildren(text, ...(href ? [' ', el('a', { href }, 'Open')] : []));
-  const inbox = el('button', { type: 'button', class: 'button save-chat-to-inbox', title: 'Send this reply (or the part you selected) to the Inbox', onclick: async () => {
-    const { text } = keepOf(message, body);
-    try { await request('POST', '/api/captures', { body: text, world: 'inner', chat_id: message.conversation_id }); done('Sent to the Inbox.', '/inbox'); } catch (err) { done(`Couldn't send: ${err.message}`); }
-  } }, icon('inbox'), 'Send to Inbox');
+  async function save(button, reopen = false) {
+    button.disabled = true;
+    try {
+      const saved = await assistantApi.saveToInbox(message, reopen);
+      const filed = FILED_IN[saved.sorted_into];
+      if (['sorted', 'done', 'trash'].includes(saved.status)) {
+        const words = saved.status === 'trash' ? 'This chat’s Inbox card is in Trash.'
+          : saved.status === 'done' ? 'This chat’s Inbox card was marked done.'
+          : `This chat’s Inbox card was filed as ${filed?.name ?? 'an item'}.`;
+        const open = filed && saved.sorted_id ? [' ', el('a', { href: filed.path(saved.sorted_id) }, 'Open filed item')] : [];
+        result.replaceChildren(words, ...open, ' ', el('button', {
+          type: 'button', class: 'button button-quiet', onclick: (event) => save(event.currentTarget, true),
+        }, 'Return card to Inbox and save'));
+        return;
+      }
+      const href = saved.snoozed ? '/inbox?view=snoozed' : `/inbox?c=${saved.capture_id}`;
+      if (saved.status === 'already_saved') {
+        await navigate(href);
+        return;
+      }
+      refreshInboxCount();
+      const words = saved.snoozed ? 'Updated the snoozed Inbox card.'
+        : saved.status === 'saved' ? 'Saved chat to Inbox.' : 'Updated the existing Inbox card.';
+      result.replaceChildren(words, ' ', el('a', { href }, saved.snoozed ? 'Open Snoozed' : 'Open Inbox card'));
+    } catch (error) {
+      result.textContent = `Couldn’t save the chat: ${error.message}`;
+    } finally {
+      button.disabled = false;
+    }
+  }
+  const inbox = message.id ? el('button', {
+    type: 'button', class: 'button save-chat-to-inbox', title: 'Save the conversation through this reply',
+    onclick: (event) => save(event.currentTarget),
+  }, icon('inbox'), 'Save chat to Inbox') : null;
   // Share to Group Circle (2026-11-19, the owner's wish): the reply (or the part you selected), to check before posting.
   const share = moduleOn('group') ? el('button', { type: 'button', class: 'button share-to-group', title: 'Share this reply (or the part you selected) with your group',
     onclick: () => startGroupDraft(keepOf(message, body).text, 'Sovran Advisor') }, icon('group'), 'Share to Group Circle') : null;
@@ -258,6 +295,7 @@ export function bubble(message, changed = () => {}, mark = null, question = '') 
     ...(message.state === 'answering' ? [el('span', { class: 'chat-working', 'aria-label': 'Answering' }, '…')] : []),
     ...(message.state === 'stopped' ? [el('p', { class: 'chat-note' }, 'Stopped.')] : []),
     ...signIn,
+    exportLinks(message, body),
     ...(message.state === 'answering' || !message.text?.trim() ? [] : [keepButtons(message, body, question)]),
     ...callMarkNodes(mark),
     citations(message.sources),

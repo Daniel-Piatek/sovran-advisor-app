@@ -48,7 +48,8 @@ test('Possible duplicates: the two Maras are listed; Compare shows her work emai
   // One Mara with all of it: four mentions of her (two in the first note, one in each of the others), the message on her timeline.
   await page.goto(`${app.url}/people/${mara.id}`);
   await expect(page.getByLabel('Role')).toHaveValue('Head of production');
-  await expect(page.getByLabel('Emails')).toHaveValue('mara@home.de\nmara@nordlicht.de');
+  await expect(page.locator('.email-address').first()).toHaveValue('mara@home.de');
+  await expect(page.locator('.email-address').nth(1)).toHaveValue('mara@nordlicht.de');
   await expect(page.getByLabel('Phones')).toHaveValue('+49 170 1');
   await expect(page.getByRole('region', { name: 'Mentioned in' }).getByRole('heading')).toHaveText('Mentioned in · 3');
   await page.getByRole('tab', { name: 'Timeline' }).click();

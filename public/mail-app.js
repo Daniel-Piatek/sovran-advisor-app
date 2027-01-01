@@ -436,7 +436,15 @@ export async function showMailApp() {
   // The people and groups offered in To, Cc and Bcc. One list, shared: a group made in the composer is there at once.
   const book = { people: [], groups: [], asked: null };
   const readBook = () => (book.asked ??= Promise.all([
-    request('GET', '/api/people').then((people) => { book.people = people.flatMap((p) => String(p.emails ?? '').split(/[,;\s]+/).filter((e) => e.includes('@')).map((email) => ({ email, name: p.name }))); }).catch(() => {}),
+    // Each address of each person, with its label and, with two or more, which is their main one (schema 91).
+    request('GET', '/api/people').then((people) => {
+      book.people = people.flatMap((p) => {
+        let labels = {};
+        try { labels = JSON.parse(p.email_labels || '{}'); } catch { /* no labels */ }
+        const all = String(p.emails ?? '').split(/[,;\s]+/).filter((e) => e.includes('@'));
+        return all.map((email, i) => ({ email, name: p.name, person_id: p.id, label: labels[email.toLowerCase()] ?? '', main: i === 0 && all.length > 1 }));
+      });
+    }).catch(() => {}),
     request('GET', '/api/mail/groups').then((groups) => { book.groups = groups; }).catch(() => {}),
   ]));
   const addressesRead = request('GET', '/api/mail/addresses').catch(() => {});

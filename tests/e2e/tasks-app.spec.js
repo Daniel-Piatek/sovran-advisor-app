@@ -51,7 +51,7 @@ test('the Add task pop-up on the Tasks page: title, details, date, flag and home
   await expect(modal.getByLabel('The task’s words')).toBeFocused();
   await modal.getByLabel('The task’s words').fill('book the kickoff room tomorrow !like ~30m');
   await modal.getByLabel('Details').fill('Ask about the garden room');
-  await modal.getByLabel('Date').fill(inDays(3));
+  await modal.getByLabel('Finish day').fill(inDays(3));
   await modal.getByLabel('Flag').selectOption('must');
   await modal.getByRole('button', { name: 'Give it a home' }).click();
   await page.getByRole('option', { name: /Autumn workshop/ }).click();
@@ -317,4 +317,27 @@ test('a task’s Files box: Add file puts a file on the task, its name opens it,
   await expect(box.getByRole('link', { name: 'Brochure.pdf' })).toBeVisible();
   await box.getByRole('button', { name: 'Remove from this task' }).click();
   await expect(box.getByText('No files yet.')).toBeVisible();
+});
+
+test('a task pop-up: a start day and a finish day, and web addresses in it become links', async ({ page, app }) => {
+  const made = await fetch(`${app.url}/api/tasks`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'Film week 2', due: inDays(10), remind_time: '10:00', details: 'Script at livesovran.com/dq/week-2 and https://example.org/notes.' }) }).then((r) => r.json());
+  await page.goto(`${app.url}/tasks`);
+  await page.getByRole('tab', { name: /All/ }).click();
+  await page.getByText('Film week 2').click();
+  const modal = page.getByRole('dialog', { name: 'Task' });
+  await expect(modal.getByLabel('Finish day')).toHaveValue(inDays(10));
+  const links = modal.getByLabel('Links').getByRole('link');
+  await expect(links).toHaveText(['livesovran.com/dq/week-2', 'https://example.org/notes']);
+  await expect(links.first()).toHaveAttribute('href', 'https://livesovran.com/dq/week-2');
+  await expect(links.first()).toHaveAttribute('target', '_blank');
+  // A start day after the finish day is refused, and nothing is saved.
+  await modal.getByLabel('Start day').fill(inDays(12));
+  await modal.getByRole('button', { name: 'Close' }).click();
+  await expect(modal.getByText('The start day is after the finish day.')).toBeVisible();
+  await modal.getByLabel('Start day').fill(inDays(3));
+  await modal.getByRole('button', { name: 'Close' }).click();
+  await expect(modal).toBeHidden();
+  const task = (await allTasks(app)).find((t) => t.id === made.id);
+  expect([task.start_day, task.due, task.reminder.at]).toEqual([inDays(3), inDays(10), `${inDays(10)}T10:00`]);
+  await expect(page.locator('.task-row', { hasText: 'Film week 2' }).getByText(/^Starts /)).toBeVisible();
 });

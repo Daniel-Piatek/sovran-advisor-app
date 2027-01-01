@@ -200,8 +200,12 @@ const tick = /tick the task (.+?)\.?$/im.exec(prompt);
 const here = /what did I decide here/i.test(prompt) && /\/(?:notes|journal\/entries)\/([0-9a-f-]{36})/.exec(prompt);
 const offerIt = /offer me words: (.+?)(?: not: (.+))?$/im.exec(prompt); // a step of Your Offering Unfolds
 const capture = /You sort one capture from the owner’s Inbox[\s\S]*?"""\n([\s\S]*?)\n"""/.exec(prompt);
+const tagsAlone = /You suggest tags for one capture[\s\S]*?"""\n([\s\S]*?)\n"""/.exec(prompt);
 let answer;
-if (/plan my week with me/i.test(prompt)) {
+if (tagsAlone) {
+  if (/slow-suggest/.test(tagsAlone[1])) await pause(1500);
+  answer = JSON.stringify({ tags: [...tagsAlone[1].matchAll(/suggest-tag:(\S+)/g)].map((m) => m[1]) });
+} else if (/plan my week with me/i.test(prompt)) {
   const week = await tool('read_week', {});
   const over = [...week.days].sort((a, b) => b.over_by_minutes - a.over_by_minutes)[0];
   if (over && over.over_by_minutes > 0) {
@@ -247,7 +251,7 @@ if (/plan my week with me/i.test(prompt)) {
     : /^(slept|felt|today)\b/i.test(words) ? 'journal' : /^spam\b/i.test(words) ? 'let_go' : 'note';
   const why = { task: 'It starts with something to do.', journal: 'It says how the day went.', let_go: 'It needs nothing from you.', note: 'It is something to keep.' }[kind];
   // Tags (module tags): the owner's own whose names are in the words, and a new one asked for with "suggest-tag:name".
-  const ownTags = /The owner’s tags:\n((?:- .*\n?)*)/.exec(prompt)?.[1].split('\n').filter(Boolean).map((line) => line.slice(2)) ?? [];
+  const ownTags = /The owner’s tags:\n((?:- .*\n?)*)/.exec(prompt)?.[1].split('\n').filter(Boolean).map((line) => line.slice(2).split(' · ')[0]) ?? [];
   const tags = /The owner’s tags:/.test(prompt) ? [...ownTags.filter((name) => words.toLowerCase().includes(name.toLowerCase())),
     ...[...words.matchAll(/suggest-tag:(\S+)/g)].map((m) => m[1])] : undefined;
   answer = JSON.stringify({

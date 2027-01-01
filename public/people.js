@@ -180,6 +180,95 @@ function field(label, value, onInput, { lines = false, placeholder = '' } = {}) 
   return [el('label', { class: 'detail-label' }, label), input];
 }
 
+// Emails (schema 91, 2027-01-01, D's answer to question 140): one address on each line, each with a label you may give it.
+// With two or more, the first is marked Main: group emails and calendar invitations use it. Make main moves another to the top.
+const EMAIL_LABELS = ['Work', 'Personal', 'School', 'Other'];
+const AN_ADDRESS = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
+function emailsField(item, saver) {
+  let labels = {};
+  try { labels = JSON.parse(item.email_labels || '{}'); } catch { labels = {}; }
+  let rows = String(item.emails ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((email) => ({ email, label: labels[email.toLowerCase()] ?? '' }));
+  const list = el('div', { class: 'email-list' });
+  const save = () => {
+    const kept = rows.filter((r) => r.email.trim());
+    const emails = kept.map((r) => r.email.trim()).join('\n');
+    const map = Object.fromEntries(kept.filter((r) => r.label).map((r) => [r.email.trim().toLowerCase(), r.label]));
+    item.emails = emails;
+    item.email_labels = JSON.stringify(map);
+    saver.change('emails', emails);
+    saver.change('email_labels', item.email_labels);
+  };
+  const add = el('input', { class: 'detail-input email-add', 'aria-label': 'Add an address', placeholder: rows.length ? 'Add another address' : 'name@example.com', autocomplete: 'off', spellcheck: 'false' });
+  const takeNew = () => {
+    const email = add.value.trim().replace(/[,;]+$/, '');
+    if (!AN_ADDRESS.test(email) || rows.some((r) => r.email.toLowerCase() === email.toLowerCase())) return false;
+    rows.push({ email, label: '' });
+    add.value = '';
+    save();
+    draw();
+    return true;
+  };
+  add.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); if (takeNew()) add.focus(); } });
+  add.addEventListener('blur', takeNew);
+  function rowOf(r, i) {
+    const address = el('input', { class: 'detail-input email-address', 'aria-label': i === 0 && rows.length > 1 ? 'Main address' : 'Address', autocomplete: 'off', spellcheck: 'false' });
+    address.value = r.email;
+    address.addEventListener('input', () => { r.email = address.value; save(); });
+    address.addEventListener('blur', () => { if (!r.email.trim()) { rows = rows.filter((x) => x !== r); draw(); } });
+    const label = el('select', { class: 'email-label', 'aria-label': `Label for ${r.email}`, onchange: () => { r.label = label.value; save(); } },
+      el('option', { value: '' }, 'No label'),
+      ...[...new Set([...EMAIL_LABELS, ...(r.label ? [r.label] : [])])].map((l) => el('option', { value: l, selected: l === r.label }, l)));
+    const main = rows.length < 2 ? null : i === 0
+      ? el('span', { class: 'email-main' }, 'Main')
+      : el('button', { type: 'button', class: 'email-make-main', onclick: () => { rows = [r, ...rows.filter((x) => x !== r)]; save(); draw(); } }, 'Make main');
+    const out = el('button', { type: 'button', class: 'icon-button email-out', 'aria-label': `Take ${r.email} away`, title: 'Take away', onclick: () => { rows = rows.filter((x) => x !== r); save(); draw(); } }, icon('close'));
+    return el('div', { class: 'email-row' }, address, label, main ?? el('span', { class: 'email-main-place' }), out);
+  }
+  function draw() {
+    list.replaceChildren(...rows.map(rowOf), add);
+    add.placeholder = rows.length ? 'Add another address' : 'name@example.com';
+  }
+  draw();
+  return [el('label', { class: 'detail-label' }, 'Emails'), list];
+}
+
+// The Client code field (client-codes.js): saved when it is a whole code or empty (on Enter or leaving the field); a code
+// another person has is refused with a line under it. Older codes are listed under it, read only.
+function clientCodeField(item) {
+  const note = el('span', { class: 'capture-hint', 'aria-live': 'polite' });
+  const older = item.older_codes?.length ? el('span', { class: 'capture-hint' }, `Older: ${item.older_codes.join(', ')}`) : null;
+  const input = el('input', {
+    class: 'detail-input', 'aria-label': 'Client code', placeholder: 'client- and 12 letters or numbers', autocomplete: 'off', spellcheck: 'false',
+    onkeydown: (event) => { if (event.key === 'Enter') { event.preventDefault(); save(); } },
+    onblur: () => save(),
+  });
+  input.value = item.client_code ?? '';
+  async function save() {
+    const code = input.value.trim();
+    if (code === (item.client_code ?? '')) { note.textContent = ''; return; }
+    if (code && !/^client-[A-Za-z0-9]{12}$/.test(code)) { note.textContent = 'A client code is client- and 12 letters or numbers.'; return; }
+    try {
+      const saved = await api.updatePerson(item.id, { client_code: code });
+      item.client_code = saved.client_code;
+      note.textContent = 'Saved';
+    } catch (err) { note.textContent = err.message; }
+  }
+  // Beside the code, from the Sovran Machine's list (never typed): Decodes? yes or no, In force since, and Current? (run
+  // under the most current instructions), a box that is ticked for yes and stays empty while the list does not say.
+  const cell = (label, ...value) => el('div', { class: 'client-cell' }, el('span', { class: 'client-cell-label' }, label), ...value);
+  const has = Boolean(item.client_code);
+  const current = el('input', { type: 'checkbox', disabled: true, 'aria-label': 'Current?', checked: item.decodes_current === 1,
+    title: item.decodes_current === null || !has ? 'The Sovran Machine does not say yet.' : item.decodes_current ? 'Run under the most current instructions.' : 'Not run under the most current instructions.' });
+  return [el('span', { class: 'detail-label' }, 'Client'), el('div', { class: 'client-line' },
+    cell('Client code', el('div', { class: 'client-code' }, input, note, ...(older ? [older] : []))),
+    cell('Decodes?', el('span', { class: 'client-cell-value', 'data-field': 'decodes' }, !has ? '—' : item.decodes_since ? 'Yes' : 'No')),
+    cell('In force since', el('span', { class: 'client-cell-value', 'data-field': 'since' }, item.decodes_since ? shortDay(item.decodes_since) : '—')),
+    cell('Current?', current))];
+}
+
+// 2026-12-15 as 15 Dec 2026.
+const shortDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
 export async function showContact(kind, id) {
   const isPerson = kind === 'person';
   const listHref = isPerson ? '/people' : '/companies';
@@ -286,7 +375,7 @@ export async function showContact(kind, id) {
     details.append(
       el('label', { class: 'detail-label' }, 'Company'), el('div', {}, pick, newCompany),
       ...field('Role', item.role, (v) => { item.role = v; saver.change('role', v); drawSub(); }),
-      ...field('Emails', item.emails, (v) => saver.change('emails', v), { lines: true, placeholder: 'one per line' }),
+      ...emailsField(item, saver),
       ...field('Phones', item.phones, (v) => saver.change('phones', v), { lines: true, placeholder: 'one per line' }),
       ...field('How we met', item.how_met, (v) => saver.change('how_met', v), { lines: true }),
     );
