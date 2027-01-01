@@ -243,7 +243,7 @@ function openServer(server, {
   let googleCalendar = null; // the Google Calendar read (Calendar in depth 7)
   let googleCalendarSend = null; // the sender of changes to Google events (Calendar in depth 8)
   let mailSender = null; // sends what is due (Mail 8)
-  // Settings › Updates (app-update.js): one update or going back at a time; the daily look only looks, never installs.
+  // Settings › Updates (app-update.js): one update or going back at a time; the hourly look only looks, never installs.
   const updater = makeUpdater({ appDir: updateAppDir, dataDir, db, gitPath: updateGit, npm: updateNpm, onRestart: (beforeStart) => onRestart?.(beforeStart) });
   let updateLooking = null; // a look for a new version under way
   const lookForUpdate = () => (updateLooking ??= checkForUpdate({ appDir: updateAppDir, dataDir, gitPath: updateGit }).finally(() => { updateLooking = null; }));
@@ -2828,10 +2828,10 @@ function openServer(server, {
   googleCalendar = startGoogleCalendarRead(db, keyStore, { env: googleEnv, fetcher: googleFetch, every: googleCalendarEvery }); // each account with “Read your calendar” on, every minute
   googleCalendarSend = startGoogleCalendarSend(db, keyStore, { env: googleEnv, fetcher: googleFetch, every: googleCalendarSendEvery }); // what waits goes, with its etag
   backups = startBackups(db, dataDir, { every: backupEvery }); // a whole copy of the database each day (backup.js)
-  // The daily look for a new version (the owner's choice, 2026-11-14): two minutes after the start, then each hour it
-  // looks only when the last look is a day old. It only looks; installing waits for a press in Settings › Updates.
+  // The look for a new version (hourly since 2027-01-01, the owner's wish; daily before): two minutes after the start,
+  // then each hour it looks when the last look is an hour old. It only looks; installing waits for a press in Settings › Updates.
   if (updateCheckEvery) {
-    const due = () => { const at = readUpdateState(dataDir).check?.checked_at; return !at || Date.now() - Date.parse(at) >= updateCheckEvery; };
+    const due = () => { const at = readUpdateState(dataDir).check?.checked_at; return !at || Date.now() - Date.parse(at) >= updateCheckEvery - 5 * 60 * 1000; }; // a little early is fine: the hour's timer may come a moment short
     const look = () => { if (due() && !updater.running()) lookForUpdate().catch(() => { /* offline or not a git copy: the next hour tries again */ }); };
     updateTimer = setTimeout(function again() { look(); updateTimer = setTimeout(again, Math.min(updateCheckEvery, 60 * 60 * 1000)); }, 2 * 60 * 1000);
     updateTimer.unref?.();
@@ -3014,7 +3014,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (beforeStart) process.exit(0);
       await stop(0);
     },
-    updateCheckEvery: process.env.UPDATE_CHECK === 'off' ? 0 : CHECK_EVERY_MS, // Settings › Updates: the daily look
+    updateCheckEvery: process.env.UPDATE_CHECK === 'off' ? 0 : CHECK_EVERY_MS, // Settings › Updates: the hourly look
   }, reserved);
   app = { close };
   console.log(`Listening on ${url}`);

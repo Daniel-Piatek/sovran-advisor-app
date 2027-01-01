@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { openDatabase } from '../../db.js';
-import { checkForUpdate, makeUpdater, updateStatus, whereAmI, readState, schemaOf } from '../../app-update.js';
+import { checkForUpdate, makeUpdater, updateStatus, whereAmI, readState, schemaOf, CHECK_EVERY_MS } from '../../app-update.js';
 import { startServer } from '../../server.js';
 
 const env = { ...process.env, GIT_AUTHOR_NAME: 'Mentor', GIT_AUTHOR_EMAIL: 'm@x', GIT_COMMITTER_NAME: 'Mentor', GIT_COMMITTER_EMAIL: 'm@x' };
@@ -194,7 +194,7 @@ test('the routes: GET /api/update, a look, an update that restarts, and the jobs
   w.publish('page.txt', 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n', 'Planner: a quieter day (#36)');
   let restarted = 0;
   const quiet = { port: 0, readCaptures: false, writeTitles: false, readCalendarsEvery: 0, mailSyncEvery: 0, googleCalendarEvery: 0, googleCalendarSendEvery: 0 };
-  const app = await startServer({ ...quiet, dataDir: w.dataDir, updateAppDir: w.app, updateCheckEvery: 24 * 60 * 60 * 1000, onRestart: () => { restarted++; } });
+  const app = await startServer({ ...quiet, dataDir: w.dataDir, updateAppDir: w.app, updateCheckEvery: CHECK_EVERY_MS, onRestart: () => { restarted++; } });
   t.after(() => app.close());
   const post = (p) => fetch(`${app.url}${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
   const first = await (await fetch(`${app.url}/api/update`)).json();
@@ -203,7 +203,7 @@ test('the routes: GET /api/update, a look, an update that restarts, and the jobs
   const looked = await (await post('/api/update/check')).json();
   assert.deepEqual(looked.check.news, ['Planner: a quieter day']);
   const jobs = await (await fetch(`${app.url}/api/jobs`)).json();
-  assert.equal(jobs.find((j) => j.id === 'update-check').every_minutes, 1440);
+  assert.equal(jobs.find((j) => j.id === 'update-check').every_minutes, 60, 'the app looks every hour (the owner, 2027-01-01)');
   const started = await post('/api/update');
   assert.equal(started.status, 202);
   let status;
