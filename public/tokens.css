@@ -1,62 +1,56 @@
 /* Design tokens: every colour, font, size and spacing of the app, in one place.
-   Brand: Live Sovran (handoff v3, 2026-11-03). Fonts: Gloock Sovran for titles, Plus Jakarta Sans
-   for menus, labels and buttons, Inter for reading. Neutrals and Crimson from its palette.
-   The font files and their licences are in public/fonts/ (all SIL Open Font License). The
-   brand's Copperplate accent font is not used: its exact font is not licensed to us yet.
+   Brand: Live Sovran, guide v4 (1 January 2027). Fonts: Gloock Sovran for the main title, Sora for the other titles and
+   the small labels, Manrope for everything you read, write or press. Colors and warm grays from its palette.
+   The font files and their licences are in public/fonts/ (all SIL Open Font License).
    This is the only file allowed to hold a raw colour (tests/unit/design-rules.test.js checks).
    The design rules are in AGENTS.md. A new colour needs the owner's approval first.
    The light theme is the default. The dark theme applies with <html data-theme="dark">.
    Neither theme uses pure black or pure white. */
 
-@font-face { font-family: "Gloock"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/gloock-400.ttf") format("truetype"); } /* SOVRAN in the sidebar name only */
+
 @font-face { font-family: "Gloock Sovran"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/gloock-sovran-400.ttf") format("truetype"); }
 @font-face { font-family: "Gloock Sovran"; font-weight: 300; font-style: normal; font-display: swap; src: url("/fonts/gloock-sovran-300.ttf") format("truetype"); }
-@font-face { font-family: "Josefin Sans"; font-weight: 700; font-style: normal; font-display: swap; src: url("/fonts/josefin-sans-700.ttf") format("truetype"); } /* CENTRAL in the sidebar name (2026-11-28) */
-@font-face { font-family: "Inter"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/inter-400.ttf") format("truetype"); }
-@font-face { font-family: "Inter"; font-weight: 600; font-style: normal; font-display: swap; src: url("/fonts/inter-600.ttf") format("truetype"); }
-@font-face { font-family: "Plus Jakarta Sans"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/plus-jakarta-sans-400.ttf") format("truetype"); }
-@font-face { font-family: "Plus Jakarta Sans"; font-weight: 500; font-style: normal; font-display: swap; src: url("/fonts/plus-jakarta-sans-500.ttf") format("truetype"); }
-@font-face { font-family: "Plus Jakarta Sans"; font-weight: 600; font-style: normal; font-display: swap; src: url("/fonts/plus-jakarta-sans-600.ttf") format("truetype"); }
-@font-face { font-family: "Plus Jakarta Sans"; font-weight: 700; font-style: normal; font-display: swap; src: url("/fonts/plus-jakarta-sans-700.ttf") format("truetype"); }
+@font-face { font-family: "Sora"; font-weight: 100 800; font-style: normal; font-display: swap; src: url("/fonts/sora.ttf") format("truetype"); }
+@font-face { font-family: "Manrope"; font-weight: 200 800; font-style: normal; font-display: swap; src: url("/fonts/manrope.ttf") format("truetype"); }
 
 :root {
   color-scheme: light;          /* the browser's own parts (scroll bars, text fields) follow */
 
   /* Colours: light theme */
   --page-size: 1;               /* how large the page is drawn (page-size.js sets it, for each section its own) */
-  --color-bg: #fbfbfb;          /* the page: brand White */
-  --color-surface: #eceaea;     /* cards, panels, anything raised from the page */
-  --color-photo-ground: #fbfbfb; /* Group Circle: behind a see-through picture when it is made smaller (the same in both themes) */
-  --color-mail-paper: #fbfbfb; --color-mail-ink: #222222; /* See it as they will: an email on white, as a mail program shows it (the same in both themes) */
+  --color-bg: #fefdfb;          /* the page: brand White */
+  --color-surface: #edebe4;     /* cards, panels, anything raised from the page */
+  --color-photo-ground: #fefdfb; /* Group Circle: behind a see-through picture when it is made smaller (the same in both themes) */
+  --color-mail-paper: #fefdfb; --color-mail-ink: #222222; /* See it as they will: an email on white, as a mail program shows it (the same in both themes) */
   --color-scrim: #1c1b1d;       /* what dims the page behind a window (the same in both themes) */
-  --guide-circle: #302d2d; --on-guide-circle: #fbfbfb; /* Group Circle: Daniel's circle and its letter */
-  --color-on-avatar: #fbfbfb;   /* Group Circle: the letter on a person's coloured circle (the same in both themes) */
-  --color-text: #302d2d;        /* main text: brand Charcoal */
-  --color-text-muted: #555151;  /* secondary text, empty states */
-  --color-text-faint: #7b7777;  /* hints and placeholders only, never your own words (2026-10-26) */
-  --color-border: #d4d1d1;      /* lines and outlines */
-  --color-border-strong: #b3afaf; /* an outline just darker than the rest (the Inbox's Inner and Outer) */
-  --color-accent: #c71f42;      /* the one accent: brand Crimson, only on the action that matters most on a screen (2026-11-08) */
-  --color-accent-text: #fbfbfb; /* text on the accent */
+  --guide-circle: #303133; --on-guide-circle: #fefdfb; /* Group Circle: Daniel's circle and its letter */
+  --color-on-avatar: #fefdfb;   /* Group Circle: the letter on a person's coloured circle (the same in both themes) */
+  --color-text: #303133;        /* main text: brand Charcoal */
+  --color-text-muted: #525250;  /* secondary text, empty states */
+  --color-text-faint: #6c6a65;  /* hints and placeholders only, never your own words (2026-10-26) */
+  --color-border: #d7d4cc;      /* lines and outlines */
+  --color-border-strong: #aaa79f; /* an outline just darker than the rest (the Inbox's Inner and Outer) */
+  --color-accent: #cd1f4a;      /* the one accent: brand Crimson, only on the action that matters most on a screen (2026-11-08) */
+  --color-accent-text: #fefdfb; /* text on the accent */
   /* The look of 26 December 2026 (the owner's design round): a white frame, the menu and the top row, around everything; the
      page on one rounded gray area; what you read and write in white boxes on it. Nothing is tinted: what is chosen stands in
      a thin charcoal frame (--x-sel), the same on every page. */
-  --x-frame: #fbfbfb; --x-frame-line: #d8d4d4; /* the menu and the top row; the line around the gray area */
-  --x-ground: #eceaea; --x-ground-line: #cfcbcb; /* the gray area, and a divider on it */
-  --x-paper: #fbfbfb; --x-edge: #dddada; --x-line: #dedbdb; /* a white box, its edge, a divider in it */
-  --x-soft: #f3f1f1;           /* a row under the pointer, a box inside a white box */
-  --x-field: #fdfdfd; --x-field-edge: #bdb8b8; /* a box to write in */
-  --x-ink: #302d2d; --x-ink-2: #555151; /* words, quieter words */
-  --x-hint: #bdb8b8;           /* Ask your Advisor, before you type (the owner: "your eye could easily just pass by them") */
-  --x-sel: #302d2d;            /* the frame around what is chosen */
+  --x-frame: #fefdfb; --x-frame-line: #d7d4cc; /* the menu and the top row; the line around the gray area */
+  --x-ground: #edebe4; --x-ground-line: #d7d4cc; /* the gray area, and a divider on it */
+  --x-paper: #fefdfb; --x-edge: #e3e0d8; --x-line: #e3e0d8; /* a white box, its edge, a divider in it */
+  --x-soft: #f3f0e8;           /* a row under the pointer, a box inside a white box */
+  --x-field: #fefdfb; --x-field-edge: #b3b0a8; /* a box to write in */
+  --x-ink: #303133; --x-ink-2: #525250; /* words, quieter words */
+  --x-hint: #b3b0a8;           /* Ask your Advisor, before you type (the owner: "your eye could easily just pass by them") */
+  --x-sel: #303133;            /* the frame around what is chosen */
   --x-quest-name: #733bc4; --x-quest: #733bc4; --x-quest-soft: #f2edf9; --x-quest-pale: #cdbce8; /* the Sovran Quest's headings, today's column, a bar's empty part */
   --menu-color: var(--x-ink-2); /* the drawing before a page's name in the menu; frame.css sets it per page */
   /* A kind's color as a line or as words (2026-12-27, the owner's wish: "I would really like the colors of things to match"):
      its drawing in the menu and everywhere else, its page's title, the names of the parts of its page. One value for each kind
      in each theme, dark or light enough to read; the brand's own shades below (--kind-…) are for filled places. */
   --line-notes: #224cff; --line-journal: #c9a800; --line-tasks: #f07a21; --line-planner: #58b574; --line-time: #059e30; --line-mail: #2fc5c9;
-  --line-people: #733bc4; --line-life: #059e30; --line-timeline: #302d2d; --line-assistant: #b0922a; --line-quest: #733bc4; --line-goal: #b0922a;
-  --x-found: #ffe500; --x-found-ink: #302d2d;          /* the word you searched for */
+  --line-people: #733bc4; --line-life: #059e30; --line-timeline: #303133; --line-assistant: #b0922a; --line-quest: #733bc4; --line-goal: #b0922a;
+  --x-found: #ffc400; --x-found-ink: #303133;          /* the word you searched for */
   /* A warning (time/2): the Planner's day when it holds too much. Always with words. */
   --color-warning: #8f5400;
   --color-warning-surface: #fbf1de;
@@ -71,42 +65,42 @@
      (.qd-light in style.css, 2026-12-26), deep violet for a lesson and the group calls, which is the same on both themes. */
   --qd-ground: #4d2a85;        /* the panel under the tabs, the week chosen, the Week capsule */
   --qd-guide-text: #177f82; --qd-pick-text: rgba(115, 59, 196, 0.22); /* Daniel's name in a transcript, and selected words, on the light panel */
-  --qd-accent: #733bc4; --qd-button: #733bc4; --qd-button-hover: #5f2ea8; --qd-ink: #302d2d; --qd-on-strong: #fbfbfb; /* on a week's light panel (.qd-light, 2026-12-26): violet words, dark words on yellow or gold, light words on a strong colour */
+  --qd-accent: #733bc4; --qd-button: #733bc4; --qd-button-hover: #5f2ea8; --qd-ink: #303133; --qd-on-strong: #fefdfb; /* on a week's light panel (.qd-light, 2026-12-26): violet words, dark words on yellow or gold, light words on a strong colour */
   --qd-raised: #603f93;        /* a box on the violet (a lesson, a card, a call) */
   --qd-raised-strong: #6e509c; /* the same box under the pointer, the transcript's fold */
   --qd-deep: #331b5c;          /* a film's picture before it plays */
   --qd-line: #7e65a6;          /* a divider on the violet */
-  --qd-on: #fbfbfb;            /* words on the violet */
+  --qd-on: #fefdfb;            /* words on the violet */
   --qd-on-muted: #d8cdea;      /* a quieter line on the violet */
   --qd-on-faint: #a796c4;      /* a day to come, a hint */
   --qd-heading: #e8cf5a;       /* a section's title on the violet (THE SUMMARY…): Gold, a touch lighter to read on the violet */
   --qd-guide: #9fd9e6;         /* Daniel's name in a transcript: a quiet Turquoise, so his lines are easy to find */
   --qd-eyebrow: #d9661a;       /* WEEK 2 MISSIONS: the brand Orange, darkened to read as words on white */
-  --qd-now: #c71f42;           /* the call's box from 15 minutes before; Continue where you left off */
+  --qd-now: #cd1f4a;           /* the call's box from 15 minutes before; Continue where you left off */
   --qd-good: #5fd17f;          /* Watched, Done, a ticked ring on the violet */
   --qd-saying: #d9c14b; /* the paragraph being said while a lesson plays: a thin Gold stripe (2026-12-04) */
   --qd-pattern: #d9c14b; /* a homework card's stripe and label (In Real Life: the brand Green, lightened to read on violet; 2026-11-28) */
-  --qd-hl: rgba(255, 229, 0, 0.30); --qd-hl-line: #ffe500; /* a highlight on a transcript */
+  --qd-hl: rgba(255, 196, 0, 0.30); --qd-hl-line: #ffc400; /* a highlight on a transcript */
   --qd-select: rgba(255, 255, 255, 0.32); /* selected words on the violet: a soft white, as on go Sovran */
   --qd-tyrant: #8a8290;        /* the sample weeks' Name the Tyrant practice (a real practice brings its own colour) */
   --k: var(--qd-good); --days: 5; /* set on each practice and grid by public/quest-new.js: its colour, and the days of the week shown */
   /* Destiny Quest, Your Offering Unfolds (public/offering.js, 2026-12-25, the owner's clickable draft). Four stages, each in one
      of the Quests' colours: -s words and lines, -b the bar behind a box's title (the same in both themes), -w the wash behind the
      step that is open. Stage 3 is Crimson, as the accent is: there it marks the stage, never an action. */
-  --of-s1: #167f83; --of-s2: #733bc4; --of-s3: #c71f42; --of-s4: #224cff;
-  --of-b1: #167f83; --of-b2: #733bc4; --of-b3: #c71f42; --of-b4: #224cff; --of-on-bar: #fbfbfb;
-  --of-film-dark: #1c1b1d; --of-film-button: #302d2d; --of-film-ink: #fbfbfb; --of-notes: 0px; /* a step's film in full screen, and the width of the notes beside it */
+  --of-s1: #167f83; --of-s2: #733bc4; --of-s3: #cd1f4a; --of-s4: #224cff;
+  --of-b1: #167f83; --of-b2: #733bc4; --of-b3: #cd1f4a; --of-b4: #224cff; --of-on-bar: #fefdfb;
+  --of-film-dark: #1c1b1d; --of-film-button: #303133; --of-film-ink: #fefdfb; --of-notes: 0px; /* a step's film in full screen, and the width of the notes beside it */
   --of-w1: #e9f1f1; --of-w2: #f1eef7; --of-w3: #f8f0f2; --of-w4: #eef1fb;
   --of-dq: #224cff; --of-dq-name: #224cff; --of-dq-wash: #e9edff; /* the Destiny Quest's own Cobalt: its name, Daniel's messages */
-  --of-go: #c71f42; --of-mine: #224cff;    /* the one red button, and My offering, on both themes */
+  --of-go: #cd1f4a; --of-mine: #224cff;    /* the one red button, and My offering, on both themes */
   --of-gap: 14px;                          /* between the Destiny Quest's columns */
   --ask-top: 0; --ask-left: 0; --ask-width: 372px; --ask-height: 60vh; /* where the answer beside the page stands (set in advisor-panel.js) */
   --of-ok: #04752a; --of-look: #f07a21;    /* more aligned, all done; look again (always with a sign and words) */
-  --of-raise: #fdfdfd;                     /* a writing box, a card on the page */
-  --of-link: #aaa6a6; --of-link-strong: #7b7777; /* a small link that opens or closes something: quiet (the owner, 2026-12-25) */
-  --of-fly: #6a30dc;                       /* the arrow, the purple of the Destiny Quest badge */
+  --of-raise: #fefdfb;                     /* a writing box, a card on the page */
+  --of-link: #aaa79f; --of-link-strong: #6c6a65; /* a small link that opens or closes something: quiet (the owner, 2026-12-25) */
+  --of-fly: #733bc4;                       /* the arrow, the purple of the Destiny Quest badge */
   --of-bow: #224cff;                       /* the bow: the Destiny Quest's Cobalt (the owner, 2026-12-27) */
-  --of-ring-1: #1f5fe0; --of-ring-2: #1c8a35; --of-ring-3: #d9202b; --of-ring-4: #f5cf0c; --of-ring-edge: #1746ad; /* the badge's target */
+  --of-ring-1: #224cff; --of-ring-2: #059e30; --of-ring-3: #cd1f4a; --of-ring-4: #ffc400; --of-ring-edge: #224cff; /* the badge's target */
   --of-off-0: #cfcaca; --of-off-1: #e8eefb; --of-off-2: #e4f1e7; --of-off-3: #f3d9dc; --of-off-4: #fbf3c9; /* a part of the target not reached yet: its own colour, pale (the owner, 26 Dec 2026) */
   --of-sc: var(--of-s1); --of-wash: var(--of-w1); --of-bar: var(--of-b1); /* the stage on the screen (offering.css, data-stage) */
   --of-l: 286px; --of-r: 330px; --of-part: 0%; /* the columns, dragged wider or narrower; how far a stage is */
@@ -131,26 +125,26 @@
      screen, so a note, a journal entry or a person is known by its colour wherever it shows. These are
      for filled places (a block in the Planner, a card's stripe); its drawing and its page's title take --line-… (above).
      Never a fill behind words. Crimson stays the one action colour. */
-  --kind-notes: #224cff;    --kind-notes-ink: #fbfbfb;    /* Cobalt */
-  --kind-journal: #ffe500;  --kind-journal-ink: #302d2d;  /* Yellow (2026-11-10, the owner's wish: swapped with the Assistant) */
-  --kind-tasks: #f07a21;    --kind-tasks-ink: #302d2d;    /* Orange */
-  --kind-time: #059e30;     --kind-time-ink: #fbfbfb;     /* Green: the Calendar, events (2026-12-27, the owner's wish: Turquoise went to Mail) */
-  --kind-planner: #82cf95;  --kind-planner-ink: #302d2d;  /* a lighter Green: the Planner, always a lighter shade of the Calendar's (2026-11-09, the owner's wish) */
+  --kind-notes: #224cff;    --kind-notes-ink: #fefdfb;    /* Cobalt */
+  --kind-journal: #ffc400;  --kind-journal-ink: #303133;  /* Yellow (2026-11-10, the owner's wish: swapped with the Assistant) */
+  --kind-tasks: #f07a21;    --kind-tasks-ink: #303133;    /* Orange */
+  --kind-time: #059e30;     --kind-time-ink: #fefdfb;     /* Green: the Calendar, events (2026-12-27, the owner's wish: Turquoise went to Mail) */
+  --kind-planner: #82cf95;  --kind-planner-ink: #303133;  /* a lighter Green: the Planner, always a lighter shade of the Calendar's (2026-11-09, the owner's wish) */
   --kind-mail: #2fc5c9;                                   /* Turquoise: Mail (2026-12-27, the owner's wish) */
-  --kind-people: #733bc4;   --kind-people-ink: #fbfbfb;   /* Violet: people, companies, the Timeline */
-  --kind-life: #059e30;     --kind-life-ink: #fbfbfb;     /* Green: My Life (Key Elements, goals, projects, topics) */
-  --kind-assistant: #d9c14b; --kind-assistant-ink: #302d2d; /* Gold (2026-11-10, the owner's wish) */
+  --kind-people: #733bc4;   --kind-people-ink: #fefdfb;   /* Violet: people, companies, the Timeline */
+  --kind-life: #059e30;     --kind-life-ink: #fefdfb;     /* Green: My Life (Key Elements, goals, projects, topics) */
+  --kind-assistant: #d9c14b; --kind-assistant-ink: #303133; /* Gold (2026-11-10, the owner's wish) */
   --kind-assistant-wash: #efe3a5; /* the Assistant's gold, lightened: the chat open now (2026-11-11), dark words read on it in both themes */
   /* Which AI gave an answer (2026-11-11, the owner's wish, from the student app): each company's own colour, from its logo. */
   --ai-claude: #d97757;      --ai-claude-ink: #faf0eb;     /* Claude's terracotta */
-  --ai-chatgpt: #0d0d0d;     --ai-chatgpt-ink: #fbfbfb;    /* ChatGPT's black */
-  --kind-goal: #d9c14b;     --kind-goal-ink: #302d2d;     /* Gold: My Life's Goals, the crown you reach for */
-  --kind-timeline: #302d2d;  --kind-timeline-ink: #fbfbfb; /* Charcoal: the Timeline holds every kind, so it has the neutral (2026-11-09) */
+  --ai-chatgpt: #0d0d0d;     --ai-chatgpt-ink: #fefdfb;    /* ChatGPT's black */
+  --kind-goal: #d9c14b;     --kind-goal-ink: #303133;     /* Gold: My Life's Goals, the crown you reach for */
+  --kind-timeline: #303133;  --kind-timeline-ink: #fefdfb; /* Charcoal: the Timeline holds every kind, so it has the neutral (2026-11-09) */
   /* How words look (2026-11-24, the owner's choice: twelve named colours, the brand's three first, each tuned for both
      themes; public/format-bar.js). --fc- is a word's colour, --hl- a highlight behind words, which keep the text colour.
      The Google Doc master copy of a Quest week takes the light shades (quest-weeks.js reads them from here). */
   --own: currentColor; /* an exact colour, given on the words themselves (.fc-own, .hl-own) */
-  --fc-crimson: #c71f42; --hl-crimson: #f8dde3;
+  --fc-crimson: #cd1f4a; --hl-crimson: #f9dde4;
   --fc-gold: #8f7410;    --hl-gold: #f6edc2;
   --fc-violet: #733bc4;  --hl-violet: #ebe0f8;
   --fc-red: #c8281c;     --hl-red: #fbdcd9;
@@ -169,28 +163,27 @@
 
   /* Colours: the app icon (design/icon.svg), the same in both themes.
      Only the icon uses them. Change them, then run `npm run icons`. */
-  --icon-ring: #c71f42;         /* crimson ring and the crown's three dots */
-  --icon-crown: #e2be50;        /* gold crown */
-  --icon-base: #302d2d;         /* the crown's dark base */
-  --icon-inner: var(--color-bg); /* the disc inside the ring */
+  --icon-base: #fefdfb;         /* the white the Open Circle stands on */
 
   /* Colours: a report's own page (Reports, the Ivory & Gold report design, 2026-11-16), the same in both themes: a report
      reads like the printed page. Crimson only on this light page; gold only for rules and labels, never for reading text. */
-  --report-paper: #fbf8ef;      /* brand Ivory */
-  --report-ink: #302d2d;        /* brand Charcoal */
-  --report-ink-muted: #555151;
-  --report-line: #d4d1d1;
+  --report-paper: #fcf7ed;      /* brand Ivory */
+  --report-ink: #303133;        /* brand Charcoal */
+  --report-ink-muted: #525250;
+  --report-line: #d7d4cc;
   --report-rule: #d9c14b;       /* brand Gold: rules and labels */
-  --report-initial: #c71f42;    /* brand Crimson: the drop cap */
+  --report-initial: #cd1f4a;    /* brand Crimson: the drop cap */
   --report-column: 680px;       /* the reading column */
   --report-sheet: calc(var(--space-8) + var(--report-column) + var(--space-12)); /* the ivory sheet, wide screens */
-  --report-side: #fbfbfb;       /* brand White: the comments column beside the ivory sheet, and each comment */
+  --report-side: #fefdfb;       /* brand White: the comments column beside the ivory sheet, and each comment */
 
   /* Fonts */
-  --font-heading: "Gloock Sovran", Georgia, serif;                /* titles of 20px and more; its room between letters is built in: no letter-spacing (2026-12-27, the owner's rule) */
-  --font-logo: "Gloock", Georgia, serif;                          /* SOVRAN in the sidebar name, nothing else */
-  --font-ui: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; /* menus, labels, buttons */
-  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;           /* reading and writing */
+  --font-heading: "Gloock Sovran", Georgia, serif; /* the one main title of a page, 20px or more; its room between letters is built in: no letter-spacing */
+  --font-section: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; /* every other title */
+  --font-label: "Sora", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; /* small labels in capitals */
+  --font-logo: "Gloock Sovran", Georgia, serif; /* SOVRAN in the sidebar name */
+  --font-ui: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; /* menus, buttons, small words */
+  --font-body: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; /* reading and writing */
   --font-mail: Arial, Helvetica, sans-serif; /* the words of an email you write, as they arrive (mail-words.js) */
   --font-sans: var(--font-ui);
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -205,15 +198,15 @@
   --text-2xl: 2rem;     /* 32px */
 
   --line-height-tight: 1.2;
-  --line-height-base: 1.44;  /* body text (the owner's rule, 2026-11-16: never 1.5 or more) */
+  --line-height-base: 1.4;   /* body text (guide v4; never 1.5 or more) */
   --line-height-short: 1.36; /* short text in cards, boxes and captions (the same rule) */
 
   --weight-regular: 400;
   --weight-title: 400;          /* the one main title of a page */
-  --weight-section: 300;        /* every other title: sections, boxes, names in a list */
+  --weight-section: 550;        /* every other title, in Sora: sections, boxes, names in a list */
   --weight-medium: 500;         /* menus */
   --weight-bold: 600;           /* labels, sub-headings, the chosen one */
-  --weight-button: 700;         /* buttons */
+  --weight-button: 600;         /* buttons */
 
   /* Spacing: steps of 4px */
   --space-1: 4px;
@@ -289,7 +282,7 @@
   --x-ink: #f8f7f8; --x-ink-2: #dfdce2;
   --x-hint: #98949c;
   --x-sel: #ecebee;
-  --line-notes: #9db0ff; --line-journal: #ffe500; --line-tasks: #f5934a; --line-planner: #a9ecbb; --line-time: #55c878; --line-mail: #2fc5c9;
+  --line-notes: #9db0ff; --line-journal: #ffc400; --line-tasks: #f5934a; --line-planner: #a9ecbb; --line-time: #55c878; --line-mail: #2fc5c9;
   --line-people: #c6adf2; --line-life: #55c878; --line-timeline: #d4d1d1; --line-assistant: #d9c14b; --line-quest: #c6adf2; --line-goal: #d9c14b;
   --x-quest-name: #c0a0ff; --x-quest: #e4d9fb; --x-quest-soft: #665d7d; --x-quest-pale: #9b98a3;
   --kind-people: #c6adf2;
@@ -331,7 +324,7 @@
   --of-bow: #5f7dff; --of-dq-wash: #393b52; --of-ok: #a9ecbb; --of-raise: #4d4c51; --of-link-strong: #d4d1d1; --of-fly: #9a62fb; /* the badge's own purple, its lighter side */
   --of-off-0: #58575d; --of-off-1: color-mix(in srgb, #5f7dff 32%, #58575d); --of-off-2: color-mix(in srgb, #3fbf62 30%, #58575d); --of-off-3: color-mix(in srgb, #f0607c 38%, #58575d); --of-off-4: color-mix(in srgb, #e6d25a 40%, #58575d);
   --mail-name: #8fe0e2;
-  --guide-circle: #d9c14b; --on-guide-circle: #302d2d;
+  --guide-circle: #d9c14b; --on-guide-circle: #303133;
   --kind-timeline: #d4d1d1;  --kind-timeline-ink: #1f1d1d; /* Charcoal would vanish on the dark page: a light stone instead */
 }
 

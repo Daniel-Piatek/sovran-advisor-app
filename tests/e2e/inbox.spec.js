@@ -170,7 +170,7 @@ test('clicking another capture in the list opens it', async ({ page, app }) => {
   await waiting(page).nth(1).click();
   await expect(waiting(page).nth(1)).toHaveAttribute('aria-current', 'true');
   await expect(current(page)).toHaveText('First one'); // newest at the top: the second one down is the older
-  await expect(current(page).locator(':scope > :first-child')).toHaveCSS('font-weight', '300');
+  await expect(current(page).locator(':scope > :first-child')).toHaveCSS('font-weight', '550');
   await expect(current(page).locator(':scope > :first-child')).toHaveCSS('font-size', '24px');
   if (onPhone(page)) await page.getByRole('button', { name: 'Back to the list' }).click();
   await expect(waiting(page).nth(1).locator('.inbox-item-line')).toHaveCSS('font-weight', '600');
@@ -489,19 +489,19 @@ test('a long Inbox: the list and the capture scroll on their own, so one picked 
   for (const panel of [list, shown]) expect((await panel.boundingBox()).height).toBeLessThan(height);
 });
 
-test('a short first line is in Gloock, a long one in the interface font, both with a thin line under them; notes too', async ({ page, app }) => {
+test('a short first line is in Sora, a long one in the interface font, both with a thin line under them; notes too', async ({ page, app }) => {
   const long = 'A first paragraph that goes on for a while, because it was spoken and not written, and says more than one thing at once.';
   await capture(app, `${long}\n\nThe rest.`);
   await openInbox(page, app);
   const first = page.locator('.inbox-words > :first-child');
   await expect(first).toHaveText(long);
-  await expect(first).toHaveCSS('font-family', /Plus Jakarta Sans/);
+  await expect(first).toHaveCSS('font-family', /Manrope/);
   await expect(first).toHaveCSS('border-bottom-width', '1px');
   await pause();
   await capture(app, 'A short thought\n\nThe rest.');
   await openInbox(page, app);
   await expect(first).toHaveText('A short thought');
-  await expect(first).toHaveCSS('font-family', /Gloock Sovran/);
+  await expect(first).toHaveCSS('font-family', /Sora/);
   await expect(first).toHaveCSS('border-bottom-width', '1px');
 
   const note = await app.createNote({ title: 'A short title', body: 'Words' });
@@ -510,6 +510,6 @@ test('a short first line is in Gloock, a long one in the interface font, both wi
   await expect(title).toHaveCSS('font-family', /Gloock Sovran/);
   await expect(title).toHaveCSS('border-bottom-width', '1px');
   await title.fill(long);
-  await expect(title).toHaveCSS('font-family', /Plus Jakarta Sans/);
+  await expect(title).toHaveCSS('font-family', /Manrope/);
   expect(await title.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0); // every line shows
 });

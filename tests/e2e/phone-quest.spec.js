@@ -14,7 +14,7 @@ import { seal, unseal, randomB64 } from '../../phone/seal.js';
 import { fakeGroupCloud } from '../fake-group-cloud.js';
 
 const folder = fileURLToPath(new URL('../../phone/', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
 const DROP = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/phone-drop';
 // Notes and Journal's door (phone/read-source.js): closed, as on a student's phone, so no test reaches the real one.
 const READ = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/go-sovran-read';
@@ -180,7 +180,7 @@ test('a piece of homework shows its How to do it words, and its film opens as a 
     await page.locator('.qn-wl.qn-now').click();
     await page.getByRole('tab', { name: /This week/ }).click();
     await expect(page.locator('.qn-card-how')).toHaveText(['No phone.\nJust walk.'], { useInnerText: true });
-    expect(await page.locator('.qn-card.qn-kind').first().evaluate((n) => getComputedStyle(n).boxShadow)).toMatch(/^rgb\(255, 229, 0\)/); // the Journal's yellow stripe is really there
+    expect(await page.locator('.qn-card.qn-kind').first().evaluate((n) => getComputedStyle(n).boxShadow)).toMatch(/^rgb\(255, 196, 0\)/); // the Journal's yellow stripe is really there
     await expect(page.locator('.qn-card').nth(0).getByRole('button', { name: 'How to do it ›' })).toHaveCount(0);
     await page.locator('.qn-card').nth(1).getByRole('button', { name: 'How to do it ›' }).click();
     await expect(page.locator('.qn-detail')).toHaveText('HOMEWORK 2');

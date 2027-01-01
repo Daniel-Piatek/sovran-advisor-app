@@ -13,7 +13,7 @@ import { seal, randomB64 } from '../../phone/seal.js';
 import { fakeGroupCloud } from '../fake-group-cloud.js';
 
 const folder = fileURLToPath(new URL('../../phone/', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
 const DROP = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/phone-drop';
 // Notes and Journal's door (phone/read-source.js): closed, as on a student's phone, so no test reaches the real one.
 const READ = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/go-sovran-read';
@@ -96,7 +96,7 @@ test('Group Circle on the phone: homework ticked, a post, a comment and a reply,
     await expect(page.locator('#group-count')).toHaveText('2');
     await expect(page.locator('#group-count')).toBeVisible(); // the red badge reads "2 new"
     await expect(page.locator('#group-line')).toHaveText('Sovran Quest'); // under the name: the group's own name
-    await expect(page.locator('#group-count')).toHaveCSS('background-color', 'rgb(199, 31, 66)'); // red, so it is seen
+    await expect(page.locator('#group-count')).toHaveCSS('background-color', 'rgb(205, 31, 74)'); // red, so it is seen
     // No Quest weeks for this group: Group Circle alone fills the Quest's box, a full-width row with its disc.
     await expect(page.locator('#quest-tile')).toBeHidden();
     const [wide, reports] = await Promise.all(['#group-circle', '#my-reports'].map((id) => page.locator(id).evaluate((t) => Math.round(t.getBoundingClientRect().width))));

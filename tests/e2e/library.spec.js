@@ -8,7 +8,7 @@ test('the Library shows every token with its value, the components, and follows 
     await expect(page.getByRole('heading', { name, level: 2, exact: true })).toBeVisible();
   }
   const bg = page.locator('.lib-swatch', { hasText: '--color-bg' }).locator('.lib-value');
-  await expect(bg).toHaveText('#fbfbfb');
+  await expect(bg).toHaveText('#fefdfb');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await expect(bg).toHaveText('#58575d');
 });
@@ -24,7 +24,7 @@ test('the Library is the last part of Settings, not in the sidebar: it opens on 
   await toggle.click();
   await expect(part.getByRole('heading', { name: 'Type scale', level: 2 })).toBeVisible();
   const bg = part.locator('.lib-swatch', { hasText: '--color-bg' }).locator('.lib-value');
-  await expect(bg).toHaveText('#fbfbfb');
+  await expect(bg).toHaveText('#fefdfb');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await expect(bg).toHaveText('#58575d');
   await toggle.click();

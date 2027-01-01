@@ -207,8 +207,8 @@
 .quests-box-picture { display: grid; place-items: center; }
 .quests-box-picture .icon-picture { display: block; width: 78px; height: 78px; }
 .quests-box-words > * { display: block; margin: 0; }
-.quests-box h2 { margin-bottom: 7px; font: var(--weight-section) 29px/1.15 var(--font-heading); }
-.quests-box b { margin-bottom: 2px; font: var(--weight-bold) 12.5px/var(--line-height-short) var(--font-ui); letter-spacing: .07em; text-transform: uppercase; }
+.quests-box h2 { margin-bottom: 7px; font: var(--weight-section) 29px/1.15 var(--font-section); letter-spacing: -0.02em; }
+.quests-box b { margin-bottom: 2px; font: var(--weight-bold) 12.5px/var(--line-height-short) var(--font-label); letter-spacing: .07em; text-transform: uppercase; }
 .quests-box-line { font: var(--weight-medium) var(--text-base)/var(--line-height-short) var(--font-body); }
 .quests-box-go { margin-top: 10px !important; font: var(--weight-button) 15px/var(--line-height-short) var(--font-ui); }
 .quests-box[data-quest="sovran"] :is(h2, .quests-box-go) { color: var(--x-quest-name); }
@@ -292,7 +292,7 @@
 /* ---- The answer beside the page (public/advisor-panel.js) ---- */
 .ask-panel { position: fixed; z-index: 8; top: 84px; right: 32px; bottom: 32px; display: flex; flex-direction: column; width: 372px; box-sizing: border-box; padding: 16px 18px; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); color: var(--x-ink); font: var(--weight-regular) 15px/var(--line-height-base) var(--font-body); }
 .ask-panel > header { flex: none; display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--x-line); }
-.ask-panel > header b { margin-right: auto; font: var(--weight-bold) 13px/var(--line-height-short) var(--font-ui); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--line-assistant); }
+.ask-panel > header b { margin-right: auto; font: var(--weight-bold) 13px/var(--line-height-short) var(--font-label); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--line-assistant); }
 .ask-panel-whole { font: var(--weight-medium) 13px/var(--line-height-short) var(--font-ui); color: var(--x-ink); text-underline-offset: 3px; }
 .ask-panel button { cursor: pointer; }
 .ask-panel-close { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--x-ink); }

@@ -1,4 +1,4 @@
-// The owner's rule for titles (2026-12-27): Gloock Sovran, the main title of a page at 400, every other title at 300,
+// The owner's rule for titles (2026-12-27): Gloock Sovran, the main title of a page at 400; every other title is in Sora (brand guide v4, 1 January 2027),
 // never smaller than 20px, no letter-spacing, never bold or italic.
 import { test, expect } from './fixtures.js';
 
@@ -13,6 +13,7 @@ test('titles in Gloock Sovran are 20px or more, in one of its two weights, with 
     const { wrong, main } = await page.evaluate(() => {
       const shown = [...document.querySelectorAll('body *')].filter((el) => el.checkVisibility()
         && ([...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || el.matches('textarea'))
+        && !el.matches('.sidebar-brand-name') // part of the logo, not a title
         && getComputedStyle(el).fontFamily.startsWith('"Gloock Sovran"')).map((el) => {
         const s = getComputedStyle(el);
         return { what: `${el.tagName}.${el.className} "${(el.value ?? el.textContent).trim().slice(0, 30)}"`, size: parseFloat(s.fontSize), weight: s.fontWeight, space: s.letterSpacing, style: s.fontStyle };

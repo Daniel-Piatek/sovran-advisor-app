@@ -55,7 +55,7 @@ const HLS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const ORDINAL = ['', 'once', 'twice', 'three times', 'four times', 'five times'];
 // The colour and label of each kind of homework (the owner's choice, 28 Nov: a stripe on the left and a bold label).
-const KINDS = { journal: { label: 'JOURNAL', colour: '#ffe500' }, report: { label: 'SOVRAN PATTERN REPORT', colour: '#d9c14b' }, advisor: { label: 'SOVRAN ADVISOR', colour: 'var(--qn-accent)', words: 'var(--qn-accent)' }, life: { label: 'IN REAL LIFE', colour: 'var(--green)', words: 'var(--qn-good)' } }; // In Real Life: D, 2026-11-28
+const KINDS = { journal: { label: 'JOURNAL', colour: '#ffc400' }, report: { label: 'SOVRAN PATTERN REPORT', colour: '#d9c14b' }, advisor: { label: 'SOVRAN ADVISOR', colour: 'var(--qn-accent)', words: 'var(--qn-accent)' }, life: { label: 'IN REAL LIFE', colour: 'var(--green)', words: 'var(--qn-good)' } }; // In Real Life: D, 2026-11-28
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -177,13 +177,13 @@ function sampleWeeks() {
   return [
     { group: 'SAMPLE', number: 0, title: 'Welcome to the Quest', call_on: day(-14), call, summary: 'We met each other and looked at what the Quest asks of us.', replay_url: '', films: [], practices: [], homework: [] },
     { group: 'SAMPLE', number: 1, title: 'The War Inside', call_on: day(-7), call, summary: 'The war inside, and how the STOP Training begins.', replay_url: '', films: [], homework: [],
-      practices: [{ id: 'sp1', name: 'STOP Training', how: '', per_day: 3, picture: 'stop', colour: '#C71F42' }] },
+      practices: [{ id: 'sp1', name: 'STOP Training', how: '', per_day: 3, picture: 'stop', colour: '#cd1f4a' }] },
     {
       group: 'SAMPLE', number: 2, title: 'Meeting the Tyrant', call_on: day(0), call,
       summary: 'Daniel introduced the Tyrant: where it comes from, how it sounds inside you, and how to meet it with STOP.', replay_url: '', has_transcript: true,
       films: [film('s1', 'Welcome to Week 2', 360), film('s2', 'Meeting the Tyrant', 2520, [{ at: 0, title: 'The War Inside' }, { at: 360, title: 'Where the Tyrant Comes From' }, { at: 780, title: 'How It Sounds in You' }, { at: 1320, title: 'Wholeness Was Never Lost' }, { at: 1770, title: 'Meeting It with STOP' }, { at: 2160, title: 'This Week’s Practice' }]),
         film('s3', 'The STOP Training, Step by Step', 720, [{ at: 0, title: 'Stop' }, { at: 240, title: 'Turn inward' }, { at: 480, title: 'Open' }])],
-      practices: [{ id: 'sp1', name: 'STOP Training', how: 'Five minutes, three times a day.', per_day: 3, picture: 'stop', colour: '#C71F42', how_film: { id: 'sh', title: 'STOP Training with Daniel', duration: 305, sample: true } },
+      practices: [{ id: 'sp1', name: 'STOP Training', how: 'Five minutes, three times a day.', per_day: 3, picture: 'stop', colour: '#cd1f4a', how_film: { id: 'sh', title: 'STOP Training with Daniel', duration: 305, sample: true } },
         { id: 'sp2', name: 'Name the Tyrant', how: 'Once a day, give the Tyrant a name when it shows up.', per_day: 1, picture: 'tyrant', colour: '#343038' }],
       homework: [{ text: 'Write in your Journal about one moment the Tyrant showed up this week.', where: 'journal', picture: 'tyrant' },
         { text: 'Read your Sovran Pattern Report. Ask Sovran Advisor about anything you don’t understand.', where: 'report' },
@@ -779,7 +779,7 @@ export function setupQuestNew({ store, show, ask, access, available, isGuide, op
       p.how ? el('p', { class: 'qn-how-words' }, p.how) : null,
       el('div', { class: 'qn-panel qn-flat' },
         part('LISTEN ALONG', 'Daniel leads you through it.'),
-        el('div', { class: 'qn-player', style: { '--k': p.colour || '#c71f42' } },
+        el('div', { class: 'qn-player', style: { '--k': p.colour || '#cd1f4a' } },
           el('div', { class: 'qn-rowp' }, play, el('div', {}, el('b', {}, f.title), el('small', {}, `Audio · ${clock(f.duration)}`))),
           line, el('div', { class: 'qn-ptm' }, at, length), audio),
         homework ? part('MARK YOUR HOMEWORK DONE', `Tick Done on ${toDo(w)}.`) : part('COMPLETE YOUR TRAINING SESSION', 'Make sure to mark your practice complete.'),

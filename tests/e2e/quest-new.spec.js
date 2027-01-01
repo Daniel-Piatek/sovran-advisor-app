@@ -169,14 +169,14 @@ test.describe('the new Quest on the computer', () => {
     await page.goto(`${app.url}/quest/week-1/homework`);
     const colour = (locator, name) => locator.evaluate((node, n) => getComputedStyle(node)[n], name);
     await expect(page.locator('.qd-panel')).toHaveClass(/qd-light/);
-    await expect(page.locator('.qd-homework, .qd-panel').first()).toHaveCSS('background-color', 'rgb(251, 251, 251)');
-    expect(await colour(page.locator('.qd-card .qd-rich').first(), 'color')).toBe('rgb(48, 45, 45)');
+    await expect(page.locator('.qd-homework, .qd-panel').first()).toHaveCSS('background-color', 'rgb(254, 253, 251)');
+    expect(await colour(page.locator('.qd-card .qd-rich').first(), 'color')).toBe('rgb(48, 49, 51)');
     await expect(page.locator('.qd-due-by')).toContainText('Any time before');
-    await expect(page.locator('.qd-due-by')).toHaveCSS('color', 'rgb(199, 31, 66)'); // in red, so it's seen first
+    await expect(page.locator('.qd-due-by')).toHaveCSS('color', 'rgb(205, 31, 74)'); // in red, so it's seen first
     await expect(page.locator('.qd-panel')).not.toContainText('TO DO');
     await page.getByRole('tab', { name: /Every day/ }).click();
     await expect(page.locator('.qd-panel')).toHaveClass(/qd-light/);
-    await expect(page.getByRole('tab', { name: /Every day/ })).toHaveCSS('outline', '2px solid rgb(48, 45, 45)'); // the chosen tab has the charcoal frame
+    await expect(page.getByRole('tab', { name: /Every day/ })).toHaveCSS('outline', '2px solid rgb(48, 49, 51)'); // the chosen tab has the charcoal frame
   });
 
   test('this week: Done is kept', async ({ page }) => {

@@ -42,7 +42,7 @@ function reportCard(r) {
   return el('article', { class: 'report-card', 'data-report': r.report },
     el('a', { class: 'report-card-main', href: `/reports/${r.report}` },
       pictureOf(r) ? el('img', { class: 'report-card-picture', src: pictureOf(r), alt: '' })
-        : el('img', { class: 'report-card-crown', src: '/brand/official-crimson-crown.png', alt: '' }),
+        : el('img', { class: 'report-card-crown', src: '/brand/live-sovran-crown.png', alt: '' }),
       el('span', { class: 'report-card-text' },
         el('span', { class: 'report-card-label' }, 'Sovran report'),
         el('h2', { class: 'report-card-title' }, r.title),
@@ -112,10 +112,10 @@ async function showReport(name) {
   const undoPlace = el('div', { class: 'report-undo' });
   // The top, like the report's cover: crown, title, gold lines, wordmark, and who it was prepared for when the report says.
   const cover = el('header', { class: 'report-cover' },
-    el('img', { class: 'report-crown', src: '/brand/official-crimson-crown.png', alt: '' }),
+    el('img', { class: 'report-crown', src: '/brand/live-sovran-crown.png', alt: '' }),
     el('h1', { class: 'report-title' }, r.title),
     el('div', { class: 'report-rule', 'aria-hidden': 'true' }),
-    el('img', { class: 'report-wordmark', src: '/brand/official-wordmark.png', alt: 'Live Sovran' }),
+    el('img', { class: 'report-wordmark', src: '/brand/live-sovran-wordmark.png', alt: 'Live Sovran' }),
     r.prepared_for ? el('div', { class: 'report-for' }, el('p', { class: 'report-for-label' }, 'Prepared for'), el('p', { class: 'report-for-name' }, r.prepared_for)) : null,
     el('p', { class: 'report-meta' }, metaLine(r)),
     downloads(r));

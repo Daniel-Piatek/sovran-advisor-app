@@ -12,7 +12,7 @@ import { seal, unseal, randomB64 } from '../../phone/seal.js';
 import { shelfReport } from '../../phone-shelf.js';
 
 const folder = fileURLToPath(new URL('../../phone/', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
 const DROP = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/phone-drop';
 // Notes and Journal's door (phone/read-source.js): closed, as on a student's phone, so no test reaches the real one.
 const READ = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/go-sovran-read';
@@ -124,7 +124,7 @@ test('My Reports lists the report in Ivory & Gold and opens it to read, part by 
   await expect(page.locator('.report-break')).toHaveCount(1); // the break line is a gold bar, never text
   await expect(page.locator('.report-paper')).not.toContainText('class="break"');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(251, 248, 239)');
-  expect(Number((await page.locator('.report-text').first().evaluate((n) => parseFloat(getComputedStyle(n).lineHeight) / parseFloat(getComputedStyle(n).fontSize))).toFixed(2))).toBe(1.44);
+  expect(Number((await page.locator('.report-text').first().evaluate((n) => parseFloat(getComputedStyle(n).lineHeight) / parseFloat(getComputedStyle(n).fontSize))).toFixed(2))).toBe(1.4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   // Contents jump to a part; Back goes to the list, then to the choices (the phone's own Back too).
   await page.getByRole('button', { name: 'The Door That Opens' }).click();
@@ -133,7 +133,7 @@ test('My Reports lists the report in Ivory & Gold and opens it to read, part by 
   await expect(page.getByRole('heading', { name: 'My Reports' })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeAttached();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(251, 251, 251)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(254, 253, 251)');
   expect(errors).toEqual([]);
   await context.close();
 });

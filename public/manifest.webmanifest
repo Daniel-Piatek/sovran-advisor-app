@@ -3,8 +3,8 @@
   "short_name": "Sovran Central",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fbfbfb",
-  "theme_color": "#fbfbfb",
+  "background_color": "#fefdfb",
+  "theme_color": "#fefdfb",
   "icons": [
     {
       "src": "/icons/icon-192.png",

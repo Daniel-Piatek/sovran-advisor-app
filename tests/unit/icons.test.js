@@ -20,18 +20,17 @@ test('every size is there', () => {
 
 test('the icon colours come from the tokens', () => {
   const tokens = readTokens();
-  for (const name of ['--icon-ring', '--icon-crown', '--icon-base', '--icon-inner']) {
+  for (const name of ['--icon-base']) {
     assert.match(tokens[name], /^#[0-9a-f]{6}$/i, `${name} is a colour`);
     assert.ok(roundSvg().includes(`${name}: ${tokens[name]};`), `${name} is in the icon`);
   }
-  assert.equal(tokens['--icon-inner'], tokens['--color-bg'], 'the inner disc is the page colour');
 });
 
-test('the icon preserves the exact Live Sovran logo supplied by the owner', () => {
+test('the icon preserves the exact Open Circle supplied by the owner', () => {
   const embedded = roundSvg().match(/href="data:image\/png;base64,([^"]+)"/);
   assert.ok(embedded, 'the supplied PNG is embedded in the icon source');
   const hash = createHash('sha256').update(Buffer.from(embedded[1], 'base64')).digest('hex');
-  assert.equal(hash, 'fdd38f03040728f55c15d19a743d6e2d915077e0a3385ff6acab6f68f2155d62');
+  assert.equal(hash, 'de5d9efdfab7f796d1ec2ebccd2578731dbbb643fee34de5abbf6efa7c9bc0eb');
 });
 
 test('the tile version fills the whole square', () => {

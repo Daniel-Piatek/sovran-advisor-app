@@ -397,7 +397,7 @@ export function undoBar(text, undo) {
   return bar;
 }
 
-// A title that says more than about one line is long: it is set in the interface font, a short one in Gloock Sovran (2026-12-26,
+// A title that says more than about one line is long: it is set in the interface font, a short one in the title face (2026-12-26,
 // the owner's choice).
 export const isLongTitle = (words) => words.trim().length > 80;
 

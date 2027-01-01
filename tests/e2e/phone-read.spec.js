@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { randomB64 } from '../../phone/seal.js';
 
 const folder = fileURLToPath(new URL('../../phone/', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
 const DROP = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/phone-drop';
 const READ = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/go-sovran-read';
 const IPHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' };
@@ -111,7 +111,7 @@ test('on the phone that may read, Notes and Journal sit side by side at the top 
   await expect(page.locator('#ask')).toHaveCSS('border-top-width', '1px');
   // The brand's colours, as in APP Daniel: Notes Cobalt with a white page, Journal Yellow with a charcoal book.
   expect(await page.locator('.disc-notes circle').evaluate((c) => getComputedStyle(c).fill)).toBe('rgb(34, 76, 255)');
-  expect(await page.locator('#journal-tile .disc-journal circle').evaluate((c) => getComputedStyle(c).fill)).toBe('rgb(255, 229, 0)');
+  expect(await page.locator('#journal-tile .disc-journal circle').evaluate((c) => getComputedStyle(c).fill)).toBe('rgb(255, 196, 0)');
   for (const h of await page.locator('#read-pair .choice').evaluateAll((all) => all.map((c) => c.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(56);
   expect(await fitsTheScreen(page)).toBe(true);
   expect(errors).toEqual([]);

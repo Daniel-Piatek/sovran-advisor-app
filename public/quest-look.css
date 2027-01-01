@@ -3,7 +3,7 @@
    One tall white box at the left (the Quest's name, then the weeks); the week's name, how far you are and its tabs in a box
    of their own (.qx-board); under it what the chosen tab holds. */
 .qx-board { grid-column: 1 / -1; display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(260px, 430px); column-gap: var(--space-3); align-items: center; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
-.qx-brand { display: flex; align-items: center; gap: var(--space-3); padding: 0 0 0 18px; color: var(--x-quest-name); font: var(--weight-section) 27px/1.1 var(--font-heading); }
+.qx-brand { display: flex; align-items: center; gap: var(--space-3); padding: 0 0 0 18px; color: var(--x-quest-name); font: var(--weight-section) 27px/1.1 var(--font-section); letter-spacing: -0.02em; }
 .qx-brand img { width: 68px; height: 68px; }
 .qx-words { padding: 22px 0 22px 14px; min-width: 0; }
 .qx-board.has-tabs .qx-brand { grid-row: 1 / 3; }
@@ -40,7 +40,7 @@
 .qd-light .qd-part span { font-size: 14.5px; color: var(--x-ink); }
 .qd-foot[role="status"]:empty { display: none; }
 .qd-light :is(.qd-go, .qd-btn-light, .qd-follow),
-.qd-cont > b { padding: 9px 16px; border-radius: 8px; background: var(--qd-button); color: var(--qd-on-strong); font: 700 14px/1.36 var(--font-ui); }
+.qd-cont > b { padding: 9px 16px; border-radius: 8px; background: var(--qd-button); color: var(--qd-on-strong); font: 600 14px/1.36 var(--font-ui); }
 .qd-light :is(.qd-go, .qd-btn-light):hover,
 .qd-cont:hover > b { background: var(--qd-button-hover); }
 .qd-panel.qd-light:is(:has(.qd-grid), :has(.qd-call), :has(.qd-call-top), .qd-lesson, .qd-lesson-words),
@@ -51,7 +51,7 @@
 .qx-cover { display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--qd-deep) center / cover no-repeat; }
 .qd-light .qd-cont-play { width: 44px; height: 44px; padding-left: 3px; background: color-mix(in srgb, var(--qd-on-strong) 94%, transparent); color: var(--qd-button); }
 .qx-cont-words { display: grid; gap: 4px; max-width: 340px; }
-.qx-cont-name { font: var(--weight-section) 25px/1.2 var(--font-heading); }
+.qx-cont-name { font: var(--weight-section) 25px/1.2 var(--font-section); letter-spacing: -0.02em; }
 .qd-cont small { font-size: 14.5px; line-height: 1.36; color: var(--x-ink-2); }
 .qx-cont-words .qd-mini { margin-top: 8px; }
 .qd-light .qd-mini { background: var(--x-quest-pale); }
@@ -59,7 +59,7 @@
 .qd-films { grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); gap: 14px; }
 .qd-light .qd-film { max-width: 27rem; border-color: var(--x-edge); border-radius: 12px; }
 .qd-film-words { padding: 13px 15px 15px; gap: 3px; }
-.qd-film-words b { font: 700 16px/1.36 var(--font-ui); }
+.qd-film-words b { font: 600 16px/1.36 var(--font-ui); }
 .qd-film-words small { font-size: 14px; }
 .qd-light .qd-thumb-n { top: 10px; left: 10px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 50%; background: var(--qd-on-strong); color: var(--qd-ink); font-size: 13.5px; }
 .qd-thumb-play { display: none; }
@@ -67,14 +67,14 @@
 .qd-grid-row { grid-template-columns: minmax(15rem, 1.7fr) repeat(var(--days), minmax(6.25rem, 1fr)); column-gap: 0; align-items: stretch; }
 .qd-grid-head { padding: 0; border-bottom-color: var(--x-line); }
 .qd-day { padding: 10px 0; font-size: 14.5px; }
-.qd-day b { font: 700 15px/1.36 var(--font-ui); }
+.qd-day b { font: 600 15px/1.36 var(--font-ui); }
 .qd-day.qd-later { color: var(--x-ink-2); }
 .qd-prac { padding: 0; border-bottom-color: var(--x-line); }
 .qd-prac-name { margin: 16px 0; border-left-width: 3px; padding-left: 14px; }
 .qd-prac-name:has(img) { border: 0; padding: 0; }
 .qd-grid .qd-prac-name:has(img) ~ .qd-prac-how { border: 0; }
 .qd-prac-words { gap: 1px; font-size: 14px; }
-.qd-prac-words b { font: 700 16px/1.36 var(--font-ui); }
+.qd-prac-words b { font: 600 16px/1.36 var(--font-ui); }
 .qd-light .qd-prac-words .qd-new { font-size: 12.5px; }
 .qd-cell { align-items: center; gap: 5px; padding: 12px 0; border-radius: 0; }
 .qd-light .qd-cell.qd-today,
@@ -116,7 +116,7 @@
 .qd-video { border-radius: 10px; }
 .qd-call-acts,
 .qd-lesson-side { border-left-color: var(--x-line); padding-left: 28px; }
-.qd-light .qd-resume { font: 700 15px/1.36 var(--font-ui); color: var(--x-quest); }
+.qd-light .qd-resume { font: 600 15px/1.36 var(--font-ui); color: var(--x-quest); }
 .qd-ch { padding: 12px 10px; margin: 0 -10px; border-radius: 8px; font: 500 15.5px/1.36 var(--font-ui); }
 .qd-chapters { gap: 0; }
 .qd-ch + .qd-ch { border-top: 1px solid var(--x-line); border-radius: 0; }
@@ -128,7 +128,7 @@
 .qx-sec .qd-how-words { max-width: 72ch; }
 .qd-light .qd-player { margin: 4px 0 0; padding: 0; border: 0; gap: 14px; background: none; }
 .qd-rowp { gap: 16px; }
-.qd-rowp b { font: var(--weight-section) 22px/1.2 var(--font-heading); }
+.qd-rowp b { font: var(--weight-section) 22px/1.2 var(--font-section); letter-spacing: -0.02em; }
 .qd-rowp small { margin-top: 3px; font-size: 14.5px; }
 .qd-light .qd-pb { width: 56px; height: 56px; padding-left: 3px; background: var(--qd-button); font-size: 18px; }
 .qd-ln { height: 6px; border-radius: 3px; background: var(--x-quest-pale); }
@@ -142,7 +142,7 @@
 .qd-call + .qd-call::before { content: ""; position: absolute; inset: 0 12px auto; border-top: 1px solid var(--x-line); }
 .qd-light .qd-call:hover { background: var(--x-soft); }
 .qd-light .qd-call-words small { font-size: 12.5px; color: var(--x-ink-2); }
-.qd-light .qd-call-words b { margin-top: 2px; font: var(--weight-section) 21px/1.25 var(--font-heading); }
+.qd-light .qd-call-words b { margin-top: 2px; font: var(--weight-section) 21px/1.25 var(--font-section); letter-spacing: -0.02em; }
 .qd-call-go { font-size: 20px; color: var(--x-quest); }
 .qd-nextq { font-size: 14.5px; }
 .qd-nextq small { font-size: 12.5px; letter-spacing: .07em; }
@@ -215,7 +215,7 @@
 .qd-light .qd-prac[style*="25BCD1" i] .qd-ring[aria-pressed="true"] { color: var(--qd-ink); }
 .qd-light .qd-tk[aria-pressed="true"] i { border-color: var(--status-good-text); background: var(--status-good-text); }
 .qd-light .qd-ring:disabled { border: 1px dashed var(--x-field-edge); color: var(--x-ink-2); }
-.qd-due { margin: 0 0 12px; font: 700 13px/1.36 var(--font-ui); letter-spacing: .07em; text-transform: uppercase; color: var(--x-quest); }
+.qd-due { margin: 0 0 12px; font: 600 13px/1.36 var(--font-label); letter-spacing: .07em; text-transform: uppercase; color: var(--x-quest); }
 .qd-panel.qd-light:has(.qd-cards) { padding: 22px 26px 8px; border: 1px solid var(--x-edge); border-radius: 12px; background: var(--x-paper); }
 .qd-panel.qd-light .qd-due { margin: 0 0 4px; }
 .qd-due.qd-due-by { color: var(--color-accent); }

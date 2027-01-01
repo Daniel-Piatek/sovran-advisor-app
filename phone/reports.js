@@ -138,7 +138,7 @@ export function setupReports({ link, store, show, leave, ai, call }) {
   function card(r) {
     const picture = PICTURES.find(([match]) => match.test(`${r.report} ${r.title}`))?.[1];
     return el('button', { type: 'button', class: 'report-card', 'data-report': r.report, onclick: () => { history.pushState({ view: 'report', report: r.report }, ''); showReport(r.report); } },
-      el('img', { class: picture ? 'report-card-picture' : 'report-card-crown', src: picture ?? 'brand/official-crimson-crown.png', alt: '' }),
+      el('img', { class: picture ? 'report-card-picture' : 'report-card-crown', src: picture ?? 'brand/live-sovran-crown.png', alt: '' }),
       el('span', { class: 'report-card-label' }, 'Sovran report'),
       el('span', { class: 'report-card-title' }, r.title),
       el('span', { class: 'report-card-rule', 'aria-hidden': 'true' }),
@@ -174,10 +174,10 @@ export function setupReports({ link, store, show, leave, ai, call }) {
       });
       place.replaceChildren(
         el('header', { class: 'report-cover' },
-          el('img', { class: 'report-crown', src: 'brand/official-crimson-crown.png', alt: '' }),
+          el('img', { class: 'report-crown', src: 'brand/live-sovran-crown.png', alt: '' }),
           el('h1', { class: 'report-title' }, r.title),
           el('div', { class: 'report-rule', 'aria-hidden': 'true' }),
-          el('img', { class: 'report-wordmark', src: 'brand/official-wordmark.png', alt: 'Live Sovran' }),
+          el('img', { class: 'report-wordmark', src: 'brand/live-sovran-wordmark.png', alt: 'Live Sovran' }),
           el('p', { class: 'report-meta' }, metaLine(r))),
         el('p', { class: 'report-hint' }, `Select any words to highlight them, add a comment or ask ${ai.name} about them.`),
         main.length > 1 ? el('nav', { class: 'report-contents', 'aria-label': 'Contents' },

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { unseal, randomB64 } from '../../phone/seal.js';
 
 const folder = fileURLToPath(new URL('../../phone/', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
 const DROP = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/phone-drop';
 // Notes and Journal's door (phone/read-source.js): closed, as on a student's phone, so no test reaches the real one.
 const READ = 'https://lpqzqnmwsxnojvpcqwiy.supabase.co/functions/v1/go-sovran-read';
@@ -65,20 +65,13 @@ test('go Sovran opens on the writing box, then Ask my Sovran Advisor and My Repo
   await expect(logo).toBeVisible();
   expect(await logo.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
   expect(await logo.evaluate((img) => { const r = img.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2); })).toBeLessThan(2);
-  // Under it, the six words with no pill, as wide as the logo (within a few px) and close under it.
-  const line = page.locator('.band-line');
-  await expect(line).toHaveText('Love fully. Lead freely. Live Sovran.');
-  await expect(line).toHaveCSS('border-top-width', '0px');
-  await expect(line).toHaveCSS('color', 'rgb(48, 45, 45)');
-  const [logoBox, lineBox] = [await logo.boundingBox(), await line.boundingBox()];
-  expect(Math.abs(lineBox.x - logoBox.x)).toBeLessThan(12);
-  expect(Math.abs(lineBox.x + lineBox.width - (logoBox.x + logoBox.width))).toBeLessThan(12);
-  expect(lineBox.y - (logoBox.y + logoBox.height)).toBeLessThan(10);
+  // No words under it (the owner, 1 January 2027).
+  await expect(page.locator('.band')).toHaveText('');
   await expect(page.getByRole('heading', { name: 'What would you like to do?' })).toBeAttached();
   // The writing box comes first ("Tell me...", in the brand's middle grey, and about 75% taller when it opens: the owner,
   // 3 Dec 2026; it was "Talk to me."): the three kinds on one row, From Me chosen, and where it goes and Save wait for words.
   await expect(page.locator('#text')).toHaveAttribute('placeholder', 'Tell me...');
-  expect(await page.locator('#text').evaluate((t) => getComputedStyle(t, '::placeholder').color)).toBe('rgb(123, 119, 119)');
+  expect(await page.locator('#text').evaluate((t) => getComputedStyle(t, '::placeholder').color)).toBe('rgb(108, 106, 101)');
   expect((await page.locator('#text').boundingBox()).height).toBeGreaterThanOrEqual(120);
   expect((await page.locator('#form').boundingBox()).height).toBeGreaterThanOrEqual(200);
   await expect(page.getByRole('radio')).toHaveText(['From Me', 'From Other', 'Journal']);
@@ -94,7 +87,7 @@ test('go Sovran opens on the writing box, then Ask my Sovran Advisor and My Repo
   await expect(ask).toHaveAttribute('href', 'https://claude.ai/new');
   await expect(ask).toHaveAttribute('target', '_blank'); // a real tapped link: the phone hands it to the Claude app
   // Its disc is flipped: charcoal, with the face drawn in the brand's Gold.
-  expect(await ask.locator('.disc').evaluate((d) => [getComputedStyle(d.querySelector('circle')).fill, getComputedStyle(d.querySelector('g')).stroke])).toEqual(['rgb(48, 45, 45)', 'rgb(217, 193, 75)']);
+  expect(await ask.locator('.disc').evaluate((d) => [getComputedStyle(d.querySelector('circle')).fill, getComputedStyle(d.querySelector('g')).stroke])).toEqual(['rgb(48, 49, 51)', 'rgb(217, 193, 75)']);
   // Nothing is wider than the screen, every choice is a full finger tall, and so are the kinds and Save.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   for (const box of await page.locator('.choice:visible').evaluateAll((all) => all.map((c) => c.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(56);
@@ -253,9 +246,9 @@ test('in the dark the boxes stay readable and Save stays red', async ({ browser 
     words: getComputedStyle(document.getElementById('text')).color, save: getComputedStyle(document.getElementById('keep')).backgroundColor }));
   expect(lum(seen.page)).toBeLessThan(60);
   expect(lum(seen.words) - lum(seen.card)).toBeGreaterThan(150);
-  expect(seen.save).toBe('rgb(199, 31, 66)'); // red in the dark too, the owner's call (22 Nov 2026)
+  expect(seen.save).toBe('rgb(205, 31, 74)'); // red in the dark too, the owner's call (22 Nov 2026)
   await page.emulateMedia({ colorScheme: 'light' });
-  expect(await page.evaluate(() => getComputedStyle(document.getElementById('keep')).backgroundColor)).toBe('rgb(199, 31, 66)'); // red, the owner's call
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('keep')).backgroundColor)).toBe('rgb(205, 31, 74)'); // red, the owner's call
   await context.close();
 });
 
@@ -267,21 +260,19 @@ test('a phone told to use ChatGPT opens ChatGPT instead', async ({ browser }, te
   await context.close();
 });
 
-test('after the main screen the logo is small and flush right with no tagline; back on the main screen it is full again', async ({ browser }, testInfo) => {
+test('after the main screen the logo is small and flush right; back on the main screen it is full again', async ({ browser }, testInfo) => {
   const { page, context } = await phone(browser, testInfo);
   const logo = page.getByRole('img', { name: 'go Sovran' });
-  const line = page.locator('.band-line');
-  await expect(line).toBeVisible();
   expect((await logo.boundingBox()).height).toBeCloseTo(37, 0);
   await page.getByText('My Reports').first().click();
-  await expect(line).toBeHidden();
+  await expect(page.locator('body')).toHaveClass(/inner/);
   const box = await logo.boundingBox();
   expect(box.height).toBeCloseTo(22, 0);
   const width = await page.evaluate(() => innerWidth);
   expect(width - (box.x + box.width)).toBeLessThan(20); // flush right
   expect(box.x).toBeGreaterThan(width / 2 - 20);
   await page.goBack();
-  await expect(line).toBeVisible();
+  await expect(page.locator('body')).not.toHaveClass(/inner/);
   expect((await logo.boundingBox()).height).toBeCloseTo(37, 0);
   await context.close();
 });
@@ -295,7 +286,8 @@ test('on a fresh open the splash screen plays once, a tap skips it, and a reload
   await page.goto(link);
   const splash = page.locator('#splash');
   await expect(splash).toBeVisible();
-  await expect(splash.locator('.splash-three span')).toHaveText(['Love fully.', 'Lead freely.', 'Live Sovran.']);
+  await expect(splash.locator('img').first()).toBeVisible();
+  await expect(splash).toHaveText(''); // the logo alone, without the six words
   await expect(splash).toHaveCount(0, { timeout: 4000 }); // it leaves by itself, in about two seconds
   await page.reload();
   await expect(page.locator('#splash')).toBeHidden(); // not on a reload

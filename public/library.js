@@ -60,7 +60,7 @@ function checkbox(checked) {
 }
 
 const sizes = [
-  ['Page title', '--text-2xl', 'var(--font-heading)', '--weight-title'], ['Heading', '--text-xl', 'var(--font-heading)', '--weight-section'],
+  ['Page title', '--text-2xl', 'var(--font-heading)', '--weight-title'], ['Heading', '--text-xl', 'var(--font-section)', '--weight-section'],
   ['Sub-heading', '--text-lg', 'var(--font-ui)'], ['Text', '--text-base', 'var(--font-body)'],
   ['Small', '--text-sm', 'var(--font-ui)'], ['Label', '--text-xs', 'var(--font-ui)'],
 ];
@@ -95,7 +95,7 @@ export function libraryContent() {
       el('div', { class: 'lib-row' }, ...['--cal-1', '--cal-2', '--cal-3', '--cal-4', '--cal-5', '--cal-6'].map((t) => swatch(t))),
       el('div', { class: 'lib-row' }, ...['--cal-1-fill', '--cal-2-fill', '--cal-3-fill', '--cal-4-fill', '--cal-5-fill', '--cal-6-fill'].map((t) => swatch(t))),
       el('div', { class: 'lib-row' }, swatch('--color-warning', null, { text: true }), swatch('--color-warning-surface'))),
-    part('Type scale', 'Gloock Sovran for titles: the page title in full weight, every other title lighter, none smaller than 20 px. Plus Jakarta Sans for menus, labels, buttons and small titles, Inter for reading.',
+    part('Type scale', 'Gloock Sovran for the page title, never smaller than 20 px. Sora for every other title and for small labels in capitals. Manrope for menus, buttons and reading.',
       el('div', { class: 'lib-types' }, ...sizes.map(([name, token, family, weight = '--weight-regular']) => el('div', { class: 'lib-type' },
         el('span', { class: 'lib-type-sample', style: `font-size: var(${token}); font-family: ${family}; font-weight: var(${weight})` }, name),
         el('span', { class: 'lib-name' }, token), valueOf(token))))),
