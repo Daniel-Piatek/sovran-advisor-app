@@ -9,6 +9,7 @@ import { beginsInvitations } from './offering-central-people.js';
 const number = (n) => count(n, '', '').trim().toLowerCase();
 const people = (n) => (C.people ?? []).filter((x) => x.in?.includes(n));
 const event = (id) => C.events[id];
+const onItsDay = (e) => ({ to: `/calendar/${e.at.slice(0, 10)}` }); // the calendar opens where the thing is, also when that is next week
 const talked = (x) => Boolean(x.event && event(x.event) && event(x.event).at <= nowAt());
 const note = (n, key = 'note') => C.notes[val(n, key)];
 const add = async (n, op, input, ...clear) => { const done = await act(op, { step: n, ...input }); if (done && clear.length) set(n, Object.fromEntries(clear.map((k) => [k, '']))); redraw(); if (done && clear.length) again(n, clear[0]); return done; };
@@ -105,7 +106,7 @@ ${val(n, 'sentence') && val(n, 'sentence') !== said(n) && (met.length || answer 
       const list = all.map((x) => (x.id === open && !x.heard ? `<div class="sc-open">${row(x.name, e(x.how), state(x), { sc: 'open', d: { id: '' } })}${STEPS[10].one(n, x, who)}</div>` : row(x.name, sub(x), state(x), { sc: x.heard ? 'go' : 'open', d: x.heard ? { to: `/people/${x.id}`, place: 'people' } : { id: x.id } }))).join('');
       const head = finished ? lead(T('10.18', all.length === 2 ? 'both' : `all ${count(all.length, '').trim().toLowerCase()}`)) : all.some((x) => x.asked || x.event) ? lead(T('10.19')) : lead(T('10.20'));
       const firstPlanned = all.find((x) => x.event && !talked(x));
-      return `${head}<div class="sc-rows">${list}</div>${firstPlanned && !finished ? told('calendar', T('10.21', e(firstPlanned.name))) : ''}
+      return `${head}<div class="sc-rows">${list}</div>${firstPlanned && !finished ? told('calendar', T('10.21', e(firstPlanned.name)), onItsDay(event(firstPlanned.event))) : ''}
 ${heard.length ? told('people', T('10.22', e(heard[0].name), e(heard[0].name)), { to: `/people/${heard[0].id}`, show: T('10.23', e(heard[0].name)) }) : ''}
 ${finished ? next(q(T('10.24')), p(T('10.25')), actions(gold(T('10.26'), 'advisor', { words: T('10.27') }))) : ''}
 ${all.length < 4 || V.show.more10 ? (all.length >= 3 && !V.show.more10 ? actions(link(T('10.28'), 'show', { key: 'more10' })) : next(q(all.length < 3 ? T('10.29') : T('10.30')), fromSix, nameForm(n))) : ''}`;
@@ -331,7 +332,7 @@ ${q(T('23.4', weekday(day)))}<div class="sc-dated">${dates.map((x, k) => `<div><
       const ready = next(q(T('23.7')), p(T('23.8')), tasks.length ? `<div class="sc-list">${tasks.map(([id, t]) => tick(t.done, e(t.text), t.due ? T('23.9', short(t.due)) : '', 'tick', { id })).join('')}</div>` : '', form(field(n, 'ready', '', { ph: T('23.10'), wide: true }), field(n, 'by', T('23.11'), { type: 'date', or: addDays(today(), 21) }), btn('Add', 'task')), tasks.length ? told('tasks', T('23.12')) : '');
       const slot = planned[0] && T('23.13', weekday(planned[0].at), clock(planned[0].at));
       if (!planned.length) return `${lead(T('23.14'))}${p(T('23.15'))}${choosing}`;
-      return `${lead(T('23.16', count(planned.length, 'time'), planned.length === 1 ? 'is' : 'are'))}<div class="sc-dated is-set">${planned.map((x) => `<div><b>${weekday(x.at).slice(0, 3)}, ${short(x.at)}, ${clock(x.at)}</b><span>${e(x.title)}</span></div>`).join('')}</div>${told('calendar', T('23.17'))}
+      return `${lead(T('23.16', count(planned.length, 'time'), planned.length === 1 ? 'is' : 'are'))}<div class="sc-dated is-set">${planned.map((x) => `<div><b>${weekday(x.at).slice(0, 3)}, ${short(x.at)}, ${clock(x.at)}</b><span>${e(x.title)}</span></div>`).join('')}</div>${told('calendar', T('23.17'), onItsDay(planned[0]))}
 ${V.show.more23 ? next(choosing) : actions(link('Add another time in the week', 'show', { key: 'more23' }))}${ready}${tasks.length ? actions(put(n, T('23.19', slot, tasks.map(([, t]) => `${low(t.text)}${t.due ? ` ${T('23.18', short(t.due))}` : ''}`).join(', ')))) : ''}`;
     },
     act: { ...PUT,
@@ -407,7 +408,7 @@ ${track === 'here' ? p(T('29.15')) : ''}${track ? actions(put(n, words)) : ''}`;
       const planned = val(n, 'events', []).some((id) => event(id));
       const between = begin && invite ? daysFrom(invite, begin) : 0;
       const words = begin && invite ? T('30.2', short(invite), short(begin)) : '';
-      if (planned) return `${lead(T('30.3'))}<div class="sc-two"><div><b>${cap(short(invite))}</b><span>${T('30.11')}</span></div><div><b>${cap(short(begin))}</b><span>${T('30.12')}</span></div></div>${told('calendar', T('30.4'))}
+      if (planned) return `${lead(T('30.3'))}<div class="sc-two"><div><b>${cap(short(invite))}</b><span>${T('30.11')}</span></div><div><b>${cap(short(begin))}</b><span>${T('30.12')}</span></div></div>${told('calendar', T('30.4'), onItsDay(event(val(n, 'events', []).find(event))))}
 ${waited(n, 'calm') ? next(q(T('30.5')), actions(put(n, words, T('30.6')), link(T('30.7'), 'anew'))) : wait(n, 'calm', { question: T('30.8'), words: T('30.9'), days: 2, what: T('30.10') })}`;
       return `${lead(T('30.13'))}${form(field(n, 'begin', T('30.14'), { type: 'date' }), field(n, 'time', 'At', { type: 'time', or: '10:00' }), field(n, 'many', T('30.15'), { type: 'number', or: String(many) }), btn(T('30.16'), 'look'))}
 ${begin ? `${q(T('30.17', count(meets.length, 'meeting'), weekday(begin)))}<div class="sc-dates">${dates.map((x) => (typeof x === 'string' ? `<button type="button" data-sc="skip" data-day="${x}" title="Take this week off">${short(x)}</button>` : `<button type="button" class="is-free" data-sc="skip" data-day="${x.free}" title="Meet in this week after all">${T('30.18', short(x.free))}</button>`)).join('')}</div>${quiet(T('30.19'))}

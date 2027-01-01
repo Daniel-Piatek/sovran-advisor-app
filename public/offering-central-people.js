@@ -103,7 +103,7 @@ export async function clientSection(id) {
 }
 export async function invitationsLink() {
   if (!(await loadCentral()) || !(val(33, 'started') || invited().some((x) => x.status))) return null;
-  const a = Object.assign(document.createElement('a'), { href: '/destiny-quest/invitations', className: 'button button-quiet', textContent: T('i.38') });
+  const a = Object.assign(document.createElement('a'), { href: '/destiny-quest/invitations', className: 'button button-quiet sc-invitations', textContent: T('i.38') });
   return a;
 }
 

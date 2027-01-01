@@ -115,3 +115,4 @@ body.has-sc-back #app { padding-bottom: 110px; }
 :is(.k-tasks, .k-tasks > b) > .sc-ico { color: var(--line-tasks); } .sc-back.k-tasks { border-left-color: var(--line-tasks); }
 :is(.k-journal, .k-journal > b) > .sc-ico { color: var(--line-journal); } .sc-back.k-journal { border-left-color: var(--line-journal); }
 :is(.k-inbox, .k-inbox > b) > .sc-ico { color: var(--x-ink); } .sc-back.k-inbox { border-left-color: var(--x-ink); }
+.button.sc-invitations { margin-bottom: var(--space-3); }
