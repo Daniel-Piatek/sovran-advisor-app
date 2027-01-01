@@ -56,17 +56,29 @@ test.describe('switched on', () => {
     await expect(page.locator('.notes-line')).toHaveCount(3);
   });
 
-  test('Sovran Advisor offers tags on a capture; nothing goes on until you tap one', async ({ page, app }) => {
-    await app.createNote({ title: 'Venues', body: 'For the #retreat' });
-    const capture = await send(app, 'POST', '/api/captures', { body: 'Book the hall for the retreat suggest-tag:venues' });
+  test('Sovran Advisor suggests tags on a capture: Accept puts on your own that are left, a new one is made when you tap it', async ({ page, app }) => {
+    await app.createNote({ title: 'Venues', body: 'For the #retreat and #money' });
+    const capture = await send(app, 'POST', '/api/captures', { body: 'Book the hall for the retreat with money suggest-tag:venues suggest-tag:halls' });
     await page.goto(`${app.url}/inbox?c=${capture.id}`);
-    const offer = page.locator('.suggestion-tags');
-    await expect(offer.locator('.tag-offer')).toHaveText(['retreat', 'venuesnew']);
+    const offer = page.getByLabel('Tags Sovran Advisor suggests', { exact: true });
+    const ideas = page.getByLabel('New tags Sovran Advisor suggests');
+    await expect(offer).toContainText('With these tags:');
+    await expect(offer.locator('.kept-chip-name')).toHaveText(['money', 'retreat']);
+    await expect(ideas.getByRole('button')).toHaveText(['venues', 'halls']);
+    // Nothing is on until Accept.
     await expect(page.locator('.tag-row .tag-chip')).toHaveCount(0);
-    await offer.getByRole('button', { name: /venues/ }).click();
-    await expect(page.locator('.tag-row .tag-chip')).toHaveText(['venues']);
-    await expect(offer.locator('.tag-offer')).toHaveText(['retreat']);
+    await offer.getByRole('button', { name: 'Leave out money' }).click();
+    await expect(offer.locator('.kept-chip-name')).toHaveText(['retreat']);
+    await ideas.getByRole('button', { name: 'Make the tag venues' }).click();
+    await expect(page.locator('.tag-row .tag-chip')).toHaveCount(1);
+    await expect(ideas.getByRole('button')).toHaveText(['halls']);
+    await page.getByRole('region', { name: 'Sovran Advisor suggestion' }).getByRole('button', { name: 'Accept' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Made a task.' })).toBeVisible();
+    const [task] = await send(app, 'GET', '/api/tasks');
+    expect((await send(app, 'GET', `/api/item-tags?kind=task&id=${task.id}`)).map((t) => t.name).sort()).toEqual(['retreat', 'venues']);
+    expect((await send(app, 'GET', '/api/tags')).tags.map((t) => t.name)).not.toContain('halls');
   });
+
 
   test('Settings › Tags: a group of any size, and removing a tag can be undone', async ({ page, app }) => {
     await app.createNote({ title: 'Venues', body: 'For the #retreat' });

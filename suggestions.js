@@ -1,4 +1,4 @@
-// Your assistant suggests where a capture goes (assistant/3). After a capture is saved,
+// Sovran Advisor suggests where a capture goes (assistant/3). After a capture is saved,
 // the claude command reads it in the background, one at a time: a short title, a one-line
 // summary, the notes and people it connects to (it looks those up first, with the app's
 // read-only tools), then what it should become (a task with a day, a note, the journal,
@@ -8,6 +8,7 @@
 // keeps its raw words and is read later (on the next start, at most three tries).
 
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getCapture, sortCapture, letGo, updateCapture, homeOf } from './captures.js';
@@ -27,13 +28,39 @@ export const READER = 'inbox';     // the tools' name for this reader (read-only
 const MAX_TRIES = 3;
 const READ_FOR_MS = 3 * 60_000;
 const COLUMNS = 'capture_id, state, title, summary, kind, day, home_id, connects, tags, why, tries, read_at';
-const MAX_SUGGESTED_TAGS = 3;
+const MAX_SUGGESTED_TAGS = 3; // of the owner's own, and as many new ones
 
 export function suggestionOf(db, captureId) {
   const row = db.prepare(`SELECT ${COLUMNS} FROM capture_suggestions WHERE capture_id = ?`).get(captureId);
   if (!row) return null;
   const home = row.home_id ? db.prepare('SELECT id, kind, title FROM life_items WHERE id = ? AND deleted_at IS NULL').get(row.home_id) : null;
-  return { ...row, connects: JSON.parse(row.connects), tags: JSON.parse(row.tags || '[]'), home: home ? { ...home } : null };
+  return { ...row, connects: JSON.parse(row.connects), tags: JSON.parse(row.tags || '[]'), tags_asked: tagsAsked(db, row), home: home ? { ...home } : null };
+}
+
+// Since 2026-12-26 (the owner's wish) every capture gets tags suggested, your own and new ones. One read before that was
+// asked only for tags that clearly fit: its tags are asked for when you open it (reader.readTags), without reading it all again.
+const TAGS_SINCE = 'suggestions.tags_since';
+const tagsSince = (db) => db.prepare('SELECT value FROM settings WHERE key = ? AND deleted_at IS NULL').get(TAGS_SINCE)?.value?.replaceAll('"', '');
+export function rememberTagsSince(db) {
+  if (tagsSince(db)) return;
+  const time = now();
+  db.prepare(`INSERT INTO settings (id, created_at, updated_at, key, value) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, deleted_at = NULL`).run(randomUUID(), time, time, TAGS_SINCE, JSON.stringify(time));
+}
+const tagsAsked = (db, row) => row.state !== 'ready' || row.kind === 'let_go' || !moduleOn(db, 'tags') || (row.read_at ?? '') >= (tagsSince(db) ?? '');
+
+// Keeping a connection (2026-11-22, the owner's wish): the pages Sovran Advisor found for a capture are only suggested. Accept, for each
+// one not taken off, writes a link to that page at the end of the capture's words, so it goes along into the note or entry the capture
+// becomes and shows there under "Linked from". The suggestion stays: these are the assistant's own finds, not new words to read.
+const linkWords = (text) => text.replace(/[\\\[\]]/g, '\\$&');
+export function keepConnection(db, captureId, pageId) {
+  const capture = getCapture(db, captureId);
+  if (!capture || capture.state !== 'waiting') throw fail(404, 'No such capture');
+  const offered = suggestionOf(db, captureId)?.connects.find((c) => c.id === pageId);
+  const page = offered ? findPage(db, pageId) : null;
+  if (!page) throw fail(400, 'That page is not one Sovran Advisor found for this capture.');
+  if (capture.body.includes(`](${page.path})`)) return capture;
+  return updateCapture(db, captureId, { body: `${capture.body.trimEnd()}\n\n[${linkWords(page.title)}](${page.path})` });
 }
 
 // Read it again: after its words changed.
@@ -53,15 +80,46 @@ function keep(db, captureId, fields) {
       row.tries ?? 0, row.read_at ?? null);
 }
 
+// The tags part of what is asked: the owner's own tags, the most used first, and the new names suggested before, so that the
+// same idea keeps the same name.
+function tagsAsk(db) {
+  const own = db.prepare(`SELECT t.name, t.description FROM tags t LEFT JOIN item_tags i ON i.tag_id = t.id AND i.deleted_at IS NULL
+    WHERE t.deleted_at IS NULL GROUP BY t.id ORDER BY COUNT(i.id) DESC, t.name COLLATE NOCASE LIMIT 120`).all();
+  const taken = new Set(own.map((t) => nameKey(t.name)));
+  const before = new Map(); // key → { name, times }
+  for (const { tags } of db.prepare("SELECT tags FROM capture_suggestions WHERE tags <> '[]' ORDER BY read_at DESC LIMIT 400").all()) {
+    for (const name of JSON.parse(tags)) {
+      const key = nameKey(name);
+      if (!taken.has(key)) before.set(key, { name: before.get(key)?.name ?? name, times: (before.get(key)?.times ?? 0) + 1 });
+    }
+  }
+  const ideas = [...before.values()].sort((a, b) => b.times - a.times).slice(0, 40).map((t) => t.name);
+  return [
+    `Tags: always suggest some, unless the capture is one to let go. Up to ${MAX_SUGGESTED_TAGS} of the owner’s own tags below that fit, spelled the same, and one to ${MAX_SUGGESTED_TAGS} new ones that are not in the list.`,
+    'A new tag is one to three words for a theme or a kind of thing that will come back in other captures (such as leadership, pricing or video ideas). Not a word for this capture alone, not a person’s name, and not an own tag in other words. Nothing is put on by itself: the owner chooses.',
+    ...(ideas.length ? [`New tags suggested before; when one fits, use it again, spelled the same: ${ideas.join(', ')}.`] : []),
+    'The owner’s tags:',
+    own.map((t) => `- ${t.name}${t.description ? ` · ${t.description.replace(/\s+/g, ' ').slice(0, 140)}` : ''}`).join('\n') || '(none yet)',
+  ];
+}
+
+// Only the tags of a capture that was read before (see tags_asked).
+const tagsPromptFor = (db, capture) => [
+  'You suggest tags for one capture from the owner’s Inbox. Do not change anything and look nothing up: only answer.',
+  'Answer with one JSON object and nothing else: {"tags": ["tag names"]}',
+  ...tagsAsk(db),
+  'The capture:',
+  '"""',
+  capture.body,
+  '"""',
+].join('\n');
+
 // What the assistant is asked, with what it needs to choose a home.
 function promptFor(db, capture) {
   const homes = db.prepare(`SELECT id, kind, title FROM life_items WHERE deleted_at IS NULL AND state = 'active'
     ORDER BY kind = 'project' DESC, kind = 'goal' DESC, title COLLATE NOCASE LIMIT 80`).all()
     .map((h) => `- ${h.id} (${h.kind.replace('_', ' ')}) ${h.title}`).join('\n') || '(none yet)';
-  // Tags (module tags): the owner's own, the most used first.
   const tagsOn = moduleOn(db, 'tags');
-  const tags = tagsOn ? db.prepare(`SELECT t.name FROM tags t LEFT JOIN item_tags i ON i.tag_id = t.id AND i.deleted_at IS NULL
-    WHERE t.deleted_at IS NULL GROUP BY t.id ORDER BY COUNT(i.id) DESC, t.name COLLATE NOCASE LIMIT 120`).all().map((t) => `- ${t.name}`).join('\n') || '(none yet)' : '';
   return [
     'You sort one capture from the owner’s Inbox. Do not change anything: only read, then answer.',
     `Today is ${new Date().toLocaleDateString('en-GB', { weekday: 'long' })}, ${localDay()}.`,
@@ -69,14 +127,13 @@ function promptFor(db, capture) {
     'Answer with one JSON object and nothing else:',
     '{"title": "a short title", "summary": "one line", "kind": "task" | "note" | "journal" | "let_go",',
     ' "day": "YYYY-MM-DD for a task that has a day, else empty", "home_id": "an id from the homes below, or empty",',
-    ` "connects": ["ids of the notes, entries or people it connects to"],${tagsOn ? ' "tags": ["up to three tag names"],' : ''} "why": "one short line of why"}`,
+    ` "connects": ["ids of the notes, entries or people it connects to"],${tagsOn ? ' "tags": ["tag names"],' : ''} "why": "one short line of why"}`,
     'A task is something to do; a note is something to keep and think with; the journal is how a day went; let it go when it needs nothing.',
     ...(capture.world === 'outer' && moduleOn(db, 'tasks-plus')
       ? ['This capture is from the Outer World: something someone else made (an article, a newsletter, a link). Suggest a note to keep, or let it go; do not make it a task of the owner’s.'] : []),
     'Homes in My Life:',
     homes,
-    ...(tagsOn ? ['Tags: suggest at most three, only when they clearly fit. Use the owner’s own tags below, spelled the same; suggest a new one only when none fits. They are only offered: the owner taps to put one on.',
-      'The owner’s tags:', tags] : []),
+    ...(tagsOn ? tagsAsk(db) : []),
     'The capture:',
     '"""',
     capture.body,
@@ -110,28 +167,35 @@ export function readAnswer(db, text, { world = 'inner' } = {}) {
   };
 }
 
-// Suggested tags: at most three names, each spelled as the owner's own tag when there is one. Only names are
-// kept; nothing is put on until the owner taps one in the Inbox.
+// Suggested tags: at most three of the owner's own, spelled as theirs, and at most three new names. Only names are kept: an
+// own one is put on when the owner accepts the suggestion in the Inbox (unless taken off there), a new one when tapped.
 function suggestedTags(db, names) {
   if (!moduleOn(db, 'tags') || !Array.isArray(names)) return [];
   const seen = new Set();
-  const out = [];
+  const own = [];
+  const fresh = [];
   for (const raw of names) {
     if (typeof raw !== 'string') continue;
     const name = cleanName(raw.replace(/^#/, ''));
     const key = nameKey(name);
     if (!name || name.length > MAX_TAG_NAME || seen.has(key)) continue;
     seen.add(key);
-    const own = db.prepare('SELECT name FROM tags WHERE name_key = ? AND deleted_at IS NULL').get(key);
-    out.push(own ? own.name : name);
-    if (out.length === MAX_SUGGESTED_TAGS) break;
+    const mine = db.prepare('SELECT name FROM tags WHERE name_key = ? AND deleted_at IS NULL').get(key);
+    if (mine) own.push(mine.name); else fresh.push(name);
   }
-  return out;
+  return [...own.slice(0, MAX_SUGGESTED_TAGS), ...fresh.slice(0, MAX_SUGGESTED_TAGS)];
 }
+
+const readTagsAnswer = (db, text) => {
+  try { return suggestedTags(db, JSON.parse(/\{[\s\S]*\}/.exec(text ?? '')?.[0]).tags); } catch { return null; }
+};
 
 // The reader: one capture at a time, in the background.
 export function startReader({ db, dataDir, command = DEFAULT_COMMAND, ai = null, mcp, quietMs = 3000 }) {
+  rememberTagsSince(db);
   const queue = [];
+  const onlyTags = new Set(); // captures whose tags alone are asked for, until they are there
+  const tagsFailed = new Set(); // not asked again until the app starts anew
   const later = new Map(); // capture id → timer, while its words are still being typed
   let busy = false;
   let stopped = false;
@@ -143,8 +207,10 @@ export function startReader({ db, dataDir, command = DEFAULT_COMMAND, ai = null,
       const capture = getCapture(db, captureId);
       if (!capture || capture.state !== 'waiting') { resolve(); return; }
       const before = suggestionOf(db, captureId);
-      const tries = (before?.tries ?? 0) + 1;
-      keep(db, captureId, { state: 'reading', tries });
+      const tagsOnly = onlyTags.has(captureId) && before?.state === 'ready';
+      if (!tagsOnly) onlyTags.delete(captureId);
+      const tries = (before?.tries ?? 0) + (tagsOnly ? 0 : 1);
+      if (!tagsOnly) keep(db, captureId, { state: 'reading', tries });
       fs.mkdirSync(folder, { recursive: true });
       const configDir = path.join(dataDir, 'assistant', '.mcp');
       fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
@@ -164,7 +230,8 @@ export function startReader({ db, dataDir, command = DEFAULT_COMMAND, ai = null,
       try {
         child = spawn(run[0], args, { cwd: folder, env: provider === 'codex' ? codexEnv(mcp().secret) : claudeEnv(), stdio: ['pipe', 'pipe', 'ignore'] });
       } catch {
-        keep(db, captureId, { state: 'failed', tries });
+        onlyTags.delete(captureId);
+        if (tagsOnly) tagsFailed.add(captureId); else keep(db, captureId, { state: 'failed', tries });
         resolve();
         return;
       }
@@ -180,6 +247,15 @@ export function startReader({ db, dataDir, command = DEFAULT_COMMAND, ai = null,
         clearTimeout(timer);
         child = null;
         try {
+          if (tagsOnly) {
+            onlyTags.delete(captureId);
+            const tags = result && !result.is_error ? readTagsAnswer(db, result.result) : null;
+            if (!tags) tagsFailed.add(captureId);
+            else if (getCapture(db, captureId)?.body === capture.body) {
+              db.prepare("UPDATE capture_suggestions SET tags = ?, read_at = ?, updated_at = ? WHERE capture_id = ? AND state = 'ready'").run(JSON.stringify(tags), now(), now(), captureId);
+            }
+            return;
+          }
           const read = result && !result.is_error ? readAnswer(db, result.result, { world: capture.world }) : null;
           const still = getCapture(db, captureId);
           if (!still || still.body !== capture.body) { /* let go, or changed meanwhile: read again */ } else if (read) {
@@ -187,11 +263,10 @@ export function startReader({ db, dataDir, command = DEFAULT_COMMAND, ai = null,
             // Its home starts at the one suggested, unless one was chosen already.
             if (read.home_id && !still.home_id) updateCapture(db, captureId, { home_id: read.home_id });
           } else keep(db, captureId, { state: 'failed', tries });
-        } catch { /* the app is closing */ }
-        resolve();
+        } catch { /* the app is closing */ } finally { resolve(); }
       });
       child.stdin.on('error', () => {});
-      child.stdin.end(promptFor(db, capture));
+      child.stdin.end(tagsOnly ? tagsPromptFor(db, capture) : promptFor(db, capture));
     });
   }
 
@@ -211,10 +286,20 @@ export function startReader({ db, dataDir, command = DEFAULT_COMMAND, ai = null,
   return {
     // A capture just saved: read it now. Changed: read it once the typing has paused.
     read: (captureId, { quiet = false } = {}) => {
+      onlyTags.delete(captureId);
       forgetSuggestion(db, captureId);
       clearTimeout(later.get(captureId));
       if (!quiet) { add(captureId); return; }
       later.set(captureId, setTimeout(() => { later.delete(captureId); add(captureId); }, quietMs));
+    },
+    // The tags of a capture read before 26 December 2026, asked for when it is opened. Answers whether they are on their way.
+    readTags: (captureId) => {
+      const s = suggestionOf(db, captureId);
+      if (stopped || !s || s.tags_asked || tagsFailed.has(captureId)) return false;
+      if (onlyTags.has(captureId) || queue.includes(captureId)) return true;
+      onlyTags.add(captureId);
+      add(captureId);
+      return true;
     },
     // Every capture still waiting with nothing read yet, or not read after a failure.
     catchUp: () => {

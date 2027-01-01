@@ -120,7 +120,7 @@ import { takeAlerts, alertSwitches, setAlertSwitch } from './alerts.js';
 import { tellDaniel, listTells, markTell, tellOn, appVersion, replyOnTell, myTells, unreadTells, seenTell, askClaude } from './tell-daniel.js';
 import { listMarksWithAsks, addMark, changeMark, removeMark, restoreMark, getMark, setMarkConversation, askNote } from './report-marks.js';
 import { getPermissions, setPermission, recentActivity, allowedRules, removeRule } from './permissions.js';
-import { startReader, suggestionOf, acceptSuggestion, READER } from './suggestions.js';
+import { startReader, suggestionOf, acceptSuggestion, keepConnection, READER } from './suggestions.js';
 import { startTitler } from './short-titles.js';
 import { sayMail } from './mail-say.js';
 import { phoneDropState, linkPhone, unlinkPhone, startPhoneDrop } from './phone-drop.js';
@@ -218,7 +218,7 @@ function openServer(server, {
   // Your assistant reads each capture in the background and suggests where it goes.
   const reader = readCaptures
     ? startReader({ db, dataDir, ai, mcp: () => ({ url: mcpUrl, secret: mcpSecret }) })
-    : { read: () => {}, catchUp: () => {}, stop: () => {} };
+    : { read: () => {}, readTags: () => false, catchUp: () => {}, stop: () => {} };
   // A long task gets a few words from your assistant, in the background (short-titles.js).
   const titler = writeTitles ? startTitler({ db, dataDir, ai }) : { catchUp: () => {}, soon: () => {}, stop: () => {} };
   // Phone capture (phone-drop.js): what the phone left in the Sovran drop box comes into the Inbox, about once a minute.
@@ -731,7 +731,9 @@ function openServer(server, {
     }
 
     //   POST   /api/captures/:id/accept     take your assistant's suggestion
-    const capture = url.pathname.match(/^\/api\/captures\/([0-9a-f-]{36})(?:\/(sort|undo|accept))?$/);
+    //   POST   /api/captures/:id/tags       ask your assistant for tags, for a capture read before it always suggested some
+    //   POST   /api/captures/:id/connections { page_id }: keep a page your assistant found, as a link at the end of its words
+    const capture = url.pathname.match(/^\/api\/captures\/([0-9a-f-]{36})(?:\/(sort|undo|accept|connections|tags))?$/);
     if (capture) {
       const [, id, action] = capture;
       if (action) {
@@ -739,6 +741,11 @@ function openServer(server, {
         const input = await readJson(req);
         if (action === 'undo') return sendJson(res, 200, undoCapture(db, id));
         if (action === 'accept') return sendJson(res, 200, acceptSuggestion(db, id));
+        if (action === 'tags') return sendJson(res, 200, { asking: reader.readTags(id) });
+        if (action === 'connections') {
+          const kept = keepConnection(db, id, String(input.page_id ?? ''));
+          return sendJson(res, 200, { ...kept, home: homeOf(db, kept), suggestion: suggestionOf(db, id) });
+        }
         if (input.to === 'task') {
           const problem = checkTaskInput(input.task ?? null, { creating: true });
           if (problem) return sendJson(res, 400, { error: problem });
