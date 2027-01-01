@@ -30,6 +30,18 @@ The Destiny Quest is where you make your offering: 33 steps, one decision at a t
 - **My offering**, at the top, shows everything you've decided on one page. While its five short lines are still empty, what you've decided so far comes first. You can **Print** it or **Copy** it.
 - A stage is finished when every step in it has a choice or is left out. The next stage then opens, once Daniel has opened it for the group. Step 10 can wait, because talking with people may take you a few days: the second stage opens as soon as you've decided steps 1 to 9, and you come back to step 10 when you're ready.
 
+## On your phone
+
+Once go Sovran is set up and the Destiny Quest is open for you, the first screen of go Sovran has a **Quests** button. It opens **Your Quests**, with the **Destiny Quest** first and the **Sovran Quest** under it.
+
+- Tap **Destiny Quest** to see which stage you're in, how many steps you've decided, the date to finish the stage by, and your next step. Under that are all the steps of the stages that are open.
+- Tap a step to watch its film and to read your choice. Three bars open when you tap them: **Your Turn**, **What your charts say**, and **Daniel**, with his messages to you on that step. A bar is only there when there's something in it.
+- **My Offering** shows everything you've decided on one page. You can read from it when you talk with people about your offering.
+- You make and change your choices on your computer, and you talk with Sovran Advisor and answer Daniel there too. The phone is for watching and reading.
+- Your phone shows the Destiny Quest as it was when your computer last checked. So after you change something on your computer, leave Sovran Central open for a few minutes, and then open go Sovran again.
+
+Your choices reach your phone locked with a key that only your computer and your phone have. Nobody else can read them, and that includes Daniel.
+
 ## What Daniel can see
 
 Daniel can see which steps you've decided, each choice you've sent him, what your Advisor writes about your charts, your messages to him, which step you're on, and when you last made a choice. If you haven't made one for 14 days, he gets a note about it, so that he can write to you.
@@ -40,4 +52,4 @@ If you never want to be asked whether to send a choice, write to him under **Dan
 
 ## How it works
 
-This is the module `offering` (Settings › Modules). `offering.js` keeps everything on this computer: every version of a choice in `offer_choices`, the step's notes, draft, set aside and chart reading in `offer_steps`, the words the Advisor offered in `offer_words`, and the rest in settings rows `offer.*`. The page is `public/offering.js` with `public/offering.css`. The steps' words, and which stage is open, come from the Sovran cloud with your Sovran Library key and are kept here for when you're offline; a choice made offline goes up later. The talk in a step is one of Sovran Advisor's own chats with the step added to it (`offering-advisor.js`), so your own Claude or ChatGPT answers. It writes your chart reading too, once, from the parts of your own readings the Library hands over for that step, and then checks it line by line in a second go before you see it. When Daniel updates the readings of your charts, **What your charts say** tells you, and **Write a new one** makes a new reading; the old one stays until you do.
+This is the module `offering` (Settings › Modules). `offering.js` keeps everything on this computer: every version of a choice in `offer_choices`, the step's notes, draft, set aside and chart reading in `offer_steps`, the words the Advisor offered in `offer_words`, and the rest in settings rows `offer.*`. The page is `public/offering.js` with `public/offering.css`. The steps' words, and which stage is open, come from the Sovran cloud with your Sovran Library key and are kept here for when you're offline; a choice made offline goes up later. For go Sovran, `offeringShelf` in `offering.js` makes a copy to read (where you are, the open steps with their film and Your Turn, your choices, your chart readings and Daniel's messages, never your notes or the talk); `phone-shelf.js` seals it and puts it on your phone's shelf as `destiny`, and `phone/destiny.js` draws it. A message of Daniel's that you open on the phone comes back as a sealed note (`offer_seen`), so it counts as read. The talk in a step is one of Sovran Advisor's own chats with the step added to it (`offering-advisor.js`), so your own Claude or ChatGPT answers. It writes your chart reading too, once, from the parts of your own readings the Library hands over for that step, and then checks it line by line in a second go before you see it. When Daniel updates the readings of your charts, **What your charts say** tells you, and **Write a new one** makes a new reading; the old one stays until you do.

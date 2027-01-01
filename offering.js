@@ -558,6 +558,39 @@ export function keptOffering(db, { offline = false } = {}) {
     choices: allChoices(db), steps, me: aboutMe(db), messages: kept.messages, waiting: stillWaiting(db),
   };
 }
+// ---- The Destiny Quest on go Sovran (the owner, 1 Jan 2027: "We're not building a phone app. We're just trying to give people
+// access that can help them"; his answer to question 162, "small companion", and the sketch he approved) ----
+// A copy for the phone's shelf (phone-shelf.js), sealed there with the key only this computer and the phone have, as the
+// reports are: where the student is, each open step's film and Your Turn, their own choices, the chart readings already
+// written, and Daniel's messages. Read only. Choosing, the tables, the talk with Sovran Advisor and the notes stay here:
+// the Advisor is the student's own AI on this computer, and notes are not for go Sovran (his answer to question 131).
+// null: the module is off, or nothing is open yet.
+export function offeringShelf(db) {
+  if (!offeringOn(db)) return null;
+  const kept = keptPage(db);
+  if (!kept.open) return null;
+  const me = aboutMe(db);
+  const choices = allChoices(db);
+  const rows = Object.fromEntries(db.prepare(`SELECT ${STEP_COLUMNS} FROM offer_steps WHERE deleted_at IS NULL`).all().map((row) => [row.step, stepRow(row)]));
+  const stages = stagesOf(kept).map((s) => ({ title: String(s.title ?? ''), target: s.target ?? null, from: s.from, to: s.to, open: stageOpen(db, kept, s.number) }));
+  const isOpen = (n) => Boolean(stages.find((s) => n >= s.from && n <= s.to)?.open);
+  const steps = kept.steps.map((raw) => {
+    const s = wordsOf(raw, me);
+    if (!isOpen(s.n)) return { n: s.n, name: s.name };
+    const c = choices[s.n]?.[0];
+    const f = s.film?.playback_id && s.film.token ? { playback_id: s.film.playback_id, token: s.film.token, thumb: s.film.thumb ?? null, duration: s.film.duration ?? null } : null;
+    const r = rows[s.n]?.reading;
+    return { n: s.n, name: s.name, ...(f ? { film: f } : {}), ...(s.turn ? { turn: s.turn } : { teach: list(s.teach) }),
+      no_charts: Boolean(s.agree || s.no_charts || rows[s.n]?.reading_state === 'none'),
+      ...(r ? { reading: { more: r.more, less: r.less, needs: r.needs, watch: r.watch, try: r.try, parts: list(r.parts).map((x) => ({ question: x.question, short: x.short, full: x.full })) } } : {}),
+      ...(c ? { choice: { text: c.left_out ? '' : splitTable(s, c.text).words, whole: c.left_out ? '' : c.text, left_out: c.left_out, at: c.at, sent: shared(db, s.n) } } : {}) };
+  });
+  return { open: kept.open, stages, steps, ...howFar(db, kept), waits: waits(kept), card: list(kept.page.card),
+    messages: kept.messages.map((m) => ({ id: m.id, step: m.step, from_daniel: Boolean(m.from_daniel), body: m.body, at: m.at, read_at: m.read_at ?? null })) };
+}
+// Daniel's messages on a step were read on the phone (a sealed note, kind offer_seen): as read here.
+export const takePhoneSeen = (db, note) => { const n = Number(note.step); if (offeringOn(db) && Number.isInteger(n) && n > 0) return seenMessages(db, n); return null; };
+
 // Daniel's messages this computer hasn't said yet, as alerts (server.js, GET /api/alerts): each is said once.
 export function newMessageAlerts(db) {
   const unread = offeringOn(db) ? keptPage(db).messages.filter((m) => m.from_daniel && !m.read_at) : [];

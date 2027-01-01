@@ -167,7 +167,7 @@ END $$;
 -- ---- The shelf: My reports on Sovran Go (phone-shelf.js) ----
 -- What the phone may read: the student's computer puts sealed copies here (their reports, their highlights and
 -- comments), sealed with the same key as the phone's notes, which only the phone and the computer have. The phone
--- reads them with its drop token; nobody else can read a word. At most 12 things per box, each replaced in place.
+-- reads them with its drop token; nobody else can read a word. At most 13 things per box (12 until the Destiny Quest came to the phone, 1 Jan 2027), each replaced in place.
 CREATE TABLE IF NOT EXISTS phone_drop.shelf (
   box        text NOT NULL REFERENCES phone_drop.boxes (box) ON DELETE CASCADE,
   name       text NOT NULL CHECK (name ~ '^[a-z0-9][a-z0-9.-]{0,79}$'),
@@ -178,7 +178,7 @@ CREATE TABLE IF NOT EXISTS phone_drop.shelf (
 ALTER TABLE phone_drop.shelf ENABLE ROW LEVEL SECURITY; -- no policies
 
 -- The computer puts (or replaces) one thing on its shelf; NULL or '' takes it off. 'ok', 'unknown' (no such box, or
--- a wrong token), 'full' (12 things already) or 'refused' (not sealed text, or not a name).
+-- a wrong token), 'full' (13 things already) or 'refused' (not sealed text, or not a name).
 CREATE OR REPLACE FUNCTION phone_drop.put_shelf(p_box text, p_pull text, p_name text, p_sealed text) RETURNS text
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -186,7 +186,7 @@ BEGIN
   IF NOT FOUND THEN RETURN 'unknown'; END IF;
   IF coalesce(p_sealed, '') = '' THEN DELETE FROM phone_drop.shelf WHERE box = p_box AND name = p_name; RETURN 'ok'; END IF;
   IF NOT EXISTS (SELECT 1 FROM phone_drop.shelf WHERE box = p_box AND name = p_name)
-     AND (SELECT count(*) FROM phone_drop.shelf WHERE box = p_box) >= 12 THEN RETURN 'full'; END IF;
+     AND (SELECT count(*) FROM phone_drop.shelf WHERE box = p_box) >= 13 THEN RETURN 'full'; END IF;
   INSERT INTO phone_drop.shelf (box, name, sealed) VALUES (p_box, p_name, p_sealed)
     ON CONFLICT (box, name) DO UPDATE SET sealed = excluded.sealed, updated_at = now();
   RETURN 'ok';
