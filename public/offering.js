@@ -43,7 +43,7 @@ const dots = '<span class="of-dots"><i></i><i></i><i></i></span>';
 // ---- What the page knows ----
 let P = null; // the page as this computer has it (offering.js keptOffering)
 let root = null;
-const V = { view: 'step', at: 1, stage: 0, fold: {}, more: {}, deeper: {}, part: {}, history: false, picks: null, mission: 0, note: null, edit: false, ownMission: false };
+const V = { view: 'step', at: 1, stage: 0, fold: {}, more: {}, deeper: {}, part: {}, history: false, picks: null, mission: 0, note: null, edit: false, ownMission: false, aside: {} };
 const talks = {}; // step → { messages, words, live, pending, doing, error }
 const boxes = { say: {}, daniel: {} }; // words in the two writing boxes, not sent yet
 const reading = { busy: new Set(), problem: {} };
@@ -139,7 +139,7 @@ function topBar() {
   return `<header class="of-panel of-top">
 <div class="of-top-left"><img src="/brand/destiny-badge.png" alt=""><h1>Destiny Quest</h1></div>
 <div class="of-top-mid">${atStart() ? '' : `<p class="of-name"><small>${decidedLine()}${looks ? ` · ${looks} to look at again` : ''}</small>${step ? `<button type="button" class="of-peek" data-do="peek" aria-expanded="${peek.on}" aria-controls="of-fold" aria-label="${peek.on ? 'Hide' : 'Show'} the way to your target">${down}</button>` : ''}</p>`}</div>
-<div class="of-top-right">${atStart() ? '' : `<div class="of-top-two">${V.view === 'messages' ? to('messages', '/messages') : ''}${to('offering', '/offering', 'My offering', ' of-mine')}</div>`}</div>${step ? `<div class="of-fold-out" id="of-fold"${peek.on ? ' data-open' : ''}><p>Your Targeted Offering</p><svg class="of-fly" data-fly="low" role="img"></svg></div>` : ''}</header>`;
+<div class="of-top-right">${atStart() ? '' : `<div class="of-top-two">${V.view === 'messages' ? to('messages', '/messages') : ''}${to('offering', '/offering', 'My offering', ' of-mine')}</div>`}</div>${step ? `<div class="of-fold-out" id="of-fold"${peek.on ? ' data-open' : ''}><svg class="of-fly" data-fly="low" role="img"></svg></div>` : ''}</header>`;
 }
 
 // The archer on the way to the target stays folded away; the small arrow by the count opens it (the owner, 26 Dec 2026: the
@@ -246,7 +246,7 @@ function fly() {
 }
 
 // Before the first mission is accepted, the top row has no buttons yet.
-const atStart = () => V.view === 'mission' && missionDue(0);
+const atStart = () => (V.view === 'mission' && missionDue(0)) || (V.view === 'begin' && !P.me.told);
 // A mission is written 'Your mission, should you choose to accept it: By …', and shown in those two parts.
 const missionOf = (words) => { const [head, ...rest] = String(words ?? '').split(': '); return rest.length ? [head, rest.join(': ')] : [head]; };
 const missionDue = (n) => !list(P.me.missions).includes(n) && Boolean(n ? P.stages[n - 1]?.mission : P.page.mission);
@@ -306,6 +306,44 @@ function aboutYou(questions, title = 'About you') {
   }).join('')}</section>`;
 }
 
+// The parts of a step, under its name: the same in every step, A to D (the owner, 1 Jan 2027: "maybe it's better to have them
+// lettered"). A ring holds the part's letter and becomes a tick once the part is done: the film watched, the reading seen,
+// something written to the Advisor, the choice made. A click goes to the part. The talk is gold, the Advisor's colour.
+const noCharts = (n) => Boolean(word(n).agree || word(n).no_charts || mine(n).reading_state === 'none');
+const SEEN = 'offering.charts-seen'; // which readings were seen, kept on this computer only
+const seenCharts = () => { try { return list(JSON.parse(localStorage.getItem(SEEN))); } catch { return []; } };
+const sawCharts = (n) => seenCharts().includes(n);
+const sawChartsNow = (n) => { try { localStorage.setItem(SEEN, JSON.stringify([...new Set([...seenCharts(), n])])); } catch { /* not kept */ } drawPath(); };
+const talked = (n) => list(talks[n]?.messages).some((m) => m.role === 'user');
+const PARTS = [['Watch the film', 'A short film opens every step. You can take notes beside it.'], ['Your charts', 'You read what your charts say about this step. A few steps have no reading.'], ['Talk it through', 'Your Advisor asks you questions and helps you find your words.'], ['My choice', 'You write down what you’ve decided. Then you go on to the next step.']];
+function pathView(n) {
+  const f = filmOf(n);
+  const min = Number(f?.duration) ? ` · ${Math.max(1, Math.round(f.duration / 60))} min` : '';
+  const parts = [['film', `${PARTS[0][0]}${min}`, Boolean(P.me.watched?.[n])], ['charts', noCharts(n) ? 'No chart reading' : PARTS[1][0], sawCharts(n)], ['talk', PARTS[2][0], talked(n)], ['choice', PARTS[3][0], has(n)]];
+  return `<nav class="of-path" id="of-path" aria-label="The parts of this step">${parts.map(([k, words, done], i) => ((k === 'film' && !f) || (k === 'charts' && noCharts(n)) ? `<span class="of-part-off"><span class="of-ring" aria-hidden="true">${'ABCD'[i]}</span><span>${k === 'film' ? 'No film yet' : words}</span></span>` : `<button type="button" data-path="${k}"${done ? ' class="is-done"' : ''}><span class="of-ring" aria-hidden="true">${done ? '✓' : 'ABCD'[i]}</span><span>${words}${done ? '<span class="of-vh">, done</span>' : ''}</span></button>`)).join('')}</nav>`;
+}
+const drawPath = () => { if ($('path') && V.view === 'step') $('path').outerHTML = pathView(V.at); };
+// The reading counts as seen once it has stood on the screen for a moment, after the film.
+let chartsEye = null;
+function seeCharts() {
+  chartsEye?.disconnect();
+  const n = V.at;
+  if (V.view !== 'step' || !$('charts') || noCharts(n) || sawCharts(n) || !mine(n).reading || (filmOf(n) && !P.me.watched?.[n]) || !('IntersectionObserver' in window)) return;
+  chartsEye = new IntersectionObserver(([x]) => {
+    if (!x.isIntersecting) return;
+    chartsEye.disconnect();
+    setTimeout(() => { if (V.at === n && V.view === 'step' && $('charts')) { sawChartsNow(n); } }, 1500);
+  }, { threshold: 0.5 });
+  chartsEye.observe($('charts'));
+}
+async function toPart(k) {
+  const go = (node) => node?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  if (k === 'film') go($('film'));
+  else if (k === 'charts') { go($('charts')?.closest('.of-box')); if (mine(V.at).reading && !sawCharts(V.at)) sawChartsNow(V.at); }
+  else if (k === 'talk') { size.nr = false; await openSide('advisor'); if (narrow.matches) go($('side')); $('say')?.focus({ preventScroll: true }); }
+  else if ($('choice')) toChoice(); else go(root.querySelector('.of-main'));
+}
+
 function chartsView(n) {
   const s = word(n);
   const m = mine(n);
@@ -315,7 +353,7 @@ function chartsView(n) {
   const busy = `<div class="of-busy" role="status">${dots}Your Advisor is reading your charts and checking what it writes. This can take a few minutes, and you can go on with the step meanwhile.</div>`;
   if (!m.reading) {
     if (problem) return `<p role="alert">${e(problem.message)}</p>${problem.status === 409 ? '' : '<button type="button" class="of-btn" data-do="read">Try again</button>'}`;
-    if (!P.me.told) return '<p>Your Advisor will read your charts when you’ve clicked “I’ve read this” in the box “What Daniel can see” above.</p>';
+    if (!P.me.told) return '<p>Your Advisor will read your charts when you’ve finished the page “Before you begin”.</p><button type="button" class="of-btn" data-go="/begin">Open “Before you begin”</button>';
     return busy;
   }
   if (reading.busy.has(n)) return busy;
@@ -417,15 +455,20 @@ function madeView(n) {
   if (!made(n)) return '';
   const where = !P.send ? '' : !P.me.share[n].yes ? '<span>Not sent to Daniel</span><button type="button" class="of-lk" data-do="share">Send it</button>'
     : `<span>${P.waiting ? 'It will go to Daniel as soon as you’re online' : 'Sent to Daniel'}</span>`;
-  return `${where}<button type="button" class="of-lk" data-do="change">Change my choice</button>${goButton(n)}`;
+  return `${where}<button type="button" class="of-lk" data-do="change">Change my choice</button>`;
+}
+// Once the choice is made, the way on is the one main button of the box (the owner's yes, 1 Jan 2027; before, a small button in the corner).
+function nextRow(n) {
+  const next = all().find((m) => m > n);
+  return next ? `<div class="of-nextrow"><p><small>Next</small><b>Step ${next} · ${e(nameOf(next))}</b></p><button type="button" class="of-btn of-go" data-do="next" aria-label="Go to step ${next}">Go to step ${next} ›</button></div>` : '';
 }
 const topLine = (n) => `<div class="of-choice-top"><h3 class="of-hd">${e(word(n).label ?? 'My choice')}</h3><div id="of-made" class="of-made">${madeView(n)}</div></div>`;
 // Under the words: what there is to do next.
 function footView(n) {
   const s = word(n);
   const note = V.note?.n === n && (V.note.bad || !asks(n)) ? `<div class="of-note" role="status">${V.note.html}</div>` : '';
-  if (made(n)) return note;
-  if (s.agree) return `${has(n) ? `<div class="of-row">${goButton(n)}</div>` : ''}${note}`;
+  if (made(n)) return `${nextRow(n)}${note}`;
+  if (s.agree) return `${has(n) ? nextRow(n) : ''}${note}`;
   const pick = `<button type="button" class="of-btn of-go" data-do="save">${e(s.save_label ?? 'This is my choice')}</button>`;
   if (!has(n)) return `<div class="of-row">${pick}${choice(n) ? goButton(n) : '<button type="button" class="of-lk" data-do="skip">Not for me, leave this step out</button>'}</div>${choice(n) ? '<p class="of-quiet">You left this step out. Make a choice any time to bring it back.</p>' : ''}${note}`;
   if (changing(n) || wordsNow(n) !== choice(n).text) return `<div class="of-row">${pick}</div>${note}`;
@@ -442,7 +485,7 @@ function choiceView(n, head = '') {
   return `<section class="of-box of-main">${topLine(n)}${head}<div class="of-line"><label for="of-choice">${e(s.ask)}</label>${older.length ? `<button type="button" class="of-lk" data-do="history" aria-expanded="${V.history}">Earlier versions (${older.length})</button>` : ''}</div>
 ${older.length && V.history ? `<div class="of-history">${older.map((x, k) => `<div><small>Replaced ${e(when(P.choices[n][k].at))}</small><p>${x.left_out ? 'Left out: not for me.' : lines(x.text)}</p>${x.left_out ? '' : `<button type="button" class="of-lk" data-again="${k + 1}">Use this again</button>`}</div>`).join('')}</div>` : ''}
 ${s.pick ? pickView(s, now, has(n)) : ''}
-<textarea id="of-choice" rows="3" maxlength="4000">${e(now)}</textarea>${hasTable(s) ? `<div id="of-said">${tableSaid(s)}</div>` : ''}<label class="of-label" for="of-aside">What I set aside, and why</label><textarea id="of-aside" rows="2" maxlength="4000">${e(m.aside)}</textarea>
+<textarea id="of-choice" rows="3" maxlength="4000">${e(now)}</textarea>${made(n) ? '' : `<div class="of-row of-helprow"><button type="button" class="of-btn of-gold" data-path="talk">${menuDrawing('assistant').outerHTML}<span>Help me find the words</span></button></div>`}${hasTable(s) ? `<div id="of-said">${tableSaid(s)}</div>` : ''}${V.aside[n] ?? Boolean(m.aside?.trim()) ? `<label class="of-label" for="of-aside">What I set aside, and why</label><textarea id="of-aside" rows="2" maxlength="4000">${e(m.aside)}</textarea>` : '<button type="button" class="of-lk of-aside-open" data-do="aside">+ What I set aside, and why</button>'}
 <div id="of-foot">${footView(n)}</div></section>`;
 }
 
@@ -564,18 +607,17 @@ function stepView() {
   const teach = list(s.teach);
   const long = s.teach_titles?.length ? list(s.teach_titles).filter(([, i]) => i > 0 && i < teach.length).length > 1 : teach.length > 2;
   const asked = list(s.start);
-  const first = n === all()[0] && !P.me.told;
+  const first = n === all()[0];
   const name = `<h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>`;
-  const head = `${filmOf(n) && !V.top ? `<div class="of-title-row">${name}${watchedTick(n)}</div>` : name}
+  const head = `${filmOf(n) && !V.top ? `<div class="of-title-row">${name}${watchedTick(n)}</div>` : name}${pathView(n)}
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}`;
-  const work = `${filmOf(n) ? filmView() : ''}<div class="of-work"><div class="of-read">${aboutYou(asked.filter((q) => q.id === 'money'), 'First, one question')}${broughtView(s)}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${teachView(s, teach, V.more[n])}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
-${s.agree ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
-${aboutYou(asked.filter((q) => q.id !== 'money'))}${tableView(s)}
+  const work = `${filmOf(n) ? filmView() : ''}<div class="of-work"><div class="of-read">${broughtView(s)}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${teachView(s, teach, V.more[n])}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
+${noCharts(n) ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
+${first ? (asked.length ? '<button type="button" class="of-lk" data-go="/begin">My answers from “Before you begin”</button>' : '') : aboutYou(asked)}${tableView(s)}
 </div></div>`;
   // Two boxes: the work of the step, and My choice under it. When the student comes back to a step they've decided,
   // My choice stands on top, so it is the first thing they see (the owner, 27 Dec 2026).
   return `<section class="of-mid" id="of-mid" data-stage="${stage.number}" aria-label="Step ${n}">
-${first ? `<div class="of-told">${seesView()}<button type="button" class="of-btn" data-do="told">I’ve read this</button></div>` : ''}
 ${V.top ? `${choiceView(n, head)}<div class="of-sheet">${filmOf(n) ? `<div class="of-title-row is-end">${watchedTick(n)}</div>` : ''}${work}</div>` : `<div class="of-sheet">${head}${work}</div>${choiceView(n)}`}</section>`;
 }
 
@@ -605,7 +647,7 @@ function logView(n) {
 // "Which one you have open, it would fill up most of that column while you would still see the other two"). What is chosen
 // stays from step to step; the notes are those of the step.
 const bubbles = '<span class="menu-drawing"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.2h12v8.300H7.400L4.200 14v-2.500H2z"/></svg></span>';
-const SIDES = { notes: ['My own notes', menuDrawing('edit').outerHTML], advisor: ['Advisor', menuDrawing('assistant').outerHTML], daniel: ['Messages', bubbles] };
+const SIDES = { notes: ['My own notes', menuDrawing('edit').outerHTML], advisor: ['Advisor', menuDrawing('assistant').outerHTML], daniel: ['Daniel', bubbles] };
 if (!SIDES[size.side]) size.side = 'advisor';
 function sideTabs(n) {
   return `<div class="of-tabs" role="group" aria-label="What this column shows">${Object.entries(SIDES).map(([k, [name, picture]]) => `<button type="button" class="of-tab" data-side="${k}" aria-pressed="${size.side === k}"${k === 'notes' ? '' : ` aria-label="${k === 'advisor' ? 'Sovran Advisor' : `Messages with Daniel${waits(n) ? ', Daniel wrote to you' : ''}`}"`}>${picture}<span>${name}</span>${k === 'daniel' && waits(n) ? '<i class="of-new"></i>' : ''}</button>`).join('')}</div>`;
@@ -637,8 +679,22 @@ function missionView() {
   const due = missionDue(V.mission);
   const eyebrow = s ? `<p class="of-hd">${e(s.title)}</p>` : '<img class="of-badge" src="/brand/destiny-badge.png" alt="">';
   const serve = !s && P.page.serve ? `<p class="of-serve"><img src="/brand/destiny-arrow.png" alt=""><span>${lines(P.page.serve)}</span></p>` : '';
+  const one = !s && due && missionDue(1) ? P.stages[0] : null; // the very first time, the first stage's mission stands on the same screen
+  const stageOne = one ? `<div class="of-firststage" data-stage="1"><p class="of-hd">Your first stage: ${e(one.title)}</p><p>${e(missionOf(one.mission).join(': '))}</p></div>` : '';
   const go = due ? '<button type="button" class="of-btn of-go" data-do="accept">I accept</button>' : `<button type="button" class="of-btn" data-go="/step-${V.at}">Back to step ${V.at}</button>`;
-  return `<section class="of-panel of-one is-open" id="of-one"${s ? ` data-stage="${s.number}"` : ''}><svg class="of-frame" id="of-frame" aria-hidden="true"></svg><div class="of-in">${eyebrow}<h2 class="of-mission">${words ? `<span>${e(head)}:</span> <span>${e(words)}</span>` : e(head)}</h2>${serve}<div class="of-row">${go}${s && !due ? '<button type="button" class="of-lk" data-go="/mission">See the mission for the whole Destiny Quest</button>' : ''}</div></div></section>`;
+  return `<section class="of-panel of-one is-open" id="of-one"${s ? ` data-stage="${s.number}"` : ''}><svg class="of-frame" id="of-frame" aria-hidden="true"></svg><div class="of-in">${eyebrow}<h2 class="of-mission">${words ? `<span>${e(head)}:</span> <span>${e(words)}</span>` : e(head)}</h2>${serve}${stageOne}<div class="of-row">${go}${s && !due ? '<button type="button" class="of-lk" data-go="/mission">See the mission for the whole Destiny Quest</button>' : ''}</div></div></section>`;
+}
+
+// "Before you begin": once, between the mission and step 1 (the owner's yes, 1 Jan 2027). It holds what used to make step 1
+// look different from every other step: how a step works, the questions about the student, and what Daniel can see.
+function beginView() {
+  const asked = list(word(all()[0]).start);
+  const money = asked.some((q) => q.id === 'money') && !P.me.money;
+  return `<section class="of-panel of-one of-begin" id="of-one"><div class="of-in"><h2 class="of-title">Before you begin</h2><p class="of-quiet">You do this once. It takes about three minutes.</p>
+<h3 class="of-hd">How every step works</h3><ol class="of-how">${PARTS.map(([name, words], i) => `<li${i === 2 ? ' class="is-gold"' : ''}><span class="of-ring" aria-hidden="true">${'ABCD'[i]}</span><b>${name}</b><span>${words}</span></li>`).join('')}</ol>
+${aboutYou(asked)}
+<section class="of-box of-told">${seesView()}</section>
+<div class="of-row"><button type="button" class="of-btn of-go" data-do="begin"${money ? ' disabled' : ''}>${P.me.told ? `Back to step ${V.at}` : `Begin step ${all()[0]} ›`}</button>${money ? '<span class="of-quiet">Please answer the first question. Then you can begin.</span>' : ''}</div></div></section>`;
 }
 
 // A thin line around the mission, in the stage's colour; at the end of it an arrow flies to its target (the owner, 26 Dec 2026).
@@ -692,7 +748,8 @@ ${again ? `<div class="of-again"><p class="of-again-words">${e(missionOf(mission
     return `<details class="of-set" data-stage="${s.number}"${yes.length && !done ? ' open' : ''}><summary><span>${e(s.title)}</span>${chev}</summary>${yes.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}${mine(m).look ? '<i>Look again</i>' : ''}</b><span>${lines(saidWords(m))}${saidTable(m)}</span></button>`).join('')}${no.length ? `<p class="of-tocome"><b>Still to come:</b> ${no.map((m) => e(nameOf(m))).join(' · ')}</p>` : ''}</details>`;
   }).join('');
   const aside = all().filter((m) => mine(m).aside?.trim());
-  return `<section class="of-panel of-one" id="of-one"><div class="of-in"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div>${bigFlight()}${pause}${offerCard()}<h3 class="of-sub">All my choices</h3>${sets}${aside.length ? `<details class="of-set is-plain"><summary><span>What I set aside</span>${chev}</summary>${aside.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}</b><span>${lines(mine(m).aside)}</span></button>`).join('')}</details>` : ''}</div></section>`;
+  const early = count() > 0 && !list(P.page.card).some(([, ids]) => list(ids).some(has)); // the short lines are still empty: what is decided comes first
+  return `<section class="of-panel of-one" id="of-one"><div class="of-in"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div>${bigFlight()}${pause}${early ? `<h3 class="of-sub">What you’ve decided so far</h3>${sets}${offerCard()}` : `${offerCard()}<h3 class="of-sub">All my choices</h3>${sets}`}${aside.length ? `<details class="of-set is-plain"><summary><span>What I set aside</span>${chev}</summary>${aside.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}</b><span>${lines(mine(m).aside)}</span></button>`).join('')}</details>` : ''}</div></section>`;
 }
 
 function endView() {
@@ -728,7 +785,7 @@ function draw({ top = false, log = false } = {}) {
     const what = g === 'l' ? 'the steps' : 'notes, Advisor and messages';
     return `<div class="of-grip is-${g}" data-grip="${g}" role="separator" aria-orientation="vertical" aria-label="${label}" tabindex="0"></div><button type="button" class="of-toggle is-${g}" data-grip="${g}" data-do="${g === 'l' ? 'left' : 'right'}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} ${what}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="${(g === 'l') === shut ? 'M4.5 2l4 4-4 4' : 'M7.5 2l-4 4 4 4'}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tip" aria-hidden="true">${shut ? 'Show' : 'Hide'} ${what}</span></button>`;
   };
-  const view = { mission: missionView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
+  const view = { mission: missionView, begin: beginView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
   const playing = film && !film.video.paused && !film.video.ended;
   if (film && root.contains(film.box) && root.parentElement.moveBefore) place(root.parentElement, film.box);
   root.classList.toggle('is-cinema', cinema());
@@ -739,6 +796,7 @@ function draw({ top = false, log = false } = {}) {
   fit();
   fly();
   drawFrame();
+  seeCharts();
   if (!top) for (const [id, y] of Object.entries(kept)) if ($(id) && y !== undefined) $(id).scrollTop = y;
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight;
   if ($('log')) $('log').scrollTop = log ? $('log').scrollHeight : top ? 0 : kept.log ?? (V.logAt?.n === V.at ? V.logAt.y : 0);
@@ -752,6 +810,7 @@ function draw({ top = false, log = false } = {}) {
   }
 }
 function drawLog(n) {
+  if (V.at === n) drawPath();
   if (V.at !== n || !$('log')) return;
   const box = $('log');
   const low = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
@@ -943,11 +1002,13 @@ const DO = {
   unwatch() { V.watch = 0; V.bare = true; draw(); root.querySelector('[data-do="watch"]')?.focus({ preventScroll: true }); },
   async cinema() { try { await (cinema() ? document.exitFullscreen() : root.requestFullscreen()); } catch { tell('The full screen didn’t open. Please try again.'); } },
   async accept() {
+    const both = !V.mission && missionDue(1);
     P.me.missions = [...list(P.me.missions), V.mission];
     await about({ accepted: V.mission });
+    if (both) { P.me.missions = [...list(P.me.missions), 1]; await about({ accepted: 1 }); }
     navigate(V.mission ? `${HOME}/step-${V.at}` : HOME);
   },
-  async told() { await about({ told: true }); draw(); readCharts(V.at); },
+  async begin() { if (!P.me.told) await about({ told: true }); navigate(`${HOME}/step-${V.at}`); },
   async watched() {
     const n = V.at; const on = !P.me.watched?.[n];
     await about({ watched: { [n]: on } });
@@ -972,7 +1033,8 @@ const DO = {
   },
   history() { V.history = !V.history; draw(); },
   next: goNext,
-  save() { V.picks = null; const words = $('choice').value; save({ text: words.trim() && withTable(word(V.at), words, P.me.answers), aside: $('aside').value }); },
+  save() { V.picks = null; const words = $('choice').value; save({ text: words.trim() && withTable(word(V.at), words, P.me.answers), aside: $('aside')?.value ?? mine(V.at).aside ?? '' }); },
+  aside() { V.aside[V.at] = true; draw(); $('aside').focus({ preventScroll: true }); },
   skip() { save({ left_out: true }); },
   share() { return share(true); },
   keep() { return share(false); },
@@ -1015,7 +1077,8 @@ async function onClick(event) {
     boxes.say[V.at] = `My charts say something about this: “${d.ask}” What could that look like in my life?`;
     await openSide('advisor');
     $('say').focus();
-  } else if (d.side) { await openSide(d.side); focusOn(`[data-side="${d.side}"]`); }
+  } else if (d.path) { await toPart(d.path); }
+  else if (d.side) { await openSide(d.side); focusOn(`[data-side="${d.side}"]`); }
   else if (d.source) { await about({ sources: { ...P.me.sources, [d.source]: !P.me.sources[d.source] } }); draw(); focusOn(`[data-source="${d.source}"]`); }
   else if (d.money) { await about({ money: d.money }); draw(); focusOn(`[data-money="${d.money}"]`); }
   else if (d.tap) { typedAnswer(d.tap, P.me.answers[d.tap] === d.words ? '' : d.words); draw(); focusOn(`[data-tap="${d.tap}"][data-words="${CSS.escape(d.words)}"]`); }
@@ -1134,7 +1197,7 @@ export async function showOffering(sub = '') {
   if ((asked === 'messages' || V.openDaniel) && root.childElementCount > 1) try { take(await request('GET', '/api/offering')); } catch { /* what is here */ }
   const again = asked.match(/^mission(?:-(\d+))?$/); // a mission opened again
   if (missionDue(0) || (again && (!again[1] || P.stages[number - 1]?.mission))) { V.view = 'mission'; V.mission = missionDue(0) ? 0 : Number(again[1] ?? 0); }
-  else if (asked === 'offering' || asked === 'messages') V.view = asked;
+  else if (asked === 'offering' || asked === 'messages' || asked === 'begin') V.view = asked;
   else if (asked === 'finished' && count() === total) V.view = 'finished';
   else if (/^stage-/.test(asked) && P.stages[number - 1] && stepsOf(P.stages[number - 1]).every(choice)) { V.view = 'stage'; V.stage = number; }
   else {
@@ -1142,7 +1205,7 @@ export async function showOffering(sub = '') {
     const want = /^step-/.test(asked) && all().includes(number) ? number : goOn;
     const n = stageOf(want).open ? want : goOn;
     const was = stageOf(V.at);
-    V.view = missionDue(stageOf(n).number) ? 'mission' : 'step';
+    V.view = missionDue(stageOf(n).number) ? 'mission' : P.me.told ? 'step' : 'begin';
     V.mission = stageOf(n).number;
     if (stageOf(n) !== was) V.fold[was.number] = false;
     V.at = n;
@@ -1162,6 +1225,7 @@ export async function showOffering(sub = '') {
     if (innerWidth <= 720 && asked) $(V.toDaniel ? 'side' : 'mid').scrollIntoView();
     loadTalk(n);
     readCharts(n);
+    if (asked && filmOf(n) && P.me.watched?.[n] && !choice(n)) root.querySelector('.of-read')?.scrollIntoView({ block: 'start' }); // back at a step they've watched: its work comes first
     if (size.side === 'daniel' && !size.nr) { await seen(n); draw(); }
   }
   if (V.view === 'messages') { for (const n of all().filter(fresh)) await seen(n); }

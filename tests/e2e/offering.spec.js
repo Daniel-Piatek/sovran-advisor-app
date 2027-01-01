@@ -52,15 +52,25 @@ const openSteps = async (page) => { const stage = page.locator('.of-stage[data-h
 
 test('from the mission to the first choice, with the Advisor’s words, and on to a finished stage', async ({ page, app }) => {
   await page.goto(`${app.url}/destiny-quest`);
-  // The mission of the whole Quest comes first, then the first stage's own; that one stays on the left, and opens again.
+  // The mission of the whole Quest comes first, with the first stage's own under it and one "I accept" (1 Jan 2027); the
+  // stage's mission stays on the left, and opens again.
   await expect(page.locator('.of-mission')).toContainText('By the spring, to have made one thing of your own.');
+  await expect(page.locator('.of-firststage')).toContainText('Your first stage: Find it');
+  await expect(page.locator('.of-firststage')).toContainText('By January 17, to know who it is for.');
   await page.getByRole('button', { name: 'I accept' }).click();
-  await expect(page.locator('.of-in')).toContainText('Find it');
-  await expect(page.locator('.of-mission')).toContainText('Your mission, should you choose to accept it:');
-  await expect(page.locator('.of-mission')).toContainText('By January 17, to know who it is for.');
+  await expect(page.getByRole('button', { name: 'I accept' })).toHaveCount(0);
+  // "Before you begin" comes once, before step 1: how a step works, and what Daniel can see. The charts wait for it.
+  await expect(page.locator('.of-begin h2')).toHaveText('Before you begin');
+  await expect(page.locator('.of-how b')).toHaveText(['Watch the film', 'Your charts', 'Talk it through', 'My choice']);
+  await expect(page.locator('.of-told')).toContainText('What Daniel can’t seeYour own notesYour journal');
+  expect(app.offering.readings).toHaveLength(0);
   await page.reload();
-  await page.getByRole('button', { name: 'I accept' }).click();
+  await expect(page.getByRole('button', { name: 'Begin step 1' })).toBeDisabled(); // the first question comes before the first step
+  await page.locator('.of-begin [data-money]').first().click();
+  await page.getByRole('button', { name: 'Begin step 1' }).click();
   await expect(title(page)).toContainText('What is enough');
+  await expect(page.locator('.of-begin')).toHaveCount(0);
+  await expect(page.locator('#of-path')).toContainText('Talk it through');
   await openSteps(page);
   await page.getByRole('button', { name: 'Your mission By January 17' }).click();
   await expect(page).toHaveURL(/\/mission-1$/);
@@ -68,29 +78,28 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await expect(page.locator('.of-mission')).toContainText('By the spring');
   await page.getByRole('button', { name: 'Back to step 1' }).click();
   await expect(title(page)).toContainText('What is enough');
-  // What Daniel can see comes first; the charts wait for it.
-  await expect(page.locator('.of-told')).toContainText('What Daniel can’t seeYour own notesYour journal');
-  await page.getByRole('button', { name: 'I’ve read this' }).click();
-  await expect(page.locator('.of-told')).toHaveCount(0);
   await expect(page.locator('.of-more')).toContainText('More Aligned');
   await page.getByRole('button', { name: 'Go deeper' }).click();
   await page.locator('.of-q button').first().click();
   await expect(page.locator('.of-q p')).toContainText('The fuller picture');
   expect(app.offering.readings).toHaveLength(1);
 
-  // One answer about being paid changes the words of this step, so that question comes before them.
-  await expect(page.locator('.of-mid .of-hd').first()).toHaveText('First, one question');
+  // One answer about being paid changes the words of this step. That question and the others about them are on "Before
+  // you begin", which opens again from step 1: words of their own, or one to tap; both are still there after a reload.
+  await page.getByRole('button', { name: 'My answers from “Before you begin”' }).click();
+  await expect(page).toHaveURL(/\/begin$/);
   await page.locator('[data-money="n"]').click();
-  await expect(title(page)).toContainText('What it gives you');
-  await page.locator('[data-money="y"]').click();
-  await expect(title(page)).toContainText('What is enough');
-
-  // The other questions about them: words of their own, or one to tap; both are still there after a reload.
   await page.getByLabel('What do you do now?').fill('I teach');
   await page.getByRole('button', { name: 'An hour' }).click();
   await expect(page.getByRole('button', { name: 'An hour' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('What do you do now?')).toHaveValue('I teach');
   await expect.poll(async () => (await (await page.request.get(`${app.url}/api/offering`)).json()).me.answers).toEqual({ does: 'I teach', time: 'An hour' });
+  await page.getByRole('button', { name: 'Back to step 1' }).click();
+  await expect(title(page)).toContainText('What it gives you');
+  await page.getByRole('button', { name: 'My answers from “Before you begin”' }).click();
+  await page.locator('[data-money="y"]').click();
+  await page.getByRole('button', { name: 'Back to step 1' }).click();
+  await expect(title(page)).toContainText('What is enough');
 
   // The Advisor opens with its question, and offers words to use.
   await expect(page.locator('.of-log')).toContainText('What would make this worth doing?');
@@ -109,7 +118,6 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   // The archer waits folded away; it opens by itself for a moment after a choice, and with its button (26 Dec 2026).
   const fold = page.locator('.of-fold-out');
   await expect(fold).toBeVisible();
-  await expect(fold).toContainText('Your Targeted Offering');
   await expect(fold).toBeHidden();
   await page.locator('.of-peek').click();
   await expect(fold).toBeVisible();
