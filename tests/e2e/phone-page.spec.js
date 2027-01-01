@@ -286,10 +286,12 @@ test('on a fresh open the splash screen plays once, a tap skips it, and a reload
   await page.goto(link);
   const splash = page.locator('#splash');
   await expect(splash).toBeVisible();
-  await expect(splash.locator('img').first()).toBeVisible();
+  await expect(splash.locator('svg.splash-logo')).toBeVisible();
   await expect(splash).toHaveText(''); // the logo alone, without the six words
-  await expect(splash.locator('img:visible')).toHaveCount(1); // one logo only, never the light and the dark one side by side (1 Jan 2027)
-  await expect(splash).toHaveCount(0, { timeout: 4000 }); // it leaves by itself, in about two seconds
+  await expect(splash.locator('svg')).toHaveCount(1); // one logo only (1 Jan 2027)
+  // The big GO rests first (the owner, 1 Jan 2027: "big GO held longer"), then the logo grows out of it.
+  expect(await splash.locator('.splash-go').evaluate((g) => getComputedStyle(g).animationDelay)).toBe('1.2s');
+  await expect(splash).toHaveCount(0, { timeout: 6000 }); // it leaves by itself, in about three seconds
   await page.reload();
   await expect(page.locator('#splash')).toBeHidden(); // not on a reload
   await context.close();
