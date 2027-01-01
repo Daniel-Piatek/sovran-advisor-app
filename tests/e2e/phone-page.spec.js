@@ -288,6 +288,7 @@ test('on a fresh open the splash screen plays once, a tap skips it, and a reload
   await expect(splash).toBeVisible();
   await expect(splash.locator('img').first()).toBeVisible();
   await expect(splash).toHaveText(''); // the logo alone, without the six words
+  await expect(splash.locator('img:visible')).toHaveCount(1); // one logo only, never the light and the dark one side by side (1 Jan 2027)
   await expect(splash).toHaveCount(0, { timeout: 4000 }); // it leaves by itself, in about two seconds
   await page.reload();
   await expect(page.locator('#splash')).toBeHidden(); // not on a reload

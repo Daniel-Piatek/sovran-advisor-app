@@ -107,9 +107,9 @@ test('the first screen (the owner\'s sketch, 30 Nov 2026): Sovran Quest with Gro
     expect(reports[1]).toBe(ask[1] + ask[3]);
     expect(reports[2]).toBe(ask[2]);
     expect(Math.abs(reports[3] - ask[3])).toBeLessThanOrEqual(1); // the same height, less the line between them
-    // The Quest's box has a Violet stripe down its left side; its name is in Gloock.
+    // The Quest's box has a Violet stripe down its left side; its name is in Sora, the heading letter of brand guide v4 (1 Jan 2027).
     await expect(page.locator('.home-quest')).toHaveCSS('border-left-color', 'rgb(115, 59, 196)');
-    await expect(page.locator('.home-quest-name')).toHaveCSS('font-family', /Gloock Sovran/);
+    await expect(page.locator('.home-quest-name')).toHaveCSS('font-family', /Sora/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await context.close(); }
@@ -180,7 +180,7 @@ test('a piece of homework shows its How to do it words, and its film opens as a 
     await page.locator('.qn-wl.qn-now').click();
     await page.getByRole('tab', { name: /This week/ }).click();
     await expect(page.locator('.qn-card-how')).toHaveText(['No phone.\nJust walk.'], { useInnerText: true });
-    expect(await page.locator('.qn-card.qn-kind').first().evaluate((n) => getComputedStyle(n).boxShadow)).toMatch(/^rgb\(255, 196, 0\)/); // the Journal's yellow stripe is really there
+    expect(await page.locator('.qn-card.qn-kind').first().evaluate((n) => getComputedStyle(n).borderLeftColor)).toBe('rgb(255, 196, 0)'); // the Journal's amber stripe is really there (a straight stripe since 1 Jan 2027)
     await expect(page.locator('.qn-card').nth(0).getByRole('button', { name: 'How to do it ›' })).toHaveCount(0);
     await page.locator('.qn-card').nth(1).getByRole('button', { name: 'How to do it ›' }).click();
     await expect(page.locator('.qn-detail')).toHaveText('HOMEWORK 2');
