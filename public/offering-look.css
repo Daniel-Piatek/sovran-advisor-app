@@ -185,3 +185,16 @@
 /* A thin edge around the film, so that a light cover doesn't run into the step's name above it (the owner, 1 Jan 2027). */
 .of-root:not(.is-cinema) .of-screen > .of-video { border: var(--border-width) solid var(--color-border-strong); }
 .of-root:not(.is-cinema) .of-film { margin-top: var(--space-3); }
+
+/* "Your Turn": where the step stands, what to do, and the note "Your flashing red light" in its own quiet colour. */
+.of-root .of-turn p.of-where { max-width: 38.5rem; margin: 2px 0 12px; font-family: var(--font-body); }
+.of-todo { max-width: 38.5rem; margin: 0 0 12px; padding-left: 1.5em; font-family: var(--font-body); }
+.of-todo li { margin: 0 0 8px; padding-left: 4px; }
+.of-todo li::marker { font: 700 14px/1 var(--font-ui); color: var(--of-sc); }
+.of-root .of-turn p.of-turn-note { max-width: 38.5rem; margin: 0 0 12px; font-family: var(--font-body); color: var(--x-ink-2); }
+.of-stopnote { max-width: 38.5rem; margin: 14px 0 6px; padding: 12px 16px 13px; border-left: 3px solid var(--of-stop); border-radius: 0 10px 10px 0; background: var(--of-stop-wash); }
+.of-root .of-stopnote h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 5px; font: var(--weight-section) 16px/1.3 var(--font-section); color: var(--of-stop); }
+.of-stopnote h4 span { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--of-stop); }
+.of-root .of-stopnote p { max-width: none; margin: 0; font: var(--weight-regular) 15px/1.44 var(--font-body); color: var(--x-ink); }
+.of-inwriting { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--x-line); }
+.of-begin .of-stopnote { max-width: none; margin: 14px 0 18px; }

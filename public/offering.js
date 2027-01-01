@@ -609,6 +609,17 @@ function teachView(s, teach, open) {
   return `<p class="of-lead">${e(teach[0])}</p>${(open ? parts : parts.slice(0, 1)).join('')}`;
 }
 
+// "Your Turn": the short practical part under the film (the owner, 1 Jan 2027: the writing gets "a distinct purpose" beside the film).
+// A step's words may carry turn { where, do: [], note, stop }: where the step stands in the whole, what to do, and the note
+// "Your flashing red light" (his wish: not in the list, "a different presentation", "a little color", "a light touch").
+// Words between two underscores are underlined. A step without `turn` shows its teaching as before.
+const marked = (t) => e(t).replace(/__(.+?)__/g, '<u>$1</u>').replace(/\n/g, '<br>');
+function turnView(t) {
+  const todo = list(t.do);
+  return `${t.where ? `<p class="of-where">${marked(t.where)}</p>` : ''}${todo.length ? `<ol class="of-todo">${todo.map((x) => `<li>${marked(x)}</li>`).join('')}</ol>` : ''}${t.note ? `<p class="of-turn-note">${marked(t.note)}</p>` : ''}${t.stop ? `<aside class="of-stopnote"><h4><span aria-hidden="true"></span>Your flashing red light</h4><p>${marked(t.stop)}</p></aside>` : ''}`;
+}
+const turnText = (t) => [t.where, ...list(t.do), t.note, t.stop ? `Your flashing red light. ${t.stop}` : ''].filter(Boolean).join('\n\n').replace(/__/g, '');
+
 function stepView() {
   const n = V.at;
   const s = word(n);
@@ -618,10 +629,14 @@ function stepView() {
   const long = s.teach_titles?.length ? list(s.teach_titles).filter(([, i]) => i > 0 && i < teach.length).length > 1 : teach.length > 2;
   const asked = list(s.start);
   const first = n === all()[0];
+  const listen = 'speechSynthesis' in window && (s.turn || teach.length) ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : '';
+  const writing = s.turn
+    ? `<section class="of-box of-turn"><div class="of-line"><h3 class="of-hd">Your Turn</h3>${listen}</div>${turnView(s.turn)}${teach.length ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Close the film in writing' : 'The film in writing'}</button>${V.more[n] ? `<div class="of-inwriting">${teachView(s, teach, true)}</div>` : ''}` : ''}</section>`
+    : `<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${listen}</div>${teachView(s, teach, V.more[n])}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>`;
   const name = `<h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(titled(s.name))}</h2>`;
   const head = `${filmOf(n) && !V.top ? `<div class="of-title-row">${name}${watchedTick(n)}</div>` : name}${pathView(n)}
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}`;
-  const work = `${filmOf(n) ? filmView() : ''}<div class="of-work"><div class="of-read">${broughtView(s)}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${teachView(s, teach, V.more[n])}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
+  const work = `${filmOf(n) ? filmView() : ''}<div class="of-work"><div class="of-read">${broughtView(s)}${writing}
 ${noCharts(n) ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
 ${first ? (asked.length ? '<button type="button" class="of-lk" data-go="/begin">My answers from “Before you begin”</button>' : '') : aboutYou(asked)}${tableView(s)}
 </div></div>`;
@@ -701,6 +716,7 @@ function beginView() {
   const money = asked.some((q) => q.id === 'money') && !P.me.money;
   return `<section class="of-panel of-one of-begin" id="of-one"><div class="of-in"><h2 class="of-title">Before you begin</h2><p class="of-quiet">You do this once. It takes about three minutes.</p>
 <h3 class="of-hd">How every step works</h3><ol class="of-how">${PARTS.map(([name, words], i) => `<li${i === 2 ? ' class="is-adv"' : ''}><span class="of-ring" aria-hidden="true">${'ABCD'[i]}</span><b>${name}</b><span>${words}</span></li>`).join('')}</ol>
+${P.page.red ? `<aside class="of-stopnote"><h4><span aria-hidden="true"></span>Your flashing red light</h4><p>${marked(P.page.red)}</p></aside>` : ''}
 ${aboutYou(asked)}
 <section class="of-box of-told">${seesView()}</section>
 <div class="of-row"><button type="button" class="of-btn of-go" data-do="begin"${money ? ' disabled' : ''}>${P.me.told ? `Back to step ${V.at}` : `Begin step ${all()[0]} ›`}</button>${money ? '<span class="of-quiet">Please answer the first question. Then you can begin.</span>' : ''}</div></div></section>`;
@@ -1032,7 +1048,7 @@ const DO = {
   listen() {
     if (V.listening) { quiet(); draw(); return; }
     speechSynthesis.cancel();
-    const words = new SpeechSynthesisUtterance(list(word(V.at).teach).join('\n\n'));
+    const words = new SpeechSynthesisUtterance(word(V.at).turn ? turnText(word(V.at).turn) : list(word(V.at).teach).join('\n\n'));
     words.lang = 'en-US';
     words.onend = words.onerror = () => { V.listening = false; draw(); };
     V.listening = true;

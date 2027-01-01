@@ -648,6 +648,21 @@ test.describe('a step that may wait', () => {
   });
 });
 
+test('a step with “Your Turn” shows what to do and the red note, and keeps the film in writing one click away', async ({ page, app }) => {
+  await app.begin();
+  await page.goto(`${app.url}/destiny-quest/step-2`);
+  const turn = page.locator('.of-turn');
+  await expect(turn.locator('.of-hd')).toHaveText('Your Turn');
+  await expect(turn.locator('.of-todo li')).toHaveCount(2);
+  await expect(turn.locator('.of-todo u')).toHaveText('this one time');
+  await expect(turn.locator('.of-stopnote')).toContainText('Your flashing red light');
+  await expect(turn).not.toContainText('A small start is a real start.');
+  await turn.getByRole('button', { name: 'The film in writing' }).click();
+  await expect(turn).toContainText('A small start is a real start.');
+  await page.goto(`${app.url}/destiny-quest/step-3`);
+  await expect(page.locator('.of-read .of-hd').first()).toHaveText('What this step is');
+});
+
 test.describe('not open yet', () => {
   test.use({ options: { open: 0 } });
   test('nothing of it shows anywhere', async ({ page, app }) => {
