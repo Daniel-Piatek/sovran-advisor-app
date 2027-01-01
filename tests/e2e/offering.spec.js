@@ -78,7 +78,7 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await expect(page.locator('.of-begin')).toHaveCount(0);
   await expect(page.locator('#of-path')).toContainText('Talk it through');
   await openSteps(page);
-  await page.getByRole('button', { name: 'Your mission By January 17' }).click();
+  await page.getByRole('button', { name: 'Your Stage 1 mission By January 17' }).click();
   await expect(page).toHaveURL(/\/mission-1$/);
   await page.getByRole('button', { name: 'See the mission for the whole Destiny Quest' }).click();
   await expect(page.locator('.of-m-when')).toHaveText('By the spring');

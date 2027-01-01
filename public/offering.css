@@ -108,6 +108,7 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-target.is-shot .of-shaft { animation: of-shot .55s cubic-bezier(.3, 0, .2, 1) .35s both; }
 @keyframes of-shot { from { transform: translate(-60px, 60px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .of-target.is-shot .of-shaft { animation: none; } .of-fold-out { transition: none; } }
+.of-root .of-stage-no { display: block; margin-bottom: 1px; font: var(--weight-button) 11px/var(--line-height-short) var(--font-label); font-style: normal; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-muted); }
 .of-stage small.is-won { font-weight: var(--weight-button); color: var(--of-sc); }
 .of-stage small + small { margin-top: 0; }
 .of-stage small { display: block; white-space: nowrap; margin-top: 2px; font: var(--weight-medium) 13px/var(--line-height-short) var(--font-body); letter-spacing: 0; text-transform: none; color: var(--color-text-muted); }

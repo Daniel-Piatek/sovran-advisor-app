@@ -291,9 +291,9 @@ function railView() {
     const won = n === ids.length;
     const target = s.target ? `<small>Target: ${e(shortMonth(s.target))}</small>` : '';
     const how = won ? `<small class="is-won">Completed ${e(lastDay(ids))}</small>` : `${n || stageOf(nextStep()) === s ? `<small>${n} of ${ids.length} decided</small>` : ''}${target}`;
-    const head = `<h2 class="of-stage"${!show && stageOf(V.at) === s ? ' data-here' : ''} data-stage="${s.number}"><button type="button" data-fold="${s.number}" aria-expanded="${Boolean(show)}"><span class="of-stage-name">${stageTarget(s.number, n, ids.length)}<span>${e(s.title)}${how}</span></span>${flags}${chev}</button></h2>`;
+    const head = `<h2 class="of-stage"${!show && stageOf(V.at) === s ? ' data-here' : ''} data-stage="${s.number}"><button type="button" data-fold="${s.number}" aria-expanded="${Boolean(show)}"><span class="of-stage-name">${stageTarget(s.number, n, ids.length)}<span><i class="of-stage-no">Stage ${s.number}</i>${e(s.title)}${how}</span></span>${flags}${chev}</button></h2>`;
     if (!show) return head;
-    return `${head}<div class="of-group" data-stage="${s.number}">${s.mission ? `<button type="button" class="of-mission-open" data-go="/mission-${s.number}"><b>Your mission</b><span>${e(missionOf(s.mission).at(-1))}</span></button>` : ''}${ids.map((m) => {
+    return `${head}<div class="of-group" data-stage="${s.number}">${s.mission ? `<button type="button" class="of-mission-open" data-go="/mission-${s.number}"><b>Your Stage ${s.number} mission</b><span>${e(missionOf(s.mission).at(-1))}</span></button>` : ''}${ids.map((m) => {
       const l = mine(m).look;
       const d = choice(m);
       const isNext = m === next && !l;
