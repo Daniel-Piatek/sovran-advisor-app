@@ -44,29 +44,38 @@ body { min-height: 100dvh; display: flex; flex-direction: column; }
 }
 .band-logo { height: 37px; width: auto; max-width: 100%; object-fit: contain; display: block; }
 /* In the dark theme the letters of SOVRAN are white; on the ivory pages (My Reports, a report) they are charcoal in both. */
-/* Both logos are in the page; only one shows. (.splash-logo.on-dark is named here too, because .splash-logo below sets
-   display: block: without it the light theme showed both logos side by side on the splash screen, 1 Jan 2027.) */
-.on-dark, .splash-logo.on-dark { display: none; }
+.on-dark { display: none; }
 @media (prefers-color-scheme: dark) {
-  .splash-logo:not(.on-dark), body:not(.reading) .band-logo:not(.on-dark) { display: none; }
-  .splash-logo.on-dark, body:not(.reading) .band-logo.on-dark { display: block; }
+  body:not(.reading) .band-logo:not(.on-dark) { display: none; }
+  body:not(.reading) .band-logo.on-dark { display: block; }
 }
 /* No words under the logo (the owner, 1 Jan 2027). After the main screen (Kept, My Reports, a report, Group Circle) it is
    at 60%, flush right (the owner, 30 Nov 2026: "I prefer this."). */
 body.inner .band { justify-content: flex-end; }
 body.inner .band-logo { height: 22px; }
 
-/* The splash screen (the owner, 29 and 30 Nov 2026: on a fresh open only, a tap skips it). The logo glides in from the
-   left, rests and fades. With reduced motion it is still and only the fade stays. */
+/* The splash screen (the owner, 29 and 30 Nov 2026: on a fresh open only, a tap skips it; 1 Jan 2027: "Build the idea,
+   big GO held longer"). The red GO with its crown starts big in the middle, as the phone's own opening shows it, and rests
+   there for 1.2 s. Then it shrinks into its place in the logo (1.2 to 1.8 s), the gold arrow runs out from behind it
+   (1.6 to 2.2 s) and SOVRAN follows (1.85 to 2.45 s). The whole logo rests, then fades at 3 s. With reduced motion the
+   logo is still and whole, and only the fade stays. In the dark theme SOVRAN is white. */
 .splash {
   position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: center; align-items: center;
-  background: var(--bg); animation: splash-out 0.25s 1.3s ease-in forwards;
+  background: var(--bg); animation: splash-out 0.25s 3s ease-in forwards;
 }
 .no-splash .splash { display: none; }
-.splash-logo { display: block; width: min(320px, 82vw); height: auto; animation: splash-glide 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-@keyframes splash-glide { from { opacity: 0; transform: translateX(-90px); } to { opacity: 1; transform: none; } }
+.splash-logo { display: block; width: min(320px, 82vw); height: auto; overflow: visible; }
+.splash-letters { fill: #303133; }
+.splash-go, .splash-word, .splash-reveal { transform-box: view-box; }
+.splash-go { transform-origin: -120px 48px; animation: splash-go 0.6s 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.splash-reveal { transform-origin: -19px 0; animation: splash-reveal 0.6s 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.splash-word { animation: splash-word 0.6s 1.85s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes splash-go { from { transform: translateX(310.5px) scale(3); } to { transform: none; } }
+@keyframes splash-reveal { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes splash-word { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
 @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
-@media (prefers-reduced-motion: reduce) { .splash-logo { animation: none; } }
+@media (prefers-color-scheme: dark) { .splash-letters { fill: #fefdfb; } }
+@media (prefers-reduced-motion: reduce) { .splash-go, .splash-reveal, .splash-word { animation: none; } }
 
 .page {
   flex: 1; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;
