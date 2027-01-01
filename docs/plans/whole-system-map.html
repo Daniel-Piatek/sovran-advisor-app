@@ -104,7 +104,7 @@ summary:focus-visible{outline:2px solid var(--gold)}
 
 <div class="wrap">
 <header>
-  <div class="dates"><span class="badge">Living</span><span>Created 15 Nov 2026</span><span>Last updated 24 Dec 2026</span><span>Public copy: private links, client codes and details of the Mac removed</span><span>Shows what is <b>built today</b> and what is <b>planned</b></span></div>
+  <div class="dates"><span class="badge">Living</span><span>Created 15 Nov 2026</span><span>Last updated 1 Jan 2027</span><span>Public copy: private links, client codes and details of the Mac removed</span><span>Shows what is <b>built today</b> and what is <b>planned</b></span></div>
   <h1>The whole Sovran system</h1>
   <p class="lede">Every part, where it lives, and how it connects. Click any box: its connections light up and the panel tells you what it is, what it does and where it lives. Open the toggles to go deeper.</p>
   <div class="legend">
@@ -116,7 +116,20 @@ summary:focus-visible{outline:2px solid var(--gold)}
     <span><i class="sw retiring"></i>Being retired</span>
   </div>
   <div class="tools"><button class="tool" id="allBtn" aria-pressed="false">Show every connection</button></div>
-  <details class="changed"><summary>What changed since 8 Dec (clean-up of 24 Dec)</summary><ul>
+  <details class="changed" open><summary>What changed since 24 Dec</summary><ul>
+   <li><b>Three assistants:</b> Claude Code, Codex and now Antigravity (Gemini). New box.</li>
+   <li><b>One rules file for all assistants,</b> kept inside APP Daniel and copied to each of them by itself.</li>
+   <li><b>APP Daniel is the home base</b> every assistant points to, with private things kept out of client, student and public work.</li>
+   <li><b>One skills folder in APP Daniel:</b> every skill reaches all three assistants.</li>
+   <li><b>Read-only lookups</b> in APP Daniel for Codex and Antigravity.</li>
+   <li><b>Screen lessons:</b> a skill on how a screen is seen, a small command any assistant uses to file a new lesson in the Inbox, and a check every Monday.</li>
+   <li><b>Published films</b> are backed up to Google Drive and cleared from the Mac by themselves.</li>
+   <li><b>Library at version 25:</b> two voices, Companion for the first reply to something hard and Daniel Plainspoken for the rest; a safety reply comes before any search.</li>
+   <li><b>A student's key is replaced in one step.</b></li>
+   <li><b>Decode machine:</b> putting a student's decodes online is written into its rules as the second allowed write, and only on D's word.</li>
+   <li><b>Being built:</b> the Vocational Spine, first of the vocation methods rebuilt.</li>
+  </ul></details>
+  <details class="changed"><summary>Earlier: 8 to 24 Dec (clean-up of 24 Dec)</summary><ul>
    <li><b>Old estate:</b> retired. Only a small read-only set of its files remains, for the decode machine.</li>
    <li><b>Decodes:</b> one switch makes them (16 Dec); a new person starts with one question (22 Dec).</li>
    <li><b>New boxes:</b> Sovran Central on your own Mac, the background jobs, Live Sovran Brand and Codex.</li>
@@ -174,7 +187,7 @@ summary:focus-visible{outline:2px solid var(--gold)}
 <li>✓ <b>The course in the app:</b> settled. The Quest now runs inside Sovran Central (29 Nov).</li>
 <li>✓ <b>Q52</b> Report files: both in Supabase behind the student's key and your copies on Drive. <i>Decided 16 Nov.</i></li>
 </ul></section>
-<p class="foot">Sources, read 24 Dec 2026 for the clean-up (8 Dec before): the sovran-machine repo (main and its newest branches), the student app's repo and its help pages, and the Supabase project sovran-library. Client codes only, no names. Dashed boxes are not decided yet.</p>
+<p class="foot">Sources, read 1 Jan 2027 (24 Dec and 8 Dec before): this week's work and the sovran-machine repo's merged changes; the sovran-machine repo (main and its newest branches), the student app's repo and its help pages, and the Supabase project sovran-library. Client codes only, no names. Dashed boxes are not decided yet.</p>
 </div>
 
 <script>
@@ -259,7 +272,7 @@ const nodes = [
  {id:"others",z:"reports",t:"8 Forces, Profile, Future Self",s:"undecided",st:"q45",where:"Report",
   what:["8 Forces: vocational add-on. Profile: on hold. Future Self: parked."],
   role:["If Q45 is yes, 8 Forces and the vocation engines become layers of the Portrait."],
-  lives:["Old versions stay in the old estate until decided."],
+  lives:["Old versions stay in the old estate until decided.","Being rebuilt: the Vocational Spine, first of the six vocation methods."],
   links:[L("Reports map",A.map)]},
 
  // ---- mac
@@ -282,12 +295,12 @@ const nodes = [
   role:["Where you live day to day, read reports, and run the Quest and Group Circle."],
   lives:["On your Mac at 127.0.0.1:3000. Files go to Google Drive with a link.","Built in the Sovran Advisor Claude project; you press Release to take in changes."],
   links:[L("Open the app",A.app),P("Copy folder path, for Finder","/Users/danielpiatek/APP Daniel")],
-  more:[{t:"New since 23 Nov",b:["Quest weeks: plan each week ahead (films on Mux with chapters, daily practice, homework, group call with recording and transcript).","Quest Students tab: your summary of each student; a Student view tab.","Student reports: reply to a student, or ask Claude.","Library upload reads decodes only from decodes/current/ (25 Nov)."]},
+  more:[{t:"Home base for every assistant",b:["Your knowledge, calendar, tasks and operating instructions live here.","Holds the one rules file and the skills folder.","Codex and Antigravity look things up here, read only."]},{t:"New since 23 Nov",b:["Quest weeks: plan each week ahead (films on Mux with chapters, daily practice, homework, group call with recording and transcript).","Quest Students tab: your summary of each student; a Student view tab.","Student reports: reply to a student, or ask Claude.","Library upload reads decodes only from decodes/current/ (25 Nov)."]},
         {t:"How it connects",b:["Nightly copy to Supabase, so Claude on the web can read it (Daniel App connector).","Its Assistant can take a Sovran Library key."]}]},
- {id:"claudecode",z:"mac",t:"Claude Code and skills",s:"your skills",st:"built",where:"Your Mac mini",
+ {id:"claudecode",z:"mac",t:"Claude Code and skills",s:"one skills folder, one rules file",st:"built",where:"Your Mac mini",
   what:["Claude on the command line, signed in to your plan, with your own skills."],
   role:["Your daily helpers, and the engine the machine calls to write."],
-  lives:["On your Mac. Threads reach it through Remote Control."],
+  lives:["On your Mac. Threads reach it through Remote Control.","All skills sit in one folder inside APP Daniel and reach Claude Code, Codex and Antigravity alike.","One rules file for every assistant, kept in APP Daniel."],
   links:[L("Claude settings: skills","https://claude.ai/settings/capabilities")],
   more:[{t:"The skills",b:["Plate, Inbox, Transcribe, Digest a call, Wrap up, Write in my voice.","Plus Sovran skills: writing styles, screen design, student guides, explainer videos, thumbnails, voiceover, old rules."]}]},
  {id:"estate",z:"mac",t:"Old estate",s:"small, read only",st:"built",where:"Your Mac mini, read only",
@@ -323,8 +336,12 @@ const nodes = [
   links:[L("ChatGPT","https://chatgpt.com")]},
  {id:"codex",z:"claude",t:"Codex",s:"OpenAI's coding helper",st:"built",where:"Your Mac mini",
   what:["Codex on your Mac, on your ChatGPT plan, used for some builds."],
-  role:["Follows each folder's own rules."],
+  role:["Follows the one rules file and each folder's own rules.","Can look things up in APP Daniel, read only."],
   lives:["On your Mac."]},
+ {id:"gemini",z:"claude",t:"Antigravity (Gemini)",s:"third assistant",st:"built",where:"Your Mac mini",
+  what:["Google's Antigravity with Gemini, used in the terminal."],
+  role:["A third assistant and outside reader. Follows the same rules file and skills; read-only lookups in APP Daniel."],
+  lives:["On your Mac.","Gemini as a choice inside APP Daniel is not built."]},
  {id:"styles",z:"claude",t:"Two writing styles",s:"Evocative and Descriptive",st:"built",where:"Repo, machine/styles/",
   what:["Evocative: mirrors the person back. Descriptive: direct and practical."],
   role:["Pattern is Evocative. Assistant answers are Descriptive unless asked to go deeper."],
@@ -338,7 +355,7 @@ const nodes = [
 
  // ---- cloud
  {id:"library",z:"cloud",t:"The Sovran Library",s:"passages, teaching, decodes",st:"built",where:"Supabase › library",
-  what:["3,929 approved passages, 56 teaching documents, and 16 students' decodes."],
+  what:["3,929 approved passages, 56 teaching documents, and 16 students' decodes.","Its guide is at version 25: two voices, Companion for the first reply to something hard and Daniel Plainspoken for the rest."],
   role:["The shared knowledge everything draws on, and what a student's AI looks things up in."],
   lives:["Supabase project sovran-library, the library tables. Read only for the machine."],
   links:[L("Open in Supabase",A.supaT)],
@@ -356,7 +373,7 @@ const nodes = [
  {id:"door",z:"cloud",t:"Library door",s:"for a person's own AI",st:"built",where:"Supabase function",
   what:["The service a student's Claude or ChatGPT connects to with a personal key."],
   role:["Lets a person ask their own AI about their decodes, reports, Quest weeks and your teaching. Each key sees only its owner's."],
-  lives:["Supabase function library-mcp. Keys stored only as fingerprints."],
+  lives:["Supabase function library-mcp. Keys stored only as fingerprints.","A lost key is replaced in one step; only its fingerprint changes.","A safety reply comes before any search, and no other member's name is given from the Quest."],
   more:[{t:"What it can do",b:["Read decodes, meanings and teaching.","List, read and download my reports (built).","Read my Quest weeks and call transcripts (23 Nov).","Save a chat to the student's Sovran Central, only on their yes."]}],
   links:[L("Supabase functions",A.supaF)]},
  {id:"quest-cloud",z:"cloud",t:"Quest and Circle cloud",s:"weeks, ticks, posts, alerts",st:"built",where:"Supabase › group_feed",
@@ -418,7 +435,7 @@ const nodes = [
  {id:"drive",z:"store",t:"Google Drive",s:"My Drive › APP Daniel",st:"built",where:"Google",
   what:["Where your stored files live: app attachments, archives, course videos."],
   role:["Keeps the apps light. Flat folders, no deep trees."],
-  lives:["My Drive › APP Daniel (Clients, Inbox, Live Sovran, Courses)."],
+  lives:["My Drive › APP Daniel (Clients, Inbox, Live Sovran, Courses).","Published films are backed up here, then cleared from the Mac by themselves."],
   links:[]},
  {id:"mux",z:"store",t:"Mux",s:"the Quest films",st:"built",where:"Mux (video service)",
   what:["Hosts the Quest lesson films, with chapters, played through signed links."],
@@ -461,6 +478,7 @@ const edges = [
  ["codex","machine","some builds"],["estate","machine","read only"],
  ["otherai","newdecode","Sol wrote in the week of 8 Dec"],["otherai","search","fingerprints"],["newdecode","library","pieces in force"],["library","search","fingerprinted"],["search","door","finds by meaning"],
  ["claudecode","appdaniel","daily skills"],["claudecode","plan","your plan"],
+ ["appdaniel","claudecode","rules + skills"],["appdaniel","codex","rules + skills"],["appdaniel","gemini","rules + skills"],["gemini","appdaniel","read-only lookups"],["codex","appdaniel","read-only lookups"],
 ];
 
 const byId = Object.fromEntries(nodes.map(n=>[n.id,n]));
