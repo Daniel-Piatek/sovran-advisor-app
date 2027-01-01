@@ -52,7 +52,7 @@ export function peopleLine({ label, value = [], book, onChange = () => {}, onGro
   function look() {
     const words = input.value.trim().toLowerCase();
     const have = new Set(chips.map(key));
-    const all = words ? [...book.groups.map((g) => ({ group: g.id, name: g.name, under: `Group · ${g.people.length} people` })), ...book.people.map((p) => ({ ...p, under: p.email }))] : [];
+    const all = words ? [...book.groups.map((g) => ({ group: g.id, name: g.name, under: `Group · ${g.people.length} people` })), ...book.people.map((p) => ({ ...p, under: [p.email, p.label, p.main ? 'Main' : ''].filter(Boolean).join(' · ') }))] : [];
     const starts = (f) => (f.name.toLowerCase().startsWith(words) ? 0 : 1);
     found = all.filter((f) => !have.has(f.group ?? f.email.toLowerCase()) && `${f.name} ${f.email ?? ''}`.toLowerCase().includes(words)).sort((a, b) => starts(a) - starts(b)).slice(0, 6);
     if (found.some((f) => f.email?.toLowerCase() === words)) found = []; // the whole address stands there: nothing left to offer
@@ -120,11 +120,27 @@ export function groupBox(group, { book, onChange = () => {}, onClose = () => {} 
       try { await request('DELETE', `/api/mail/groups/${group.id}`); book.groups = book.groups.filter((g) => g.id !== group.id); onChange(group.people); onClose(); } catch (err) { problem.textContent = err.message; }
     } }, 'Let the group go'));
   box.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); } });
+  // Someone whose group address is not the main one on their contact page (schema 91): you choose which is used.
+  const useMain = (p) => change({ people: group.people.map((x) => (x === p ? { ...x, keep: false } : x)) });
+  const makeMain = async (p) => {
+    try {
+      const person = await request('GET', `/api/people/${p.person_id}`);
+      const lines = String(person.emails ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const at = lines.findIndex((l) => l.toLowerCase() === p.email);
+      await request('PATCH', `/api/people/${p.person_id}`, { emails: (at < 0 ? [p.email, ...lines] : [lines[at], ...lines.filter((_, i) => i !== at)]).join('\n') });
+      await useMain(p);
+    } catch (err) { problem.textContent = err.message; }
+  };
   function draw() {
     people.replaceChildren(...group.people.map((p) => {
       const words = p.name || book.people.find((x) => x.email.toLowerCase() === p.email)?.name || '';
-      return el('li', {}, el('span', {}, words || p.email), words ? el('small', {}, p.email) : null,
-        el('button', { type: 'button', class: 'l-icon', 'aria-label': `Take ${words || p.email} out of the group`, onclick: () => change({ people: group.people.filter((x) => x !== p) }) }, icon('close')));
+      const differs = p.keep && p.main && p.main !== p.email;
+      return el('li', { class: differs ? 'l-group-differs' : null }, el('span', {}, words || p.email), words ? el('small', {}, p.email) : null,
+        el('button', { type: 'button', class: 'l-icon', 'aria-label': `Take ${words || p.email} out of the group`, onclick: () => change({ people: group.people.filter((x) => x !== p) }) }, icon('close')),
+        differs ? el('div', { class: 'l-group-choose' },
+          el('span', {}, `Their main address is ${p.main}`),
+          el('button', { type: 'button', class: 'l-word', onclick: () => useMain(p) }, 'Use their main'),
+          el('button', { type: 'button', class: 'l-word', onclick: () => makeMain(p) }, 'Make this their main')) : null);
     }));
   }
   draw();

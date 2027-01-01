@@ -212,14 +212,15 @@ CREATE TABLE IF NOT EXISTS people (
   name TEXT NOT NULL,
   company_id TEXT REFERENCES companies (id),
   role TEXT NOT NULL DEFAULT '',
-  emails TEXT NOT NULL DEFAULT '',
+  emails TEXT NOT NULL DEFAULT '', -- one address per line; the first is the main one (group emails, invitations)
   phones TEXT NOT NULL DEFAULT '',
   how_met TEXT NOT NULL DEFAULT '',
   body TEXT NOT NULL DEFAULT '',
   cadence_days INTEGER CHECK (cadence_days IS NULL OR cadence_days IN (7, 14, 21, 30, 90)), -- how often to be in touch (People in depth, reconnect.js)
   source_key TEXT, -- where an imported person came from: vcard:<uid, email or name> or csv:<email or name> (import-contacts.js)
   merged_into TEXT REFERENCES people (id), -- a person merged into another (merge-people.js): deleted, and what moved is in merge_record
-  merge_record TEXT -- JSON: what a merge moved, so Restore can put it back
+  merge_record TEXT, -- JSON: what a merge moved, so Restore can put it back
+  email_labels TEXT NOT NULL DEFAULT '{}' -- JSON { address: label }, such as Work or Personal (schema 91)
 );
 
 CREATE INDEX IF NOT EXISTS people_by_company ON people (company_id);
@@ -1124,7 +1125,10 @@ CREATE TABLE IF NOT EXISTS mail_drafts (
 CREATE INDEX IF NOT EXISTS mail_drafts_by_thread ON mail_drafts (thread_id, updated_at);
 
 -- Mail groups (schema 87, mail-groups.js): several people you write to under one name, such as a class. Only in this database.
---   people  JSON: [{ "name": "", "email": "" }, …]
+--   people  JSON: [{ "name": "", "email": "", "person_id": "", "keep": false }, …]
+--           person_id: the person in People; the group then uses their main address, so it changes with the contact.
+--           keep: true when the group uses this address and not their main one (schema 91: an address that differed
+--           stays as it was until you choose).
 CREATE TABLE IF NOT EXISTS mail_groups (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL,

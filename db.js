@@ -10,10 +10,11 @@ import { syncAllTasks } from './tasks.js';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { linkGroupsToPeople } from './mail-groups.js';
 
 const schema = fs.readFileSync(fileURLToPath(new URL('./schema.sql', import.meta.url)), 'utf8');
 
-export const SCHEMA_VERSION = 90;
+export const SCHEMA_VERSION = 91;
 
 // Each step moves the database from version N-1 to N. From 90 on, the publisher adds each new fingerprint to db-steps.json.
 // Give every step a distinct description INSIDE its braces, even when schema.sql does all the work.
@@ -484,6 +485,15 @@ export const steps = {
       const minute = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
       db.prepare('UPDATE reminders SET told_at = coalesce(snoozed_until, at) WHERE coalesce(snoozed_until, at) <= ?').run(minute);
     }
+  },
+  // 91 (APP Daniel's 101, D's answer to question 160 A7): each person has a main address, the first on their page, and addresses can carry a label (people.email_labels,
+  // 2027-01-01, D's answer to question 140: "agree"). Everyone in a mail group is linked to their contact and uses its main
+  // address from now on; where the group had another of their addresses, it keeps that one until you choose (mail-groups.js).
+  91(db) {
+    // 91: people.email_labels, and each person in a mail group linked to their contact.
+    const columns = db.prepare("SELECT name FROM pragma_table_info('people')").all().map((c) => c.name);
+    if (columns.length && !columns.includes('email_labels')) db.exec("ALTER TABLE people ADD COLUMN email_labels TEXT NOT NULL DEFAULT '{}'");
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mail_groups'").get()) linkGroupsToPeople(db);
   },
 };
 

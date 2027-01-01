@@ -8,6 +8,8 @@ Your address book with a memory: the people and companies that matter to you, wi
 
 - **New person** (or press **n**) adds someone. **Companies** has its own list.
 - A person's page holds their details, your notes about them, and everything that mentions them.
+- **Emails**: one address on each line. Type a new one under the last and press **Enter**. Give an address a label, such as Work or Personal, in the small list beside it.
+- With two or more addresses, one is marked **Main**. Group emails and calendar invitations go to it. **Make main** beside another address makes that one the main one. **×** takes an address away.
 - The page also lists your **mail** with them, their **events**, documents and files. **Timeline**, beside **Page**, shows all of it by date.
 - **Import** (at the top) brings in your contacts, and helps you join two entries for the same person.
 - A person has initials in a circle; a company has a letter in a square.
@@ -18,4 +20,4 @@ Your address book with a memory: the people and companies that matter to you, wi
 
 ## How it works
 
-People and companies are rows in the `people` and `companies` tables (`schema.sql`), kept by `people.js`. The pages are `public/people.js`. Mentions are kept by `links.js`, logged moments by `interactions.js`, and the reconnect rhythm by `reconnect.js`. Importing contacts is `import-contacts.js`; merging two entries for the same person is `merge-people.js`.
+People and companies are rows in the `people` and `companies` tables (`schema.sql`), kept by `people.js`. The main address is the first line of `people.emails`; labels are `people.email_labels`. The pages are `public/people.js`. Mentions are kept by `links.js`, logged moments by `interactions.js`, and the reconnect rhythm by `reconnect.js`. Importing contacts is `import-contacts.js`; merging two entries for the same person is `merge-people.js`.

@@ -10,7 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import { syncLinks } from './links.js';
 import { syncTasks } from './tasks.js';
-import { getPerson } from './people.js';
+import { cleanEmailLabels, getPerson } from './people.js';
 
 const now = () => new Date().toISOString();
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -117,6 +117,9 @@ export function mergePeople(db, keepId, dropId, fields = {}) {
     const cadence = keep.cadence_days ?? drop.cadence_days ?? null;
     db.prepare(`UPDATE people SET name = ?, company_id = ?, role = ?, emails = ?, phones = ?, how_met = ?, body = ?, cadence_days = ?, updated_at = ? WHERE id = ?`)
       .run(merged.name, merged.company_id, merged.role, merged.emails, merged.phones, merged.how_met, merged.body, cadence, now(), keepId);
+    // Labels of the addresses that stay (Work, Personal): the kept person's first.
+    const labels = (p) => { try { return JSON.parse(p.email_labels || '{}'); } catch { return {}; } };
+    db.prepare('UPDATE people SET email_labels = ? WHERE id = ?').run(cleanEmailLabels({ ...labels(drop), ...labels(keep) }, merged.emails), keepId);
     // Tasks written in the other's own notes come along when their text does.
     let tasks = [];
     if (['drop', 'both'].includes(choose('body'))) {

@@ -66,7 +66,7 @@ test('the message: plain text and html beside each other, a Bcc line, and many a
 test('a group is one name in To; nobody sees the others; it goes to who is in the group when it is sent', () => {
   const { db, accountId } = demo();
   const group = createMailGroup(db, { name: 'Walkers', people: [{ name: 'Ana', email: 'ANA@example.com' }, { email: 'tom@example.com' }, { email: 'tom@example.com' }] });
-  assert.deepEqual(group.people, [{ name: 'Ana', email: 'ana@example.com' }, { name: '', email: 'tom@example.com' }]);
+  assert.deepEqual(group.people.map(({ name, email }) => ({ name, email })), [{ name: 'Ana', email: 'ana@example.com' }, { name: '', email: 'tom@example.com' }]);
   assert.throws(() => createMailGroup(db, { name: 'walkers', people: [{ email: 'x@example.com' }] }), /already/);
   assert.throws(() => createMailGroup(db, { name: 'Empty', people: [] }), /at least one/);
   updateMailGroup(db, group.id, { people: [...group.people, { name: '', email: 'zoe@example.com' }] });

@@ -58,7 +58,7 @@ test('your edits win: a role you changed stays when the file says something else
   await page.goto(`${app.url}/people/${lena.id}`);
   await expect(page.getByRole('button', { name: 'No rhythm' })).toBeVisible();
   await expect(page.getByLabel('Role')).toHaveValue('Head of operations');
-  await expect(page.getByLabel('Emails')).toHaveValue('lena@elbkontor.de');
+  await expect(page.getByLabel('Address', { exact: true })).toHaveValue('lena@elbkontor.de');
   // Elbkontor was made once, with its two people.
   const [elb] = await send(app, 'GET', '/api/companies?q=elbkontor');
   await page.goto(`${app.url}/companies/${elb.id}`);
