@@ -8,6 +8,7 @@ import { moduleOn, onModulesChanged } from './modules.js';
 import { micPill } from './dictation.js';
 import { menuSize, pageSize } from './page-size.js';
 import { openAdvisorPanel, advisorPanelLeaves } from './advisor-panel.js';
+import { backBar } from './offering-central.js';
 
 export const app = document.getElementById('app');
 // Every screen draws into `screen`; the bottom bar sits below it on every screen.
@@ -629,6 +630,7 @@ async function route() {
   advisorPanelLeaves(location.pathname);
   askBox.hidden = /^\/assistant(\/|$)/.test(location.pathname);
   refreshInboxCount();
+  backBar(location.pathname);
   for (const { path, show } of routes) {
     const match = location.pathname.match(path);
     if (match) return show(...match.slice(1));

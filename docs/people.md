@@ -9,6 +9,7 @@ Your address book with a memory: the people and companies that matter to you, wi
 - **New person** (or press **n**) adds someone. **Companies** has its own list.
 - A person's page holds their details, your notes about them, and everything that mentions them.
 - The page also lists your **mail** with them, their **events**, documents and files. **Timeline**, beside **Page**, shows all of it by date.
+- Once you invite people to your offering in the Destiny Quest, **My invitations** stands at the top of the list. Somebody who has said yes has their welcome, what you agreed on and your meetings at the top of their page.
 - **Import** (at the top) brings in your contacts, and helps you join two entries for the same person.
 - A person has initials in a circle; a company has a letter in a square.
 - With **People in depth** on (Settings › Modules):
