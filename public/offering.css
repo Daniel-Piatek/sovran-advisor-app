@@ -444,13 +444,13 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-path .of-ring, .of-how .of-ring { flex: none; width: 22px; height: 22px; font: 700 11.5px/1 var(--font-ui); border-color: var(--of-dq); color: var(--of-dq); }
 .of-path button:hover { color: var(--color-text); }
 .of-path button.is-done .of-ring { background: var(--of-dq); color: var(--of-film-ink); }
-.of-path [data-path="talk"] .of-ring, .of-how .is-gold .of-ring { border-color: var(--line-assistant); color: var(--line-assistant); }
+.of-path [data-path="talk"] .of-ring, .of-how .is-adv .of-ring { border-color: var(--line-assistant); color: var(--line-assistant); }
 .of-path [data-path="talk"].is-done .of-ring { background: var(--kind-assistant); border-color: var(--kind-assistant); color: var(--kind-assistant-ink); }
 .of-part-off { opacity: 0.55; }
 .of-part-off .of-ring { border-style: dashed; }
 /* The Advisor's gold on a button that opens the talk */
-.of-root .of-btn.of-gold { display: inline-flex; align-items: center; gap: 8px; background: var(--kind-assistant); border-color: var(--kind-assistant); color: var(--kind-assistant-ink); }
-.of-root .of-btn.of-gold .menu-drawing { --menu-color: var(--kind-assistant-ink); }
+.of-root .of-btn.of-adv { display: inline-flex; align-items: center; gap: 8px; background: var(--kind-assistant); border-color: var(--kind-assistant); color: var(--kind-assistant-ink); }
+.of-root .of-btn.of-adv .menu-drawing { --menu-color: var(--kind-assistant-ink); }
 .of-main .of-helprow { margin-top: 8px; }
 .of-root .of-aside-open { display: block; margin-top: 10px; }
 /* Under a choice that is made: the next step */

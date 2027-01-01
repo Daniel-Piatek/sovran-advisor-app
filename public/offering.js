@@ -486,7 +486,7 @@ function choiceView(n, head = '') {
   return `<section class="of-box of-main">${topLine(n)}${head}<div class="of-line"><label for="of-choice">${e(s.ask)}</label>${older.length ? `<button type="button" class="of-lk" data-do="history" aria-expanded="${V.history}">Earlier versions (${older.length})</button>` : ''}</div>
 ${older.length && V.history ? `<div class="of-history">${older.map((x, k) => `<div><small>Replaced ${e(when(P.choices[n][k].at))}</small><p>${x.left_out ? 'Left out: not for me.' : lines(x.text)}</p>${x.left_out ? '' : `<button type="button" class="of-lk" data-again="${k + 1}">Use this again</button>`}</div>`).join('')}</div>` : ''}
 ${s.pick ? pickView(s, now, has(n)) : ''}
-<textarea id="of-choice" rows="3" maxlength="4000">${e(now)}</textarea>${made(n) ? '' : `<div class="of-row of-helprow"><button type="button" class="of-btn of-gold" data-path="talk">${menuDrawing('assistant').outerHTML}<span>Help me find the words</span></button></div>`}${hasTable(s) ? `<div id="of-said">${tableSaid(s)}</div>` : ''}${V.aside[n] ?? Boolean(m.aside?.trim()) ? `<label class="of-label" for="of-aside">What I set aside, and why</label><textarea id="of-aside" rows="2" maxlength="4000">${e(m.aside)}</textarea>` : '<button type="button" class="of-lk of-aside-open" data-do="aside">+ What I set aside, and why</button>'}
+<textarea id="of-choice" rows="3" maxlength="4000">${e(now)}</textarea>${made(n) ? '' : `<div class="of-row of-helprow"><button type="button" class="of-btn of-adv" data-path="talk">${menuDrawing('assistant').outerHTML}<span>Help me find the words</span></button></div>`}${hasTable(s) ? `<div id="of-said">${tableSaid(s)}</div>` : ''}${V.aside[n] ?? Boolean(m.aside?.trim()) ? `<label class="of-label" for="of-aside">What I set aside, and why</label><textarea id="of-aside" rows="2" maxlength="4000">${e(m.aside)}</textarea>` : '<button type="button" class="of-lk of-aside-open" data-do="aside">+ What I set aside, and why</button>'}
 <div id="of-foot">${footView(n)}</div></section>`;
 }
 
@@ -692,7 +692,7 @@ function beginView() {
   const asked = list(word(all()[0]).start);
   const money = asked.some((q) => q.id === 'money') && !P.me.money;
   return `<section class="of-panel of-one of-begin" id="of-one"><div class="of-in"><h2 class="of-title">Before you begin</h2><p class="of-quiet">You do this once. It takes about three minutes.</p>
-<h3 class="of-hd">How every step works</h3><ol class="of-how">${PARTS.map(([name, words], i) => `<li${i === 2 ? ' class="is-gold"' : ''}><span class="of-ring" aria-hidden="true">${'ABCD'[i]}</span><b>${name}</b><span>${words}</span></li>`).join('')}</ol>
+<h3 class="of-hd">How every step works</h3><ol class="of-how">${PARTS.map(([name, words], i) => `<li${i === 2 ? ' class="is-adv"' : ''}><span class="of-ring" aria-hidden="true">${'ABCD'[i]}</span><b>${name}</b><span>${words}</span></li>`).join('')}</ol>
 ${aboutYou(asked)}
 <section class="of-box of-told">${seesView()}</section>
 <div class="of-row"><button type="button" class="of-btn of-go" data-do="begin"${money ? ' disabled' : ''}>${P.me.told ? `Back to step ${V.at}` : `Begin step ${all()[0]} ›`}</button>${money ? '<span class="of-quiet">Please answer the first question. Then you can begin.</span>' : ''}</div></div></section>`;
