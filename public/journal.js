@@ -17,6 +17,7 @@ import { moduleOn } from './modules.js';
 import { app, screen, navigate, onLeave, setFlash, takeFlash } from './shell.js';
 import { tagRow, tagFilter, taggedRow } from './tags.js';
 import { readDate } from './go-to-date.js';
+import { suggestBox } from './suggest-links.js';
 
 // A just-added entry comes back whole (body); listed ones bring only their start (preview).
 const firstLine = (entry) => plainText(entry.preview ?? entry.body).split('\n').map((line) => line.trim()).find(Boolean) ?? '';
@@ -467,11 +468,13 @@ async function entryPage({ status, actions, back, main, aside }, entry, { files 
 
   const bodyPlace = el('div', { class: 'note-body-place' });
   const editor = createEditor(bodyPlace, entry.body, {
-    onChange: (markdown, text) => { words.textContent = wordsLabel(text); saver.change('body', markdown); },
+    onChange: (markdown, text) => { words.textContent = wordsLabel(text); saver.change('body', markdown); suggested?.changed(); },
     onFileProblem: (message) => { status.textContent = message; },
   });
+  // Names in its words that are not links yet, and tags named in them: offered in one box under the words.
+  const suggested = suggestBox({ kind: 'entry', id: () => entry.id, editor, tagsRow: () => tagsRow });
   const stopDrops = catchPageDrops(editor);
-  onLeave(async () => { tagsRow?.close(); await saver.close(); clearInterval(clock); stopDrops(); editor.destroy(); });
+  onLeave(async () => { suggested.close(); tagsRow?.close(); await saver.close(); clearInterval(clock); stopDrops(); editor.destroy(); });
 
   document.title = entry.id ? titleOf(entry) : 'New entry';
   main.append(
@@ -479,6 +482,7 @@ async function entryPage({ status, actions, back, main, aside }, entry, { files 
     meta,
     tagPlace,
     bodyPlace,
+    suggested.element,
     el('section', { class: 'note-info', 'aria-label': 'Info' },
       el('dl', {},
         el('dt', {}, 'Count'), words,
@@ -490,6 +494,7 @@ async function entryPage({ status, actions, back, main, aside }, entry, { files 
   title.grow();
   if (entry.id) {
     showTaskAt(editor);
+    void suggested.look();
   } else {
     // A new entry starts with the cursor in its title, as a new note does (2026-11-11, the owner's wish); Enter goes on to the text.
     title.field.focus();

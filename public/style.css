@@ -1242,9 +1242,19 @@ img.ProseMirror-separator { display: inline !important; border: none !important;
 
 .suggestion-accept:hover { background: var(--color-bg); border-color: var(--color-text-muted); }
 
+/* Suggested links and tags as you write (public/suggest-links.js): one dashed box that asks; nothing in it is made yet. */
+.suggest-box { margin-top: var(--space-4); padding: var(--space-3); border: var(--line); border-style: dashed; border-radius: var(--radius-md); display: grid; gap: var(--space-2); }
+.suggest-box[hidden] { display: none; }
+.suggest-box p { margin: 0; }
+.suggest-head { font-family: var(--font-label); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
+.suggest-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.suggest-ask { font-family: var(--font-ui); font-size: var(--text-sm); font-weight: 600; flex-basis: 100%; }
+.suggest-status { color: var(--color-text-muted); font-size: var(--text-xs); }
+.link-offer .icon svg, .suggest-box .tag-offer .icon svg { width: 12px; height: 12px; }
+
 /* The tags it suggests (module tags): a line under the sentence, each one put on only when tapped. */
-.suggestion-tags { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; }
-.suggestion-tags[hidden] { display: none; }
+.suggestion-tags, .suggestion-links { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; }
+.suggestion-tags[hidden], .suggestion-links[hidden] { display: none; }
 .suggestion-tags-label { color: var(--color-text-muted); font-size: var(--text-xs); }
 .tag-offer {
   display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2);
@@ -1255,6 +1265,17 @@ img.ProseMirror-separator { display: inline !important; border: none !important;
 .tag-offer:disabled { opacity: 0.6; cursor: default; }
 .tag-offer .icon svg { width: 12px; height: 12px; }
 .tag-offer-new { color: var(--color-text-muted); }
+/* What Accept will add (links, tags): a solid chip with a red × to leave it out. */
+.kept-chip {
+  display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px 2px 2px var(--space-2);
+  border: var(--line); border-color: var(--color-text-muted); border-radius: 999px; background: var(--color-bg);
+  font-family: var(--font-ui); font-size: var(--text-xs); line-height: var(--line-height-short); color: var(--color-text);
+}
+.kept-chip .icon svg { width: 15px; height: 15px; }
+.kept-chip-remove .icon svg { width: 12px; height: 12px; }
+.kept-list { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); max-height: 220px; overflow-y: auto; margin: 0; }
+.kept-chip-remove { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-accent); cursor: pointer; }
+.kept-chip-remove:hover, .kept-chip-remove:focus-visible { background: var(--color-accent); color: var(--color-bg); outline: none; }
 
 .inbox-choices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
 

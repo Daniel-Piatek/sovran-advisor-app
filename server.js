@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { openDatabase } from './db.js';
 import {
   checkNoteInput, createNote, getNote, notesOverview, pinNote, listNotes, listDeletedNotes, searchNotes, updateNote, deleteNote, restoreNote,
-  notesAtHome,
+  notesAtHome, MAX_BODY_LENGTH,
 } from './notes.js';
 import {
   localDay, isDay, listJournals, createJournal, deleteJournal, checkEntryInput, createEntry, getEntry,
@@ -30,7 +30,7 @@ import {
   undoCapture, listDeletedCaptures, checkCaptureChange, homeOf, snoozeCapture, setWorld, snoozedCaptures, doneCaptures, captureCounts,
 } from './captures.js';
 import { readLink, fetchTitle } from './link-titles.js';
-import { linkedFrom, linkTarget, suggestLinks } from './links.js';
+import { linkedFrom, linkTarget, suggestLinks, unlinkedNames } from './links.js';
 import { chatPages, pagesNamed } from './chat-pages.js';
 import { listModules, checkModuleInput, setModule, moduleOn } from './modules.js';
 import { listTags, ensureTag, itemsWithTags, tagOverview, updateTag, deleteTag, restoreTag, joinTags, createGroup, updateGroup, deleteGroup, restoreGroup, checkItem, tagsOf, addItemTag, removeItemTag, starterState, addStarterTags, addFirstTags, carryChatTags } from './tags.js';
@@ -783,6 +783,13 @@ function openServer(server, {
     //   GET /api/links/to?kind=&id=           "Linked from": the pages that link to this one
     //   GET /api/links/target?kind=&id=       what a link shows: the page's current name
     // kind is note, entry, day (with id YYYY-MM-DD), person, company or life.
+    //   POST /api/links/unlinked { kind, id, body }   names in these words that are not links yet, and the owner's tags named in them: only offered
+    if (url.pathname === '/api/links/unlinked') {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      const input = await readJson(req);
+      if (typeof input.body !== 'string' || input.body.length > MAX_BODY_LENGTH) return sendJson(res, 400, { error: 'body is the text of the page.' });
+      return sendJson(res, 200, unlinkedNames(db, { kind: String(input.kind ?? ''), id: String(input.id ?? ''), body: input.body, tagsOn: moduleOn(db, 'tags') }));
+    }
     if (url.pathname.startsWith('/api/links/')) {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
       const kind = url.searchParams.get('kind');

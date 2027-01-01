@@ -1078,6 +1078,24 @@ export function focusAtEnd(view) {
   view.focus();
 }
 
+// The first place these words stand as plain words (not in a link, code or a code block) becomes a link to the page
+// (suggested links, public/suggest-links.js). Says whether it found them.
+export function linkWords(view, words, page) {
+  const find = new RegExp(`(?<![\\p{L}\\p{N}])${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u');
+  let at = null;
+  view.state.doc.descendants((node, pos, parent) => {
+    if (at !== null) return false;
+    if (node.type.spec.code) return false;
+    if (!node.isText || parent?.type.spec.code || node.marks.some((mark) => mark.type.name === 'link' || mark.type.name === 'code')) return true;
+    const match = find.exec(node.text);
+    if (match) at = pos + match.index;
+    return true;
+  });
+  if (at === null) return false;
+  view.dispatch(view.state.tr.replaceWith(at, at + words.length, schema.nodes.page_link.create({ kind: page.kind, id: page.id, label: page.label })));
+  return true;
+}
+
 // What an editor holds, as Markdown; and emptying it (the write box, after adding).
 export const markdownOf = (view) => toMarkdown(view.state.doc);
 export const isEmpty = (view) => view.state.doc.textContent.trim() === '' && view.state.doc.childCount <= 1;

@@ -122,3 +122,32 @@ test('the links API', async (t) => {
   assert.equal((await get('/api/links/suggest?q=work'))[0].label, 'Workshop plan');
   assert.equal((await fetch(`${app.url}/api/links/to?kind=page&id=x`)).status, 400);
 });
+
+test('names in a page\'s words that are not links yet are offered; nothing already linked, and the longer name wins', async () => {
+  const { unlinkedNames } = await import('../../links.js');
+  const { createPerson } = await import('../../people.js');
+  const { ensureTag, addItemTag } = await import('../../tags.js');
+  const db = emptyDb();
+  const self = createNote(db, { title: 'Sovran Self', body: '' });
+  const throne = createNote(db, { title: 'The Throne', body: '' });
+  createNote(db, { title: 'Sovran', body: '' });
+  createNote(db, { title: 'Ideas', body: '' });
+  const lisbon = createNote(db, { title: 'Lisbon retreat', body: '' });
+  const maria = createPerson(db, { name: 'Maria Papadaki' });
+  createPerson(db, { name: 'Will Stone' });
+  createPerson(db, { name: 'Will Brook' });
+  const page = createNote(db, { title: 'Morning', body: '' });
+  const body = `Spent the morning on the sovran self idea, after talking with Maria about the [Lisbon retreat](/notes/${lisbon.id}). Will it land? Some ideas on the throne. \`The Throne\` in code.`;
+  const found = unlinkedNames(db, { kind: 'note', id: page.id, body });
+  assert.deepEqual(found.links.map((l) => [l.kind, l.id, l.words]), [['note', self.id, 'sovran self'], ['person', maria.id, 'Maria'], ['note', throne.id, 'the throne']]);
+  assert.equal(found.links[1].label, 'Maria Papadaki');
+  // The page itself is never offered, and a first name two people share finds nobody.
+  assert.deepEqual(unlinkedNames(db, { kind: 'note', id: self.id, body: 'The Sovran Self, and Will.' }).links.map((l) => l.label), []);
+  // Tags: the owner's own, named in the words and not on the page yet.
+  const retreat = ensureTag(db, 'retreat');
+  ensureTag(db, 'teaching');
+  assert.deepEqual(unlinkedNames(db, { kind: 'note', id: page.id, body: 'Notes for the Retreat. #teaching', tagsOn: true }).tags, [{ id: retreat.id, name: 'retreat' }]);
+  addItemTag(db, 'note', page.id, { tag_id: retreat.id });
+  assert.deepEqual(unlinkedNames(db, { kind: 'note', id: page.id, body: 'Notes for the Retreat.', tagsOn: true }).tags, []);
+  assert.deepEqual(unlinkedNames(db, { kind: 'note', id: page.id, body: 'Notes for the Retreat.' }).tags, []);
+});
