@@ -33,7 +33,7 @@ import { readLink, fetchTitle } from './link-titles.js';
 import { linkedFrom, linkTarget, suggestLinks, unlinkedNames } from './links.js';
 import { chatPages, pagesNamed } from './chat-pages.js';
 import { listModules, checkModuleInput, setModule, moduleOn } from './modules.js';
-import { listTags, ensureTag, itemsWithTags, tagOverview, updateTag, deleteTag, restoreTag, joinTags, createGroup, updateGroup, deleteGroup, restoreGroup, checkItem, tagsOf, addItemTag, removeItemTag, starterState, addStarterTags, addFirstTags, carryChatTags } from './tags.js';
+import { listTags, ensureTag, itemsWithTags, tagOverview, updateTag, deleteTag, restoreTag, joinTags, createGroup, updateGroup, deleteGroup, restoreGroup, checkItem, tagsOf, addItemTag, removeItemTag, tagMany, starterState, addStarterTags, addFirstTags, carryChatTags } from './tags.js';
 import { sovranPicture } from './tag-pictures.js';
 import { createGoogleEvent, answerGoogleEvent, changeGoogleEvent, sendDue as sendGoogleCalendar, resolveClash as resolveGoogleClash, retryChange, listOutbox as listGoogleOutbox, getGuards, setGuards, startGoogleCalendarSend } from './gcal-write.js';
 import { readGoogleCalendar, startGoogleCalendarRead, writableCalendars, googleCalendarState, googleCalendarJob, googleCalendarSendJob } from './gcal.js';
@@ -489,6 +489,7 @@ function openServer(server, {
     //   POST   /api/tag-groups                 { name }; PATCH / DELETE /api/tag-groups/:id; POST /api/tag-groups/:id/restore
     //   GET    /api/item-tags?kind=&id=        an item's tags; POST /api/item-tags { kind, id, tag_id | name } puts one on;
     //   POST   /api/item-tags/remove           { kind, id, tag_id } takes one off
+    //   POST   /api/item-tags/many             { kind, ids, what: add|remove|look, tag_id | name }: many items at once; answers { tag, changed } (look: { tags })
     const tagPicture = url.pathname.match(/^\/api\/tag-pictures\/([a-z]{2,20})$/);
     if (tagPicture && req.method === 'GET') {
       const sha = moduleOn(db, 'tags') ? await sovranPicture(db, dataDir, tagPicture[1]) : null;
@@ -496,7 +497,7 @@ function openServer(server, {
       res.writeHead(302, { location: `/files/${sha}`, 'cache-control': 'no-store' });
       return res.end();
     }
-    const tagsPath = url.pathname.match(/^\/api\/(tags|tag-groups|item-tags)(?:\/([0-9a-f-]{36}|items|remove|starter))?(?:\/(restore|join))?$/);
+    const tagsPath = url.pathname.match(/^\/api\/(tags|tag-groups|item-tags)(?:\/([0-9a-f-]{36}|items|remove|many|starter))?(?:\/(restore|join))?$/);
     if (tagsPath) {
       const [, area, which, action] = tagsPath;
       const off = () => sendJson(res, 409, { error: 'Tags is switched off (Settings › Modules).' });
@@ -551,6 +552,7 @@ function openServer(server, {
           if (req.method === 'POST') {
             const input = (await readJson(req)) ?? {};
             if (which === 'remove') return sendJson(res, 200, removeItemTag(db, input.kind, input.id, input.tag_id));
+            if (which === 'many') return sendJson(res, 200, tagMany(db, input.kind, input.ids, { what: input.what, tag_id: input.tag_id, name: input.name }));
             if (!which) return sendJson(res, 200, addItemTag(db, input.kind, input.id, { tag_id: input.tag_id, name: input.name }));
           }
         }

@@ -203,12 +203,15 @@ async function drawNote(place, id, { list = {}, listName = 'Notes', onTitle = ()
   const home = homeChip(note.home, (chosen) => saver.change('home_id', chosen?.id ?? null));
   // Its tags (module tags): under the home, with + Tag.
   const tagsRow = tagRow('note', note.id);
+  // Ticked in the list and tagged with others at once (public/notes-home.js): its row shows the change.
+  const onTagged = (event) => { if (event.detail?.ids?.includes(note.id)) void tagsRow.refresh(); };
+  window.addEventListener('notes-tagged', onTagged);
   // Names in its words that are not links yet, and tags named in them: offered in one box under the words.
   suggested = suggestBox({ kind: 'note', id: note.id, editor, tagsRow });
   const outside = (event) => { if (more.open && !more.contains(event.target)) more.open = false; };
   document.addEventListener('pointerdown', outside);
   const close = async () => {
-    suggested.close(); pane?.destroy(); home.close(); tagsRow.close();
+    suggested.close(); pane?.destroy(); home.close(); tagsRow.close(); window.removeEventListener('notes-tagged', onTagged);
     await saver.close();
     clearInterval(clock); stopDrops(); editor.destroy();
     document.removeEventListener('pointerdown', outside);

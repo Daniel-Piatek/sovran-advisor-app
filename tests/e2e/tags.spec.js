@@ -147,3 +147,60 @@ test.describe('without a Sovran key', () => {
     await expect(part.locator('[data-tag-id] .tag-mark').first()).toBeVisible();
   });
 });
+
+test('many notes at once: Select, tick some (Shift-click for a run), Tag these, then Undo; Take a tag off', async ({ page, app }) => {
+  const made = [];
+  for (const n of [1, 2, 3, 4, 5]) made.push(await app.createNote({ title: `Idea ${n}`, body: 'words' }));
+  await app.createNote({ title: 'Tagged already', body: '#old' });
+  await page.goto(`${app.url}/?list=none`);
+  const list = page.locator('.notes-list');
+  await expect(list.locator('.notes-line')).toHaveCount(5);
+  await list.getByRole('button', { name: 'Select' }).click();
+  const box = (title) => list.getByRole('checkbox', { name: title });
+  await box('Idea 5').click();
+  await box('Idea 3').click({ modifiers: ['Shift'] });
+  await box('Idea 1').click();
+  await expect(list.locator('.notes-head small')).toHaveText('4 of 5 ticked');
+  await list.getByRole('button', { name: 'Tag these' }).click();
+  await page.getByLabel('Find or make a tag').fill('Gremlin');
+  await page.getByRole('option', { name: /Make tag “Gremlin”/ }).click();
+  await expect(list.locator('.notes-select-said')).toContainText('Put “Gremlin” on 4 notes.');
+  await expect(list.locator('.notes-line b')).toHaveText(['Idea 2']); // the tagged ones have left "No tag yet"
+  const { tags } = await send(app, 'GET', '/api/tags');
+  expect(tags.find((t) => t.name === 'Gremlin').counts.note).toBe(4);
+
+  await list.getByRole('button', { name: 'Undo' }).click();
+  await expect(list.locator('.notes-line')).toHaveCount(5);
+  expect((await send(app, 'GET', '/api/tags')).tags.find((t) => t.name === 'Gremlin').counts?.note ?? 0).toBe(0);
+
+  // Tick all, tag, then take it off two of them.
+  await list.getByRole('button', { name: 'Tick all 5' }).click();
+  await list.getByRole('button', { name: 'Tag these' }).click();
+  await page.getByLabel('Find or make a tag').fill('Gremlin');
+  await page.getByRole('option', { name: 'Gremlin' }).first().click();
+  await expect(list.locator('.notes-line')).toHaveCount(0);
+  await page.goto(`${app.url}/?tags=${tags.find((t) => t.name === 'Gremlin').id}`);
+  await list.getByRole('button', { name: 'Select' }).click();
+  await box(made[0].title).click();
+  await box(made[1].title).click();
+  await list.getByRole('button', { name: 'Take a tag off' }).click();
+  await page.getByRole('option', { name: /Gremlin/ }).click();
+  await expect(list.locator('.notes-select-said')).toContainText('Took “Gremlin” off 2 notes.');
+  await expect(list.locator('.notes-line')).toHaveCount(3);
+  await list.getByRole('button', { name: 'Done' }).click();
+  await expect(list.locator('a.notes-line')).toHaveCount(3);
+});
+
+test('tagging many at once: only real notes, at most 2000, and Undo touches only what changed', async ({ app }) => {
+  const a = await app.createNote({ title: 'A', body: '#gremlin' });
+  const b = await app.createNote({ title: 'B', body: '' });
+  const did = await send(app, 'POST', '/api/item-tags/many', { kind: 'note', ids: [a.id, b.id], what: 'add', name: 'gremlin' });
+  expect(did.changed).toEqual([b.id]); // A had it from its #word already
+  const look = await send(app, 'POST', '/api/item-tags/many', { kind: 'note', ids: [a.id, b.id], what: 'look' });
+  expect(look.tags.map((t) => [t.name, t.items])).toEqual([['gremlin', 2]]);
+  await send(app, 'POST', '/api/item-tags/many', { kind: 'note', ids: did.changed, what: 'remove', tag_id: did.tag.id });
+  expect((await send(app, 'GET', `/api/item-tags?kind=note&id=${a.id}`)).map((t) => t.name)).toEqual(['gremlin']);
+  expect(await send(app, 'GET', `/api/item-tags?kind=note&id=${b.id}`)).toEqual([]);
+  const bad = await fetch(`${app.url}/api/item-tags/many`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'note', ids: ['nope'], what: 'add', name: 'x' }) });
+  expect(bad.status).toBe(400);
+});

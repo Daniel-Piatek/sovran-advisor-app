@@ -48,7 +48,8 @@ export function tagChip(tag, { onRemove = null, link = true } = {}) {
 
 // A menu under `anchor` (inside `place`). choose(tag) is called with a tag of the list, or with { name } for a new one when
 // allowNew. skip: ids not to offer (already on the item, or already picked). Groups and All tags open in place.
-function openMenu(place, anchor, { choose, skip = new Set(), allowNew = false, placeholder = 'Find a tag', counts = 'all' }) {
+// only: offer just these tags (with their own counts in `items`), instead of every tag.
+function openMenu(place, anchor, { choose, skip = new Set(), allowNew = false, placeholder = 'Find a tag', counts = 'all', only = null }) {
   place.querySelector('.tag-menu')?.remove();
   const search = el('input', { class: 'search-input', placeholder, 'aria-label': placeholder, autocomplete: 'off', spellcheck: 'false' });
   const list = el('div', { class: 'tag-menu-list', role: 'listbox', 'aria-label': 'Tags' });
@@ -64,7 +65,7 @@ function openMenu(place, anchor, { choose, skip = new Set(), allowNew = false, p
   let open = null; // a group id, or 'all'
   let options = [];
   let index = 0;
-  const countOf = (t) => (counts === 'all' ? t.count : t.counts?.[counts] ?? 0);
+  const countOf = (t) => (only ? t.items : counts === 'all' ? t.count : t.counts?.[counts] ?? 0);
 
   const close = ({ focus = true } = {}) => {
     menu.remove();
@@ -134,12 +135,27 @@ function openMenu(place, anchor, { choose, skip = new Set(), allowNew = false, p
       index = (index + (event.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length;
       paint();
     }
-    if (event.key === 'Enter') { event.preventDefault(); if (options[index]) pick(options[index]); }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (!ready) { enterWaiting = true; return; } // Enter before the tags have come: pick when they come
+      if (options[index]) pick(options[index]);
+    }
   });
+  let ready = false;
+  let enterWaiting = false;
+  search.addEventListener('input', () => { enterWaiting = false; });
   paint();
-  loadTags().then((loaded) => { data = loaded; paint(); }).catch(() => list.replaceChildren(el('div', { class: 'slash-menu-empty' }, "Your tags couldn't be loaded.")));
+  (only ? Promise.resolve({ tags: only, groups: [] }) : loadTags()).then((loaded) => {
+    data = loaded;
+    ready = true;
+    paint();
+    if (enterWaiting && menu.isConnected && options[index]) pick(options[index]);
+  }).catch(() => list.replaceChildren(el('div', { class: 'slash-menu-empty' }, "Your tags couldn't be loaded.")));
   return { close };
 }
+
+// The same menu, for a screen of its own (the notes list's "Tag these", 2026-12-29). Answers { close }.
+export const tagMenu = (place, anchor, options) => openMenu(place, anchor, options);
 
 // ---- The row of tags on an item ----
 
