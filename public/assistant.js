@@ -252,6 +252,22 @@ function callMarkNodes(mark) {
   ...(mark.filler ? [el('p', { class: 'chat-call-mark' }, `Said while it thought: “${mark.filler}”`)] : [])];
 }
 
+// Several cards waiting at once (a plan of many moves): one button applies every one still waiting, in order. Dismiss on a
+// card takes that one off first: leave what you want, then one click. Never for a mail to send or a step of its own.
+export function applyAllButton(cards, changed) {
+  const waiting = cards.filter((card) => card.state === 'proposed' && !['mail_send', 'step'].includes(card.kind));
+  if (waiting.length < 2) return null;
+  const note = el('span', { class: 'capture-problem', role: 'alert' });
+  return el('div', { class: 'action-buttons action-all' },
+    el('button', { type: 'button', class: 'button', onclick: async (event) => {
+      event.currentTarget.disabled = true;
+      let last = null;
+      try { for (const card of waiting) { last = await assistantApi.card(card.id, 'apply'); Object.assign(card, last); } } catch (err) { note.textContent = err.message; }
+      changed(last);
+    } }, `Apply all ${waiting.length}`),
+    el('span', { class: 'suggest-status' }, 'Dismiss any you don’t want first.'), note);
+}
+
 // A bubble: yours on the right, the assistant's on the left with its label.
 // A sign-in that ran out (2026-12-31, the owner: "Sovran Central should lead, do as much of the work as possible for
 // the student, and then tell them exactly what they need to do"): the answer that says so carries the Sign in button
@@ -300,6 +316,7 @@ export function bubble(message, changed = () => {}, mark = null, question = '') 
     ...callMarkNodes(mark),
     citations(message.sources),
     ...(message.cards ?? []).map((card) => cardNode(card, (next) => { Object.assign(card, next); changed(); })),
+    ...[applyAllButton(message.cards ?? [], () => changed())].filter(Boolean),
     stepsNode(message.steps));
   return node;
 }
