@@ -8,9 +8,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium } from '@playwright/test';
-import { root, outDir, roundSvg, tileSvg, pngs, icnsSizes, iconsetNames, manifest, ico } from './icons.js';
+import { root, outDir, roundSvg, tileSvg, tabSvg, pngs, icnsSizes, iconsetNames, manifest, ico } from './icons.js';
 
-const svgs = { round: roundSvg(), tile: tileSvg() };
+const svgs = { round: roundSvg(), tile: tileSvg(), tab: tabSvg() };
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
@@ -27,21 +27,21 @@ async function draw(svg, size) {
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
 
-fs.writeFileSync(path.join(outDir, 'favicon.svg'), svgs.round);
+fs.writeFileSync(path.join(outDir, 'favicon.svg'), svgs.tab);
 
 const drawn = {};
 for (const { file, size, shape } of pngs) {
   const png = await draw(svgs[shape], size);
   fs.writeFileSync(path.join(outDir, file), png);
-  if (shape === 'round') drawn[size] = png;
+  drawn[`${shape}${size}`] = png;
 }
 
-fs.writeFileSync(path.join(outDir, 'favicon.ico'), ico([16, 32, 48].map((size) => ({ size, png: drawn[size] }))));
+fs.writeFileSync(path.join(outDir, 'favicon.ico'), ico([16, 32, 48].map((size) => ({ size, png: drawn[`tab${size}`] }))));
 
 const iconset = fs.mkdtempSync(path.join(os.tmpdir(), 'icon-')) + '/app.iconset';
 fs.mkdirSync(iconset);
-for (const size of icnsSizes) drawn[size] ??= await draw(svgs.round, size);
-for (const [name, size] of Object.entries(iconsetNames)) fs.writeFileSync(path.join(iconset, name), drawn[size]);
+for (const size of icnsSizes) drawn[`round${size}`] ??= await draw(svgs.round, size);
+for (const [name, size] of Object.entries(iconsetNames)) fs.writeFileSync(path.join(iconset, name), drawn[`round${size}`]);
 execFileSync('iconutil', ['-c', 'icns', '-o', path.join(outDir, 'app.icns'), iconset]);
 fs.rmSync(path.dirname(iconset), { recursive: true, force: true });
 

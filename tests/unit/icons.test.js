@@ -4,12 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
-import { outDir, root, roundSvg, tileSvg, manifest, pngs, readTokens, ico } from '../../scripts/icons.js';
+import { outDir, root, roundSvg, tileSvg, tabSvg, manifest, pngs, readTokens, ico } from '../../scripts/icons.js';
 
 const stale = 'run `npm run icons` after changing design/icon.svg or an icon token';
 
 test('the generated icons still match the source and the tokens', () => {
-  assert.equal(fs.readFileSync(`${outDir}favicon.svg`, 'utf8'), roundSvg(), stale);
+  assert.equal(fs.readFileSync(`${outDir}favicon.svg`, 'utf8'), tabSvg(), stale);
   assert.equal(fs.readFileSync(`${root}public/manifest.webmanifest`, 'utf8'), manifest(), stale);
 });
 
@@ -45,4 +45,11 @@ test('a .ico holds each picture with its size', () => {
   assert.equal(file.readUInt32LE(6 + 8), 2);
   assert.equal(file.readUInt32LE(6 + 12), 38);
   assert.equal(file.subarray(38, 40).toString(), 'aa');
+});
+
+test("the browser tab shows the brand's crown alone, as supplied (2027-01-01)", () => {
+  // Live Sovran Brand v4/04-Web/favicon.svg, byte for byte.
+  assert.equal(createHash('sha256').update(tabSvg()).digest('hex'), '55eac82556b8dcda1ed83317ef678454d869a76b9913adb256bfdd702a0901cd');
+  assert.doesNotMatch(tabSvg(), /<image/, 'the crown is drawn, not the Open Circle picture');
+  assert.deepEqual(pngs.filter((p) => p.file.startsWith('favicon')).map((p) => p.shape), ['tab', 'tab', 'tab']);
 });
