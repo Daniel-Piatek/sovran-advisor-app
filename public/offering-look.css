@@ -181,3 +181,7 @@
 }
 /* With both side columns closed, the step keeps a width that is still easy to read, in the middle (D, 28 Dec 2026). */
 #app .of-cols.no-left.no-right > .of-mid > * { width: 100%; max-width: 1000px; margin-inline: auto; }
+
+/* A thin edge around the film, so that a light cover doesn't run into the step's name above it (the owner, 1 Jan 2027). */
+.of-root:not(.is-cinema) .of-screen > .of-video { border: var(--border-width) solid var(--color-border-strong); }
+.of-root:not(.is-cinema) .of-film { margin-top: var(--space-3); }

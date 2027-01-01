@@ -55,7 +55,10 @@ const keepSize = () => { try { localStorage.setItem(LAYOUT, JSON.stringify(size)
 
 const all = () => P.words.map((s) => s.n);
 const word = (n) => { const s = P.words.find((x) => x.n === n) ?? { n, name: '' }; return { ...s, ...(s.money?.[P.me.money || 'u'] ?? {}) }; };
-const nameOf = (n) => word(n).name;
+// A step's name as a title: every word with a capital, but not the small words inside it, like “of” and “the” (the owner, 1 Jan 2027).
+const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'nor', 'of', 'on', 'or', 'the', 'to', 'with']);
+export const titled = (name) => String(name ?? '').split(' ').map((w, i, all) => w.split('-').map((x, j) => ((i || j) && i < all.length - 1 && SMALL.has(x.toLowerCase()) ? x.toLowerCase() : x.charAt(0).toUpperCase() + x.slice(1))).join('-')).join(' ');
+const nameOf = (n) => titled(word(n).name);
 const mine = (n) => P.steps[n] ?? {};
 const choice = (n) => P.choices[n]?.[0];
 const has = (n) => Boolean(choice(n) && !choice(n).left_out);
@@ -470,7 +473,7 @@ function footView(n) {
   const note = V.note?.n === n && (V.note.bad || !asks(n)) ? `<div class="of-note" role="status">${V.note.html}</div>` : '';
   if (made(n)) return `${nextRow(n)}${note}`;
   if (s.agree) return `${has(n) ? nextRow(n) : ''}${note}`;
-  const pick = `<button type="button" class="of-btn of-go" data-do="save">${e(s.save_label ?? 'This is my choice')}</button>`;
+  const pick = `<button type="button" class="of-btn of-go" data-do="save">${e(s.save_label ?? 'Register my choice')}</button>`;
   if (!has(n)) return `<div class="of-row">${pick}${choice(n) ? goButton(n) : '<button type="button" class="of-lk" data-do="skip">Not for me, leave this step out</button>'}</div>${choice(n) ? '<p class="of-quiet">You left this step out. Make a choice any time to bring it back.</p>' : ''}${note}`;
   if (changing(n) || wordsNow(n) !== choice(n).text) return `<div class="of-row">${pick}</div>${note}`;
   return `<div class="of-send-ask" role="group" aria-labelledby="of-send-q"><h4 id="of-send-q">Send it to Daniel?</h4><div class="of-row"><button type="button" class="of-btn of-go" data-do="share">Yes, send it</button><button type="button" class="of-btn" data-do="keep">Not now</button></div></div>${note}`;
@@ -609,7 +612,7 @@ function stepView() {
   const long = s.teach_titles?.length ? list(s.teach_titles).filter(([, i]) => i > 0 && i < teach.length).length > 1 : teach.length > 2;
   const asked = list(s.start);
   const first = n === all()[0];
-  const name = `<h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(s.name)}</h2>`;
+  const name = `<h2 class="of-title"><span class="of-number"><span class="of-vh">Step </span>${n}</span>${e(titled(s.name))}</h2>`;
   const head = `${filmOf(n) && !V.top ? `<div class="of-title-row">${name}${watchedTick(n)}</div>` : name}${pathView(n)}
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}`;
   const work = `${filmOf(n) ? filmView() : ''}<div class="of-work"><div class="of-read">${broughtView(s)}<section class="of-box"><div class="of-line"><h3 class="of-hd">What this step is</h3>${'speechSynthesis' in window && teach.length ? `<button type="button" class="of-lk" data-do="listen">${V.listening ? 'Stop' : 'Listen'}</button>` : ''}</div>${teachView(s, teach, V.more[n])}${long ? `<button type="button" class="of-lk" data-do="more" aria-expanded="${Boolean(V.more[n])}">${V.more[n] ? 'Show less' : 'Read on'}</button>` : ''}</section>
@@ -680,10 +683,9 @@ function missionView() {
   const due = missionDue(V.mission);
   const eyebrow = s ? `<p class="of-hd">${e(s.title)}</p>` : '<img class="of-badge" src="/brand/destiny-badge.png" alt="">';
   const serve = !s && P.page.serve ? `<p class="of-serve"><img src="/brand/destiny-arrow.png" alt=""><span>${lines(P.page.serve)}</span></p>` : '';
-  const one = !s && due && missionDue(1) ? P.stages[0] : null; // the very first time, the first stage's mission stands on the same screen
-  const stageOne = one ? `<div class="of-firststage" data-stage="1"><p class="of-hd">Your first stage: ${e(one.title)}</p><p>${e(missionOf(one.mission).at(-1))}</p></div>` : '';
-  const go = due ? '<button type="button" class="of-btn of-go" data-do="accept">I accept</button>' : `<button type="button" class="of-btn" data-go="/step-${V.at}">Back to step ${V.at}</button>`;
-  return `<section class="of-panel of-one is-open" id="of-one"${s ? ` data-stage="${s.number}"` : ''}><svg class="of-frame" id="of-frame" aria-hidden="true"></svg><div class="of-in">${eyebrow}<h2 class="of-mission">${words ? `<span>${e(head)}:</span> <span>${e(words)}</span>` : e(head)}</h2>${serve}<div class="of-row">${go}${s && !due ? '<button type="button" class="of-lk" data-go="/mission">See the mission for the whole Destiny Quest</button>' : ''}</div>${stageOne}</div></section>`;
+  const first = s?.number === 1; // the first stage's mission follows the Quest's own at once, so it is only read: one "I accept" before step 1
+  const go = due ? `<button type="button" class="of-btn of-go" data-do="accept">${first ? 'Go on ›' : 'I accept'}</button>` : `<button type="button" class="of-btn" data-go="/step-${V.at}">Back to step ${V.at}</button>`;
+  return `<section class="of-panel of-one is-open" id="of-one"${s ? ` data-stage="${s.number}"` : ''}><svg class="of-frame" id="of-frame" aria-hidden="true"></svg><div class="of-in">${eyebrow}<h2 class="of-mission">${words ? `<span>${e(head)}:</span> <span>${e(words)}</span>` : e(head)}</h2>${serve}<div class="of-row">${go}${s && !due ? '<button type="button" class="of-lk" data-go="/mission">See the mission for the whole Destiny Quest</button>' : ''}</div></div></section>`;
 }
 
 // "Before you begin": once, between the mission and step 1 (the owner's yes, 1 Jan 2027). It holds what used to make step 1
@@ -746,11 +748,11 @@ ${again ? `<div class="of-again"><p class="of-again-words">${e(missionOf(mission
     const ids = stepsOf(s);
     const yes = ids.filter(choice);
     const no = ids.filter((m) => !choice(m));
-    return `<details class="of-set" data-stage="${s.number}"${yes.length && !done ? ' open' : ''}><summary><span>${e(s.title)}</span>${chev}</summary>${yes.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}${mine(m).look ? '<i>Look again</i>' : ''}</b><span>${lines(saidWords(m))}${saidTable(m)}</span></button>`).join('')}${no.length ? `<p class="of-tocome"><b>Still to come:</b> ${no.map((m) => e(nameOf(m))).join(' · ')}</p>` : ''}</details>`;
+    return `<details class="of-set" data-stage="${s.number}"${yes.length && !done ? ' open' : ''}><summary><span>${e(s.title)}</span>${chev}</summary>${yes.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${m}. ${e(nameOf(m))}${mine(m).look ? '<i>Look again</i>' : ''}</b><span>${lines(saidWords(m))}${saidTable(m)}</span></button>`).join('')}${no.length ? `<p class="of-tocome"><b>Still to come:</b> ${no.map((m) => e(nameOf(m))).join(' · ')}</p>` : ''}</details>`;
   }).join('');
   const aside = all().filter((m) => mine(m).aside?.trim());
   const early = count() > 0 && !list(P.page.card).some(([, ids]) => list(ids).some(has)); // the short lines are still empty: what is decided comes first
-  return `<section class="of-panel of-one" id="of-one"><div class="of-in"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div>${bigFlight()}${pause}${early ? `<h3 class="of-sub">What you’ve decided so far</h3>${sets}${offerCard()}` : `${offerCard()}<h3 class="of-sub">All my choices</h3>${sets}`}${aside.length ? `<details class="of-set is-plain"><summary><span>What I set aside</span>${chev}</summary>${aside.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${e(nameOf(m))}</b><span>${lines(mine(m).aside)}</span></button>`).join('')}</details>` : ''}</div></section>`;
+  return `<section class="of-panel of-one" id="of-one"><div class="of-in"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div>${bigFlight()}${pause}${early ? `<h3 class="of-sub">What you’ve decided so far</h3>${sets}${offerCard()}` : `${offerCard()}<h3 class="of-sub">All my choices</h3>${sets}`}${aside.length ? `<details class="of-set is-plain"><summary><span>What I set aside</span>${chev}</summary>${aside.map((m) => `<button type="button" class="of-pickrow" data-go="/step-${m}"><b>${m}. ${e(nameOf(m))}</b><span>${lines(mine(m).aside)}</span></button>`).join('')}</details>` : ''}</div></section>`;
 }
 
 function endView() {
@@ -1003,10 +1005,8 @@ const DO = {
   unwatch() { V.watch = 0; V.bare = true; draw(); root.querySelector('[data-do="watch"]')?.focus({ preventScroll: true }); },
   async cinema() { try { await (cinema() ? document.exitFullscreen() : root.requestFullscreen()); } catch { tell('The full screen didn’t open. Please try again.'); } },
   async accept() {
-    const both = !V.mission && missionDue(1);
     P.me.missions = [...list(P.me.missions), V.mission];
     await about({ accepted: V.mission });
-    if (both) { P.me.missions = [...list(P.me.missions), 1]; await about({ accepted: 1 }); }
     navigate(V.mission ? `${HOME}/step-${V.at}` : HOME);
   },
   async begin() { if (!P.me.told) await about({ told: true }); navigate(`${HOME}/step-${V.at}`); },
