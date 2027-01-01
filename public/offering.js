@@ -17,6 +17,8 @@ import { menuDrawing, request } from './ui.js';
 import { app, screen, navigate, onLeave, refreshOfferingCount } from './shell.js';
 import { attach, coverPoster, thumbSrc } from './quest-new.js';
 import { cellId, cellsOf, hasTable, splitTable, tableNotesId, withTable } from './offering-table.js';
+import { C as central, centralClick, centralInput, centralKey, centralView, cameTo, flushCentral, loadCentral, ring, useCentral } from './offering-central.js';
+import { invitationsView } from './offering-central-people.js';
 
 const HOME = '/destiny-quest';
 const SAVE_MS = 600;
@@ -638,7 +640,7 @@ function stepView() {
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}`;
   const work = `${filmOf(n) ? filmView() : ''}<div class="of-work"><div class="of-read">${broughtView(s)}${writing}
 ${noCharts(n) ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
-${first ? (asked.length ? '<button type="button" class="of-lk" data-go="/begin">My answers from “Before you begin”</button>' : '') : aboutYou(asked)}${tableView(s)}
+${first ? (asked.length ? '<button type="button" class="of-lk" data-go="/begin">My answers from “Before you begin”</button>' : '') : aboutYou(asked)}${centralView(n)}${tableView(s)}
 </div></div>`;
   // Two boxes: the work of the step, and My choice under it. When the student comes back to a step they've decided,
   // My choice stands on top, so it is the first thing they see (the owner, 27 Dec 2026).
@@ -811,7 +813,7 @@ function draw({ top = false, log = false } = {}) {
     const what = g === 'l' ? 'the steps' : 'notes, Advisor and messages';
     return `<div class="of-grip is-${g}" data-grip="${g}" role="separator" aria-orientation="vertical" aria-label="${label}" tabindex="0"></div><button type="button" class="of-toggle is-${g}" data-grip="${g}" data-do="${g === 'l' ? 'left' : 'right'}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} ${what}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="${(g === 'l') === shut ? 'M4.5 2l4 4-4 4' : 'M7.5 2l-4 4 4 4'}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tip" aria-hidden="true">${shut ? 'Show' : 'Hide'} ${what}</span></button>`;
   };
-  const view = { mission: missionView, begin: beginView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
+  const view = { mission: missionView, begin: beginView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView, invitations: invitationsView }[V.view];
   const playing = film && !film.video.paused && !film.video.ended;
   if (film && root.contains(film.box) && root.parentElement.moveBefore) place(root.parentElement, film.box);
   root.classList.toggle('is-cinema', cinema());
@@ -822,6 +824,7 @@ function draw({ top = false, log = false } = {}) {
   fit();
   fly();
   drawFrame();
+  ring();
   seeCharts();
   if (!top) for (const [id, y] of Object.entries(kept)) if ($(id) && y !== undefined) $(id).scrollTop = y;
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight;
@@ -1092,6 +1095,7 @@ async function onClick(event) {
   const d = b.dataset;
   const focusOn = (selector) => root.querySelector(selector)?.focus({ preventScroll: true });
   if (dragged && b.matches('.of-toggle')) return;
+  if (d.sc) { await centralClick(b); return; }
   if (d.do) {
     await DO[d.do]();
     if (document.activeElement === document.body) focusOn(`[data-do="${d.do}"]`);
@@ -1113,6 +1117,7 @@ async function onClick(event) {
 }
 function onInput({ target: t }) {
   const value = t.value;
+  if (t.dataset.sk) { centralInput(t); return; }
   const key = { 'of-choice': 'draft', 'of-aside': 'aside', 'of-notes': 'notes', 'of-watch': 'notes' }[t.id];
   if (key) typed(V.at, key, value);
   if (key === 'notes') for (const other of [$('notes'), $('watch')]) if (other && other !== t) other.value = value;
@@ -1129,6 +1134,7 @@ function onInput({ target: t }) {
   if (t.closest('.of-comp')) grow();
 }
 function onKey(event) {
+  if (event.target.dataset?.sk && centralKey(event)) return;
   if (event.key === 'Enter' && !event.isComposing && event.target.dataset?.cell) { // a field holds a few words: Enter goes to the next one
     event.preventDefault();
     const fields = [...root.querySelectorAll('[data-cell]')];
@@ -1179,11 +1185,22 @@ setInterval(async () => {
   } catch { /* the next time */ }
 }, LOOK_MS);
 
+// ---- The steps that are done with the other parts of Sovran Central (offering-central.js) ----
+useCentral({
+  draw: () => { if (here()) draw(); },
+  tell, navigate, toChoice,
+  typed: (n, key, words) => typed(n, key, words),
+  about: (id, words) => typedAnswer(id, words),
+  table: (n) => cellsOf(word(n), P.me.answers),
+  at: () => (here() ? (V.view === 'invitations' ? 99 : V.at) : 0),
+  async advisor(words) { boxes.say[V.at] = words; if (V.view !== 'step') return; await openSide('advisor'); await ask(); },
+});
+
 // ---- Opening the page ----
 export async function showOffering(sub = '') {
   document.title = 'Destiny Quest';
   app.className = 'page offer-page';
-  onLeave(async () => { quiet(); if (cinema()) document.exitFullscreen().catch(() => {}); stopFilm(); await flush(); });
+  onLeave(async () => { quiet(); if (cinema()) document.exitFullscreen().catch(() => {}); stopFilm(); await flush(); await flushCentral(); });
   const from = location.pathname;
   if (!here()) {
     root = document.createElement('div');
@@ -1210,6 +1227,7 @@ export async function showOffering(sub = '') {
     take(page);
     V.at = nextStep() ?? V.at;
   }
+  if (P.page.central) { await loadCentral(); if (location.pathname !== from) return; }
   const asked = String(sub ?? '');
   const total = all().length;
   const number = Number(asked.match(/-(\d+)$/)?.[1]);
@@ -1222,7 +1240,7 @@ export async function showOffering(sub = '') {
   if ((asked === 'messages' || V.openDaniel) && root.childElementCount > 1) try { take(await request('GET', '/api/offering')); } catch { /* what is here */ }
   const again = asked.match(/^mission(?:-(\d+))?$/); // a mission opened again
   if (missionDue(0) || (again && (!again[1] || P.stages[number - 1]?.mission))) { V.view = 'mission'; V.mission = missionDue(0) ? 0 : Number(again[1] ?? 0); }
-  else if (asked === 'offering' || asked === 'messages' || asked === 'begin') V.view = asked;
+  else if (asked === 'offering' || asked === 'messages' || asked === 'begin' || (asked === 'invitations' && central)) V.view = asked;
   else if (asked === 'finished' && count() === total) V.view = 'finished';
   else if (/^stage-/.test(asked) && P.stages[number - 1] && stepsOf(P.stages[number - 1]).every(choice)) { V.view = 'stage'; V.stage = number; }
   else {
@@ -1249,6 +1267,7 @@ export async function showOffering(sub = '') {
     const n = V.at;
     if (innerWidth <= 720 && asked) $(V.toDaniel ? 'side' : 'mid').scrollIntoView();
     loadTalk(n);
+    cameTo(n);
     readCharts(n);
     if (asked && filmOf(n) && P.me.watched?.[n] && !choice(n)) root.querySelector('.of-read')?.scrollIntoView({ block: 'start' }); // back at a step they've watched: its work comes first
     if (size.side === 'daniel' && !size.nr) { await seen(n); draw(); }
