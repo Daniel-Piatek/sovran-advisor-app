@@ -681,9 +681,9 @@ function missionView() {
   const eyebrow = s ? `<p class="of-hd">${e(s.title)}</p>` : '<img class="of-badge" src="/brand/destiny-badge.png" alt="">';
   const serve = !s && P.page.serve ? `<p class="of-serve"><img src="/brand/destiny-arrow.png" alt=""><span>${lines(P.page.serve)}</span></p>` : '';
   const one = !s && due && missionDue(1) ? P.stages[0] : null; // the very first time, the first stage's mission stands on the same screen
-  const stageOne = one ? `<div class="of-firststage" data-stage="1"><p class="of-hd">Your first stage: ${e(one.title)}</p><p>${e(missionOf(one.mission).join(': '))}</p></div>` : '';
+  const stageOne = one ? `<div class="of-firststage" data-stage="1"><p class="of-hd">Your first stage: ${e(one.title)}</p><p>${e(missionOf(one.mission).at(-1))}</p></div>` : '';
   const go = due ? '<button type="button" class="of-btn of-go" data-do="accept">I accept</button>' : `<button type="button" class="of-btn" data-go="/step-${V.at}">Back to step ${V.at}</button>`;
-  return `<section class="of-panel of-one is-open" id="of-one"${s ? ` data-stage="${s.number}"` : ''}><svg class="of-frame" id="of-frame" aria-hidden="true"></svg><div class="of-in">${eyebrow}<h2 class="of-mission">${words ? `<span>${e(head)}:</span> <span>${e(words)}</span>` : e(head)}</h2>${serve}${stageOne}<div class="of-row">${go}${s && !due ? '<button type="button" class="of-lk" data-go="/mission">See the mission for the whole Destiny Quest</button>' : ''}</div></div></section>`;
+  return `<section class="of-panel of-one is-open" id="of-one"${s ? ` data-stage="${s.number}"` : ''}><svg class="of-frame" id="of-frame" aria-hidden="true"></svg><div class="of-in">${eyebrow}<h2 class="of-mission">${words ? `<span>${e(head)}:</span> <span>${e(words)}</span>` : e(head)}</h2>${serve}<div class="of-row">${go}${s && !due ? '<button type="button" class="of-lk" data-go="/mission">See the mission for the whole Destiny Quest</button>' : ''}</div>${stageOne}</div></section>`;
 }
 
 // "Before you begin": once, between the mission and step 1 (the owner's yes, 1 Jan 2027). It holds what used to make step 1
