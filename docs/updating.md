@@ -6,7 +6,7 @@ To get the newest version of Sovran Central (an update, an upgrade, a new versio
 
 ## How you use it
 
-1. Open **Settings** and find **Updates** near the top. When a new version is out, it says **Update ready** beside the title. The app looks once a day by itself; it never installs anything without you.
+1. Open **Settings** and find **Updates** near the top. When a new version is out, a small red **Update** stands under **Settings** in your sidebar, and here it says **Update ready** beside the title. The app looks once a day by itself; it never installs anything without you.
 2. To look now, press **Check for updates**. You see what is new, in a short list.
 3. Press **Update now**. Each step gets a tick as it goes: a whole copy of your notes, your own changes to the app kept, a mark to come back to, the new version, what it needs, a check that the new version starts, and starting again. It takes a minute or two.
 4. The app restarts and the page comes back by itself, showing what came in.

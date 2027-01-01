@@ -4620,9 +4620,9 @@ html[data-section] .page.mail-app-page { border-top: 0; }
 .ai-check-result a { color: var(--color-text); font-weight: var(--weight-bold); text-decoration: underline; }
 
 /* ---- Settings › Updates (update-settings.js, 2026-11-14) ---- */
-/* "Update ready": a gold mark beside the title (brand Gold as a dot, never a fill behind words). */
-.update-ready { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: var(--space-2); padding: 0 var(--space-2); border: 1px solid var(--kind-goal); border-radius: var(--radius-sm); font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--color-text); vertical-align: middle; }
-.update-ready::before { content: ''; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--kind-goal); }
+/* "Update ready": a mark in the same red as every "something new" dot (the owner, 1 Jan 2027; before: gold, "easy to miss"). */
+.update-ready { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: var(--space-2); padding: 0 var(--space-2); border: 1px solid var(--color-accent); border-radius: var(--radius-sm); font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--color-text); vertical-align: middle; }
+.update-ready::before { content: ''; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--color-accent); }
 .update-news { margin: var(--space-1) 0 var(--space-3); padding-left: var(--space-6); }
 .update-news li { margin: 0 0 var(--space-1); }
 .update-more { list-style: none; color: var(--color-text-muted); }
