@@ -463,3 +463,7 @@ html[data-section] .page.offer-page { border-top: 0; }
 
 /* On a phone the four parts stand in two columns, so that D is right under B. */
 @media (max-width: 600px) { .of-path { display: grid; grid-template-columns: 1fr 1fr; } }
+
+/* The way back to the whole Quest's mission: under the archer, and on top of the steps on the left. */
+.of-root .of-fold-out .of-whole { display: block; margin: 8px auto 0; }
+.of-root .of-rail > .of-whole { display: block; margin: 0 0 8px; padding: 4px 8px 8px; }
