@@ -39,7 +39,7 @@ test('t on the invoice opens the task pop-up with the subject, the sender and th
   const modal = page.getByRole('dialog', { name: 'New task' });
   await expect(modal.getByLabel('The task’s words')).toHaveValue('Invoice 2026-114'); // not typed over by the t itself
   await expect(modal.getByLabel('Details')).toHaveValue(/^From .+@/);
-  await expect(modal.getByLabel('Date')).not.toHaveValue('');
+  await expect(modal.getByLabel('Finish day')).not.toHaveValue('');
   await expect(modal.locator('.task-mail-link')).toContainText('From the mail “Invoice 2026-114”');
   await page.keyboard.press('Escape'); // Escape makes nothing
   await expect(modal).toBeHidden();

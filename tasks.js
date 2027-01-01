@@ -123,7 +123,7 @@ export function listTasks(db, { done, home, id } = {}) {
     ...(id ? ['t.id = $id'] : []),
   ];
   const rows = db.prepare(`SELECT t.id, t.text, t.done, t.due, t.done_at, t.source_kind, t.source_id, t.position, t.line,
-      t.flag, t.estimate, t.repeat, t.repeat_from, t.mail_thread_id, t.home_id AS own_home_id, t.plan_part, t.plan_at, t.pin_at, t.pin_minutes, t.template_id, t.short_text, t.details, t.block_id, t.goal_week, t.due_moves, t.created_at, t.updated_at,
+      t.flag, t.estimate, t.repeat, t.repeat_from, t.mail_thread_id, t.home_id AS own_home_id, t.plan_part, t.plan_at, t.pin_at, t.pin_minutes, t.template_id, t.short_text, t.details, t.block_id, t.goal_week, t.due_moves, t.start_day, t.created_at, t.updated_at,
       n.title AS note_title, e.title AS entry_title, e.day AS entry_day, p.name AS person_name, c.name AS company_name,
       h.id AS home_id, h.title AS home_title, h.kind AS home_kind,
       cap.id AS capture_id, cap.body AS capture_body, cap.captured_at AS captured_at,
@@ -145,7 +145,7 @@ export function listTasks(db, { done, home, id } = {}) {
     return {
       id: row.id, text: row.text, done: row.done === 1, due: row.due, done_at: row.done_at, position: row.position,
       line: row.line, flag: row.flag, estimate: row.estimate, repeat: row.repeat, repeat_from: row.repeat_from, mail_thread_id: row.mail_thread_id, own_home_id: row.own_home_id,
-      plan_part: row.plan_part, plan_at: row.plan_at, pin_at: row.pin_at, pin_minutes: row.pin_minutes, template_id: row.template_id, short_text: row.short_text, details: row.details, block_id: row.block_id, goal_week: row.goal_week, due_moves: row.due_moves,
+      plan_part: row.plan_part, plan_at: row.plan_at, pin_at: row.pin_at, pin_minutes: row.pin_minutes, template_id: row.template_id, short_text: row.short_text, details: row.details, block_id: row.block_id, goal_week: row.goal_week, due_moves: row.due_moves, start_day: row.start_day,
       created_at: row.created_at, updated_at: row.updated_at,
       home: row.home_id ? { id: row.home_id, title: row.home_title, kind: row.home_kind } : null,
       reminder: reminderId ? { id: reminderId, at } : null,
@@ -208,6 +208,10 @@ export function checkTaskInput(input, { creating = false } = {}) {
   if ('due' in input && !(input.due === '' || input.due === 'someday' || (typeof input.due === 'string' && DAY.test(input.due)))) {
     return 'due is a date (YYYY-MM-DD), someday, or empty.';
   }
+  if ('start_day' in input && !(input.start_day === '' || (typeof input.start_day === 'string' && DAY.test(input.start_day)))) {
+    return 'start_day is a date (YYYY-MM-DD), or empty.';
+  }
+  if (DAY.test(input.start_day ?? '') && DAY.test(input.due ?? '') && input.start_day > input.due) return 'The start day is after the finish day.';
   if ('flag' in input && !FLAGS.includes(input.flag)) return 'flag is must, like, or empty.';
   if ('estimate' in input && input.estimate !== null && !(Number.isInteger(input.estimate) && input.estimate > 0 && input.estimate < 100_000)) {
     return 'estimate is minutes, or null.';
@@ -261,7 +265,7 @@ const inTransaction = (db, work) => {
 export const createTask = (db, task) => inTransaction(db, () => insertTask(db, task));
 
 // The same, inside a change already under way (sorting a capture).
-export function insertTask(db, { text, details = '', due = '', flag = '', estimate = null, repeat = '', home_id = null, remind_time, origin = 'typed', capture_id = null, goal_week = '', mentions = [], repeat_from = null, mail_thread_id = null }) {
+export function insertTask(db, { text, details = '', due = '', flag = '', estimate = null, repeat = '', home_id = null, remind_time, origin = 'typed', capture_id = null, goal_week = '', mentions = [], repeat_from = null, mail_thread_id = null, start_day = '' }) {
   {
     checkHome(db, home_id);
     const rule = repeat ? parseRepeat(repeat) : '';
@@ -274,6 +278,7 @@ export function insertTask(db, { text, details = '', due = '', flag = '', estima
     if (details) db.prepare('UPDATE tasks SET details = ? WHERE id = ?').run(details, id);
     if (remind_time) addReminder(db, id, `${DAY.test(day) ? day : localDay()}T${remind_time}`);
     if (goal_week) db.prepare('UPDATE tasks SET goal_week = ? WHERE id = ?').run(goal_week, id);
+    if (start_day) db.prepare('UPDATE tasks SET start_day = ? WHERE id = ?').run(start_day, id);
     if (mail_thread_id) db.prepare('UPDATE tasks SET mail_thread_id = ? WHERE id = ?').run(String(mail_thread_id), id);
     if (mentions.length) setMentions(db, id, text.trim(), mentions);
     return getTask(db, id);
@@ -307,6 +312,12 @@ export function changeTask(db, id, changes) {
     else if (due !== undefined && due !== task.due && task.pin_at) { place.pin_at = ''; place.pin_minutes = null; } // another day: it leaves its pin, as it leaves its time
     if ('block_id' in changes) place.block_id = changes.block_id || null;
     if ('goal_week' in changes) place.goal_week = changes.goal_week;
+    // The day to start it (its due is the finish day). Never after the finish day.
+    if ('start_day' in changes) {
+      const finish = due !== undefined ? due : task.due;
+      if (changes.start_day && /^\d{4}-/.test(finish) && changes.start_day > finish) throw fail(400, 'The start day is after the finish day.');
+      place.start_day = changes.start_day;
+    }
     else if (due !== undefined && task.block_id && due !== task.due) place.block_id = null;
     // A task moved to another day leaves its time behind, as it leaves its block.
     if (!('plan_at' in changes) && due !== undefined && due !== task.due && task.plan_at) place.plan_at = '';

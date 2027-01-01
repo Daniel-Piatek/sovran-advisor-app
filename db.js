@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const schema = fs.readFileSync(fileURLToPath(new URL('./schema.sql', import.meta.url)), 'utf8');
 
-export const SCHEMA_VERSION = 89;
+export const SCHEMA_VERSION = 90;
 
 // Each step moves the database from version N-1 to N. From 90 on, the publisher adds each new fingerprint to db-steps.json.
 // Give every step a distinct description INSIDE its braces, even when schema.sql does all the work.
@@ -466,6 +466,24 @@ export const steps = {
     const columns = db.prepare("SELECT name FROM pragma_table_info('item_tags_before')").all().map((c) => c.name).join(', ');
     db.exec(`INSERT INTO item_tags (${columns}) SELECT ${columns} FROM item_tags_before`);
     db.exec('DROP TABLE item_tags_before');
+  },
+  // 90 (2027-01-01, D's answer to question 160 A6): as APP Daniel's step 101.
+  // A start day on a task (its due is then the finish day), and which reminders the Mac was told of (mac-alerts.js).
+  // Reminders already due when this runs count as told, so the first start does not bring every old one at once.
+  90(db) {
+    // 90: a start day on tasks (tasks.start_day) and which reminders the Mac was told of (reminders.told_at), from APP Daniel's step 101.
+    const taskColumns = db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((c) => c.name);
+    if (taskColumns.length && !taskColumns.includes('start_day')) {
+      db.exec("ALTER TABLE tasks ADD COLUMN start_day TEXT NOT NULL DEFAULT '' CHECK (start_day = '' OR start_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')");
+    }
+    const reminderColumns = db.prepare("SELECT name FROM pragma_table_info('reminders')").all().map((c) => c.name);
+    if (reminderColumns.length && !reminderColumns.includes('told_at')) {
+      db.exec('ALTER TABLE reminders ADD COLUMN told_at TEXT');
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const minute = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      db.prepare('UPDATE reminders SET told_at = coalesce(snoozed_until, at) WHERE coalesce(snoozed_until, at) <= ?').run(minute);
+    }
   },
 };
 

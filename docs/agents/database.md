@@ -4,7 +4,7 @@ Read this before you change this part of the app. The rules for all work are in 
 
 - Every table is in one file, `schema.sql`: one table per kind of thing kept, all with the same base columns (`id` a UUID, `created_at`, `updated_at`, `deleted_at`, `origin`: typed, captured, imported or assistant). Tables so far (`captures.snoozed_until`, schema 29, is when a snoozed capture comes back; `captures.world` inner or outer, and `link_url` / `link_title`, schema 30): `notes` (each with at most one home in My Life, `home_id`),
 
-`tasks` (`tasks.js`: one row per task line `- [ ] words @YYYY-MM-DD ~10m` in a note, entry, person's or company's notes, made again from the text on every save and matched to its line by its words, plus tasks of their own (`source_kind` own); done, date and estimate of a line live in the line, flag (must/like, never a priority), home, repeat on the row) and `reminders` (an alarm at a time on a task, never a task of its own),
+`tasks` (`tasks.js`: one row per task line `- [ ] words @YYYY-MM-DD ~10m` in a note, entry, person's or company's notes, made again from the text on every save and matched to its line by its words, plus tasks of their own (`source_kind` own); done, date and estimate of a line live in the line, flag (must/like, never a priority), home, repeat and `start_day` (schema 90, 2027-01-01: the day to begin it; `due` is then its finish day) on the row) and `reminders` (an alarm at a time on a task, never a task of its own; `told_at`, schema 90: when `mac-alerts.js` last told the Mac of it),
 
 `events` (`events.js`: your own events, `starts_at`/`ends_at` as local YYYY-MM-DDTHH:MM; never tasks),
 

@@ -4338,6 +4338,11 @@ html[data-section]:not([data-section=""]) { --page-title-color: var(--section); 
 .task-files-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
 .task-files-hint { color: var(--color-text-muted); font-size: var(--text-sm); }
 .task-files-note { color: var(--color-text-muted); font-size: var(--text-sm); margin: var(--space-2) 0 0; }
+/* The links in a task's title and details (2027-01-01): one per line under the details, each opens in a new tab. */
+.task-links { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); margin: calc(var(--space-2) * -1) 0 var(--space-3); font-size: var(--text-sm); line-height: 1.36; }
+.task-links[hidden] { display: none; }
+.task-link { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; overflow-wrap: anywhere; color: var(--color-text); text-decoration: underline; text-underline-offset: 2px; }
+.task-link:hover { color: var(--color-text-muted); }
 
 /* The chats column: "Chats" with its small Rename and Delete beside it (2026-11-11, the owner's wish). */
 /* The two parts of the column, Folders and Not in a folder: a thin line, then the title in the section's gold. */
@@ -4348,7 +4353,8 @@ html[data-section]:not([data-section=""]) { --page-title-color: var(--section); 
 .chat-list-head .button:hover { background: var(--color-surface); }
 
 /* The task pop-up's date row, and the Keys pop-up. */
-.task-modal-row { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; }
+.task-modal-row { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
+.task-modal-row .task-edit-start, .task-modal-row .task-edit-date { width: auto; }
 
 .task-modal-date { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 

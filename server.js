@@ -33,6 +33,7 @@ import { readLink, fetchTitle } from './link-titles.js';
 import { linkedFrom, linkTarget, suggestLinks, unlinkedNames } from './links.js';
 import { chatPages, pagesNamed } from './chat-pages.js';
 import { listModules, checkModuleInput, setModule, moduleOn } from './modules.js';
+import { startMacAlerts } from './mac-alerts.js';
 import { listTags, ensureTag, itemsWithTags, tagOverview, updateTag, deleteTag, restoreTag, joinTags, createGroup, updateGroup, deleteGroup, restoreGroup, checkItem, tagsOf, addItemTag, removeItemTag, tagMany, starterState, addStarterTags, addFirstTags, carryChatTags } from './tags.js';
 import { sovranPicture } from './tag-pictures.js';
 import { createGoogleEvent, answerGoogleEvent, changeGoogleEvent, sendDue as sendGoogleCalendar, resolveClash as resolveGoogleClash, retryChange, listOutbox as listGoogleOutbox, getGuards, setGuards, startGoogleCalendarSend } from './gcal-write.js';
@@ -182,6 +183,8 @@ function openServer(server, {
   launcher = null, // 'windows' when the Windows window started it (scripts/windows-start.js); the shortcut asks for it
   updateCheckEvery = 0, updateGit = undefined, updateNpm = undefined, updateAppDir = appDir,
   phoneDropEvery = 60_000, phoneDropFetch = fetch, tidyNotes = true,
+  macAlertsEvery = 0, // reminders on the Mac itself (mac-alerts.js): off unless the real app turns it on (below, port 3300 on a Mac)
+  macNotify = undefined, // tests: a stand-in for telling macOS
   questEvery = 60_000, // how often the Quest shelf in the Sovran cloud is asked again (0 in tests: every time)
 } = {}) {
   // A moving file you said yes to (Settings › Backups and moving) takes the place of what is here, before the
@@ -2855,11 +2858,13 @@ function openServer(server, {
   reader.catchUp(); // what waits and was never read (the assistant was away, or the app stopped)
   titler.catchUp();
   tidier.catchUp(); // phone notes that came in before the app last stopped
+  const macAlerts = startMacAlerts(db, { every: macAlertsEvery, isOn: () => moduleOn(db, 'tasks-plus'), ...(macNotify ? { notify: macNotify } : {}) });
   // Your other calendars are read now and every ten minutes, while the app runs.
   const reading = readCalendarsEvery ? setInterval(() => readAllCalendars(db).catch(() => {}), readCalendarsEvery) : null;
   if (readCalendarsEvery) readAllCalendars(db).catch(() => {});
   const close = async () => {
     clearInterval(reading);
+    macAlerts.stop();
     mailSync?.stop();
     googleCalendar?.stop();
     googleCalendarSend?.stop();
@@ -3005,6 +3010,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     ...(process.env.CODEX_COMMAND ? { codexCommand: JSON.parse(process.env.CODEX_COMMAND) } : {}),
     // READ_CALENDARS=off: keep other calendars as they were last read (the demo copy).
     ...(process.env.READ_CALENDARS === 'off' ? { readCalendarsEvery: 0 } : {}),
+    // Reminders on the Mac itself, even with no page of the app open: only for the real app (port 3300) on a Mac,
+    // never a test copy. MAC_ALERTS=off switches them off.
+    ...(process.platform === 'darwin' && Number(process.env.PORT ?? 3300) === 3300 && process.env.MAC_ALERTS !== 'off' ? { macAlertsEvery: 30_000 } : {}),
     agent,
     launcher,
     // npm run stop (scripts/stop.js): closes the database, then ends; the Mac, and the Windows window, leave it stopped.

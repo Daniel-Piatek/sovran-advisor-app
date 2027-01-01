@@ -313,6 +313,7 @@ CREATE INDEX IF NOT EXISTS life_serves_by_goal ON life_serves (goal_id);
 --   plan_at      its time in its day, HH:MM, once placed in the Planner's hours ('' none yet)
 --   details      the task's own free words, apart from its title (text); shown in its pop-up only
 --   short_text   a few words for a long task, written by the assistant (short-titles.js); '' none
+--   start_day    the day to start it, YYYY-MM-DD, or '' none (2027-01-01, D): due is then its finish day
 CREATE TABLE IF NOT EXISTS tasks (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL,
@@ -343,7 +344,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   goal_week TEXT NOT NULL DEFAULT '' CHECK (goal_week = '' OR goal_week GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
   pin_at TEXT NOT NULL DEFAULT '' CHECK (pin_at = '' OR pin_at GLOB '[0-2][0-9]:[0-5][0-9]'),
   pin_minutes INTEGER CHECK (pin_minutes IS NULL OR pin_minutes > 0),
-  template_id TEXT                       -- the routine (event_templates) this task was made from: drawn dotted (Calendar in depth)
+  template_id TEXT,                      -- the routine (event_templates) this task was made from: drawn dotted (Calendar in depth)
+  start_day TEXT NOT NULL DEFAULT '' CHECK (start_day = '' OR start_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
 );
 
 CREATE INDEX IF NOT EXISTS tasks_by_source ON tasks (source_kind, source_id);
@@ -352,6 +354,7 @@ CREATE INDEX IF NOT EXISTS tasks_by_source ON tasks (source_kind, source_id);
 --   at             when, as YYYY-MM-DDTHH:MM in the owner's own time zone
 --   state          waiting, or done (shown and dealt with, or its task was finished)
 --   snoozed_until  a later time it shows again, after Snooze
+--   told_at        the time (at or snoozed_until) the Mac was last told of it (mac-alerts.js), so each comes once
 CREATE TABLE IF NOT EXISTS reminders (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL,
@@ -361,7 +364,8 @@ CREATE TABLE IF NOT EXISTS reminders (
   task_id TEXT NOT NULL REFERENCES tasks (id),
   at TEXT NOT NULL CHECK (at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]'),
   state TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'done')),
-  snoozed_until TEXT
+  snoozed_until TEXT,
+  told_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS reminders_waiting ON reminders (state, at);

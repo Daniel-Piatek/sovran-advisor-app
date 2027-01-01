@@ -357,6 +357,8 @@ export async function showTasks() {
       },
     },
       ...(task.text ? wordsWithMentions(task.text, task.mentions) : ['Untitled task']),
+      // Its start day, only while it is still ahead (2027-01-01): once begun, only the finish day is shown.
+      task.start_day && task.start_day > todayDay() && !checked ? el('span', { class: 'due-chip', title: 'The day to start it' }, `Starts ${dueLabel(task.start_day)}`) : null,
       showDue && task.due && task.due !== todayDay() ? el('span', { class: 'due-chip' }, dueLabel(task.due)) : null,
       at ? el('span', { class: 'due-chip' }, icon('bell'), ` ${at.slice(0, 10) === todayDay() ? '' : `${dueLabel(at.slice(0, 10))} `}${timeLabel(at.slice(11))}`) : null,
       task.estimate ? (moduleOn('tasks-plus') ? kindMark(task.estimate) : el('span', { class: 'due-chip' }, estimateLabel(task.estimate))) : null,
