@@ -13,6 +13,7 @@ notes, and an AI assistant that knows them, all on your own computer.
   (or **Sign in to ChatGPT**) there opens the sign-in page in your browser: no Terminal needed.
   **Save chat to Inbox** (the whole chat as one Inbox card, added to each time) and **Share to Group Circle** sit in their own row beneath a reply, above the source links.
   The Inbox button and navigation use the same white tray inside a red circle, and Group Circle uses the same purple three-circle icon as the sidebar.
+  Ask for a plain text, Markdown or PDF file and **Download** shows under the reply. With **Settings › Sovran Advisor downloads › Save directly to Downloads when I ask** on, a copy also goes to your Downloads folder when you ask for that.
 - **The Sovran Library.** Paste the key you were given in Settings, and Sovran Advisor can also
   search the Sovran teaching and, if you have them, your own decodes. At the start of every chat it
   reads Daniel's guide for how to answer from the Library, fresh; when the Library can't be reached it

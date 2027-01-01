@@ -13,6 +13,7 @@
 // approve_step is Claude Code's own permission prompt: its steps outside the chat's folder
 // are decided here at that moment, as the switch says, under the floor.
 
+import { exportTool, makeChatExport } from './assistant-exports.js';
 import { randomUUID } from 'node:crypto';
 import { searchNotes, getNote, updateNote, createNote, deleteNote } from './notes.js';
 import { modeOf, judgeStep, logActivity, ruleOf, isAllowed, allowRule } from './permissions.js';
@@ -63,6 +64,7 @@ const MODULE_TOOLS = { log_interaction: 'people-plus', reconnect_list: 'people-p
 export const offeredTools = (db, run = {}) => (run.offer ? stepTools(TOOLS, run.offer) : TOOLS).filter((tool) => !MODULE_TOOLS[tool.name] || moduleOn(db, MODULE_TOOLS[tool.name]));
 
 export const TOOLS = [
+  exportTool,
   {
     name: 'search_notes',
     description: 'Search the owner’s notes, journal entries, people, companies and My Life by words. Returns each match with its id, kind, title, path in the app and the start of its text, and at most 10 journal entries: for a day, a period or the whole journal, use read_journal. Use read_note for the whole text.',
@@ -505,6 +507,7 @@ export const READ_TOOLS = ['docs_read', 'reports_read', 'quest_read', 'search_no
 // for the answer under way. Returns text for the assistant (or a promise of it).
 export function runTool(db, name, args = {}, run = {}) {
   if (run.readOnly && !READ_TOOLS.includes(name)) throw fail(403, 'Here you may only read.');
+  if (name === 'export_chat_file') return makeChatExport(db, args, run);
   if (run.offer) {
     const { offer, ...rest } = run;
     // kinds: the only kinds of page the student lets it read here.

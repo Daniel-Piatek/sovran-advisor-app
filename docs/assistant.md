@@ -14,6 +14,7 @@ A chat with Sovran Advisor, your own AI, inside the app. It can read and write y
 - **Link to…** above the open chat links that one chat the same way. A folder's link covers every chat in it, the chats in the folders inside it too; a chat's own link covers only that chat, never its folder.
 - **Call** (beside **Send**) lets you talk with it aloud. See [Dictation and calls](/help/dictation).
 - **Save chat to Inbox** under an answer keeps the whole chat, up to that answer, as one Inbox item. Press it again after more answers and the same item grows. If the item was already sorted, it says where it went and offers **Return card to Inbox and save**.
+- Ask for a plain text, Markdown or PDF file, and a **Download** button shows under the reply. To have a copy put straight into your Downloads folder when you ask for that, switch on **Settings › Sovran Advisor downloads › Save directly to Downloads when I ask**.
 - **Sign in to Claude** (or **Sign in to ChatGPT**) shows under an answer that couldn't come because your sign-in ran out. Press it and the sign-in page opens in your web browser. Press **Authorize** there (for ChatGPT, **Continue**). Then press **Ask again**, and your question is sent again for you.
 - You don’t have to come here to ask: **Ask your Advisor** stands at the top of every page. See [The row at the top of every page](/help/top-row).
 - **Tags**: **+ Tag** above the open chat puts a tag on it. What Sovran Advisor saves for you from that chat gets the same tags. See [Tags](/help/tags).

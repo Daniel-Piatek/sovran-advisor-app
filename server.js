@@ -9,6 +9,7 @@
 //             The same names may sit in data/hosts.txt, one a line (hostsFile).
 
 import { chatsLinkedTo, linksOf, linkTo, unlinkFrom, createChatFolder, deleteChatFolder, folderForNewChat, foldersLinkedTo, linkChatFolder, linkTargets, listChatFolders, unlinkChatFolder, moveChat, orderChatFolders, restoreChatFolder, updateChatFolder } from './chat-folders.js';
+import { exportSettings, setExportSettings, readChatExport } from './assistant-exports.js';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -183,6 +184,7 @@ function openServer(server, {
   agent = null, // the Mac's login agent that started this app (scripts/login-agent.js); the Dock icon asks for it
   launcher = null, // 'windows' when the Windows window started it (scripts/windows-start.js); the shortcut asks for it
   updateCheckEvery = 0, updateGit = undefined, updateNpm = undefined, updateAppDir = appDir,
+  downloadsDirectory = null, // Sovran Advisor's copies to Downloads (assistant-exports.js): null is the computer's own Downloads
   phoneDropEvery = 60_000, phoneDropFetch = fetch, tidyNotes = true,
   macAlertsEvery = 0, // reminders on the Mac itself (mac-alerts.js): off unless the real app turns it on (below, port 3300 on a Mac)
   macNotify = undefined, // tests: a stand-in for telling macOS
@@ -1142,6 +1144,24 @@ function openServer(server, {
         run: (id) => (id === READER ? { conversationId: READER, readOnly: true } : toolsFor(id)),
       });
     }
+    if (url.pathname === '/api/assistant/downloads') {
+      if (req.method === 'GET') return sendJson(res, 200, exportSettings(db));
+      if (req.method === 'PUT') return sendJson(res, 200, setExportSettings(db, (await readJson(req))?.enabled));
+      return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+    const exportMatch = /^\/api\/assistant\/files\/([0-9a-f-]{36})\/(\d+)$/.exec(url.pathname);
+    if (exportMatch && req.method === 'GET') {
+      const file = readChatExport(db, dataDir, exportMatch[1], Number(exportMatch[2]));
+      if (!file) return sendJson(res, 404, { error: 'This file is unavailable.' });
+      res.writeHead(200, {
+        'Content-Type': file.type,
+        'Content-Length': file.bytes.length,
+        'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(file.name).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16)),
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return res.end(file.bytes);
+    }
     // What the assistant may do alone (assistant/4):
     //   GET /api/assistant/permissions   the switches and the activity log
     //   PUT /api/assistant/permissions   { key, mode: alone | ask }
@@ -1321,7 +1341,7 @@ function openServer(server, {
       const line = (event) => { if (!res.writableEnded) res.write(`${JSON.stringify(event)}\n`); };
       const guideNow = await libraryGuide({ key: libraryKey(db), dataDir, fetchGuide }); // the Sovran guide, fresh, kept or built in
       const answered = sendMessage(db, id, input.text, {
-        dataDir, ...ai(), send: line, mcp: { url: mcpUrl, secret: mcpSecret }, context: input.context ?? null, library: libraryServer(db), libraryGuide: guideNow,
+        dataDir, downloadsDirectory, ...ai(), send: line, mcp: { url: mcpUrl, secret: mcpSecret }, context: input.context ?? null, library: libraryServer(db), libraryGuide: guideNow,
         // which side won a clash since it last heard (Writing 5), and the pages named with [[ ]] (chat-pages.js)
         notes: [...takeClashNotes(db), ...pagesNamed(db, input.text, input.pages ?? [])],
         offer: stepContext(db, id), // a chat that began in a step of Your Offering Unfolds stays in that step's hands here too

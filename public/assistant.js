@@ -12,6 +12,7 @@
 // Advisor box at the top of every page (public/shell.js) asks from that page, and its answer opens beside it (advisor-panel.js).
 
 import { signInPart } from './ai-check.js';
+import { exportLinks } from './assistant-exports.js';
 import markdownit from '/vendor/markdown-it/index.mjs';
 import { el, icon, request, undoBar, clockTime, showPicked } from './ui.js';
 import { AI_NAMES, aiLabel } from './ai-names.js';
@@ -294,6 +295,7 @@ export function bubble(message, changed = () => {}, mark = null, question = '') 
     ...(message.state === 'answering' ? [el('span', { class: 'chat-working', 'aria-label': 'Answering' }, '…')] : []),
     ...(message.state === 'stopped' ? [el('p', { class: 'chat-note' }, 'Stopped.')] : []),
     ...signIn,
+    exportLinks(message, body),
     ...(message.state === 'answering' || !message.text?.trim() ? [] : [keepButtons(message, body, question)]),
     ...callMarkNodes(mark),
     citations(message.sources),
