@@ -93,6 +93,8 @@
 
   /* The top row. */
   #app .page-footer { position: fixed; z-index: 5; top: 0; left: var(--sidebar-width); right: 12px; display: flex; justify-content: flex-end; align-items: center; gap: 14px; max-width: none; height: var(--top-row-height); margin: 0; padding: 0; box-sizing: border-box; border: 0; background: var(--x-frame); }
+  /* A box opened from the top row (the size of the page) lies over the page below it: the Destiny Quest title bar stands at 6 (1 Jan 2027). */
+  #app .page-footer:has([aria-expanded="true"]) { z-index: 7; }
   [data-menu="closed"] #app .page-footer { padding-left: 78px; }
   #app .page-footer .ask-notes { flex: 0 1 420px; max-width: none; min-height: 34px; margin: 0; border-color: var(--x-edge); background: var(--x-paper); }
   #app .page-footer :is(.switch, .footer-trash) { flex: none; }
