@@ -20,7 +20,7 @@ import { createBoard, getBoard, addItem, changeItem, removeItem } from './boards
 import { createEntry, searchEntries } from './entries.js';
 import { createCapture } from './captures.js';
 import { addItemTag } from './tags.js';
-import { moduleOn, setModule } from './modules.js';
+import { listModules, setModule } from './modules.js';
 import { aboutMe, allChoices, keptPage } from './offering.js';
 import { splitTable } from './public/offering-table.js';
 
@@ -51,7 +51,9 @@ function write(db, doc) {
     ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, deleted_at = NULL`).run(randomUUID(), time, time, KEY, JSON.stringify(doc));
 }
 const stepOf = (doc, n) => (doc.steps[Number(n)] ??= {});
-const on = (db, ...ids) => { for (const id of ids) if (!moduleOn(db, id)) setModule(db, id, true); };
+// A part that the app doesn't list as a module is always there (Tasks and the Calendar in APP Daniel).
+const isOn = (db, id) => listModules(db).find((m) => m.id === id)?.on ?? true;
+const on = (db, ...ids) => { for (const id of ids) if (!isOn(db, id)) setModule(db, id, true); };
 const who = (doc, id) => { const p = doc.people.find((x) => x.id === id); if (!p) throw fail(404, 'This person isn’t on the list any more.'); return p; };
 
 // ---- The board “My offering” ----
@@ -271,7 +273,7 @@ export function centralState(db) {
     tasks: from(tasks, getTask, (t) => ({ text: t.text, done: Boolean(t.done), due: t.due })),
     notes: from(notes, getNote, (t) => ({ title: t.title, body: t.body })),
     events: from(events, getEvent, (t) => ({ title: t.title, at: t.starts_at, end: t.ends_at })),
-    on: Object.fromEntries(['tasks', 'calendar', 'boards'].map((id) => [id, moduleOn(db, id)])),
+    on: Object.fromEntries(['tasks', 'calendar', 'boards'].map((id) => [id, isOn(db, id)])),
   };
 }
 export function centralDo(db, { op, ...input }) {
