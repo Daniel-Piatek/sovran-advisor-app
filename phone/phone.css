@@ -44,7 +44,9 @@ body { min-height: 100dvh; display: flex; flex-direction: column; }
 }
 .band-logo { height: 37px; width: auto; max-width: 100%; object-fit: contain; display: block; }
 /* In the dark theme the letters of SOVRAN are white; on the ivory pages (My Reports, a report) they are charcoal in both. */
-.on-dark { display: none; }
+/* Both logos are in the page; only one shows. (.splash-logo.on-dark is named here too, because .splash-logo below sets
+   display: block: without it the light theme showed both logos side by side on the splash screen, 1 Jan 2027.) */
+.on-dark, .splash-logo.on-dark { display: none; }
 @media (prefers-color-scheme: dark) {
   .splash-logo:not(.on-dark), body:not(.reading) .band-logo:not(.on-dark) { display: none; }
   .splash-logo.on-dark, body:not(.reading) .band-logo.on-dark { display: block; }
