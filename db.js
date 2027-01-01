@@ -14,7 +14,7 @@ import { linkGroupsToPeople } from './mail-groups.js';
 
 const schema = fs.readFileSync(fileURLToPath(new URL('./schema.sql', import.meta.url)), 'utf8');
 
-export const SCHEMA_VERSION = 92;
+export const SCHEMA_VERSION = 93;
 
 // Each step moves the database from version N-1 to N. From 90 on, the publisher adds each new fingerprint to db-steps.json.
 // Give every step a distinct description INSIDE its braces, even when schema.sql does all the work.
@@ -498,6 +498,10 @@ export const steps = {
   // 92 (APP Daniel's 89, D's answer to question 160 A10): one Inbox card per Sovran Advisor chat.
   92() {
     // 92: advisor_inbox_saves is new (made from schema.sql): which Inbox card a chat was saved to, and through which reply.
+  },
+  // 93 (2027-01-02, D's answer to question 178): a group's emails written in Gmail, for its page.
+  93() {
+    // 93: mail_group_writes is new (made from schema.sql): an email to a whole group opened in your Gmail or mail app.
   },
 };
 

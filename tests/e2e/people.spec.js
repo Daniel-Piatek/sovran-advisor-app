@@ -98,3 +98,54 @@ test('on a phone the person page fits without spilling sideways', async ({ page,
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('Groups beside People and Companies: a new group, adding by name, the line on a person’s page, Write in Gmail, delete and Undo', async ({ page, app }) => {
+  const ana = await send(app, 'POST', '/api/people', { name: 'Ana Ruiz', emails: 'ana@work.example\nana@home.example' });
+  await send(app, 'POST', '/api/people', { name: 'Tom Berg', emails: 'tom@berg.example' });
+  await send(app, 'POST', '/api/mail/groups', { name: 'Walkers', people: [{ email: 'ana@home.example' }] });
+  await send(app, 'PATCH', '/api/modules', { id: 'mail', on: false }); // as a student has it: Mail is not in Sovran Central
+  await page.addInitScript(() => { window.opened = []; window.open = (url) => { window.opened.push(url); return null; }; });
+  await page.goto(`${app.url}/people`);
+  await page.getByRole('link', { name: 'Groups', exact: true }).click();
+  await expect(page.locator('.person-row')).toHaveText([/Walkers\s*1 person/]);
+  await page.getByRole('button', { name: 'New group' }).click();
+  await page.getByLabel('New group’s name').fill('SQ02');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Name of the group')).toHaveValue('SQ02');
+  await page.getByRole('button', { name: 'Write in Gmail' }).click();
+  await expect(page.getByText('Add someone to the group first.')).toBeVisible();
+  const add = page.getByLabel('Add someone');
+  await add.fill('Tom Berg <tom@berg.example>');
+  await add.press('Enter');
+  await add.fill('lou@x.example');
+  await add.press('Enter');
+  await expect(page.locator('.group-member .person-row-name')).toHaveText(['Tom Berg', 'lou@x.example']);
+
+  // Write in Gmail: Gmail opens filled in, everyone in Bcc, and the page lists it until it is taken off.
+  await page.getByLabel('Subject of the email').fill('Homework for week 2');
+  await page.getByRole('button', { name: 'Write in Gmail' }).click();
+  await expect(page.locator('.group-history .person-row')).toHaveText([/Homework for week 2\s*Gmail/]);
+  const [url] = await page.evaluate(() => window.opened);
+  const q = new URL(url);
+  expect(q.origin + q.pathname).toBe('https://mail.google.com/mail/');
+  expect(q.searchParams.get('bcc')).toBe('tom@berg.example,lou@x.example');
+  expect(q.searchParams.get('su')).toBe('Homework for week 2');
+  await page.getByRole('button', { name: 'Not sent: take “Homework for week 2” off' }).click();
+  await expect(page.getByText('No emails to the group yet.')).toBeVisible();
+
+  // Walkers has Ana at an address that is not her main one: the choice is on the group's page.
+  await page.goto(`${app.url}/people/groups`);
+  await page.getByRole('link', { name: /Walkers/ }).click();
+  await page.getByRole('button', { name: 'Use their main' }).click();
+  await expect(page.locator('.group-member .person-row-sub')).toHaveText('ana@work.example');
+  await expect(page.getByRole('heading', { name: 'Tagged Walkers' })).toBeVisible();
+
+  // Her page names the group, and the name opens it.
+  await page.goto(`${app.url}/people/${ana.id}`);
+  await page.locator('.group-links').getByRole('link', { name: 'Walkers' }).click();
+  await expect(page.getByLabel('Name of the group')).toHaveValue('Walkers');
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.locator('.person-row')).toHaveText([/SQ02/]);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.person-row')).toHaveCount(2);
+});

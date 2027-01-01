@@ -18,6 +18,7 @@ import { duplicatesSection } from './merge.js';
 import { moduleOn } from './modules.js';
 import { app, screen, navigate, onLeave, setFlash, takeFlash } from './shell.js';
 import { clientSection, invitationsLink } from './offering-central-people.js';
+import { groupRows, makeGroup, groupsOf } from './people-groups.js';
 
 export const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? '').join('') || '?';
 
@@ -45,36 +46,41 @@ function mailSection(kind, id, item) {
   return el('section', { class: 'contact-mail', 'aria-label': `Mail with ${item.name}` }, el('h2', { class: 'contact-heading' }, `Mail with ${item.name}`, ' ', chip), place);
 }
 
+// kind: person, company, or group (your email groups, 2027-01-02: each group's page writes to it in Gmail).
 export async function showPeople(kind = 'person') {
   const isPeople = kind === 'person';
-  document.title = isPeople ? 'People' : 'Companies';
+  const isGroups = kind === 'group';
+  const words = { person: ['People', 'people', 'New person', '/people'], company: ['Companies', 'companies', 'New company', '/companies'], group: ['Groups', 'groups', 'New group', '/people/groups'] }[kind];
+  document.title = words[0];
   let items = [];
   let query = new URLSearchParams(location.search).get('q') ?? '';
 
   const list = el('div', { class: 'people-list' });
   // The Tags button (module tags): only the people (or companies) that carry every tag picked.
   let tagged = null;
-  const byTag = tagFilter(kind, async () => { tagged = await byTag.ids().catch(() => null); load(); });
+  const byTag = isGroups ? null : tagFilter(kind, async () => { tagged = await byTag.ids().catch(() => null); load(); });
   const search = el('input', {
-    type: 'search', class: 'search-input', placeholder: isPeople ? 'Search people' : 'Search companies',
-    'aria-label': isPeople ? 'Search people' : 'Search companies', autocomplete: 'off',
+    type: 'search', class: 'search-input', placeholder: `Search ${words[1]}`,
+    'aria-label': `Search ${words[1]}`, autocomplete: 'off',
     oninput: () => { query = search.value; load(); },
   });
   search.value = query;
   const tabs = el('div', { class: 'journal-filters', role: 'group', 'aria-label': 'Show' },
     el('a', { class: 'chip', href: '/people', 'aria-pressed': String(isPeople) }, 'People'),
-    el('a', { class: 'chip', href: '/companies', 'aria-pressed': String(!isPeople) }, 'Companies'));
+    el('a', { class: 'chip', href: '/companies', 'aria-pressed': String(kind === 'company') }, 'Companies'),
+    el('a', { class: 'chip', href: '/people/groups', 'aria-pressed': String(isGroups) }, 'Groups'));
 
   // Adding: a name, then Enter; the new page opens.
   const adding = el('div', { class: 'people-adding' });
   function startAdding() {
     const name = el('input', {
-      class: 'search-input', placeholder: isPeople ? 'Name, e.g. Lena Fischer' : 'Name, e.g. Nordlicht Studio',
-      'aria-label': isPeople ? 'New person’s name' : 'New company’s name', maxlength: 200,
+      class: 'search-input', placeholder: isPeople ? 'Name, e.g. Lena Fischer' : isGroups ? 'Name, e.g. SQ02' : 'Name, e.g. Nordlicht Studio',
+      'aria-label': isPeople ? 'New person’s name' : isGroups ? 'New group’s name' : 'New company’s name', maxlength: 200,
       onkeydown: async (event) => {
         if (event.key === 'Escape') { adding.replaceChildren(); return; }
         if (event.key !== 'Enter' || !name.value.trim()) return;
         try {
+          if (isGroups) { const made = await makeGroup(name.value); await navigate(`/people/groups/${made.id}`); return; }
           const made = isPeople ? await api.createPerson({ name: name.value }) : await api.createCompany({ name: name.value });
           await navigate(isPeople ? `/people/${made.id}` : `/companies/${made.id}`);
         } catch (err) {
@@ -88,7 +94,7 @@ export async function showPeople(kind = 'person') {
     name.focus();
   }
   const newButton = el('button', { type: 'button', class: 'button button-primary page-add', onclick: startAdding },
-    icon('plus'), isPeople ? 'New person' : 'New company');
+    icon('plus'), words[2]);
 
   // n adds one, while not typing somewhere.
   const onKey = (event) => {
@@ -113,13 +119,13 @@ export async function showPeople(kind = 'person') {
   }
   screen.replaceChildren(
     el('header', { class: 'top-bar' },
-      el('h1', { class: 'top-bar-title' }, isPeople ? 'People' : 'Companies'),
+      el('h1', { class: 'top-bar-title' }, words[0]),
       newButton,
       el('label', { class: 'search' }, icon('search'), search),
       ...(isPeople && moduleOn('people-plus') ? [el('button', { type: 'button', class: 'button', onclick: () => openImport({ onDone: () => navigate('/people', { replace: true }) }) }, 'Import')] : [])),
     tabs,
     invitedPlace,
-    byTag.element,
+    ...(byTag ? [byTag.element] : []),
     adding,
     duplicatesPlace,
     reconnectPlace,
@@ -131,13 +137,20 @@ export async function showPeople(kind = 'person') {
         await load();
       })]
       : []),
+    ...(deleted?.kind === 'group' && isGroups
+      ? [undoBar(`“${deleted.name}” deleted.`, async () => { await request('POST', `/api/mail/groups/${deleted.id}/restore`); await load(); })]
+      : []),
   );
 
   let run = 0;
   async function load() {
     const mine = ++run;
-    const keep = [...(query.trim() ? [`q=${encodeURIComponent(query)}`] : []), ...(byTag.picked().length ? [`tags=${byTag.picked().join(',')}`] : [])];
-    history.replaceState(null, '', `${isPeople ? '/people' : '/companies'}${keep.length ? `?${keep.join('&')}` : ''}`);
+    const keep = [...(query.trim() ? [`q=${encodeURIComponent(query)}`] : []), ...(byTag?.picked().length ? [`tags=${byTag.picked().join(',')}`] : [])];
+    history.replaceState(null, '', `${words[3]}${keep.length ? `?${keep.join('&')}` : ''}`);
+    if (isGroups) {
+      try { const rows = await groupRows(query); if (mine === run) list.replaceChildren(...rows); } catch { list.replaceChildren(el('p', { class: 'empty' }, "These couldn't be loaded. Is the app still running?")); }
+      return;
+    }
     try {
       const found = isPeople ? await api.listPeople(query) : await api.listCompanies(query);
       if (mine !== run) return;
@@ -163,7 +176,7 @@ export async function showPeople(kind = 'person') {
         : plural(item.people_count, 'person', 'people'))),
     el('span', { class: 'person-row-count' }, item.mention_count ? plural(item.mention_count, 'mention', 'mentions') : ''))));
   }
-  if (byTag.picked().length) tagged = await byTag.ids().catch(() => null);
+  if (byTag?.picked().length) tagged = await byTag.ids().catch(() => null);
   await load();
 }
 
@@ -178,6 +191,19 @@ function field(label, value, onInput, { lines = false, placeholder = '' } = {}) 
   });
   input.value = value;
   return [el('label', { class: 'detail-label' }, label), input];
+}
+
+// The email groups they are in (People › Groups): a line only when they are in one; each name opens the group.
+function groupsLine(item) {
+  const label = el('span', { class: 'detail-label', hidden: true }, 'Groups');
+  const place = el('div', { class: 'group-links', hidden: true });
+  request('GET', '/api/mail/groups').then((groups) => {
+    const mine = groupsOf(groups, item.id);
+    if (!mine.length) return;
+    place.replaceChildren(...mine.flatMap((g, i) => [...(i ? [', '] : []), el('a', { href: `/people/groups/${g.id}` }, g.name)]));
+    label.hidden = place.hidden = false;
+  }).catch(() => {});
+  return [label, place];
 }
 
 // Emails (schema 91, 2027-01-01, D's answer to question 140): one address on each line, each with a label you may give it.
@@ -376,6 +402,7 @@ export async function showContact(kind, id) {
       el('label', { class: 'detail-label' }, 'Company'), el('div', {}, pick, newCompany),
       ...field('Role', item.role, (v) => { item.role = v; saver.change('role', v); drawSub(); }),
       ...emailsField(item, saver),
+      ...groupsLine(item),
       ...field('Phones', item.phones, (v) => saver.change('phones', v), { lines: true, placeholder: 'one per line' }),
       ...field('How we met', item.how_met, (v) => saver.change('how_met', v), { lines: true }),
     );

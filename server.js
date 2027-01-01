@@ -60,7 +60,7 @@ import { getAction, markCardEdited } from './assistant-tools.js';
 import { pixelBase, setPixelBase, recordOpen, confirmationsOf, listPeople as confirmPeople, PIXEL } from './mail-confirm.js';
 import { wordsOf } from './mail-words.js';
 import { addressesOf, readAddresses } from './mail-from.js';
-import { listMailGroups, createMailGroup, updateMailGroup, deleteMailGroup } from './mail-groups.js';
+import { listMailGroups, createMailGroup, updateMailGroup, deleteMailGroup, restoreMailGroup, groupHistory, writeToGroup, dropGroupWrite } from './mail-groups.js';
 import { canSend, composeSend, undoSend, listSends, replyDraft, sendDue, remindDue, settleSends, startMailSender, pendingSends, sendNow, retrySend, dismissSend } from './mail-send.js';
 import { syncOnce, setLive, syncState, changeLabels, listOutbox, startMailSync, archiveThread, restoreToInbox, trashThread, restoreFromTrash, pendingChanges, retryMailChange, dismissMailChange } from './mail-sync.js';
 import { importMboxStream, settleImports, mailOverview, listThreads, getThread, checkAccountEmail, setImagesOk, listSenders } from './mail.js';
@@ -1724,9 +1724,25 @@ function openServer(server, {
       await readAddresses(db, keyStore, { env: googleEnv, fetcher: googleFetch });
       return sendJson(res, 200, { read: true });
     }
-    const groupsMatch = url.pathname.match(/^\/api\/mail\/groups(?:\/([0-9a-f-]{36}))?$/);
+    // POST /api/mail/groups/:id/writes { subject, via }: an email to the whole group opened in your Gmail or mail app (the page
+    // lists it; answers the addresses);  DELETE /api/mail/groups/:id/writes/:write: it was not sent after all.
+    const writesMatch = url.pathname.match(/^\/api\/mail\/groups\/([0-9a-f-]{36})\/writes(?:\/([0-9a-f-]{36}))?$/);
+    if (writesMatch) {
+      const [, id, writeId] = writesMatch;
+      if (writeId ? req.method !== 'DELETE' : req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+      try { return sendJson(res, 200, writeId ? dropGroupWrite(db, id, writeId) : writeToGroup(db, id, (await readJson(req)) ?? {})); } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message }); throw err; }
+    }
+    const groupsMatch = url.pathname.match(/^\/api\/mail\/groups(?:\/([0-9a-f-]{36}))?(\/restore|\/history)?$/);
     if (groupsMatch) {
       const id = groupsMatch[1];
+      if (groupsMatch[2] === '/history') { // GET: the group's mails and what carries its tag (People › Groups)
+        if (!id || req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
+        try { return sendJson(res, 200, groupHistory(db, id)); } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message }); throw err; }
+      }
+      if (groupsMatch[2]) {
+        if (!id || req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+        try { return sendJson(res, 200, restoreMailGroup(db, id)); } catch (err) { if (err.status) return sendJson(res, err.status, { error: err.message }); throw err; }
+      }
       if (!id && req.method === 'GET') return sendJson(res, 200, listMailGroups(db));
       if (!(id ? ['PATCH', 'DELETE'] : ['POST']).includes(req.method)) return sendJson(res, 405, { error: 'Method not allowed' });
       try {

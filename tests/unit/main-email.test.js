@@ -80,3 +80,41 @@ test('schema 91: groups are linked to their contacts, and nobody’s address cha
   again.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('People › Groups: a group can be made by its name alone, emptied, and brought back after Delete', async () => {
+  const { restoreMailGroup, deleteMailGroup } = await import('../../mail-groups.js');
+  const db = fresh();
+  const g = createMailGroup(db, { name: 'SQ02', people: [], empty: true });
+  assert.deepEqual(g.people, []);
+  assert.throws(() => createMailGroup(db, { name: 'Other', people: [] }), /at least one/);
+  updateMailGroup(db, g.id, { people: [{ email: 'a@x.example' }] });
+  assert.deepEqual(updateMailGroup(db, g.id, { people: [] }).people, []);
+  deleteMailGroup(db, g.id);
+  assert.deepEqual(listMailGroups(db), []);
+  assert.equal(restoreMailGroup(db, g.id).name, 'SQ02');
+  assert.throws(() => restoreMailGroup(db, g.id), /not in the deleted/);
+});
+
+test('schema 93, question 178: an email written in Gmail to a group is listed on its page until you take it off; tagged items too', async () => {
+  const { groupHistory, writeToGroup, dropGroupWrite } = await import('../../mail-groups.js');
+  const { addItemTag } = await import('../../tags.js');
+  const { createNote } = await import('../../notes.js');
+  const db = fresh();
+  const ana = createPerson(db, { name: 'Ana', emails: 'ana@work.example\nana@home.example' });
+  const g = createMailGroup(db, { name: 'SQ02', people: [{ person_id: ana.id, email: 'ana@work.example' }, { email: 'lou@x.example' }, { email: 'LOU@x.example' }] });
+  const empty = createMailGroup(db, { name: 'Empty', people: [], empty: true });
+  assert.throws(() => writeToGroup(db, empty.id, { subject: 'Hi' }), /Nobody/);
+  assert.throws(() => writeToGroup(db, g.id, { via: 'pigeon' }), /Gmail or your mail app/);
+  const w = writeToGroup(db, g.id, { subject: '  Homework   week 2 ' });
+  assert.deepEqual(w.addresses, ['ana@work.example', 'lou@x.example']);
+  writeToGroup(db, g.id, { subject: 'Not sent', via: 'mail-app' });
+  let h = groupHistory(db, g.id);
+  assert.deepEqual(h.mails.map((m) => [m.subject, m.via]).sort(), [['Homework week 2', 'gmail'], ['Not sent', 'mail-app']]);
+  dropGroupWrite(db, g.id, h.mails.find((m) => m.subject === 'Not sent').id);
+  assert.throws(() => dropGroupWrite(db, empty.id, w.id), /Not found/);
+  h = groupHistory(db, g.id);
+  assert.deepEqual(h.mails.map((m) => m.subject), ['Homework week 2']);
+  assert.deepEqual(h.tagged, []);
+  addItemTag(db, 'note', createNote(db, { title: 'Letter to the class', body: 'x' }).id, { name: 'sq02' });
+  assert.deepEqual(groupHistory(db, g.id).tagged.map((t) => [t.kind, t.title]), [['note', 'Letter to the class']]);
+});

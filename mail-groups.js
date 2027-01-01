@@ -8,6 +8,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { addressesOf, mainAddressOf } from './people.js';
+import { KIND_ORDER, TAG_KINDS, itemsWithTags, nameKey } from './tags.js';
 
 const now = () => new Date().toISOString();
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -61,21 +62,22 @@ export function memberOf(db, p) {
   const keep = typeof p.keep === 'boolean' ? p.keep : Boolean(main) && main !== email;
   return { ...member, person_id: person.id, ...(keep ? { keep: true } : {}) };
 }
-const cleanPeople = (db, value) => {
+const cleanPeople = (db, value, { empty = false } = {}) => {
   const seen = new Map();
   for (const p of Array.isArray(value) ? value : []) {
     const member = memberOf(db, p);
     const key = member.person_id && !member.keep ? `person:${member.person_id}` : member.email;
     if (!seen.has(key)) seen.set(key, member);
   }
-  if (!seen.size) throw fail(400, 'A group needs at least one person.');
+  if (!seen.size && !empty) throw fail(400, 'A group needs at least one person.');
   if (seen.size > 100) throw fail(400, 'A group has 100 people at most.');
   return JSON.stringify([...seen.values()]);
 };
 
-export function createMailGroup(db, { name, people }) {
+// empty: true when the group is made on the People page, by its name first (2027-01-01); people are added on its page.
+export function createMailGroup(db, { name, people, empty = false }) {
   const [id, time] = [randomUUID(), now()];
-  db.prepare('INSERT INTO mail_groups (id, created_at, updated_at, name, people) VALUES (?, ?, ?, ?, ?)').run(id, time, time, cleanName(db, name), cleanPeople(db, people));
+  db.prepare('INSERT INTO mail_groups (id, created_at, updated_at, name, people) VALUES (?, ?, ?, ?, ?)').run(id, time, time, cleanName(db, name), cleanPeople(db, people, { empty: empty === true }));
   return rowOf(db, db.prepare('SELECT * FROM mail_groups WHERE id = ?').get(id));
 }
 
@@ -84,11 +86,20 @@ const mustHave = (db, id) => db.prepare('SELECT * FROM mail_groups WHERE id = ? 
 export function updateMailGroup(db, id, input) {
   const row = mustHave(db, id);
   db.prepare('UPDATE mail_groups SET name = ?, people = ?, updated_at = ? WHERE id = ?')
-    .run('name' in input ? cleanName(db, input.name, id) : row.name, 'people' in input ? cleanPeople(db, input.people) : row.people, now(), id);
+    .run('name' in input ? cleanName(db, input.name, id) : row.name, 'people' in input ? cleanPeople(db, input.people, { empty: true }) : row.people, now(), id);
   return rowOf(db, mustHave(db, id));
 }
 
 // Kept, with deleted_at. The people in it, and every mail sent to it, stay as they are.
+// Undo on the People page's Groups (2027-01-01): the group comes back as it was, unless another has taken its name.
+export function restoreMailGroup(db, id) {
+  const row = db.prepare('SELECT * FROM mail_groups WHERE id = ? AND deleted_at IS NOT NULL').get(id);
+  if (!row) throw fail(404, 'That group is not in the deleted ones.');
+  cleanName(db, row.name, id);
+  db.prepare('UPDATE mail_groups SET deleted_at = NULL, updated_at = ? WHERE id = ?').run(now(), id);
+  return rowOf(db, mustHave(db, id));
+}
+
 export function deleteMailGroup(db, id) {
   mustHave(db, id);
   db.prepare('UPDATE mail_groups SET deleted_at = ?, updated_at = ? WHERE id = ?').run(now(), now(), id);
@@ -115,4 +126,39 @@ export function linkGroupsToPeople(db) {
     db.prepare('UPDATE mail_groups SET people = ? WHERE id = ?').run(JSON.stringify(people), r.id);
   }
   return differ;
+}
+
+// ---- A group's history (People › Groups, 2027-01-02, D's answer to question 178: an email to the group is written in the
+// student's own Gmail, filled in from here; the page lists those and what carries a tag of the group's name. Mail to one person
+// in it is not listed.) ----
+
+const MAX_SUBJECT = 300;
+
+// POST /api/mail/groups/:id/writes { subject, via }: you opened an email to the whole group; answers the addresses to put in it.
+export function writeToGroup(db, id, { subject = '', via = 'gmail' } = {}) {
+  const group = rowOf(db, mustHave(db, id));
+  if (!group.people.length) throw Object.assign(new Error('Nobody is in this group yet.'), { status: 400 });
+  if (!['gmail', 'mail-app'].includes(via)) throw Object.assign(new Error('Gmail or your mail app.'), { status: 400 });
+  const row = { id: randomUUID(), subject: String(subject ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_SUBJECT) };
+  const time = new Date().toISOString();
+  db.prepare('INSERT INTO mail_group_writes (id, created_at, updated_at, group_id, subject, via) VALUES (?, ?, ?, ?, ?, ?)').run(row.id, time, time, id, row.subject, via);
+  return { id: row.id, addresses: [...new Set(group.people.map((p) => p.email).filter(Boolean))] };
+}
+
+// DELETE /api/mail/groups/:id/writes/:write: it was not sent after all (kept, deleted_at).
+export function dropGroupWrite(db, id, writeId) {
+  const time = new Date().toISOString();
+  const done = db.prepare('UPDATE mail_group_writes SET deleted_at = ?, updated_at = ? WHERE id = ? AND group_id = ? AND deleted_at IS NULL').run(time, time, writeId, id);
+  if (!done.changes) throw Object.assign(new Error('Not found'), { status: 404 });
+  return { ok: true };
+}
+
+export function groupHistory(db, id) {
+  const r = mustHave(db, id);
+  const mails = db.prepare('SELECT id, subject, created_at, via FROM mail_group_writes WHERE group_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 100').all(id)
+    .map((w) => ({ id: w.id, subject: w.subject, at: w.created_at, via: w.via }));
+  // What carries a tag of the group's name (SQ01 the group, #SQ01 the tag).
+  const tag = db.prepare('SELECT id, name FROM tags WHERE deleted_at IS NULL').all().find((t) => nameKey(t.name) === nameKey(r.name));
+  const tagged = tag ? KIND_ORDER.flatMap((kind) => itemsWithTags(db, [tag.id], kind, { limit: 50 }).map((i) => ({ kind, label: TAG_KINDS[kind].label, title: i.title, detail: i.detail, path: i.path }))) : [];
+  return { mails, tag: tag ? { id: tag.id, name: tag.name } : null, tagged };
 }
