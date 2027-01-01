@@ -36,7 +36,7 @@ export function fakeBox({ registers = true, shelves = true } = {}) {
     if (msg.action === 'shelf_put' && shelves) { // the computer's sealed copies (phone_drop.put_shelf)
       if (!/^[a-z0-9][a-z0-9.-]{0,79}$/.test(String(msg.name)) || (msg.sealed !== '' && !/^[A-Za-z0-9_-]{30,1400000}$/.test(String(msg.sealed)))) return reply(400, { error: 'Send a name and sealed text.' });
       if (msg.sealed === '') { b.shelf.delete(msg.name); return reply(200, { put: true }); }
-      if (!b.shelf.has(msg.name) && b.shelf.size >= 12) return reply(429, { error: 'The shelf is full.' });
+      if (!b.shelf.has(msg.name) && b.shelf.size >= 13) return reply(429, { error: 'The shelf is full.' });
       b.shelf.set(msg.name, { sealed: msg.sealed, updated_at: new Date(Date.now() + next++).toISOString() });
       return reply(200, { put: true });
     }

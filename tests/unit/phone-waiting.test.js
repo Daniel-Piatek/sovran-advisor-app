@@ -17,7 +17,7 @@ function phone(reply, writable = true) {
     localStorage: { getItem: (key) => values.get(key), removeItem() {}, setItem: (key, value) => { if (writable) values.set(key, value); } },
     readLinkPart: () => ({}), seal: async (_, item) => item, fetch: (_, options) => reply(JSON.parse(options.body).sealed),
     setupReports: () => ({ refresh: async () => false }), setupGroup: () => ({ check: async () => {}, available: () => false }),
-    setupRead: () => ({}), cloudSource() {}, checkOpen: async () => ({}), setupQuestNew: () => ({}),
+    setupRead: () => ({}), cloudSource() {}, checkOpen: async () => ({}), setupQuestNew: () => ({}), setupDestiny: () => ({ check: async () => false, has: () => false }),
   });
   const save = (words) => {
     get('text').value = words;

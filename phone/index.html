@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <title>go Sovran</title>
-  <meta name="description" content="go Sovran: ask your AI, write in your Journal, keep a thought for the Inbox on your computer, read your Sovran reports, follow your Sovran Quest, or open your Group Circle.">
+  <meta name="description" content="go Sovran: ask your AI, write in your Journal, keep a thought for the Inbox on your computer, read your Sovran reports, follow your Sovran Quest and your Destiny Quest, or open your Group Circle.">
   <meta name="apple-mobile-web-app-title" content="go Sovran">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -52,8 +52,9 @@
       </form>
       <div class="home-box home-quest">
         <button type="button" class="choice choice-quest" id="quest-tile" hidden>
+          <img class="home-quest-picture home-destiny-picture" id="quest-destiny-picture" src="brand/destiny-bullseye.svg" alt="" width="54" height="54" hidden>
           <img class="quest-picture home-quest-picture" src="brand/sovran-quest-badge.png" alt="" width="54" height="54">
-          <span class="choice-words"><strong class="home-quest-name">Sovran Quest</strong><span id="quest-line">This week</span></span>
+          <span class="choice-words"><strong class="home-quest-name" id="quest-name">Sovran Quest</strong><span id="quest-line">This week</span></span>
           <span class="choice-go choice-arrow" aria-hidden="true">→</span>
         </button>
         <button type="button" class="choice choice-group" id="group-circle" hidden>
@@ -93,6 +94,9 @@
 
     <!-- Sovran Quest (quest-new.js): every screen is drawn here. -->
     <section class="qn" id="qn" hidden></section>
+
+    <!-- Your Quests and the Destiny Quest, to read (destiny.js draws every screen here). -->
+    <section class="dq" id="dq" hidden></section>
 
     <!-- Group Circle: Announcements and the Circle (group.js). -->
     <section class="group" id="group" hidden>
