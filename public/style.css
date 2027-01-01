@@ -5778,3 +5778,19 @@ mark.qd-hl.qd-hl-note::after { content: "✎"; font-size: var(--text-xs); margin
 /* The Sign in button under an answer that couldn't come because the sign-in ran out (assistant.js signInHere). */
 .chat-signin { margin-top: var(--space-3); padding-top: var(--space-3); border-top: var(--line); }
 .chat-signin .ai-signin { margin: 0; }
+
+/* Kept pieces from notes brought in from elsewhere (public/kept-shapes.js, 2026-12-29): a table, an expandable part, a
+   turn mark (not seen). Flat, thin lines, the text's own colours. */
+.note-body .kept-table,
+.note-body .kept-details-block { margin: 0 0 var(--space-3); }
+.note-body .kept-table-scroll { overflow-x: auto; }
+.note-body table { border-collapse: collapse; font-size: var(--text-sm); line-height: 1.36; }
+.note-body th,
+.note-body td { padding: var(--space-1) var(--space-3); border: var(--line); text-align: left; vertical-align: top; }
+.note-body th { font-family: var(--font-ui); font-weight: var(--weight-bold); background: var(--color-surface); }
+.note-body .kept-details { border: var(--line); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
+.note-body .kept-details > summary { cursor: pointer; font-family: var(--font-ui); color: var(--color-text-muted); }
+.note-body .kept-details[open] > summary { margin-bottom: var(--space-2); }
+.note-body .kept-details-inside > :last-child { margin-bottom: 0; }
+.note-body .kept-anchor-block { height: 0; overflow: hidden; }
+.note-body a[href^="#"] { cursor: pointer; }

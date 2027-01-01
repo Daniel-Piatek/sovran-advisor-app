@@ -26,7 +26,7 @@ import { outlinePlugins } from './outline.js';
 import { commentPlugin } from './comment-marks.js';
 import { mountBoard } from './board.js';
 import { moduleOn } from './modules.js';
-import { splitListItem, liftListItem, sinkListItem } from '/vendor/prosemirror-schema-list/dist/index.js';
+import { wrapInList, splitListItem, liftListItem, sinkListItem } from '/vendor/prosemirror-schema-list/dist/index.js';
 import { findWrapping } from '/vendor/prosemirror-transform/dist/index.js';
 import markdownit from '/vendor/markdown-it/index.mjs';
 import { slashMenu } from './slash-menu.js';
@@ -36,6 +36,7 @@ import { linkMenu } from './link-menu.js';
 import { api, icon, request } from './ui.js';
 import { askAboutFile, canReadWords, readingLine } from './file-choice.js';
 import { parseDue, dueLabel } from './due.js';
+import { keptShapes, tableDOM, detailsDOM, jumpTo } from './kept-shapes.js';
 
 // The kinds of thing a note's text can hold: Markdown's, plus a file card. A file card
 // is a kept file that isn't a picture (a PDF, a zip…), shown as a card with its name,
@@ -76,6 +77,15 @@ export function linkShape(kind, name = '', lifeKind = null) {
   shape.textContent = kind === 'note' ? '▭' : kind === 'event' ? '◷' : kind === 'person' ? words.slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('')
     : kind === 'company' ? (name.trim()[0] ?? '?').toUpperCase() : '31';
   return shape;
+}
+
+// A kept piece as it is shown: a box holding its lines (for copying and pasting) and what they show.
+function keptDOM(className, source, show) {
+  const box = document.createElement('div');
+  box.className = className;
+  box.dataset.source = source;
+  box.append(show(source));
+  return box;
 }
 
 export const schema = new Schema({
@@ -130,6 +140,32 @@ export const schema = new Schema({
       toDOM: (node) => ['span', { class: 'block-ref', 'data-block': node.attrs.id }, '((…))'],
       parseDOM: [{ tag: 'span.block-ref[data-block]', getAttrs: (dom) => ({ id: dom.getAttribute('data-block') }) }],
     })
+    // Shapes from notes brought in from elsewhere (public/kept-shapes.js, 2026-12-29): a table, a turn mark and an
+    // expandable part. Each is one piece that keeps its own lines of Markdown, written back exactly as they came.
+    .addBefore('image', 'kept_table', {
+      group: 'block',
+      atom: true,
+      selectable: true,
+      attrs: { source: {} },
+      toDOM: (node) => keptDOM('kept-table', node.attrs.source, tableDOM),
+      parseDOM: [{ tag: 'div.kept-table[data-source]', getAttrs: (dom) => ({ source: dom.dataset.source }) }],
+    })
+    .addBefore('image', 'kept_details', {
+      group: 'block',
+      atom: true,
+      selectable: true,
+      attrs: { source: {} },
+      toDOM: (node) => keptDOM('kept-details-block', node.attrs.source, detailsDOM),
+      parseDOM: [{ tag: 'div.kept-details-block[data-source]', getAttrs: (dom) => ({ source: dom.dataset.source }) }],
+    })
+    .addBefore('image', 'kept_anchor', {
+      group: 'block',
+      atom: true,
+      selectable: false,
+      attrs: { id: {}, source: {} },
+      toDOM: (node) => ['div', { class: 'kept-anchor-block', 'data-anchor': node.attrs.id, 'data-source': node.attrs.source }],
+      parseDOM: [{ tag: 'div.kept-anchor-block[data-source]', getAttrs: (dom) => ({ id: dom.dataset.anchor, source: dom.dataset.source }) }],
+    })
     .addBefore('image', 'page_link', {
       inline: true,
       group: 'inline',
@@ -173,7 +209,8 @@ export const schema = new Schema({
 });
 
 // How words look is kept as [words]{.underline}, [words]{.c-red} and [words]{.hl-red} (public/markdown-spans.js).
-export const markdownReader = () => markdownSpans(markdownit('commonmark', { html: false }).enable('strikethrough'));
+// Tables, turn marks and expandable parts are read as kept pieces (public/kept-shapes.js).
+export const markdownReader = () => keptShapes(markdownSpans(markdownit('commonmark', { html: false }).enable('strikethrough')), { collapse: true });
 
 // A line break inside a paragraph stays a line break (notes typed before the editor
 // were plain text, one thought per line).
@@ -187,7 +224,15 @@ const parser = new MarkdownParser(schema, markdownReader(), {
   highlight: { mark: 'highlight', getAttrs: colourAttrs },
   font: { mark: 'font', getAttrs: colourAttrs },
   size: { mark: 'size', getAttrs: colourAttrs },
+  kept_table: { node: 'kept_table', getAttrs: (token) => ({ source: token.content }) },
+  kept_details: { node: 'kept_details', getAttrs: (token) => ({ source: token.content }) },
+  kept_anchor: { node: 'kept_anchor', getAttrs: (token) => ({ id: token.meta.id, source: token.content }) },
 });
+
+function keptLines(state, node) {
+  state.text(node.attrs.source, false);
+  state.closeBlock(node);
+}
 
 // The signs around words for the new marks: ~~strike~~, and [words]{.class} for the rest.
 const span = (classOf) => ({ open: '[', close: (_state, mark) => `]{.${classOf(mark)}}`, expelEnclosingWhitespace: true });
@@ -230,6 +275,10 @@ const serializer = new MarkdownSerializer({
     state.write(`[${state.esc(node.attrs.title || 'Board')}](/boards/${node.attrs.id})`);
     state.closeBlock(node);
   },
+  // A kept piece writes its own lines back, unchanged.
+  kept_table: keptLines,
+  kept_details: keptLines,
+  kept_anchor: keptLines,
 }, markSigns);
 
 // Links read from Markdown become what the editor shows: a line that is nothing but a
@@ -859,6 +908,33 @@ function pageLinkView(node) {
   return { dom, ignoreMutation: () => true, stopEvent: (event) => event.type === 'click' };
 }
 
+// A table or an expandable part in the text: shown as it is, never typed in. An expandable part opens and closes, and
+// that is not an edit.
+function keptView(node) {
+  const dom = node.type.spec.toDOM(node);
+  dom.contentEditable = 'false';
+  return {
+    dom,
+    ignoreMutation: () => true,
+    stopEvent: (event) => event.type !== 'dragstart' && Boolean(event.target.closest?.('summary, a, .kept-details-inside, table')),
+    update: (next) => next.type === node.type && next.attrs.source === node.attrs.source,
+  };
+}
+
+// A link to a place in the same text (#turn-49): a click moves there.
+const jumpLinks = () => new Plugin({
+  view(view) {
+    const click = (event) => {
+      const link = event.target.closest?.('a[href^="#"]');
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      jumpTo(view.dom, link.getAttribute('href'));
+    };
+    view.dom.addEventListener('click', click);
+    return { destroy: () => view.dom.removeEventListener('click', click) };
+  },
+});
+
 // A due date in a task: a chip that says the day (Today, Tomorrow, Fri, Oct 30).
 function dueDateView(node) {
   const dom = make('span', 'due-chip', dueLabel(node.attrs.day));
@@ -969,13 +1045,14 @@ export function createEditor(place, markdown, {
     // win over the editor's own.
     state: EditorState.create({
       doc: fromMarkdown(markdown),
-      plugins: [slashMenu(schema, { pickFiles, makeTask: tasks ? makeTask : null, makeBoard: boards ? makeBoardCommand(boards) : null, openPalette }), ...linkMenu(schema), ...(submit ? [submit] : []), ...(outline ? outlinePlugins(outline) : []), ...(comments ? [commentPlugin(comments)] : []), blockRefPlugin(), rules, keys, keymap(baseKeymap), history(), placeholder, filesPlugin(onFileProblem, fillPage), formatBar()],
+      plugins: [slashMenu(schema, { pickFiles, makeTask: tasks ? makeTask : null, makeBoard: boards ? makeBoardCommand(boards) : null, openPalette }), ...linkMenu(schema), ...(submit ? [submit] : []), ...(outline ? outlinePlugins(outline) : []), ...(comments ? [commentPlugin(comments)] : []), blockRefPlugin(), rules, keys, keymap(baseKeymap), history(), placeholder, filesPlugin(onFileProblem, fillPage), formatBar(), jumpLinks()],
     }),
     attributes: {
       class: className, role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, 'data-placeholder': placeholderText,
     },
-    nodeViews: { image: pictureView, file_card: fileCardView, page_link: pageLinkView, block_ref: blockRefView, board_block: boardBlockView, list_item: listItemView, due_date: dueDateView },
+    nodeViews: { image: pictureView, file_card: fileCardView, page_link: pageLinkView, block_ref: blockRefView, board_block: boardBlockView, list_item: listItemView, due_date: dueDateView, kept_table: keptView, kept_details: keptView },
     dispatchTransaction(tr) {
+      if (view.isDestroyed) return; // a late change after its page was left (seen on the phone): nothing to draw into
       view.updateState(view.state.apply(tr));
       if (tr.docChanged && !tr.getMeta('fold')) onChange?.(toMarkdown(view.state.doc), view.state.doc.textBetween(0, view.state.doc.content.size, ' ', ' '));
     },
@@ -1037,9 +1114,52 @@ function compactEditor(place, markdown, { onChange, label, placeholderText, clas
 // The buttons beside an editor (the foot of the mail window): how words look, and the two kinds of list. A press on the list you
 // are in takes the line out of it; on the other kind, the list changes kind.
 const listAround = (state) => { const { $from } = state.selection; for (let d = $from.depth; d > 0; d--) { const node = $from.node(d); if (node.type === schema.nodes.bullet_list || node.type === schema.nodes.ordered_list) return { node, pos: $from.before(d) }; } return null; };
+// A paragraph can hold several lines joined by line breaks (Shift-Enter, or a draft whose lines came in one under the other). A list
+// press makes only the lines the cursor or the selection is on into list items: those lines are first made paragraphs of their own, so
+// a press on an empty line or one line of a block never puts the bullet on the line above or on the whole block (D, 1 Jan 2027).
+const ownLines = (state) => {
+  const { $from, $to } = state.selection;
+  const tr = state.tr;
+  const cuts = [];
+  state.doc.nodesBetween($from.start(), $to.end(), (node, pos) => {
+    if (!node.isTextblock) return undefined;
+    const inside = pos + 1;
+    const lo = Math.max($from.pos, inside), hi = Math.min($to.pos, pos + node.nodeSize - 1);
+    let before = null, after = null;
+    node.forEach((child, offset) => {
+      if (child.type !== schema.nodes.hard_break) return;
+      const at = inside + offset;
+      if (at < lo) before = at;
+      else if (at >= hi && after === null) after = at;
+      else if (at >= lo && at < hi) cuts.push(at);
+    });
+    if (before !== null) cuts.push(before);
+    if (after !== null) cuts.push(after);
+    return false;
+  });
+  if (!cuts.length) return null;
+  // A break at `at` becomes the end of one paragraph and the start of the next: what stood before it stays, what stood after it moves
+  // on by one. The cursor is kept on its own line this way (a cursor right after a break would otherwise fall into the wrong one).
+  let from = $from.pos, to = $to.pos;
+  for (const at of cuts.sort((a, b) => b - a)) {
+    tr.delete(at, at + 1).split(at);
+    if (from > at) from += 1;
+    if (to > at) to += 1;
+  }
+  return tr.setSelection(TextSelection.create(tr.doc, from, to));
+};
+
 const toggleList = (type) => (state, dispatch) => {
   const around = listAround(state);
-  if (!around) return wrapInList(type)(state, dispatch);
+  if (!around) {
+    const split = ownLines(state);
+    if (!split) return wrapInList(type)(state, dispatch);
+    const next = state.apply(split);
+    let wrapped = null;
+    if (!wrapInList(type)(next, (tr) => { wrapped = tr; })) return false;
+    if (dispatch) { for (const step of wrapped.steps) split.step(step); dispatch(split.scrollIntoView()); }
+    return true;
+  }
   if (around.node.type === type) return liftListItem(schema.nodes.list_item)(state, dispatch);
   dispatch?.(state.tr.setNodeMarkup(around.pos, type));
   return true;

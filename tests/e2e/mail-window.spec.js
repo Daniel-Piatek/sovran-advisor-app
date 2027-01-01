@@ -190,3 +190,31 @@ test('with more than one address in Gmail, From is there with the usual one, and
   await page.getByRole('button', { name: 'New email' }).click();
   await expect(composerOf(page).getByLabel('From').locator('option:checked')).toHaveText('work@mypractice.com');
 });
+
+test('Bullets from the foot go on the line the cursor is on, also inside lines joined by a line break', async ({ page, app, isMobile }) => {
+  test.skip(isMobile, 'the foot buttons are for the computer');
+  await writer(app, { send: true });
+  const form = await newEmail(page, app);
+  await words(page).click();
+  await page.keyboard.type('CALENDAR');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('We meet on Monday.');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('We have a new link.');
+  // On the empty line: the bullet goes there, not on the heading above it.
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('End');
+  await form.getByRole('button', { name: 'Bullets' }).click();
+  await expect(words(page).locator('li')).toHaveCount(1);
+  await expect(words(page).locator('li')).toHaveText('');
+  await expect(words(page).locator('p').first()).toHaveText('CALENDAR');
+  await form.getByRole('button', { name: 'Bullets' }).click();
+  await expect(words(page).locator('li')).toHaveCount(0);
+  // On the last of two lines: only that line becomes a bullet.
+  await words(page).getByText('We have a new link.').click();
+  await form.getByRole('button', { name: 'Bullets' }).click();
+  await expect(words(page).locator('li')).toHaveText(['We have a new link.']);
+  await expect(words(page).locator('p', { hasText: 'We meet on Monday.' })).not.toHaveText(/new link/);
+});
