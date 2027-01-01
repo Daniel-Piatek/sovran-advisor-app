@@ -116,6 +116,7 @@ import * as group from './group-feed.js';
 import { useQuest, questBegun, questOn, questPage, questNews, markSeen, startWork, setDone, setTick, setFilm, setTranscriptMarks, changeTranscriptMark, readTranscript, readLesson, cloudWeeks } from './quest.js';
 import { askOnce, stepChats, useOffering, offeringOn, offeringPage, keptOffering, offeringState, newMessageAlerts, getStep, keptPage, setAbout, setStep, saveChoice, shareChoice, stillFits, writeToDaniel, seenMessages, chartReading, stepChat, stepTalk, useWords as useOfferedWords, sendSoon as sendOffering, shortText, setShortText } from './offering.js';
 import { stepContext } from './offering-advisor.js';
+import { centralDo, centralPlaces, centralState } from './offering-central.js';
 import { takeAlerts, alertSwitches, setAlertSwitch } from './alerts.js';
 import { tellDaniel, listTells, markTell, tellOn, appVersion, replyOnTell, myTells, unreadTells, seenTell, askClaude } from './tell-daniel.js';
 import { listMarksWithAsks, addMark, changeMark, removeMark, restoreMark, getMark, setMarkConversation, askNote } from './report-marks.js';
@@ -915,7 +916,7 @@ function openServer(server, {
     }
     if (url.pathname === '/api/reminders/due') {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
-      return sendJson(res, 200, dueReminders(db));
+      return sendJson(res, 200, centralPlaces(db, dueReminders(db)));
     }
     if (url.pathname === '/api/reminders') {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
@@ -2044,6 +2045,7 @@ function openServer(server, {
       try {
         const read = req.method === 'GET';
         if (url.pathname === '/api/offering/state' && read) return sendJson(res, 200, await offeringState(db));
+        if (url.pathname === '/api/offering/central') return sendJson(res, 200, read ? centralState(db) : centralDo(db, await readJson(req)));
         if (url.pathname === '/api/offering' && read) return sendJson(res, 200, await offeringPage(db));
         if (url.pathname === '/api/offering/me' && req.method === 'PUT') { setAbout(db, await readJson(req)); return sendJson(res, 200, keptOffering(db)); }
         const stage = url.pathname.match(/^\/api\/offering\/stages\/(\d+)\/text$/);
