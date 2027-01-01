@@ -31,6 +31,7 @@ export function notice(reminder, { example = false } = {}) {
   box.append(
     el('span', { class: 'notice-text' }, icon('bell'), ` ${reminder.text} · ${timeLabel(reminder.at.slice(11))}`),
     el('span', { class: 'notice-actions' },
+      ...(reminder.place ? [el('button', { type: 'button', class: 'button button-primary notice-place', onclick: () => settle(async () => { await api.changeReminder(reminder.id, { done: true }); document.dispatchEvent(new CustomEvent('app-navigate', { detail: reminder.place.to })); }) }, reminder.place.name)] : []),
       el('span', { class: 'notice-snooze', role: 'group', 'aria-label': 'Snooze' }, el('span', { class: 'notice-snooze-word' }, 'Snooze'),
         ...SNOOZES.map(([label, value, name]) => el('button', {
           type: 'button', class: 'button', 'aria-label': name, onclick: () => settle(() => api.changeReminder(reminder.id, { snooze: value })),

@@ -1,13 +1,14 @@
 ---
 title: Destiny Quest
 module: offering
-paths: ^/destiny-quest(/(step-\d+|stage-\d+|mission(-\d+)?|offering|messages|finished|begin))?$
+paths: ^/destiny-quest(/(step-\d+|stage-\d+|mission(-\d+)?|offering|messages|finished|begin|invitations))?$
 ---
 The Destiny Quest is where you make your offering: 33 steps, one decision at a time, from your first idea to the first people you invite. Once Daniel opens it for your group, click **Quests** in your sidebar and it has its own box there, beside **Sovran Quest**.
 
 ## How you use it
 
-- The page opens with your mission for the whole Destiny Quest. Click **I accept**. Then you see the mission of the first stage: read it and click **Go on**. Each later stage has a mission too: it opens when you come to that stage. A stage's mission stays on the left, above the stage's steps. Click it to see it large again.
+- The page opens with your mission for the whole Destiny Quest, on a picture of its own. Click **I accept**. Then you see the mission of the first stage: read it and click **Go on**. Each later stage has a mission too: it opens when you come to that stage. A stage's mission stays on the left, above the stage's steps. Click it to see it large again.
+- On a mission, the big line is the date to reach it by. Under it is what to have done by then, and after the arrow, what it's for. The line along the bottom shows the four stages and the finish date, with the stage you're in lit up.
 - Then comes **Before you begin**, once. It shows how every step works, asks a few questions about you, and says what Daniel can see. Answer the first question and click **Begin step 1**. In step 1, **My answers from “Before you begin”** opens that page again, so you can change an answer.
 - Every step has the same four parts, and they stand in one line under the step's name: **A Watch the film**, **B Your charts**, **C Talk it through** (with Sovran Advisor), **D My choice**. A letter becomes a **✓** when that part is done: you've ticked **Watched**, you've seen your reading, you've written to your Advisor, you've made your choice. Click a part to go to it. A step that has no chart reading says so there, in grey.
 - The steps are on the left, in four stages. Each stage has its name and a picture, and the ring around the picture fills as you decide its steps. The steps have the numbers. A **✓** is a step you've decided, the **arrow** is your next one, and an orange **!** means an earlier choice changed, so look at this one again. Beside each stage you see how many of its steps you've decided and the date to finish it by, and once you've finished it, a target with an arrow in it.
@@ -15,6 +16,10 @@ The Destiny Quest is where you make your offering: 33 steps, one decision at a t
 - The small round arrows on both sides of the step close the columns on the left and on the right, so you have more room. Click them again to bring a column back.
 - The middle holds only the step you're on: its film at the top, once there is one, with a **Watched** ring at the right of the step's name to tick for yourself (click it again to take the tick away; when a film ends, its closing picture comes up with **▶ Replay**, and once you've ticked **Watched** that picture stays in the film's place, also when you come back), **What this step is** (its first lines, then each part with a short title on the left; **Read on** for all of it, **Listen** to have it read aloud), **What your charts say** (**Go deeper** for more), and **My choice** in a colored box of its own. A step with no chart reading doesn't show **What your charts say**.
 - Under the film, the first ten steps have **Your Turn**: where this step stands in the whole, a short numbered list of what to do, and a red note, **Your flashing red light**, that names a place where many people get agitated in that step. **The film in writing**, under it, opens what the film says as text. The other steps still show **What this step is**; they get Your Turn later.
+- In many steps there's a part above **My choice** where you do the work of the step right there, one thing at a time. What you make is kept in the place where it belongs, like **People**, **Notes**, **Calendar**, **Tasks** or a board, and the step tells you where that is. Its name in your sidebar has a light color until you've been there. **Show me** takes you to it, and **‹ Back to step …** brings you back. If you need Tasks, Calendar or Boards for a step and they're switched off, they're switched on for you.
+- If you'd rather use paper or something else, click **I'll do this my own way**. That part closes, and nothing later asks you for it. **Open it again** brings it back.
+- When a step asks you to wait a day or two, Sovran Central can remind you. The reminder has a button that takes you back to the step.
+- **My invitations** is where you keep track of the people you tell about your offering: whom to talk with next, who is thinking about it, and who has said yes. You open it in the last step, and later from **People**. When somebody says yes, their own page in **People** shows what you wanted to do to welcome them, what you agreed on, and your meetings.
 - The column on the right has three parts: **My own notes**, **Advisor** (Sovran Advisor) and **Daniel** (your messages with him). Click one at the top of the column to open it; the other two stay in sight there. It stays open when you scroll or go to another step, and the notes are always those of the step you're on. In a narrow window and on a phone, this column is below the step.
 - When you start a film, your notes open beside it, so you can write while you watch. **Full screen** makes the film bigger and keeps the notes beside it; **Hide my notes** gives the film all the room. In a narrow window and on a phone, the notes open under the film and close when it ends, and **Show me** takes you to them. What you type is saved by itself.
 - What you type is saved by itself. When the words in **My choice** are what you choose, at least for now, click **Register my choice**. Then you’re asked whether to send it to Daniel: **Yes, send it** or **Not now**. The upper right corner of the box then shows whether it was sent and **Change my choice**, and at the bottom of the box **Go to step …** takes you on. When you come back to the step, your choice is at the top and everything else is below it.
@@ -46,7 +51,7 @@ Your choices reach your phone locked with a key that only your computer and your
 
 Daniel can see which steps you've decided, each choice you've sent him, what your Advisor writes about your charts, your messages to him, which step you're on, and when you last made a choice. If you haven't made one for 14 days, he gets a note about it, so that he can write to you.
 
-Daniel can't see the words of a choice you haven't sent him, your own notes, your **Watched** ticks, your chats with Sovran Advisor, your journal, or what you write under **What I set aside**.
+Daniel can't see the words of a choice you haven't sent him, your own notes, your **Watched** ticks, your chats with Sovran Advisor, your journal, the people on your list and what you wrote about them, or what you write under **What I set aside**.
 
 If you never want to be asked whether to send a choice, write to him under **Daniel** in any step, and he'll switch that off for you.
 

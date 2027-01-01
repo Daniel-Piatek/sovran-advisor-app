@@ -17,6 +17,7 @@ import { openImport } from './import.js';
 import { duplicatesSection } from './merge.js';
 import { moduleOn } from './modules.js';
 import { app, screen, navigate, onLeave, setFlash, takeFlash } from './shell.js';
+import { clientSection, invitationsLink } from './offering-central-people.js';
 
 export const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? '').join('') || '?';
 
@@ -104,6 +105,8 @@ export async function showPeople(kind = 'person') {
   // With People in depth on, the people who are due come first: Reconnect.
   const reconnectPlace = el('div', {});
   const duplicatesPlace = el('div', {});
+  const invitedPlace = el('div', {});
+  if (isPeople) invitationsLink().then((link) => { if (link) invitedPlace.replaceChildren(link); }, () => {});
   if (isPeople && moduleOn('people-plus')) {
     reconnectSection().then((section) => reconnectPlace.replaceChildren(section));
     duplicatesSection({ onChanged: () => { load(); reconnectSection().then((section) => reconnectPlace.replaceChildren(section)); } }).then((section) => duplicatesPlace.replaceChildren(section));
@@ -115,6 +118,7 @@ export async function showPeople(kind = 'person') {
       el('label', { class: 'search' }, icon('search'), search),
       ...(isPeople && moduleOn('people-plus') ? [el('button', { type: 'button', class: 'button', onclick: () => openImport({ onDone: () => navigate('/people', { replace: true }) }) }, 'Import')] : [])),
     tabs,
+    invitedPlace,
     byTag.element,
     adding,
     duplicatesPlace,
@@ -439,8 +443,12 @@ export async function showContact(kind, id) {
     tabsPart.push(el('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Page or Timeline' }, ...tabButtons), timelinePart);
     choose(new URLSearchParams(location.search).get('tab') === 'timeline' ? 'timeline' : 'page');
   }
+  // Somebody who said yes to the student's offering (Destiny Quest): their welcome, what was agreed and the meetings.
+  const clientPlace = el('div', {});
+  if (isPerson) clientSection(id).then((section) => { if (section) clientPlace.replaceChildren(section); }, () => {});
   screen.append(
     el('div', { class: 'contact-card' }, bigFace, el('div', { class: 'contact-card-text' }, name, sub, ...(rhythm ? [rhythm.element] : []), tagsRow.element)),
+    clientPlace,
     ...tabsPart.slice(0, 1),
     pagePart,
     ...tabsPart.slice(1),

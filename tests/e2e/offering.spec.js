@@ -54,9 +54,14 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await page.goto(`${app.url}/destiny-quest`);
   // The mission of the whole Quest comes first, with one "I accept". The first stage's mission follows on a screen of its
   // own, only to be read ("Go on"); it stays on the left, and opens again.
-  await expect(page.locator('.of-mission')).toContainText('By the spring, to have made one thing of your own.');
+  // Each mission on its own picture: the date (no comma after it), then what is to be done (1 Jan 2027).
+  await expect(page.locator('.of-m-when')).toHaveText('By the spring');
+  await expect(page.locator('.of-m-aim')).toHaveText('to have made one thing of your own.');
+  await expect(page.locator('.of-m-pic')).toHaveAttribute('style', /mission\/quest\.jpg/);
   await page.getByRole('button', { name: 'I accept' }).click();
-  await expect(page.locator('.of-mission')).toContainText('By January 17, to know who it is for.');
+  await expect(page.locator('.of-m-when')).toHaveText('By January 17');
+  await expect(page.locator('.of-m-aim')).toHaveText('to know who it is for.');
+  await expect(page.locator('.of-m-route [aria-current]')).toContainText('1');
   await expect(page.getByRole('button', { name: 'I accept' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Go on' }).click();
   // "Before you begin" comes once, before step 1: how a step works, and what Daniel can see. The charts wait for it.
@@ -75,7 +80,7 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await page.getByRole('button', { name: 'Your mission By January 17' }).click();
   await expect(page).toHaveURL(/\/mission-1$/);
   await page.getByRole('button', { name: 'See the mission for the whole Destiny Quest' }).click();
-  await expect(page.locator('.of-mission')).toContainText('By the spring');
+  await expect(page.locator('.of-m-when')).toHaveText('By the spring');
   await page.getByRole('button', { name: 'Back to step 1' }).click();
   await expect(title(page)).toContainText('What Is Enough');
   await expect(page.locator('.of-more')).toContainText('More Aligned');
@@ -726,10 +731,11 @@ test.describe('Quests', () => {
     // Your Quests: the four places, each with where they are and what is next.
     if (phone) await page.goto(`${app.url}/quests`); else await line.click();
     await expect(page).toHaveURL(/\/quests$/);
-    await expect(page.locator('.quests-box h2')).toHaveText(['Sovran Quest', 'Destiny Quest', 'Group Calls', 'Group Circle']);
+    await expect(page.locator('.quests-box h2')).toHaveText(['Sovran Quest', 'Destiny Quest', 'Group Calls and Replays', 'Group Circle']);
     await expect(box('sovran')).toContainText('INTERMISSION');
     await expect(box('destiny')).toContainText('0 of 8 steps decided');
-    await expect(box('destiny')).toContainText('Start with step 1');
+    await expect(box('destiny')).not.toContainText('Start with step 1'); // no "go on" line: the whole box is the way in
+    await expect(box('destiny').locator('.quests-box-logo img.logo-light')).toHaveAttribute('src', '/brand/words-destiny.svg');
     await expect(box('calls')).toContainText('Next call');
     await expect(box('destiny').locator('.new-dot')).toBeVisible(); // a stage has opened
     if (!phone) await expect(line).toHaveAttribute('aria-current', 'page');
@@ -751,7 +757,7 @@ test.describe('Quests', () => {
     if (!phone) {
       await expect(page.locator('.quests-bar')).toBeHidden();
       await place('sovran').hover();
-      await expect(page.locator('.quests-name b')).toHaveText(['Sovran Quest', 'Destiny Quest', 'Group Calls', 'Group Circle']);
+      await expect(page.locator('.quests-name b')).toHaveText(['Sovran Quest', 'Destiny Quest', 'Group Calls and Replays', 'Group Circle']);
       await expect(page.locator('.quests-bar')).toBeVisible();
       await expect(page.locator('.quests-name[data-quest="destiny"]')).toContainText('0 of 8 decided');
     }
@@ -791,7 +797,7 @@ test.describe('Quests', () => {
     await expect(page.locator('.quests-icon')).toHaveCount(3);
     await expect(page.locator('.quests-icon[data-quest="destiny"]')).toHaveCount(0);
     await page.goto(`${app.url}/quests`);
-    await expect(page.locator('.quests-box h2')).toHaveText(['Sovran Quest', 'Group Calls', 'Group Circle']);
+    await expect(page.locator('.quests-box h2')).toHaveText(['Sovran Quest', 'Group Calls and Replays', 'Group Circle']);
   });
 });
 

@@ -1,5 +1,5 @@
 // Your Quests (2026-12-27, the owner's pick): the page that Quests in the menu opens. Everything a student does with the group
-// in four boxes: the Sovran Quest, the Destiny Quest, Group Calls and Group Circle, each with where they are and what is next.
+// in four boxes: the Sovran Quest, the Destiny Quest, Group Calls and Replays and Group Circle, each with where they are and what is next.
 // From inside one of them, the small icons in the top row go to the others (shell.js, questsSwitch).
 import { app, screen, onLeave, questPlaces, newDot, drawDots, refreshGroupCount, refreshOfferingCount } from './shell.js';
 import { el, icon, request } from './ui.js';
@@ -43,13 +43,20 @@ export async function questFacts() {
   return { ...(quest ? { sovran: sovran(weeks), calls: calls(weeks) } : {}), ...(offering?.open ? { destiny: destiny(offering) } : {}), ...(group?.ready ? { circle: circle(group.counts ?? {}) } : {}) };
 }
 
+// The two Quests show their lettering with the two lines under it (brand v4) in place of their names; the others their names.
+// No "go on" line: the whole box is the way in, and a › beside what it says shows that (the owner, 1 Jan 2027).
+const WORDS = { sovran: 'words-sovran', destiny: 'words-destiny' };
+const name = (place) => (WORDS[place.id]
+  ? el('h2', { class: 'quests-box-logo' }, el('span', { class: 'quests-vh' }, place.name),
+    el('img', { class: 'logo-light', src: `/brand/${WORDS[place.id]}.svg`, alt: '' }), el('img', { class: 'logo-dark', src: `/brand/${WORDS[place.id]}-dark.svg`, alt: '' }))
+  : el('h2', {}, place.name));
 const box = (place, fact) => el('a', { class: 'quests-box', href: fact?.href ?? place.href, 'data-quest': place.id },
   el('span', { class: 'quests-box-picture', 'aria-hidden': 'true' }, icon(place.picture)),
   el('span', { class: 'quests-box-words' },
-    el('h2', {}, place.name),
-    fact?.head ? el('b', {}, fact.head) : null,
-    fact?.line ? el('span', { class: 'quests-box-line' }, fact.line) : null,
-    el('span', { class: 'quests-box-go' }, `${fact?.go ?? 'Open'} ›`)),
+    name(place),
+    el('span', { class: 'quests-box-facts' },
+      el('span', {}, fact?.head ? el('b', {}, fact.head) : null, fact?.line ? el('span', { class: 'quests-box-line' }, fact.line) : null),
+      el('span', { class: 'quests-box-go', 'aria-hidden': 'true' }, '›'))),
   newDot(place.id));
 
 export async function showQuests() {

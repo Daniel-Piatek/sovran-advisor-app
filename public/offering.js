@@ -17,6 +17,8 @@ import { menuDrawing, request } from './ui.js';
 import { app, screen, navigate, onLeave, refreshOfferingCount } from './shell.js';
 import { attach, coverPoster, thumbSrc } from './quest-new.js';
 import { cellId, cellsOf, hasTable, splitTable, tableNotesId, withTable } from './offering-table.js';
+import { C as central, centralClick, centralInput, centralKey, centralView, cameTo, flushCentral, loadCentral, ring, useCentral } from './offering-central.js';
+import { invitationsView } from './offering-central-people.js';
 
 const HOME = '/destiny-quest';
 const SAVE_MS = 600;
@@ -142,7 +144,7 @@ function topBar() {
   const back = `‹ Back to step ${V.at}`;
   const to = (view, path, words, kind = '') => `<button type="button" class="of-btn${kind}" data-go="${V.view === view ? `/step-${V.at}` : path}">${V.view === view ? back : words}</button>`;
   return `<header class="of-panel of-top">
-<div class="of-top-left"><img src="/brand/destiny-badge.png" alt=""><h1>Destiny Quest</h1></div>
+<div class="of-top-left"><h1 class="of-logo"><span class="of-vh">Destiny Quest</span><img class="logo-light" src="/brand/logo-destiny.svg" alt=""><img class="logo-dark" src="/brand/logo-destiny-dark.svg" alt=""></h1></div>
 <div class="of-top-mid">${atStart() ? '' : `<p class="of-name"><small>${decidedLine()}${looks ? ` · ${looks} to look at again` : ''}</small>${step ? `<button type="button" class="of-peek" data-do="peek" aria-expanded="${peek.on}" aria-controls="of-fold" aria-label="${peek.on ? 'Hide' : 'Show'} the way to your target">${down}</button>` : ''}</p>`}</div>
 <div class="of-top-right">${atStart() ? '' : `<div class="of-top-two">${V.view === 'messages' ? to('messages', '/messages') : ''}${to('offering', '/offering', 'My offering', ' of-mine')}</div>`}</div>${step ? `<div class="of-fold-out" id="of-fold"${peek.on ? ' data-open' : ''}><svg class="of-fly" data-fly="low" role="img"></svg></div>` : ''}</header>`;
 }
@@ -218,7 +220,7 @@ function drawFlight(node, n, at) {
     else o += `<circle cx="${x}" cy="${f(y)}" r="${f(rg)}" fill="${on ? STAGE[i] : 'var(--color-bg)'}" stroke="${STAGE[i]}" stroke-width="${narrow ? 1.6 : 2.2}"/>${on && !narrow ? `<path d="M${f(X(k / total) - rg * 0.46)} ${f(y)}l${f(rg * 0.34)} ${f(rg * 0.36)}l${f(rg * 0.58)} ${f(-rg * 0.68)}" fill="none" stroke="var(--color-bg)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}`;
   }
   o += `<g transform="translate(0 ${top}) scale(${s})" fill="none" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round"><circle cx="55" cy="66" r="9.5" fill="${ink}" stroke="none"/><path d="M52 88L50.5 126" stroke-width="11"/><path d="M50 128L36 172M51 128L68 172" stroke-width="6"/><path d="M52 88L100 88" stroke-width="5"/><path d="M50 88L28 92L${pull ? 66 : 48} ${pull ? 88 : 84}" stroke-width="5"/><path d="M92 38Q124 88 92 138" stroke="var(--of-bow)" stroke-width="5.5"/><path d="M92 38L${pull ? 66 : 92} 88L92 138" stroke="var(--color-text)" stroke-width="1.6"/></g>`;
-  if (n === total && at > 0.999) o += `<image href="/brand/destiny-badge.png" x="${f(tx - r - 5)}" y="${f(y - r - 5)}" width="${2 * r + 10}" height="${2 * r + 10}"/>`;
+  if (n === total && at > 0.999) o += `<image href="/brand/destiny-bullseye.svg" x="${f(tx - r - 5)}" y="${f(y - r - 5)}" width="${2 * r + 10}" height="${2 * r + 10}"/>`;
   else {
     const ring = (i, at2, r2) => `<circle cx="${f(tx)}" cy="${f(y)}" r="${f(r2)}" ${done[i] ? `fill="${RING[i]}" stroke="var(--color-bg)" stroke-width="1.6"` : `fill="${UNLIT[at2]}" stroke="${RING[i]}" stroke-opacity=".6" stroke-width="1.4"`}/>`;
     const yr = r * 0.42;
@@ -253,6 +255,7 @@ function fly() {
 // Before the first mission is accepted, the top row has no buttons yet.
 const atStart = () => (V.view === 'mission' && missionDue(0)) || (V.view === 'begin' && !P.me.told);
 // A mission is written 'Your mission, should you choose to accept it: By …', and shown in those two parts.
+const ARROW = 'M0 0 L-32 -13.8 L-25.92 -4.6 H-110 L-125 -17.5 H-166 L-151 -4.6 L-181 -1 V1 H-151 L-166 17.5 H-125 L-110 4.6 H-25.92 L-32 13.8 Z'; // the Destiny arrow (brand v4, Destiny-2), tip at 0 0
 const missionOf = (words) => { const [head, ...rest] = String(words ?? '').split(': '); return rest.length ? [head, rest.join(': ')] : [head]; };
 const missionDue = (n) => !list(P.me.missions).includes(n) && Boolean(n ? P.stages[n - 1]?.mission : P.page.mission);
 
@@ -638,7 +641,7 @@ function stepView() {
 ${l ? `<div class="of-warn"><p><b>Look again.</b> You changed step ${l.step}, ${e(nameOf(l.step))}.</p><p>It was: ${lines(l.was) || 'left out'}<br>Now: ${lines(l.now) || 'left out'}</p><p>Does your choice in this step still fit with that?</p><button type="button" class="of-btn" data-do="fits">Yes, it still fits</button></div>` : ''}`;
   const work = `${filmOf(n) ? filmView() : ''}<div class="of-work"><div class="of-read">${broughtView(s)}${writing}
 ${noCharts(n) ? '' : `<section class="of-box"><h3 class="of-hd">What your charts say</h3><div id="of-charts">${chartsView(n)}</div></section>`}
-${first ? (asked.length ? '<button type="button" class="of-lk" data-go="/begin">My answers from “Before you begin”</button>' : '') : aboutYou(asked)}${tableView(s)}
+${first ? (asked.length ? '<button type="button" class="of-lk" data-go="/begin">My answers from “Before you begin”</button>' : '') : aboutYou(asked)}${centralView(n)}${tableView(s)}
 </div></div>`;
   // Two boxes: the work of the step, and My choice under it. When the student comes back to a step they've decided,
   // My choice stands on top, so it is the first thing they see (the owner, 27 Dec 2026).
@@ -702,11 +705,23 @@ function missionView() {
   const s = P.stages[V.mission - 1];
   const [head, words] = missionOf(s ? s.mission : P.page.mission);
   const due = missionDue(V.mission);
-  const eyebrow = s ? `<p class="of-hd">${e(s.title)}</p>` : '<img class="of-badge" src="/brand/destiny-badge.png" alt="">';
-  const serve = !s && P.page.serve ? `<p class="of-serve"><img src="/brand/destiny-arrow.png" alt=""><span>${lines(P.page.serve)}</span></p>` : '';
   const first = s?.number === 1; // the first stage's mission follows the Quest's own at once, so it is only read: one "I accept" before step 1
-  const go = due ? `<button type="button" class="of-btn of-go" data-do="accept">${first ? 'Go on ›' : 'I accept'}</button>` : `<button type="button" class="of-btn" data-go="/step-${V.at}">Back to step ${V.at}</button>`;
-  return `<section class="of-panel of-one is-open" id="of-one"${s ? ` data-stage="${s.number}"` : ''}><svg class="of-frame" id="of-frame" aria-hidden="true"></svg><div class="of-in">${eyebrow}<h2 class="of-mission">${words ? `<span>${e(head)}:</span> <span>${e(words)}</span>` : e(head)}</h2>${serve}<div class="of-row">${go}${s && !due ? '<button type="button" class="of-lk" data-go="/mission">See the mission for the whole Destiny Quest</button>' : ''}</div></div></section>`;
+  const go = due ? `<button type="button" class="of-btn of-go" data-do="accept">${first ? 'Go on ›' : 'I accept'}</button>` : `<button type="button" class="of-btn of-go" data-go="/step-${V.at}">Back to step ${V.at}</button>`;
+  const back = s && !due ? '<button type="button" class="of-lk" data-go="/mission">See the mission for the whole Destiny Quest</button>' : '';
+  // The words as they are kept, in three parts of their own: the date ("By January 17", with no comma after it: the owner,
+  // 1 Jan 2027), what is to be done, and "so you can…" after the Destiny arrow. The whole Quest's "so" is its serve line.
+  // Words that don't begin with "By …, to" stay whole.
+  const [, when, aim, so] = String(words ?? head).match(/^(By .+?), (to .+?)(?:,? (so .+))?$/s) ?? [null, '', words ?? head, ''];
+  const why = so || (!s ? P.page.serve : '');
+  const arrow = `<svg class="of-m-arrow" viewBox="-184 -21 186 42" aria-hidden="true"><path d="${ARROW}"/></svg>`;
+  const route = P.stages.map((t) => `<li${t === s ? ' aria-current="step"' : ''} data-stage="${t.number}"><i>${t.number}</i><span>${e(t.title)}</span></li>`).join('')
+    + `<li class="of-m-end"${s ? '' : ' aria-current="step"'}><img src="/brand/destiny-bullseye.svg" alt=""><span>${e(String(missionOf(P.page.mission).at(-1)).match(/^By (.+?), to /)?.[1] ?? '')}</span></li>`;
+  // On the painting (the owner's pick of 1 Jan 2027, question 164): each mission has its own picture, and its words sit on the
+  // picture's dark blue side. The red line is on a paper label, because red does not read on the blue.
+  return `<section class="of-panel of-one is-open of-m" id="of-one"${s ? ` data-stage="${s.number}"` : ''}><div class="of-m-pic" style="background-image:url('/brand/mission/${s ? `stage-${Math.min(s.number, 4)}` : 'quest'}.jpg')"></div>
+<div class="of-m-in"><p class="of-m-eb">${s ? `Stage ${s.number} of ${P.stages.length} · ${e(s.title)}` : 'Destiny Quest · the whole Quest'}</p>${words ? `<div class="of-m-tag"><p class="of-m-cue">${e(head.replace(/^(Your mission,) /, '$1\n'))}…</p></div>` : ''}
+<h2 class="of-mission">${when ? `<span class="of-m-when">${e(when)}</span>` : ''}<span class="of-m-aim">${e(aim)}</span></h2>${why ? `<p class="of-m-why">${arrow}<span>${lines(why)}</span></p>` : ''}
+<div class="of-row">${go}${back}</div></div><ol class="of-m-route" aria-label="The four stages">${route}</ol></section>`;
 }
 
 // "Before you begin": once, between the mission and step 1 (the owner's yes, 1 Jan 2027). It holds what used to make step 1
@@ -722,29 +737,6 @@ ${aboutYou(asked)}
 <div class="of-row"><button type="button" class="of-btn of-go" data-do="begin"${money ? ' disabled' : ''}>${P.me.told ? `Back to step ${V.at}` : `Begin step ${all()[0]} ›`}</button>${money ? '<span class="of-quiet">Please answer the first question. Then you can begin.</span>' : ''}</div></div></section>`;
 }
 
-// A thin line around the mission, in the stage's colour; at the end of it an arrow flies to its target (the owner, 26 Dec 2026).
-function drawFrame() {
-  const svg = $('frame');
-  if (!svg) return;
-  const box = svg.parentElement;
-  const [W, H] = [box.clientWidth, box.scrollHeight];
-  const small = W < 640;
-  const c = 'var(--of-sc)';
-  const i = small ? 12 : 30;      // how far the line stands from the edge
-  const [x, y] = [W - i, H - i - 2]; // the target's corner
-  const ax = W - (small ? 118 : 190); // the arrow's feathers
-  const r = small ? 15 : 22;
-  const k = small ? 0.72 : 1;
-  const ring = (radius, width) => `<circle cx="${x - 6}" cy="${y}" r="${radius}" fill="none" stroke="${c}" stroke-width="${width}"/>`;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.style.height = `${H}px`;
-  svg.innerHTML = `<rect x="${i}" y="${i}" width="${W - 2 * i}" height="${H - 2 * i}" rx="14" fill="none" stroke="${c}" stroke-width="3"/>
-<rect x="${ax - 12 * k}" y="${y - 30}" width="${x - ax + 60}" height="60" fill="var(--x-paper)"/>
-<path d="M${x} ${y - (small ? 42 : 60)}V${y - (small ? 24 : 34)}M${ax - 2} ${y + 0.5}H${x - 44 * k}" stroke="${c}" stroke-width="3"/>
-${[0, 10, 20].map((d) => `<path d="M${ax + (d - 12) * k} ${y - 10 * k}h${9 * k}l${9 * k} ${10.5 * k}l${-9 * k} ${10.5 * k}h${-9 * k}l${9 * k} ${-10.5 * k}z" fill="${c}"/>`).join('')}
-<path d="M${x - 60 * k} ${y - 9 * k}l${20 * k} ${9.5 * k}l${-20 * k} ${9.5 * k}l${5 * k} ${-9.5 * k}z" fill="${c}"/>
-<circle cx="${x - 6}" cy="${y}" r="${r + 8}" fill="var(--x-paper)"/>${ring(r, 3)}${ring(r * 0.53, 2.5)}<circle cx="${x - 6}" cy="${y}" r="${r * 0.19}" fill="${c}"/>`;
-}
 
 const title = () => (P.page.name_step && has(P.page.name_step) ? said(P.page.name_step) : 'My offering');
 const tools = '<div class="of-row of-tools"><button type="button" class="of-btn" data-do="print">Print</button><button type="button" class="of-btn" data-do="copy">Copy</button></div>';
@@ -785,7 +777,7 @@ function endView() {
   const firstWords = (m) => list(P.choices[m]).filter((c) => !c.left_out).at(-1)?.text;
   const call = P.page.closing_call; // { day: 'YYYY-MM-DD', words }: the group's last call, named until it is over
   const finished = Math.max(...all().map((m) => Date.parse(P.choices[m]?.at(-1)?.at ?? 0)));
-  return `<section class="of-panel of-one" id="of-one"><div class="of-in of-end"><div class="of-arrived"><img src="/brand/destiny-badge.png" alt=""><div><h2 class="of-hd">Mission accomplished</h2><p>${e(missionOf(mission()).at(-1))}</p></div></div><p class="of-quiet">Finished on ${new Date(finished).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+  return `<section class="of-panel of-one" id="of-one"><div class="of-in of-end"><div class="of-arrived"><img src="/brand/destiny-bullseye.svg" alt=""><div><h2 class="of-hd">Mission accomplished</h2><p>${e(missionOf(mission()).at(-1))}</p></div></div><p class="of-quiet">Finished on ${new Date(finished).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
 <div class="of-flight"><svg data-fly="big" role="img"></svg></div>
 <div class="of-sec"><div class="of-head"><h2>${lines(title())}</h2>${tools}</div><div id="of-shorttext">${shortView(last)}</div></div>
 ${start.length ? `<div class="of-sec"><h3 class="of-hd">What you wrote at the beginning</h3>${start.map((m) => `<p>${lines(firstWords(m))}</p>`).join('')}</div>` : ''}
@@ -811,7 +803,7 @@ function draw({ top = false, log = false } = {}) {
     const what = g === 'l' ? 'the steps' : 'notes, Advisor and messages';
     return `<div class="of-grip is-${g}" data-grip="${g}" role="separator" aria-orientation="vertical" aria-label="${label}" tabindex="0"></div><button type="button" class="of-toggle is-${g}" data-grip="${g}" data-do="${g === 'l' ? 'left' : 'right'}" aria-expanded="${!shut}" aria-label="${shut ? 'Show' : 'Hide'} ${what}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="${(g === 'l') === shut ? 'M4.5 2l4 4-4 4' : 'M7.5 2l-4 4 4 4'}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tip" aria-hidden="true">${shut ? 'Show' : 'Hide'} ${what}</span></button>`;
   };
-  const view = { mission: missionView, begin: beginView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView }[V.view];
+  const view = { mission: missionView, begin: beginView, offering: offeringView, stage: offeringView, messages: messagesView, finished: endView, invitations: invitationsView }[V.view];
   const playing = film && !film.video.paused && !film.video.ended;
   if (film && root.contains(film.box) && root.parentElement.moveBefore) place(root.parentElement, film.box);
   root.classList.toggle('is-cinema', cinema());
@@ -821,7 +813,7 @@ function draw({ top = false, log = false } = {}) {
   if (shot && $('rail')) setTimeout(() => { shot = 0; }, 1200); // its arrow flew in once
   fit();
   fly();
-  drawFrame();
+  ring();
   seeCharts();
   if (!top) for (const [id, y] of Object.entries(kept)) if ($(id) && y !== undefined) $(id).scrollTop = y;
   if ($('thread')) $('thread').scrollTop = $('thread').scrollHeight;
@@ -1092,6 +1084,7 @@ async function onClick(event) {
   const d = b.dataset;
   const focusOn = (selector) => root.querySelector(selector)?.focus({ preventScroll: true });
   if (dragged && b.matches('.of-toggle')) return;
+  if (d.sc) { await centralClick(b); return; }
   if (d.do) {
     await DO[d.do]();
     if (document.activeElement === document.body) focusOn(`[data-do="${d.do}"]`);
@@ -1113,6 +1106,7 @@ async function onClick(event) {
 }
 function onInput({ target: t }) {
   const value = t.value;
+  if (t.dataset.sk) { centralInput(t); return; }
   const key = { 'of-choice': 'draft', 'of-aside': 'aside', 'of-notes': 'notes', 'of-watch': 'notes' }[t.id];
   if (key) typed(V.at, key, value);
   if (key === 'notes') for (const other of [$('notes'), $('watch')]) if (other && other !== t) other.value = value;
@@ -1129,6 +1123,7 @@ function onInput({ target: t }) {
   if (t.closest('.of-comp')) grow();
 }
 function onKey(event) {
+  if (event.target.dataset?.sk && centralKey(event)) return;
   if (event.key === 'Enter' && !event.isComposing && event.target.dataset?.cell) { // a field holds a few words: Enter goes to the next one
     event.preventDefault();
     const fields = [...root.querySelectorAll('[data-cell]')];
@@ -1165,7 +1160,7 @@ function onGrip(event) {
   g.addEventListener('pointercancel', up, { once: true });
 }
 const here = () => Boolean(root?.isConnected && P);
-window.addEventListener('resize', () => { if (here()) { fit(); flights(); drawFrame(); } });
+window.addEventListener('resize', () => { if (here()) { fit(); flights(); } });
 document.addEventListener('fullscreenchange', () => { if (here()) draw(); });
 narrow.addEventListener('change', () => { if (here()) draw(); });
 window.addEventListener('pagehide', () => { if (P) flush(); });
@@ -1179,11 +1174,22 @@ setInterval(async () => {
   } catch { /* the next time */ }
 }, LOOK_MS);
 
+// ---- The steps that are done with the other parts of Sovran Central (offering-central.js) ----
+useCentral({
+  draw: () => { if (here()) draw(); },
+  tell, navigate, toChoice,
+  typed: (n, key, words) => typed(n, key, words),
+  about: (id, words) => typedAnswer(id, words),
+  table: (n) => cellsOf(word(n), P.me.answers),
+  at: () => (here() ? (V.view === 'invitations' ? 99 : V.at) : 0),
+  async advisor(words) { boxes.say[V.at] = words; if (V.view !== 'step') return; await openSide('advisor'); await ask(); },
+});
+
 // ---- Opening the page ----
 export async function showOffering(sub = '') {
   document.title = 'Destiny Quest';
   app.className = 'page offer-page';
-  onLeave(async () => { quiet(); if (cinema()) document.exitFullscreen().catch(() => {}); stopFilm(); await flush(); });
+  onLeave(async () => { quiet(); if (cinema()) document.exitFullscreen().catch(() => {}); stopFilm(); await flush(); await flushCentral(); });
   const from = location.pathname;
   if (!here()) {
     root = document.createElement('div');
@@ -1210,6 +1216,7 @@ export async function showOffering(sub = '') {
     take(page);
     V.at = nextStep() ?? V.at;
   }
+  if (P.page.central) { await loadCentral(); if (location.pathname !== from) return; }
   const asked = String(sub ?? '');
   const total = all().length;
   const number = Number(asked.match(/-(\d+)$/)?.[1]);
@@ -1222,7 +1229,7 @@ export async function showOffering(sub = '') {
   if ((asked === 'messages' || V.openDaniel) && root.childElementCount > 1) try { take(await request('GET', '/api/offering')); } catch { /* what is here */ }
   const again = asked.match(/^mission(?:-(\d+))?$/); // a mission opened again
   if (missionDue(0) || (again && (!again[1] || P.stages[number - 1]?.mission))) { V.view = 'mission'; V.mission = missionDue(0) ? 0 : Number(again[1] ?? 0); }
-  else if (asked === 'offering' || asked === 'messages' || asked === 'begin') V.view = asked;
+  else if (asked === 'offering' || asked === 'messages' || asked === 'begin' || (asked === 'invitations' && central)) V.view = asked;
   else if (asked === 'finished' && count() === total) V.view = 'finished';
   else if (/^stage-/.test(asked) && P.stages[number - 1] && stepsOf(P.stages[number - 1]).every(choice)) { V.view = 'stage'; V.stage = number; }
   else {
@@ -1249,6 +1256,7 @@ export async function showOffering(sub = '') {
     const n = V.at;
     if (innerWidth <= 720 && asked) $(V.toDaniel ? 'side' : 'mid').scrollIntoView();
     loadTalk(n);
+    cameTo(n);
     readCharts(n);
     if (asked && filmOf(n) && P.me.watched?.[n] && !choice(n)) root.querySelector('.of-read')?.scrollIntoView({ block: 'start' }); // back at a step they've watched: its work comes first
     if (size.side === 'daniel' && !size.nr) { await seen(n); draw(); }

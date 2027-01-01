@@ -14,6 +14,7 @@ Every task in one place: the ones you add here and every to-do line written in a
 - A web address in a task's title or details shows as a link under the details. Click it to open the page in a new tab.
 - A reminder comes in the app while a page of it is open. On your Mac it also comes as a Mac notification, with a sound, even when no page of the app is open, as long as the app is running (it keeps running after you close the browser, until the Mac shuts down). Snooze and Done are in the app. The first time, macOS may ask whether notifications may show: say Allow.
 - Open a task to see its **Files** box at the bottom. **Add file** (or drop files on the box) puts a PDF, screenshot, picture or any other file on the task, up to 25 MB each. Files stay on your computer, like pictures pasted into a note. The box shows once the task exists, so add the task first.
+- A reminder that you set in a step of the Destiny Quest has a button that takes you back to that step.
 - Tick the box to finish a task. A task written in a note is the same task in both places, so ticking it here ticks the line there too.
 - With **Tasks in depth** on (Settings › Modules): press **q** anywhere to add a task in one line, like "call Lena tomorrow 20m". Fifteen minutes or less makes it a **Speedy**.
 - Keys on the list: **j** and **k** move, **e** completes, **t** today, **m** tomorrow, **x** selects several. Press **?** on this page for every key.

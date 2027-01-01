@@ -5814,3 +5814,8 @@ mark.qd-hl.qd-hl-note::after { content: "✎"; font-size: var(--text-xs); margin
 .note-body .kept-details-inside > :last-child { margin-bottom: 0; }
 .note-body .kept-anchor-block { height: 0; overflow: hidden; }
 .note-body a[href^="#"] { cursor: pointer; }
+
+/* A Quest logo in two files, with charcoal letters or with white ones; each theme shows its own (brand v4, 1 Jan 2027). */
+.logo-dark { display: none !important; }
+[data-theme="dark"] .logo-light { display: none !important; }
+[data-theme="dark"] .logo-dark { display: inline-block !important; }

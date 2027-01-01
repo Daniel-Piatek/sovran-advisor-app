@@ -95,8 +95,8 @@ export function setupDestiny({ store, show, openShelf, leave, quest }) {
   // ---- Your Quests ----
   function questsView() {
     const news = unread();
-    const destiny = d ? `<button type="button" class="dq-box" data-go="home"><img class="dq-pic" src="brand/destiny-badge.svg" alt="" width="46" height="46"><span class="dq-words"><b>Destiny Quest</b><span>${e(line())}</span>${news ? `<span>${dot}${e(newLine(news))}</span>` : ''}</span>${go_}</button>` : '';
-    const sovran = quest.has() ? `<button type="button" class="dq-box" data-do="sovran"><img class="dq-pic dq-pic-round" src="brand/sovran-quest.png" alt="" width="46" height="46"><span class="dq-words"><b>Sovran Quest</b><span>${e(quest.line())}</span></span>${go_}</button>` : '';
+    const destiny = d ? `<button type="button" class="dq-box" data-go="home"><img class="dq-pic" src="brand/destiny-bullseye.svg" alt="" width="46" height="46"><span class="dq-words"><b>Destiny Quest</b><span>${e(line())}</span>${news ? `<span>${dot}${e(newLine(news))}</span>` : ''}</span>${go_}</button>` : '';
+    const sovran = quest.has() ? `<button type="button" class="dq-box" data-do="sovran"><img class="dq-pic dq-pic-round" src="brand/sovran-quest-badge.png" alt="" width="46" height="46"><span class="dq-words"><b>Sovran Quest</b><span>${e(quest.line())}</span></span>${go_}</button>` : '';
     return `${back('Home')}<h1 class="dq-title">Your Quests</h1>${destiny}${sovran}`;
   }
 
@@ -123,7 +123,7 @@ export function setupDestiny({ store, show, openShelf, leave, quest }) {
       return `<button type="button" class="dq-stage" data-fold="stage.${i}" aria-expanded="${on}"><b>${e(s.title)}</b><span>${facts}</span><em aria-hidden="true">${on ? '⌃' : '⌄'}</em></button>${rows}`;
     }).join('');
     return `${back('Your Quests')}
-<h1 class="dq-logo"><img class="dq-on-light" src="brand/destiny-quest.svg" alt="Destiny Quest" height="40"><img class="dq-on-dark" src="brand/destiny-quest-dark.svg" alt="Destiny Quest" height="40"></h1>
+<h1 class="dq-logo"><img class="dq-on-light" src="brand/logo-destiny.svg" alt="Destiny Quest" height="40"><img class="dq-on-dark" src="brand/logo-destiny-dark.svg" alt="Destiny Quest" height="40"></h1>
 <p class="dq-eye">STAGE ${number} OF ${d.stages.length} · ${e(String(at.title).toUpperCase())}</p>
 <p class="dq-fact">${e(line())}</p>
 ${at.target ? `<p class="dq-fact">Finish this stage by ${e(at.target)}</p>` : ''}

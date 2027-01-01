@@ -254,7 +254,8 @@ const discs = {
 
 // The Sovran Quest's own icons, the small-display versions the owner had made, only resized.
 // Group Calls (the group on a screen) and Group Circle (people sitting in a circle), each in a white circle like the Quests (the owner, 2026-12-28).
-const pictures = { 'quest-expressive': '/brand/sovran-quest-expressive-small.png', 'quest-simple': '/brand/sovran-quest-simple-small.png', 'destiny-badge': '/brand/destiny-badge.png',
+// Brand v4 (1 Jan 2027): the new Sovran Quest badge, and the Destiny Quest's bullseye alone, without its circle (the owner: "across the whole portal").
+const pictures = { 'quest-expressive': '/brand/sovran-quest-badge.png', 'quest-simple': '/brand/sovran-quest-simple-small.png', 'destiny-badge': '/brand/destiny-bullseye.svg',
   'group-calls': '/brand/group-calls.svg', 'group-circle': '/brand/group-circle.svg' };
 
 export function icon(name) {

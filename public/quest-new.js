@@ -271,7 +271,8 @@ function draw(sub) {
 // The page's title is for a screen reader: the Quest's name stands on top of the weeks (brand). Its "?" (help.js) and the
 // link to the page's film (page-video.js) stand together, in the gray under the weeks; on a phone above them.
 const title = () => el('header', { class: 'top-bar' }, el('h1', { class: 'top-bar-title quest-title' }, el('span', {}, 'Sovran Quest')));
-const brand = () => el('div', { class: 'qx-brand', 'aria-hidden': 'true' }, el('img', { src: '/brand/sovran-quest-expressive-small.png', alt: '' }), el('span', {}, 'Sovran', el('br'), 'Quest'));
+// The Sovran Quest logo of brand v4 (badge and lettering, 1 Jan 2027, the owner's go-ahead), in charcoal or white letters for the theme.
+const brand = () => el('div', { class: 'qx-brand', 'aria-hidden': 'true' }, el('img', { class: 'logo-light', src: '/brand/logo-sovran.svg', alt: '' }), el('img', { class: 'logo-dark', src: '/brand/logo-sovran-dark.svg', alt: '' }));
 // The white box on top: where you are, the name, and at the right how far you are or the way back; the week's tabs under a line.
 const board = ({ eyebrow, name, prog = null, back = null, tabs = null, withBrand = false }) => el('header', { class: `qx-board${tabs ? ' has-tabs' : ''}${back ? ' has-back' : ''}` },
   withBrand ? brand() : null,
