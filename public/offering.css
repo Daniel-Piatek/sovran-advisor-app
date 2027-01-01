@@ -465,8 +465,8 @@ html[data-section] .page.offer-page { border-top: 0; }
 @media (max-width: 600px) { .of-path { display: grid; grid-template-columns: 1fr 1fr; } }
 
 /* The way back to the whole Quest's mission: under the archer, and on top of the steps on the left. */
-.of-root .of-whole { display: flex; align-items: flex-end; width: 100%; height: 64px; padding: 0 0 8px 12px; border: var(--line); border-radius: 10px; background: var(--of-b4) url('/brand/mission/quest.jpg') 100% 30% / cover no-repeat; text-align: left; }
-.of-root .of-whole span { font: var(--weight-button) 12px/var(--line-height-short) var(--font-label); letter-spacing: .07em; text-transform: uppercase; color: var(--of-on-bar); }
+.of-root .of-whole { display: flex; align-items: center; width: 100%; height: 76px; padding: 0 0 0 14px; border: var(--line); border-radius: 10px; background: var(--of-b4) url('/brand/mission/quest.jpg') 100% 0 / cover no-repeat; text-align: left; }
+.of-root .of-whole span { font: var(--weight-button) 12px/1.45 var(--font-label); letter-spacing: .07em; text-transform: uppercase; color: var(--of-on-bar); }
 .of-root .of-whole:hover, .of-root .of-whole:focus-visible { border-color: var(--x-sel); outline: 2px solid var(--x-sel); outline-offset: -1px; }
-.of-root .of-rail > .of-whole { margin: 0 0 12px; }
-.of-root .of-fold-out .of-whole { width: 300px; max-width: 100%; margin: 10px auto 0; }
+.of-root .of-rail > .of-whole { width: calc(100% - 20px); margin: 10px 10px 14px; }
+.of-root .of-fold-out .of-whole { width: 290px; max-width: 100%; margin: 10px auto 0; }
