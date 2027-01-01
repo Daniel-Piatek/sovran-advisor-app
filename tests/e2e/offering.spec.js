@@ -52,18 +52,19 @@ const openSteps = async (page) => { const stage = page.locator('.of-stage[data-h
 
 test('from the mission to the first choice, with the Advisor’s words, and on to a finished stage', async ({ page, app }) => {
   await page.goto(`${app.url}/destiny-quest`);
-  // The mission of the whole Quest comes first, with one "I accept". The first stage's mission follows on a screen of its
-  // own, only to be read ("Go on"); it stays on the left, and opens again.
+  // The mission of the whole Quest comes first, then the first stage's on a screen of its own; each is answered with
+  // "I accept" (2 Jan 2027), and the label says whose mission it is. The stage's stays on the left, and opens again.
   // Each mission on its own picture: the date (no comma after it), then what is to be done (1 Jan 2027).
   await expect(page.locator('.of-m-when')).toHaveText('By the spring');
   await expect(page.locator('.of-m-aim')).toHaveText('to have made one thing of your own.');
+  await expect(page.locator('.of-m-cue span').first()).toHaveText('Your Destiny Quest mission,');
   await expect(page.locator('.of-m-pic')).toHaveAttribute('style', /mission\/quest\.jpg/);
   await page.getByRole('button', { name: 'I accept' }).click();
   await expect(page.locator('.of-m-when')).toHaveText('By January 17');
   await expect(page.locator('.of-m-aim')).toHaveText('to know who it is for.');
   await expect(page.locator('.of-m-route [aria-current]')).toContainText('1');
-  await expect(page.getByRole('button', { name: 'I accept' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Go on' }).click();
+  await expect(page.locator('.of-m-cue span')).toHaveText(['Your Stage 1 mission,', 'should you choose to accept it…']);
+  await page.getByRole('button', { name: 'I accept' }).click();
   // "Before you begin" comes once, before step 1: how a step works, and what Daniel can see. The charts wait for it.
   await expect(page.locator('.of-begin h2')).toHaveText('Before you begin');
   await expect(page.locator('.of-how b')).toHaveText(['Watch the film', 'Your charts', 'Talk it through', 'My choice']);

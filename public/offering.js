@@ -705,8 +705,8 @@ function missionView() {
   const s = P.stages[V.mission - 1];
   const [head, words] = missionOf(s ? s.mission : P.page.mission);
   const due = missionDue(V.mission);
-  const first = s?.number === 1; // the first stage's mission follows the Quest's own at once, so it is only read: one "I accept" before step 1
-  const go = due ? `<button type="button" class="of-btn of-go" data-do="accept">${first ? 'Go on ›' : 'I accept'}</button>` : `<button type="button" class="of-btn of-go" data-go="/step-${V.at}">Back to step ${V.at}</button>`;
+  // Every mission, the first stage's too, is answered with "I accept" (the owner, 2 Jan 2027: "they should all say I accept").
+  const go = due ? '<button type="button" class="of-btn of-go" data-do="accept">I accept</button>' : `<button type="button" class="of-btn of-go" data-go="/step-${V.at}">Back to step ${V.at}</button>`;
   const back = s && !due ? '<button type="button" class="of-lk" data-go="/mission">See the mission for the whole Destiny Quest</button>' : '';
   // The words as they are kept, in three parts of their own: the date ("By January 17", with no comma after it: the owner,
   // 1 Jan 2027), what is to be done, and "so you can…" after the Destiny arrow. The whole Quest's "so" is its serve line.
@@ -716,12 +716,36 @@ function missionView() {
   const arrow = `<svg class="of-m-arrow" viewBox="-184 -21 186 42" aria-hidden="true"><path d="${ARROW}"/></svg>`;
   const route = P.stages.map((t) => `<li${t === s ? ' aria-current="step"' : ''} data-stage="${t.number}"><i>${t.number}</i><span>${e(t.title)}</span></li>`).join('')
     + `<li class="of-m-end"${s ? '' : ' aria-current="step"'}><img src="/brand/destiny-bullseye.svg" alt=""><span>${e(String(missionOf(P.page.mission).at(-1)).match(/^By (.+?), to /)?.[1] ?? '')}</span></li>`;
+  // The paper label names whose mission it is, on two lines that never break inside themselves, so no word is left alone
+  // (the owner, 2 Jan 2027: "Your Stage 1 mission", "Your Destiny Quest mission"; an orphaned "it…" is "a huge no-no").
+  const cue = [s ? `Your Stage ${s.number} mission,` : 'Your Destiny Quest mission,', `${String(head).replace(/^Your mission,\s*/i, '')}…`];
   // On the painting (the owner's pick of 1 Jan 2027, question 164): each mission has its own picture, and its words sit on the
-  // picture's dark blue side. The red line is on a paper label, because red does not read on the blue.
+  // picture's dark blue side. The red line is on a paper label, because red does not read on the blue. The eyebrow stands
+  // alone at the top; the mission sits lower, and "I accept" stands to the right of the yellow lines (the owner, 2 Jan 2027).
   return `<section class="of-panel of-one is-open of-m" id="of-one"${s ? ` data-stage="${s.number}"` : ''}><div class="of-m-pic" style="background-image:url('/brand/mission/${s ? `stage-${Math.min(s.number, 4)}` : 'quest'}.jpg')"></div>
-<div class="of-m-in"><p class="of-m-eb">${s ? `Stage ${s.number} of ${P.stages.length} · ${e(s.title)}` : 'Destiny Quest · the whole Quest'}</p>${words ? `<div class="of-m-tag"><p class="of-m-cue">${e(head.replace(/^(Your mission,) /, '$1\n'))}…</p></div>` : ''}
-<h2 class="of-mission">${when ? `<span class="of-m-when">${e(when)}</span>` : ''}<span class="of-m-aim">${e(aim)}</span></h2>${why ? `<p class="of-m-why">${arrow}<span>${lines(why)}</span></p>` : ''}
-<div class="of-row">${go}${back}</div></div><ol class="of-m-route" aria-label="The four stages">${route}</ol></section>`;
+<div class="of-m-in"><p class="of-m-eb">${s ? `Stage ${s.number} of ${P.stages.length} · ${e(s.title)}` : 'Destiny Quest · the whole Quest'}</p>
+<div class="of-m-body">${words ? `<div class="of-m-tag"><p class="of-m-cue">${cue.map((l) => `<span>${e(l)}</span>`).join('')}</p></div>` : ''}
+<h2 class="of-mission">${when ? `<span class="of-m-when">${e(when)}</span>` : ''}<span class="of-m-aim">${keep(aim)}</span></h2>
+<div class="of-m-act">${why ? `<p class="of-m-why">${arrow}<span>${twoLines(why)}</span></p>` : ''}${go}</div>${back ? `<div class="of-row">${back}</div>` : ''}</div></div>
+<ol class="of-m-route" aria-label="The four stages">${route}</ol></section>`;
+}
+
+// No word alone on a line: the last two words of a line of mission words are held together.
+function keep(text) {
+  return e(text).replace(/ (\S+)$/, '&nbsp;$1');
+}
+
+// The yellow "so you can…" line, in two lines broken where the sentence breaks when read aloud (the owner, 2 Jan 2027: "Let
+// who you truly are / become your way of serving" makes sense at once; unbroken it is confusing). A line break kept in the
+// words wins; otherwise it breaks before the first of these words that falls near the middle.
+function twoLines(text) {
+  const t = String(text).trim();
+  if (t.includes('\n')) return t.split('\n').map(keep).join('<br>');
+  for (const w of ['become', 'when', 'around', 'what', 'where', 'because', 'and']) {
+    const i = t.indexOf(` ${w} `);
+    if (i > t.length * 0.28 && i < t.length * 0.72) return `${keep(t.slice(0, i))}<br>${keep(t.slice(i + 1))}`;
+  }
+  return keep(t);
 }
 
 // "Before you begin": once, between the mission and step 1 (the owner's yes, 1 Jan 2027). It holds what used to make step 1
