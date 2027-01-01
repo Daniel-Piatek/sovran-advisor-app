@@ -15,6 +15,10 @@
 //                    Quest Done, journal entries and transcript highlights (quest.js questShelf), while Sovran Quest and Group
 //                    Circle are on; Done, entries and highlights made on the phone come back as sealed notes (phone-drop.js →
 //                    takePhoneDone, takePhoneEntry, takePhoneTmark)
+//   destiny          { at, open, stages, steps, decided, total, next, stage_title, waits, card, messages }   the Destiny Quest
+//                    to read on the phone (offering.js offeringShelf), while it is open for the student: where they are,
+//                    each open step's film and Your Turn, their choices, their chart readings and Daniel's messages.
+//                    Messages read on the phone come back as a sealed note (kind offer_seen).
 // Highlights and comments made on the phone come back as sealed notes (kind mark, phone-drop.js → takePhoneMark).
 // So a new report, or a highlight made on the computer, reaches the phone once this computer has been on.
 
@@ -26,9 +30,10 @@ import { listMarks, asksOf } from './report-marks.js';
 import { markBreaks } from './public/report-break.js';
 import { aboutOf } from './public/report-about.js';
 import { questOn, questShelf } from './quest.js';
+import { offeringShelf } from './offering.js';
 
 export const SHELF_READ_EVERY = 6 * 3600_000; // the library is asked for the reports again this often, and at each start
-export const MAX_SHELF_REPORTS = 8;           // the shelf holds 12 things: the list, the marks, Group Circle, Sovran Quest and eight reports
+export const MAX_SHELF_REPORTS = 8;           // the shelf holds 13 things: the list, the marks, Group Circle, Sovran Quest, the Destiny Quest and eight reports
 const PART_WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']; // as public/reports.js
 const markdown = markdownit({ html: false, linkify: true }); // as the Reports page draws a report: no HTML inside it is ever drawn
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
@@ -81,12 +86,21 @@ export async function syncShelf(db, box, put, { force = false, group = null } = 
   if (group?.key) want.set('group', JSON.stringify({ group })); else want.delete('group'); // Group Circle on the phone
   // Sovran Quest on the phone: it reads the weeks with the Group Circle key, so only while that key is on the shelf too.
   if (questOn(db) && group?.key) want.set('quest', JSON.stringify(questShelf(db))); else want.delete('quest');
+  // The Destiny Quest on the phone, while it is open for the student. It needs no Group Circle key: everything is in the copy.
+  let destiny = null;
+  try { destiny = offeringShelf(db); } catch { /* the page can't be read just now: the shelf keeps what it has */ if (had.destiny) want.set('destiny', null); }
+  if (destiny) want.set('destiny', JSON.stringify(destiny));
   const shelf = {};
   let changed = false;
   for (const [name, words] of want) {
     if (words === null) { shelf[name] = had[name]; continue; }
     const hash = sha(words);
-    if (had[name] !== hash) { await put(name, await seal(box.key, { at: now(), ...JSON.parse(words) })); changed = true; }
+    if (had[name] !== hash) {
+      // The Destiny Quest came to the shelf last. A shelf that has no room for it (an older drop box holds 12 things) keeps
+      // everything else as it is, and the copy is tried again at the next check.
+      try { await put(name, await seal(box.key, { at: now(), ...JSON.parse(words) })); } catch (err) { if (name !== 'destiny') throw err; if (had[name]) shelf[name] = had[name]; continue; }
+      changed = true;
+    }
     shelf[name] = hash;
   }
   for (const name of Object.keys(had)) if (!want.has(name)) { await put(name, ''); changed = true; } // a report that is gone, or Reports switched off

@@ -905,3 +905,85 @@ body.in-qn .page { padding-bottom: 0; }
   .g-tabs button[aria-pressed="true"] { color: #f3f0e8; box-shadow: inset 0 -3px 0 #f3f0e8; }
   .qn-tab { background: #303133; }
 }
+
+/* ---- Your Quests and the Destiny Quest, to read (destiny.js; the owner's sketch of 1 Jan 2027) ----
+   The Destiny Quest's own Cobalt for where-you-are lines, section titles and the stripe of the next step and of the choice;
+   in the dark only as much lighter as words need (tokens.css --of-dq). Soft boxes, thin lines between sections, one fact
+   per line. Nothing is typed here: the boxes are ways in, and the bars open what there is to read. */
+:root { --dq: #224cff; --dq-wash: #e9edff; --dq-box: #edebe4; --dq-line: #aaa79f; --dq-good: #04782a; }
+@media (prefers-color-scheme: dark) { :root { --dq: #6582ff; --dq-wash: #262b45; --dq-box: #2a2727; --dq-line: #555151; --dq-good: #5fd17f; } }
+body.in-dq .band { display: none; }
+.dq { display: flex; flex-direction: column; flex: 1; padding-top: max(0px, calc(env(safe-area-inset-top) - 12px)); padding-bottom: 24px; font-family: var(--body); }
+.dq-top { display: flex; align-items: center; min-height: 44px; }
+.dq-back { border: 0; background: none; padding: 0; min-height: 44px; color: var(--dq); font-family: var(--ui); font-weight: 600; font-size: 0.9375rem; cursor: pointer; }
+.dq-title { margin: 0 0 10px; font-family: var(--section); font-weight: 600; font-size: 1.3125rem; line-height: 1.2; letter-spacing: -0.01em; color: var(--text); }
+.dq-logo { margin: 2px 0 0; line-height: 0; }
+.dq-logo img { height: 40px; width: auto; }
+.dq-on-dark { display: none; }
+@media (prefers-color-scheme: dark) { .dq-on-light { display: none; } .dq-on-dark { display: inline; } }
+.dq-eye { margin: 10px 0 3px; font-family: var(--ui); font-weight: 700; font-size: 0.6875rem; letter-spacing: 0.12em; line-height: 1.36; color: var(--dq); }
+.dq-fact { margin: 0 0 4px; font-weight: 700; font-size: 0.9375rem; line-height: 1.4; color: var(--text); }
+.dq-quiet { margin: 6px 0 0; font-size: 0.84375rem; line-height: 1.36; color: var(--muted); }
+.dq-hr { width: 100%; border: 0; border-top: 1.5px solid var(--dq-line); margin: 16px 0; }
+.dq-sec { margin: 0 0 8px; font-family: var(--ui); font-weight: 700; font-size: 0.75rem; letter-spacing: 0.1em; line-height: 1.36; color: var(--dq); }
+.dq-box { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 10px; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--dq-box); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.dq-box:active { opacity: 0.85; }
+.dq-box:focus-visible, .dq-back:focus-visible, .dq-st:focus-visible, .dq-stage:focus-visible, .dq-fold:focus-visible, .dq-play:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.dq-next { border-left: 4px solid var(--dq); border-radius: 4px 12px 12px 4px; }
+.dq-pic { width: 46px; height: 46px; flex: none; object-fit: contain; }
+.dq-pic-round { border-radius: 50%; background: var(--white); }
+.dq-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dq-words b { font-family: var(--section); font-weight: 600; font-size: 1rem; line-height: 1.3; }
+.dq-words span { font-size: 0.84375rem; line-height: 1.36; color: var(--muted); }
+.dq-go { margin-left: auto; font-size: 1.375rem; line-height: 1; color: var(--faint); }
+.dq-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--dq); flex: none; }
+/* The steps: a stage's name with how far it is, then its steps. Only the steps carry numbers. */
+.dq-stage { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 44px; padding: 9px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.dq-stage b { font-family: var(--section); font-weight: 600; font-size: 0.9375rem; line-height: 1.3; }
+.dq-stage span { margin-left: auto; font-size: 0.8125rem; color: var(--muted); white-space: nowrap; }
+.dq-stage em { font-style: normal; color: var(--faint); width: 14px; text-align: center; }
+div.dq-stage { cursor: default; padding-right: 22px; }
+.dq-stage.is-later b, .dq-stage.is-later span { color: var(--faint); font-weight: 500; }
+.dq-st { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 40px; padding: 8px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 0.9375rem; line-height: 1.36; text-align: left; cursor: pointer; }
+.dq-st i { font-style: normal; width: 22px; flex: none; text-align: center; font-weight: 700; color: var(--faint); }
+.dq-st.is-done i { color: var(--dq-good); }
+.dq-st.is-now { font-weight: 700; }
+.dq-st.is-now i { color: var(--dq); }
+.dq-st i.dq-dot { width: 9px; margin: 0 0 0 auto; align-self: center; }
+/* A step: the film, the choice, and the bars that open. */
+.dq-film { aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #16205a; }
+.dq-film video { width: 100%; height: 100%; display: block; background: #000; }
+.dq-play { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border: 0; padding: 0; background: linear-gradient(135deg, #1d2f7a, #224cff) center / cover no-repeat; cursor: pointer; }
+.dq-play span { display: flex; align-items: center; justify-content: center; width: 58px; height: 58px; padding-left: 5px; border-radius: 50%; background: #fefdfb; color: #224cff; font-size: 1.375rem; }
+.dq-choice { padding: 12px 14px; border-left: 4px solid var(--dq); border-radius: 4px 12px 12px 4px; background: var(--dq-wash); }
+.dq-choice p:first-child { margin: 0; font-size: 0.9375rem; line-height: 1.44; color: var(--text); overflow-wrap: anywhere; }
+.dq-fold { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; margin: 0 0 8px; padding: 11px 14px; border: 0; border-radius: 10px; background: var(--dq-box); color: var(--text); font-family: var(--ui); font-weight: 700; font-size: 0.75rem; letter-spacing: 0.1em; line-height: 1.36; text-align: left; cursor: pointer; }
+.dq-fold span { display: flex; align-items: center; }
+.dq-fold em { font-style: normal; color: var(--faint); }
+.dq-folded { margin: 0 0 14px; padding: 4px 2px 0; font-size: 0.9375rem; line-height: 1.44; color: var(--text); overflow-wrap: anywhere; }
+.dq-folded p { margin: 0 0 10px; }
+.dq-folded ol { margin: 0 0 10px; padding-left: 22px; }
+.dq-folded li { margin-bottom: 6px; }
+.dq-stop { margin: 4px 0 10px; padding: 10px 12px; border-left: 4px solid var(--crimson); border-radius: 4px 10px 10px 4px; background: var(--dq-box); }
+.dq-stop h3 { margin: 0 0 4px; font-family: var(--ui); font-weight: 700; font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); }
+.dq-stop p { margin: 0; }
+.dq-part { margin: 0 0 12px; }
+.dq-part small, .dq-line small, .dq-msg small { display: block; margin-bottom: 2px; font-family: var(--ui); font-weight: 700; font-size: 0.6875rem; letter-spacing: 0.1em; line-height: 1.36; color: var(--muted); }
+.dq-part p { margin: 0; }
+.dq-q { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--dq-box); }
+.dq-q summary { cursor: pointer; list-style: none; position: relative; padding-right: 22px; }
+.dq-q summary::-webkit-details-marker { display: none; }
+.dq-q summary::after { content: "⌄"; position: absolute; right: 0; top: 0; color: var(--faint); }
+.dq-q[open] summary::after { content: "⌃"; }
+.dq-q summary b { display: block; font-weight: 700; }
+.dq-q summary span { display: block; }
+.dq-q p { margin: 8px 0 0; }
+.dq-msg { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--dq-box); }
+.dq-msg.is-daniel { border-left: 4px solid var(--dq); border-radius: 4px 10px 10px 4px; }
+.dq-msg p { margin: 0; }
+.dq-line { padding: 9px 0; }
+.dq-line p { margin: 0; font-size: 0.9375rem; line-height: 1.44; color: var(--text); overflow-wrap: anywhere; }
+.dq-line p.is-empty { color: var(--faint); }
+/* The first screen's button, once there are two Quests: both pictures, the Destiny Quest's first. */
+.home-destiny-picture[hidden] { display: none; }
+.home-destiny-picture:not([hidden]) { margin-right: -22px; position: relative; z-index: 1; }

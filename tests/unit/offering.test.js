@@ -392,3 +392,35 @@ test('the short text of a finished stage is written once, and stays as the stude
   assert.equal((await o.shortText(db, 1, { ai, dataDir })).texts[1], 'Mine');
   settleAnswers(db);
 });
+
+// ---- The Destiny Quest on go Sovran: the copy for the phone's shelf (offeringShelf) ----
+test('the copy for the phone: where they are, open steps with their words, choices and messages, and never the notes or the guides', async () => {
+  const { db, state } = setup({ open: 1 });
+  assert.equal(o.offeringShelf(db), null, 'nothing is open before the cloud was asked');
+  await o.offeringPage(db);
+  o.saveChoice(db, 1, { text: '500 a month', aside: 'More later' });
+  o.shareChoice(db, 1, true);
+  o.saveChoice(db, 2, { left_out: true });
+  o.setStep(db, 1, { notes: 'Only for me' });
+  const copy = o.offeringShelf(db);
+  assert.equal(copy.open, 1);
+  assert.deepEqual(copy.stages.map((s) => [s.title, s.open]), [['Find it', true], ['Shape it', false], ['Build it', false], ['Invite', false]]);
+  assert.equal(copy.decided, 2);
+  assert.equal(copy.total, 8);
+  assert.equal(copy.next, 3);
+  assert.deepEqual(copy.steps[0].choice, { text: '500 a month', whole: '500 a month', left_out: false, at: copy.steps[0].choice.at, sent: true });
+  assert.equal(copy.steps[1].choice.left_out, true);
+  assert.equal(copy.steps[1].choice.sent, false);
+  assert.ok(copy.steps[1].turn.do.length, 'Your Turn comes with a step that has one');
+  assert.deepEqual(copy.steps[2].teach, ['Think of one person.', 'Say what their days are like.']);
+  assert.deepEqual(copy.steps[4], { n: 5, name: 'Its name' }, 'a step of a stage that is not open: its name only');
+  const all = JSON.stringify(copy);
+  for (const never of ['Only for me', 'More later', 'Help them name', 'One clear line', madeUpPage.sheet, madeUpPage.check, madeUpPage.shared]) assert.ok(!all.includes(never), `not in the copy: ${never}`);
+  // A message Daniel wrote is in the copy; read on the phone, it is read here and the cloud hears it.
+  state.messages.push({ id: 9, student: ME, step: 1, from_daniel: true, body: 'Good start.', wants_answer: false, at: '2027-01-01T10:00:00Z', read_at: null });
+  await o.loadPage(db, { fresh: true });
+  assert.deepEqual(o.offeringShelf(db).messages.map((m) => [m.step, m.from_daniel, m.body, m.read_at]), [[1, true, 'Good start.', null]]);
+  await o.takePhoneSeen(db, { kind: 'offer_seen', step: 1 });
+  assert.ok(o.offeringShelf(db).messages[0].read_at);
+  assert.equal(o.takePhoneSeen(db, { kind: 'offer_seen', step: 'x' }), null);
+});
