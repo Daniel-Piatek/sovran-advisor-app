@@ -145,7 +145,9 @@ function topBar() {
   const to = (view, path, words, kind = '') => `<button type="button" class="of-btn${kind}" data-go="${V.view === view ? `/step-${V.at}` : path}">${V.view === view ? back : words}</button>`;
   // The way back to the whole Quest's mission (the owner, 2 Jan 2027: "we need a way back to get to the slide for the Destiny Quest
   // mission after it's been encountered the first time"): under the archer, and on top of the steps on the left.
-  const whole = P.page.mission ? '<button type="button" class="of-lk of-whole" data-go="/mission">See your Destiny Quest mission</button>' : '';
+  // A small piece of the mission's own painting with two words on its dark side (he, the same night: "they need to look nicer than
+  // that... maybe there's a way to do it where it doesn't need all those words").
+  const whole = P.page.mission ? '<button type="button" class="of-whole" data-go="/mission" aria-label="Your Destiny Quest mission" title="Your Destiny Quest mission"><span>Destiny Quest mission</span></button>' : '';
   return `<header class="of-panel of-top">
 <div class="of-top-left"><h1 class="of-logo"><span class="of-vh">Destiny Quest</span><img class="logo-light" src="/brand/logo-destiny.svg" alt=""><img class="logo-dark" src="/brand/logo-destiny-dark.svg" alt=""></h1></div>
 <div class="of-top-mid">${atStart() ? '' : `<p class="of-name"><small>${decidedLine()}${looks ? ` · ${looks} to look at again` : ''}</small>${step ? `<button type="button" class="of-peek" data-do="peek" aria-expanded="${peek.on}" aria-controls="of-fold" aria-label="${peek.on ? 'Hide' : 'Show'} the way to your target">${down}</button>` : ''}</p>`}</div>
@@ -280,7 +282,7 @@ function stageTarget(number, n, of) {
 }
 function railView() {
   const next = nextStep();
-  return `<nav class="of-panel of-rail" id="of-rail" aria-label="The ${all().length} steps">${P.page.mission ? '<button type="button" class="of-lk of-whole" data-go="/mission">Your Destiny Quest mission</button>' : ''}${P.stages.map((s) => {
+  return `<nav class="of-panel of-rail" id="of-rail" aria-label="The ${all().length} steps">${P.page.mission ? '<button type="button" class="of-whole" data-go="/mission" aria-label="Your Destiny Quest mission" title="Your Destiny Quest mission"><span>Destiny Quest mission</span></button>' : ''}${P.stages.map((s) => {
     const ids = stepsOf(s);
     const show = V.fold[s.number];
     const look = '<span class="of-o is-look" role="img" aria-label="Look again" title="Look again">!</span>';
