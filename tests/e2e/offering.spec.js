@@ -794,3 +794,18 @@ test.describe('Quests', () => {
     await expect(page.locator('.quests-box h2')).toHaveText(['Sovran Quest', 'Group Calls', 'Group Circle']);
   });
 });
+
+test('the size of the page opens over the Destiny Quest title bar, not under it', async ({ page, app }) => {
+  await app.begin();
+  await page.goto(`${app.url}/destiny-quest`);
+  await expect(title(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Size of this page' }).click();
+  const every = page.getByRole('button', { name: 'Use this size everywhere' });
+  await expect(every).toBeVisible();
+  for (const what of [page.getByRole('button', { name: 'Normal' }), every]) {
+    const on = await what.evaluate((n) => { const b = n.getBoundingClientRect(); const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return n === top || n.contains(top); });
+    expect(on).toBe(true);
+  }
+  await every.click();
+  await expect(page.locator('.size-box').getByRole('status')).toHaveText('Every page has this size now.');
+});
