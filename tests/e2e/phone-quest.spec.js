@@ -132,11 +132,11 @@ test('no Quest weeks for the group: no Sovran Quest square; Daniel’s own phone
     await page.getByLabel('Your question for Daniel').fill('Where do I start?');
     await page.getByRole('button', { name: 'Send to Daniel' }).click();
     await expect(page.locator('#toast')).toContainText('This is what a student sees.');
-    // The square opens on the first screen (the owner, 30 Nov 2026): the Quest's picture, Your Weeks and Group Calls.
+    // The square opens on the first screen (the owner, 30 Nov 2026): the Quest's logo, Your Weeks and Group Calls.
     await page.locator('#quest-tile').click();
     await expect(page.locator('.qn-title')).toHaveText('Sovran Quest');
-    await expect(page.locator('.qn-home-icon')).toHaveAttribute('src', 'brand/sovran-quest.png');
-    expect(await page.locator('.qn-home-icon').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+    await expect(page.locator('.qn-logo img')).toHaveAttribute('src', 'brand/logo-sovran.svg'); // the logo of brand v4 (1 Jan 2027)
+    await expect.poll(() => page.locator('.qn-logo img').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
     await expect(page.locator('.qn-wl .qn-n')).toHaveText(['WEEK 0', 'WEEK 1', 'WEEK 2 · THIS WEEK']);
     // The weeks' labels are the Quest's Violet, on bright boxes over light grey (26 Dec 2026; Gold on violet before).
     expect(await page.locator('.qn-wl:not(.qn-now) .qn-n').first().evaluate((n) => getComputedStyle(n).color)).toBe('rgb(115, 59, 196)');

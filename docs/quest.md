@@ -9,8 +9,8 @@ The Sovran Quest page shows your Quest group's weeks, Week 0 first: each week's 
 
 ## How you use it
 
-- Click **Quests** in the sidebar (on a phone: **More**, then **Quests**) and **Your Quests** opens. It has a box for each place you go with your group: **Sovran Quest**, **Destiny Quest** once it is open for you, **Group Calls** and **Group Circle**. Each box says where you are and what is next. Click anywhere in a box to go there.
-- Inside any of them, small pictures at the top take you straight to the others, and **‹ Your Quests** takes you back to the page with all of them. The screen with people on it is **Group Calls**, and the colored dots in a circle are **Group Circle**. The picture with the frame is where you are now. On a computer, point at the pictures and a bar with the names opens under them.
+- Click **Quests** in the sidebar (on a phone: **More**, then **Quests**) and **Your Quests** opens. It has a box for each place you go with your group: **Sovran Quest**, **Destiny Quest** once it is open for you, **Group Calls and Replays** and **Group Circle**. Each box says where you are, with a **›** beside it. Click anywhere in a box to go there.
+- Inside any of them, small pictures at the top take you straight to the others, and **‹ Your Quests** takes you back to the page with all of them. The screen with people on it is **Group Calls and Replays**, the bullseye is the **Destiny Quest**, and the colored dots in a circle are **Group Circle**. The picture with the frame is where you are now. On a computer, point at the pictures and a bar with the names opens under them.
 - In the Sovran Quest the weeks are on the left; the newest is **This week** and opens first.
 - A small **red dot** means something is new there: a new week, or a film, a practice or homework added to one; a replay, a summary or a transcript of a group call; a message from Daniel or a new stage in the Destiny Quest. It goes once you've opened it.
 - **INTERMISSION** is the time between the two halves of the Quest: a few things to do, and no group call until the date it names.

@@ -462,6 +462,9 @@ body.in-qn .page { padding-bottom: 0; }
 .qn-title.qn-quest { font-size: 2rem; font-weight: 400; color: var(--quest-text); margin: 6px 0 2px; }
 .qn-home-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 10px; }
 .qn-home-head .qn-title.qn-quest { margin: 0; }
+.qn-logo { line-height: 0; }
+.qn-logo img { display: block; width: auto; height: 50px; margin-bottom: 6px; }
+.qn-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .qn-home-head .qn-eyebrow { margin: 2px 0 0; }
 .qn-home-icon { flex: none; width: 56px; height: 56px; }
 .qn-title.qn-gct { font-size: 1.875rem; font-weight: 400; margin: 6px 0 2px; }
