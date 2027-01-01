@@ -60,6 +60,9 @@
   .sidebar-arrange-bar .size-a { height: 32px; font-size: 16px; }
   .sidebar-arrange-bar .size-a-1 { font-size: 11px; } .sidebar-arrange-bar .size-a-2 { font-size: 13px; } .sidebar-arrange-bar .size-a-4 { font-size: 19px; } .sidebar-arrange-bar .size-a-5 { font-size: 22px; }
   .sidebar .sidebar-link { gap: 10px; min-height: 27px; margin: 0; padding: 0 10px; box-sizing: border-box; border: 0; border-radius: 9px; font-size: 15px; font-weight: var(--weight-medium); line-height: var(--line-height-short); color: var(--x-ink); }
+  /* The update mark under Settings: in line with the word, with the same room above and below as the other lines have. */
+  .sidebar .sidebar-link:has(.sidebar-update:not([hidden])) { row-gap: 3px; padding-block: 4px 7px; }
+  .sidebar .sidebar-link:has(.sidebar-update:not([hidden])) .sidebar-update { margin-left: 27px; }
   .sidebar .sidebar-link:not([aria-current="page"]):hover { background: var(--x-soft); }
   .sidebar .sidebar-link[aria-current="page"] { font-weight: var(--weight-button); }
   .sidebar .sidebar-link > :is(.new-dot, .sidebar-count) { margin-left: auto; }
