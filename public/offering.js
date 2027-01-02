@@ -293,7 +293,7 @@ function railView() {
     const how = won ? `<small class="is-won">Completed ${e(lastDay(ids))}</small>` : `${n || stageOf(nextStep()) === s ? `<small>${n} of ${ids.length} decided</small>` : ''}${target}`;
     const head = `<h2 class="of-stage"${!show && stageOf(V.at) === s ? ' data-here' : ''} data-stage="${s.number}"><button type="button" data-fold="${s.number}" aria-expanded="${Boolean(show)}"><span class="of-stage-name">${stageTarget(s.number, n, ids.length)}<span>${e(s.title)}${how}</span></span>${flags}${chev}</button></h2>`;
     if (!show) return head;
-    return `${head}<div class="of-group" data-stage="${s.number}">${s.mission ? `<button type="button" class="of-mission-open" data-go="/mission-${s.number}"><b>Your mission</b><span>${e(missionOf(s.mission).at(-1))}</span></button>` : ''}${ids.map((m) => {
+    return `${head}<div class="of-group" data-stage="${s.number}">${s.mission ? `<button type="button" class="of-mission-open" data-go="/mission-${s.number}"><b><svg viewBox="0 0 48 48" aria-hidden="true"><g class="of-stage-picture">${STAGE_PICTURE[s.number - 1] ?? ''}</g></svg>This stage’s mission</b><span>${e(missionOf(s.mission).at(-1))}</span></button>` : ''}${ids.map((m) => {
       const l = mine(m).look;
       const d = choice(m);
       const isNext = m === next && !l;
@@ -719,16 +719,16 @@ function missionView() {
   const [, when, aim, so] = String(words ?? head).match(/^(By .+?), (to .+?)(?:,? (so .+))?$/s) ?? [null, '', words ?? head, ''];
   const why = so || (!s ? P.page.serve : '');
   const arrow = `<svg class="of-m-arrow" viewBox="-184 -21 186 42" aria-hidden="true"><path d="${ARROW}"/></svg>`;
-  const route = P.stages.map((t) => `<li${t === s ? ' aria-current="step"' : ''} data-stage="${t.number}"><i>${t.number}</i><span>${e(t.title)}</span></li>`).join('')
+  const route = P.stages.map((t) => `<li${t === s ? ' aria-current="step"' : ''} data-stage="${t.number}"><svg class="of-m-ic" viewBox="0 0 48 48" aria-hidden="true"><g class="of-stage-picture">${STAGE_PICTURE[t.number - 1] ?? ''}</g></svg><span>${e(t.title)}</span></li>`).join('')
     + `<li class="of-m-end"${s ? '' : ' aria-current="step"'}><img src="/brand/destiny-bullseye.svg" alt=""><span>${e(String(missionOf(P.page.mission).at(-1)).match(/^By (.+?), to /)?.[1] ?? '')}</span></li>`;
   // The paper label names whose mission it is, on two lines that never break inside themselves, so no word is left alone
   // (the owner, 2 Jan 2027: "Your Stage 1 mission", "Your Destiny Quest mission"; an orphaned "it…" is "a huge no-no").
-  const cue = [s ? `Your Stage ${s.number} mission,` : 'Your Destiny Quest mission,', `${String(head).replace(/^Your mission,\s*/i, '')}…`];
+  const cue = [s ? `Your mission for ${titled(s.title)},` : 'Your Destiny Quest mission,', `${String(head).replace(/^Your mission,\s*/i, '')}…`];
   // On the painting (the owner's pick of 1 Jan 2027, question 164): each mission has its own picture, and its words sit on the
   // picture's dark blue side. The red line is on a paper label, because red does not read on the blue. The eyebrow stands
   // alone at the top; the mission sits lower, and "I accept" stands to the right of the yellow lines (the owner, 2 Jan 2027).
   return `<section class="of-panel of-one is-open of-m" id="of-one"${s ? ` data-stage="${s.number}"` : ''}><div class="of-m-pic" style="background-image:url('/brand/mission/${s ? `stage-${Math.min(s.number, 4)}` : 'quest'}.jpg')"></div>
-<div class="of-m-in"><p class="of-m-eb">${s ? `Stage ${s.number} of ${P.stages.length} · ${e(s.title)}` : 'Destiny Quest · the whole Quest'}</p>
+<div class="of-m-in"><p class="of-m-eb">${s ? `<svg class="of-m-ic" viewBox="0 0 48 48" aria-hidden="true"><g class="of-stage-picture">${STAGE_PICTURE[s.number - 1] ?? ''}</g></svg>${e(s.title)}` : 'Destiny Quest · the whole Quest'}</p>
 <div class="of-m-body">${words ? `<div class="of-m-tag"><p class="of-m-cue">${cue.map((l) => `<span>${e(l)}</span>`).join('')}</p></div>` : ''}
 <h2 class="of-mission">${when ? `<span class="of-m-when">${e(when)}</span>` : ''}<span class="of-m-aim">${keep(aim)}</span></h2>
 <div class="of-m-act">${why ? `<p class="of-m-why">${arrow}<span>${twoLines(why)}</span></p>` : ''}${go}</div>${back ? `<div class="of-row">${back}</div>` : ''}</div></div>
