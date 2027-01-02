@@ -88,11 +88,11 @@
 /* The round button on the line between them. */
 .notes-toggle { display: none; }
 @media (min-width: 1000px) {
-  .notes-two { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; height: calc((100vh - 120px) / var(--page-size)); }
+  .notes-two { display: grid; grid-template-columns: var(--notes-list-width) minmax(0, 1fr); gap: 16px; height: calc((100vh - 120px) / var(--page-size)); }
   .notes-list, .notes-open { overflow-y: auto; }
   .notes-open { padding: 40px 60px 26px; }
   .notes-open .notes-back { display: none; }
-  .notes-toggle { position: absolute; z-index: 4; top: 50%; left: 338px; display: grid; place-items: center; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 1px solid var(--x-line); border-radius: 50%; background: var(--x-paper); color: var(--x-ink); cursor: pointer; }
+  .notes-toggle { position: absolute; z-index: 4; top: 50%; left: calc(var(--notes-list-width) + 8px); display: grid; place-items: center; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 1px solid var(--x-line); border-radius: 50%; background: var(--x-paper); color: var(--x-ink); cursor: pointer; }
   .notes-toggle:hover { border-color: var(--x-sel); }
   .notes-toggle > .icon svg { display: block; width: 12px; height: 12px; }
   .notes-two[data-list="open"] .notes-toggle > .icon { transform: rotate(180deg); }

@@ -10,6 +10,7 @@
 import { api, request, el, icon, titleOf, undoBar, dateOf } from './ui.js';
 import { plainText } from './editor.js';
 import { app, screen, navigate, onLeave, takeFlash, focusAsk } from './shell.js';
+import { addDivider } from './col-divider.js';
 import { entryRow } from './journal.js';
 import { moduleOn } from './modules.js';
 import { loadTags, tagNamed, tagsOn, tagMenu, forgetTags } from './tags.js';
@@ -367,6 +368,7 @@ export async function showNotes(drawNote, id = null) {
   };
   setToggle();
   screen.replaceChildren(both, undoDelete(() => pane.load()));
+  addDivider(both, pane.element, { key: 'notes.listWidth', cssVar: '--notes-list-width', gap: '16px' });
   pane.element.scrollTop = scrolled;
   if (typing) { typing = false; pane.search.focus(); pane.search.setSelectionRange(pane.search.value.length, pane.search.value.length); }
 

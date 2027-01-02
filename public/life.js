@@ -20,6 +20,7 @@ import { createEditor, catchPageDrops, linkShape } from './editor.js';
 import { advisorChatsSection } from './chat-folders.js';
 import { api, el, icon, makeSaver, undoBar, linkedFromSection, dayOf, today, addDays, showPicked } from './ui.js';
 import { app, screen, navigate, onLeave, setFlash, takeFlash } from './shell.js';
+import { addDivider } from './col-divider.js';
 import { addBar, flagChip } from './quick-add.js';
 import { dueLabel } from './due.js';
 import { moduleOn } from './modules.js';
@@ -229,6 +230,7 @@ export async function showLife(id) {
   const deleted = takeFlash();
   const layout = el('div', { class: `life-layout${id ? ' life-layout-item' : ''}` }, list, main);
   screen.replaceChildren(overviewTop, layout);
+  addDivider(layout, list, { key: 'life.listWidth', cssVar: '--life-list-width' });
   showPicked(list);
   if (deleted?.kind === 'life') {
     layout.after(undoBar(`“${deleted.title}” deleted.`, async () => {

@@ -6,6 +6,7 @@ import { el, icon, request, titleField } from './ui.js';
 import { app, screen, onLeave } from './shell.js';
 import { mountBoard } from './board.js';
 import { boardPeek } from './board-peek.js';
+import { addDivider } from './col-divider.js';
 
 const SEARCH_AFTER_MS = 150;
 const SOURCES_KEY = 'board.sources';
@@ -134,6 +135,8 @@ async function showOwnBoard(id, board, title) {
     title.field,
     layout,
   );
+  addDivider(layout, sources.element, { key: 'board.notesWidth', cssVar: '--board-sources-width' });
+  addDivider(layout, peek.element, { key: 'board.cardWidth', cssVar: '--board-peek-width', side: 'right', min: 280, label: 'Width of the open card' });
   title.grow();
   if (!board.title.trim()) title.field.placeholder = 'Name this board';
   mounted = await mountBoard(host, id, {

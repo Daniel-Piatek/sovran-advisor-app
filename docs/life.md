@@ -15,7 +15,10 @@ My Life holds what you keep up for good and what you are working towards, so eve
 - **Archive** on an item’s page puts away what is finished. It waits under **Archived** in the list, and **Bring back** returns it.
 - Give a note or a task its **Home** in My Life, and it shows on that item's page.
 - Press **n** to add a Key Element, and **/** to filter the list by name.
+- Make the list wider to read it: drag the line between the list and the page to the right (or to the left to make it narrower). A double-click on the line puts it back. The width is kept on this computer.
 
 ## How it works
 
 Every item is a row in the `life_items` table (`schema.sql`) with its kind, kept by `life.js`; rules there keep the structure honest (a Goal stands on a Key Element). The page is `public/life.js`. Sovran Advisor reads a short summary of My Life on every turn, so it knows what matters to you.
+
+The line between the two panels that you drag is `public/col-divider.js`; the width is kept in this browser (`localStorage` `life.listWidth`), not in the database.

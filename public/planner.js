@@ -41,6 +41,7 @@
 import { scaleOf } from './page-size.js';
 import { api, el, icon, request, today, addDays, dateOf, isDay, undoBar, giveCursorBack, weekStart } from './ui.js';
 import { app, screen, onLeave } from './shell.js';
+import { addDivider } from './col-divider.js';
 import { estimateLabel, dueLabel } from './due.js';
 import { moduleOn } from './modules.js';
 import { startTiming } from './timings.js';
@@ -258,6 +259,7 @@ export async function showPlanner(dayParam) {
     layout,
     undoPlace,
   );
+  addDivider(layout, tray, { key: 'planner.listWidth', cssVar: '--inbox-list-width' });
 
   // Only the latest load is drawn: an older answer that comes back later would draw a page
   // that is already out of date over the newer one.

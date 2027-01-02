@@ -253,6 +253,10 @@
   --life-list-width: 280px;     /* the My Life list, on the left */
   --mail-list-width: 400px;     /* Mail's conversations, on the left; the divider changes it, kept per browser */
   --mail-divider-width: 12px;   /* the strip between Mail's two panels that you drag */
+  --col-divider-width: 12px;    /* the strip over the gap between two panels that you drag (col-divider.js) */
+  --notes-list-width: 330px;    /* the Notes list, on the left */
+  --board-sources-width: 17rem; /* a board's notes list, on the left */
+  --board-peek-width: 26rem;    /* a board's open card, on the right */
   --life-icon-large: 24px;      /* an item's shape beside its name, on its page */
   --task-box-size: 16px;        /* a task's checkbox */
   --planning-width: 300px;      /* the planning panel beside the board */
