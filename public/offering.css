@@ -79,12 +79,10 @@ html[data-section] .page.offer-page { border-top: 0; }
 .of-grip:is(:hover, .is-on, :focus-visible)::after { content: ""; position: absolute; left: calc(50% - 1px); top: 0; bottom: 0; width: 2px; border-radius: 2px; background: var(--of-dq); }
 .of-root .of-grip:focus-visible { outline: 0; }
 /* The small round button on the line between two columns, half way down; it waits at the edge once its column is closed. */
-/* Solid charcoal with a white arrow, a light circle with a charcoal arrow in Dark, so it is easy to find (D, 2 Jan 2027, question 207: "Charcoal button please"). */
-.of-toggle { position: absolute; z-index: 4; top: 50%; display: grid; place-items: center; width: 32px; height: 32px; margin: -16px 0 0 -16px; padding: 0; border: 0; border-radius: 50%; background: #302d2d; box-shadow: 0 2px 6px rgba(48, 45, 45, .25); touch-action: none; }
-.of-root .of-toggle { color: #fbfbfb; }
-[data-theme="dark"] .of-toggle { background: #fbfbfb; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
-[data-theme="dark"] .of-root .of-toggle { color: #302d2d; }
-.of-toggle:hover, .of-toggle.is-on, [data-theme="dark"] .of-toggle:is(:hover, .is-on) { background: var(--of-dq); }
+/* Solid dark ink with a light arrow, which turns into a light circle with a dark arrow in Dark, so it is easy to find (D, 2 Jan 2027, question 207: "Charcoal button please"). Flat, like every surface. */
+.of-toggle { position: absolute; z-index: 4; top: 50%; display: grid; place-items: center; width: 32px; height: 32px; margin: -16px 0 0 -16px; padding: 0; border: 0; border-radius: 50%; background: var(--x-ink); touch-action: none; }
+.of-root .of-toggle { color: var(--x-paper); }
+.of-toggle:hover, .of-toggle.is-on { background: var(--of-dq); }
 .of-root .of-toggle:is(:hover, .is-on) { color: var(--x-paper); }
 .of-toggle svg { width: 14px; height: 14px; }
 .of-toggle svg path { stroke-width: 2.2; }
