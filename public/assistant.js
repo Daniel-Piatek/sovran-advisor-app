@@ -17,6 +17,7 @@ import markdownit from '/vendor/markdown-it/index.mjs';
 import { el, icon, request, undoBar, clockTime, showPicked } from './ui.js';
 import { AI_NAMES, aiLabel } from './ai-names.js';
 import { app, screen, onLeave, takeQuestion, takeDraft, navigate, refreshInboxCount } from './shell.js';
+import { addDivider } from './col-divider.js';
 import { startGroupDraft } from './group.js';
 import { tellDanielButton } from './tell-daniel.js';
 import { moduleOn } from './modules.js';
@@ -416,6 +417,7 @@ export async function showAssistant(id) {
   const wideButton = el('button', { type: 'button', class: 'button button-quiet chat-wide-toggle', 'aria-pressed': 'false', onclick: () => setWide(!wide) });
   const backdrop = el('div', { class: 'chat-backdrop', hidden: true, onclick: () => setWide(false) });
   let wide = false;
+  let chatLayout = null;
   const title = el('h1', { class: 'top-bar-title' }, 'Sovran Advisor');
   // What belongs to the open chat, on one line under the top one: where it is kept, Move to…, Link to…, Rename, Delete, its tags.
   const actions = el('span', { class: 'chat-actions' });
@@ -447,7 +449,7 @@ export async function showAssistant(id) {
   screen.replaceChildren(
     el('header', { class: 'top-bar' }, title, newChat),
     // Your chats on the left, the chat on the right, each a panel of its own on the grey, like the Planner.
-    el('div', { class: 'chat-layout' },
+    chatLayout = el('div', { class: 'chat-layout' },
       list,
       backdrop,
       el('section', { class: 'chat-pane', 'aria-label': 'Chat' }, el('div', { class: 'chat-pane-bar' }, pickRow, wideButton), ofChat, thread,
@@ -455,6 +457,7 @@ export async function showAssistant(id) {
         el('div', { class: 'chat-composer' }, input, el('span', { class: 'chat-buttons' }, call.button, stopButton, sendButton)), problem)),
     undoPlace,
   );
+  addDivider(chatLayout, list, { key: 'assistant.listWidth', cssVar: '--inbox-list-width' });
 
   function setWide(on) {
     wide = on;

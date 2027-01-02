@@ -20,6 +20,7 @@ import { tagRow, tagFilter, tagsOn, loadTags, tagMark } from './tags.js';
 import { createEditor, plainText, addFiles, catchPageDrops, focusAtEnd, setMarkdown } from './editor.js';
 import { api, el, icon, makeSaver, undoBar, clockTime, weekdayName, dayOf, titleOf, isLongTitle } from './ui.js';
 import { app, screen, onLeave, refreshInboxCount, onCaptured } from './shell.js';
+import { addDivider } from './col-divider.js';
 import { isCaptureOpen, openCapture } from './capture.js';
 import { addBar } from './quick-add.js';
 import { dueLabel } from './due.js';
@@ -109,6 +110,7 @@ export async function showInbox() {
 
   app.className = 'page page-wide planner-page inbox-page';
   screen.replaceChildren(el('header', { class: 'top-bar' }, heading, captureButton), layout, undoPlace);
+  addDivider(layout, listPanel, { key: 'inbox.listWidth', cssVar: '--inbox-list-width' });
 
   async function closeEditor() {
     if (saver) await saver.close();

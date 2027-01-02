@@ -19,7 +19,10 @@ The Planner is one day where your fixed events and the tasks you choose meet, so
 - **Week** at the top shows the seven days side by side and **This week’s goals**. **Plan my week** goes through it with you step by step. **Quarter** looks back on three months.
 - **Close the day**, at the foot, ends it in a few lines: what got done, and what happens with the rest.
 - **Settings**, at the top right, sets when your day starts and ends, and how long a task counts when it has no estimate.
+- Make **Tasks to place** wider to read it: drag the line between it and the day to the right (or to the left to make it narrower). A double-click on the line puts it back. The width is kept on this computer.
 
 ## How it works
 
 The day is worked out by `planner.js` from your events and your tasks. Planning a task gives it that day, so it shows on that day in Tasks too; it never goes on the Calendar. The page is `public/planner.js`; the order of the day is `public/day-order.js`, and the hours and routines (with Calendar in depth) are `public/day-hours.js`. The week and its planning are `public/planning.js`, the quarter `public/quarter.js`, closing the day `public/shutdown.js`.
+
+The line between the two panels that you drag is `public/col-divider.js`; the width is kept in this browser (`localStorage` `planner.listWidth`), not in the database.

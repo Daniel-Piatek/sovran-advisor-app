@@ -3464,6 +3464,17 @@ button.mic-pill:hover { color: var(--color-text); }
 
 .mail-list-panel { min-width: 0; }
 
+/* The same divider on the other two-panel screens (2 Jan 2027, the owner's answers 204 and 206: the Inbox, the Planner,
+   My Life, the Assistant, Notes and Boards, for students too; public/col-divider.js). It lies over the gap between the
+   panels, so their columns stay as they are; the same thin line in the text colour shows when the pointer is on it. */
+.has-col-divider { position: relative; }
+.col-divider { position: absolute; z-index: 3; top: 0; bottom: 0; width: var(--col-divider-width); cursor: col-resize; touch-action: none; }
+.col-divider[hidden] { display: none; }
+.board-layout.is-full > .col-divider.is-left { margin-left: var(--space-3); }
+.board-layout.is-full > .col-divider.is-right { margin-right: var(--space-3); }
+.col-divider::after { content: ''; position: absolute; top: var(--space-6); bottom: var(--space-6); left: 50%; width: var(--border-width); transform: translateX(-50%); background: transparent; }
+.col-divider:hover::after, .col-divider:focus-visible::after, .col-divider.is-dragging::after { background: var(--color-text); }
+
 /* Mail's tabs in two rows (2026-11-11, the owner's wish): Inbox · Drafts · Sent · (Outbox) · Done alone on the first, a thin grey line,
    the five splits as small capsules on the second, then a thick dark line (the text colour, Charcoal, twice the line's width; no new
    colour) before the list of mail. The second row wraps only when the list is too narrow; nothing scrolls sideways. */
@@ -3896,9 +3907,9 @@ html.board-is-full { overflow: hidden; }
 .board-layout.is-full .board-sources, .board-layout.is-full .board-peek { max-height: calc(100vh - var(--space-3) * 2); }
 .page-board .title-field, .page-board .note-title { margin-bottom: var(--space-2); }
 .board-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-items: stretch; }
-.board-layout.has-sources { grid-template-columns: 17rem minmax(0, 1fr); }
-.board-layout:has(> .board-peek:not([hidden])) { grid-template-columns: minmax(0, 1fr) 26rem; }
-.board-layout.has-sources:has(> .board-peek:not([hidden])) { grid-template-columns: 17rem minmax(0, 1fr) 26rem; }
+.board-layout.has-sources { grid-template-columns: var(--board-sources-width) minmax(0, 1fr); }
+.board-layout:has(> .board-peek:not([hidden])) { grid-template-columns: minmax(0, 1fr) var(--board-peek-width); }
+.board-layout.has-sources:has(> .board-peek:not([hidden])) { grid-template-columns: var(--board-sources-width) minmax(0, 1fr) var(--board-peek-width); }
 .board-host-own { min-width: 0; }
 .board.is-endless { gap: var(--space-2); }
 .board.is-endless .board-bar .button { padding: var(--space-1) var(--space-2); font-size: var(--text-sm); }
