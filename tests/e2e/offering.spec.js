@@ -62,8 +62,8 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await page.getByRole('button', { name: 'I accept' }).click();
   await expect(page.locator('.of-m-when')).toHaveText('By January 17');
   await expect(page.locator('.of-m-aim')).toHaveText('to know who it is for.');
-  await expect(page.locator('.of-m-route [aria-current]')).toContainText('1');
-  await expect(page.locator('.of-m-cue span')).toHaveText(['Your Stage 1 mission,', 'should you choose to accept it…']);
+  await expect(page.locator('.of-m-route [aria-current]')).toContainText('Find it');
+  await expect(page.locator('.of-m-cue span')).toHaveText(['Your mission for Find It,', 'should you choose to accept it…']);
   await page.getByRole('button', { name: 'I accept' }).click();
   // "Before you begin" comes once, before step 1: how a step works, and what Daniel can see. The charts wait for it.
   await expect(page.locator('.of-begin h2')).toHaveText('Before you begin');
@@ -78,7 +78,7 @@ test('from the mission to the first choice, with the Advisor’s words, and on t
   await expect(page.locator('.of-begin')).toHaveCount(0);
   await expect(page.locator('#of-path')).toContainText('Talk it through');
   await openSteps(page);
-  await page.getByRole('button', { name: 'Your Stage 1 mission By January 17' }).click();
+  await page.getByRole('button', { name: 'This stage’s mission By January 17' }).click();
   await expect(page).toHaveURL(/\/mission-1$/);
   await page.getByRole('button', { name: 'See the mission for the whole Destiny Quest' }).click();
   await expect(page.locator('.of-m-when')).toHaveText('By the spring');
